@@ -35,20 +35,20 @@ except ImportError:  # python nba_prophetx.py from this directory
     from paths import ensure_repo_on_path
 
 _ROOT = str(ensure_repo_on_path(__file__))
-_DEFAULT_OUTPUT_DIR = os.path.join(_ROOT, "data", "props", "prophetx", "nba")
+from src.scrapers.game_clock import game_has_started  # noqa: E402
+_DEFAULT_OUTPUT_DIR = os.path.join(_ROOT, "data", "props", "prophetx", "nba", "props")
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
 
 
 def output_filename(league: str, now: datetime, *, kind: str) -> str:
     stamp = now.astimezone(_OUTPUT_TZ).strftime("%Y-%m-%d_%H%M%S")
-    return f"prophetx_{league.strip().lower()}_{stamp}_{kind}.json"
+    return f"prophetx_{league.strip().lower()}_{stamp}_{kind}.parquet"
 
 
 def team_output_path(props_path: str) -> str:
-    if props_path.endswith("_props.json"):
-        return props_path[: -len("_props.json")] + "_team.json"
-    root, ext = os.path.splitext(props_path)
-    return f"{root}_team{ext or '.json'}"
+    from src.scrapers.snapshot_io import team_snapshot_path
+
+    return str(team_snapshot_path(props_path))
 
 
 def resolve_props_output_path(*, now: datetime | None = None) -> str:
@@ -58,8 +58,10 @@ def resolve_props_output_path(*, now: datetime | None = None) -> str:
     name = output_filename("nba", when, kind="props")
     if env_file:
         expanded = os.path.expanduser(env_file)
-        if expanded.lower().endswith(".json") and not os.path.isdir(expanded):
-            return expanded
+        if expanded.lower().endswith((".json", ".parquet")) and not os.path.isdir(expanded):
+            from src.scrapers.snapshot_io import parquet_path
+
+            return str(parquet_path(expanded))
         os.makedirs(expanded, exist_ok=True)
         return os.path.join(expanded, name)
     base = env_dir or _DEFAULT_OUTPUT_DIR
@@ -432,8 +434,9 @@ def write_snapshots(
     team_path = team_output_path(props_path)
     for path, payload in ((props_path, props_payload), (team_path, team_payload)):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as output_file:
-            json.dump(payload, output_file, ensure_ascii=False, indent=2)
+        from src.scrapers.snapshot_io import write_snapshot
+
+        write_snapshot(path, payload)
     return props_path, team_path
 
 
@@ -444,8 +447,8 @@ def load_supabase_snapshots(
     scraped_at: datetime | None = None,
     props_path: str | None = None,
     team_path: str | None = None,
-) -> None:
-    """Upsert snapshot games to odds.nba_prophetx / odds.nba_prophetx_team."""
+) -> tuple[bool, int]:
+    """Upsert snapshot games to odds.player_props / odds.team_lines."""
     try:
         from src.odds.load_snapshots import (
             load_prophetx_props_snapshot,
@@ -466,8 +469,10 @@ def load_supabase_snapshots(
             f" props_path={props_path}" if props_path else "",
             f" team_path={team_path}" if team_path else "",
         )
+        return True, int(n_props) + int(n_team)
     except Exception as exc:
         logger.error("Supabase ProphetX load failed (JSON kept): %s", exc)
+        return False, 0
 
 
 def _merge_market_rows(
@@ -488,7 +493,37 @@ def _merge_market_rows(
     ]
 
 
+def _include_period_markets() -> bool:
+    raw = os.environ.get("PROPHETX_INCLUDE_PERIOD_MARKETS", "1").strip().lower()
+    return raw not in {"0", "false", "no", "off"}
+
+
+def pregame_events(
+    events: list[dict[str, Any]],
+    *,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Drop games that are live, finished, or already past start."""
+    kept: list[dict[str, Any]] = []
+    dropped = 0
+    for event in events:
+        if isinstance(event, dict) and game_has_started(
+            event.get("scheduled"), status=event.get("status"), now=now
+        ):
+            dropped += 1
+            continue
+        if isinstance(event, dict):
+            kept.append(event)
+    if dropped:
+        logger.info("Skipping %s ProphetX game(s) that already started", dropped)
+    return kept
+
+
 def run() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    from src.scrapers.stage_report import StageReport, stage_timer
+
     logging.basicConfig(
         level=getattr(
             logging,
@@ -497,33 +532,58 @@ def run() -> None:
         ),
         format="[%(levelname)-8s] %(name)s: %(message)s",
     )
+    report = StageReport(book="prophetx", league="nba")
     session = requests.Session()
-    events = fetch_nba_events(session)
-    event_ids = [int(event["id"]) for event in events if event.get("id") is not None]
-    team_rows = fetch_markets_for_events(
-        session,
-        event_ids,
-        market_types="moneyline,spread,total",
-    )
-    period_rows = fetch_markets_for_events(
-        session,
-        event_ids,
-        market_sub_types=",".join(PERIOD_MARKET_SUBTYPES),
-    )
-    prop_rows = fetch_markets_for_events(
-        session,
-        event_ids,
-        market_sub_types=",".join(PROP_SUBTYPE_TO_STAT),
-    )
-    props_games, team_games = build_game_snapshots(
-        events,
-        _merge_market_rows(team_rows, period_rows),
-        prop_rows,
-    )
-    props_path = resolve_props_output_path()
-    props_path, team_path = write_snapshots(
-        props_games, team_games, props_path=props_path
-    )
+    with stage_timer(report, "download"):
+        events = pregame_events(fetch_nba_events(session))
+        event_ids = [
+            int(event["id"]) for event in events if event.get("id") is not None
+        ]
+
+        def _team() -> list[dict[str, Any]]:
+            return fetch_markets_for_events(
+                requests.Session(),
+                event_ids,
+                market_types="moneyline,spread,total",
+            )
+
+        def _period() -> list[dict[str, Any]]:
+            if not _include_period_markets():
+                logger.info("Skipping ProphetX period markets (PROPHETX_INCLUDE_PERIOD_MARKETS=0)")
+                return []
+            return fetch_markets_for_events(
+                requests.Session(),
+                event_ids,
+                market_sub_types=",".join(PERIOD_MARKET_SUBTYPES),
+            )
+
+        def _props() -> list[dict[str, Any]]:
+            return fetch_markets_for_events(
+                requests.Session(),
+                event_ids,
+                market_sub_types=",".join(PROP_SUBTYPE_TO_STAT),
+            )
+
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            fut_team = pool.submit(_team)
+            fut_period = pool.submit(_period)
+            fut_props = pool.submit(_props)
+            team_rows = fut_team.result()
+            period_rows = fut_period.result()
+            prop_rows = fut_props.result()
+
+    with stage_timer(report, "parse"):
+        props_games, team_games = build_game_snapshots(
+            events,
+            _merge_market_rows(team_rows, period_rows),
+            prop_rows,
+        )
+        props_path = resolve_props_output_path()
+        props_path, team_path = write_snapshots(
+            props_games, team_games, props_path=props_path
+        )
+    n_prop_quotes = sum(len(g.get("props") or []) for g in props_games)
+    report.mark_json(ok=True, rows=n_prop_quotes)
     logger.info(
         "Wrote ProphetX snapshots: props_games=%s team_games=%s props=%s team=%s",
         len(props_games),
@@ -531,12 +591,16 @@ def run() -> None:
         props_path,
         team_path,
     )
-    load_supabase_snapshots(
-        props_games,
-        team_games,
-        props_path=props_path,
-        team_path=team_path,
-    )
+    with stage_timer(report, "upsert"):
+        db_ok, rows = load_supabase_snapshots(
+            props_games,
+            team_games,
+            props_path=props_path,
+            team_path=team_path,
+        )
+    report.mark_db(ok=db_ok, rows=rows)
+    report.set_stage("total", sum(report.stages_s.values()))
+    raise SystemExit(report.log_and_exit_code())  # noqa: TRY301 — CLI entry
 
 
 if __name__ == "__main__":

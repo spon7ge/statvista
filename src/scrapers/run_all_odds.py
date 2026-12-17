@@ -1,10 +1,13 @@
-"""Run all WNBA/NBA/MLB odds/props scrapers.
+"""Run WNBA, NBA, MLB, and NFL odds/props scrapers.
+
+Snapshots land in ``data/props/{book}/{league}/props`` and
+``data/props/{book}/{league}/team``.
 
 Usage:
   python -m src.scrapers.run_all_odds
   python -m src.scrapers.run_all_odds --league nba
-  python -m src.scrapers.run_all_odds --only wnba_novig,nba_fanduel,mlb_underdog
-  python -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick
+  python -m src.scrapers.run_all_odds --only wnba_novig,nba_fanduel,nfl_underdog
+  python -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick
   python -m src.scrapers.run_all_odds --fail-fast
 """
 
@@ -20,8 +23,24 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Literal
 
-League = Literal["wnba", "nba", "mlb", "all"]
-Sport = Literal["wnba", "nba", "mlb"]
+League = Literal["wnba", "nba", "mlb", "nfl", "all"]
+Sport = Literal["wnba", "nba", "mlb", "nfl"]
+
+# Job-name book token -> on-disk folder and the env var that scrapers read.
+_BOOK_FOLDERS = {
+    "draftking": "draftkings",
+    "prizepick": "prizepicks",
+    "underdog": "underdogs",
+}
+_BOOK_OUTPUT_ENV = {
+    "novig": "NOVIG_OUTPUT_DIR",
+    "prophetx": "PROPHETX_OUTPUT_DIR",
+    "underdog": "UNDERDOG_OUTPUT_DIR",
+    "draftking": "DK_OUTPUT_DIR",
+    "fanduel": "FANDUEL_OUTPUT_DIR",
+    "pinnacle": "PINNACLE_OUTPUT_DIR",
+    "prizepick": "PRIZEPICKS_OUTPUT_DIR",
+}
 
 
 @dataclass(frozen=True)
@@ -62,6 +81,13 @@ SCRAPER_JOBS: tuple[ScraperJob, ...] = (
     ScraperJob("mlb_fanduel", "mlb", "src.scrapers.mlb.mlb_fanduel"),
     ScraperJob("mlb_pinnacle", "mlb", "src.scrapers.mlb.mlb_pinnacle"),
     ScraperJob("mlb_prizepick", "mlb", "src.scrapers.mlb.mlb_prizepick"),
+    ScraperJob("nfl_novig", "nfl", "src.scrapers.nfl.nfl_novig"),
+    ScraperJob("nfl_prophetx", "nfl", "src.scrapers.nfl.nfl_prophetx"),
+    ScraperJob("nfl_underdog", "nfl", "src.scrapers.nfl.nfl_underdog"),
+    ScraperJob("nfl_draftking", "nfl", "src.scrapers.nfl.nfl_draftking"),
+    ScraperJob("nfl_fanduel", "nfl", "src.scrapers.nfl.nfl_fanduel"),
+    ScraperJob("nfl_pinnacle", "nfl", "src.scrapers.nfl.nfl_pinnacle"),
+    ScraperJob("nfl_prizepick", "nfl", "src.scrapers.nfl.nfl_prizepick"),
 )
 
 KNOWN_NAMES = {job.name for job in SCRAPER_JOBS}
@@ -100,6 +126,25 @@ def resolve_jobs(
     return jobs
 
 
+def book_token(job_name: str) -> str:
+    """Book token from ``nba_fanduel`` or ``bball_pinnacle``."""
+    if job_name == "bball_pinnacle":
+        return "pinnacle"
+    return job_name.split("_", 1)[1]
+
+
+def snapshot_dir(book: str, league: str, kind: str) -> str:
+    """``data/props/{book}/{league}/props`` or ``.../team``."""
+    folder = _BOOK_FOLDERS.get(book, book)
+    return os.path.join("data", "props", folder, league, kind)
+
+
+def job_output_env(job: ScraperJob) -> dict[str, str]:
+    """Env var that points a scraper at ``data/props/{book}/{league}/props``."""
+    book = book_token(job.name)
+    return {_BOOK_OUTPUT_ENV[book]: snapshot_dir(book, job.league, "props")}
+
+
 def _is_late_job(job: ScraperJob) -> bool:
     """Pinnacle and PrizePicks drive a browser, so they start after the HTTP books."""
     return "pinnacle" in job.name or "prizepick" in job.name
@@ -116,6 +161,9 @@ def run_job(job: ScraperJob, *, python: str | None = None) -> int:
     """Run one scraper module as a subprocess; return its exit code."""
     cmd = [python or sys.executable, "-m", job.module]
     env = os.environ.copy()
+    for key, value in job_output_env(job).items():
+        # Keep an explicit operator override. The runner only fills the gap.
+        env.setdefault(key, value)
     if job.env:
         env.update(job.env)
     with _PRINT_LOCK:
@@ -194,11 +242,11 @@ def _parse_only(raw: str | None) -> list[str] | None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Run WNBA/NBA/MLB odds/props scrapers.",
+        description="Run WNBA, NBA, MLB, and NFL odds/props scrapers.",
     )
     parser.add_argument(
         "--league",
-        choices=("wnba", "nba", "mlb", "all"),
+        choices=("wnba", "nba", "mlb", "nfl", "all"),
         default="all",
         help="Which league scrapers to run (default: all)",
     )

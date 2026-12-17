@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import os
 import threading
 
 import pytest
 
-from src.scrapers.run_all_odds import KNOWN_NAMES, resolve_jobs, run_all
+from src.scrapers.run_all_odds import (
+    KNOWN_NAMES,
+    job_output_env,
+    resolve_jobs,
+    run_all,
+    run_job,
+)
 
 
 def test_resolve_jobs_default_includes_prizepicks():
@@ -34,6 +41,13 @@ def test_resolve_jobs_default_includes_prizepicks():
         "mlb_fanduel",
         "mlb_pinnacle",
         "mlb_prizepick",
+        "nfl_novig",
+        "nfl_prophetx",
+        "nfl_underdog",
+        "nfl_draftking",
+        "nfl_fanduel",
+        "nfl_pinnacle",
+        "nfl_prizepick",
     ]
     by_name = {j.name: j for j in jobs}
     assert by_name["wnba_prizepick"].module == "src.scrapers.wnba.wnba_prizepick"
@@ -48,6 +62,10 @@ def test_resolve_jobs_default_includes_prizepicks():
     assert by_name["mlb_fanduel"].module == "src.scrapers.mlb.mlb_fanduel"
     assert by_name["mlb_prizepick"].module == "src.scrapers.mlb.mlb_prizepick"
     assert by_name["mlb_prizepick"].league == "mlb"
+    assert by_name["nfl_fanduel"].module == "src.scrapers.nfl.nfl_fanduel"
+    assert by_name["nfl_pinnacle"].module == "src.scrapers.nfl.nfl_pinnacle"
+    assert by_name["nfl_prizepick"].module == "src.scrapers.nfl.nfl_prizepick"
+    assert by_name["nfl_prizepick"].league == "nfl"
 
 
 def test_resolve_jobs_league_wnba():
@@ -102,6 +120,59 @@ def test_resolve_jobs_league_mlb():
     assert by_name["mlb_fanduel"].module == "src.scrapers.mlb.mlb_fanduel"
 
 
+def test_resolve_jobs_league_nfl():
+    jobs = resolve_jobs(league="nfl")
+    assert [j.name for j in jobs] == [
+        "nfl_novig",
+        "nfl_prophetx",
+        "nfl_underdog",
+        "nfl_draftking",
+        "nfl_fanduel",
+        "nfl_pinnacle",
+        "nfl_prizepick",
+    ]
+    assert all(j.league == "nfl" for j in jobs)
+
+
+def test_job_output_env_uses_book_league_props_dir():
+    jobs = {j.name: j for j in resolve_jobs()}
+    assert job_output_env(jobs["nba_novig"]) == {
+        "NOVIG_OUTPUT_DIR": os.path.join("data", "props", "novig", "nba", "props"),
+    }
+    assert job_output_env(jobs["nfl_underdog"]) == {
+        "UNDERDOG_OUTPUT_DIR": os.path.join("data", "props", "underdogs", "nfl", "props"),
+    }
+    assert job_output_env(jobs["wnba_draftking"]) == {
+        "DK_OUTPUT_DIR": os.path.join("data", "props", "draftkings", "wnba", "props"),
+    }
+    assert job_output_env(jobs["mlb_prizepick"]) == {
+        "PRIZEPICKS_OUTPUT_DIR": os.path.join("data", "props", "prizepicks", "mlb", "props"),
+    }
+    assert job_output_env(jobs["bball_pinnacle"]) == {
+        "PINNACLE_OUTPUT_DIR": os.path.join("data", "props", "pinnacle", "wnba", "props"),
+    }
+    assert job_output_env(jobs["nba_fanduel"]) == {
+        "FANDUEL_OUTPUT_DIR": os.path.join("data", "props", "fanduel", "nba", "props"),
+    }
+
+
+def test_run_job_sets_props_directory(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("NOVIG_OUTPUT_DIR", raising=False)
+    captured: dict[str, str] = {}
+
+    def fake_run(cmd, env, check):
+        del cmd, check
+        captured.update(env)
+        return type("Completed", (), {"returncode": 0})()
+
+    monkeypatch.setattr("src.scrapers.run_all_odds.subprocess.run", fake_run)
+    job = next(j for j in resolve_jobs(league="nfl") if j.name == "nfl_novig")
+    assert run_job(job) == 0
+    assert captured["NOVIG_OUTPUT_DIR"] == os.path.join(
+        "data", "props", "novig", "nfl", "props"
+    )
+
+
 def test_resolve_jobs_only_subset():
     jobs = resolve_jobs(only=["mlb_underdog", "wnba_novig"])
     assert [j.name for j in jobs] == ["wnba_novig", "mlb_underdog"]
@@ -122,11 +193,14 @@ def test_resolve_jobs_only_unknown_raises():
 
 
 def test_resolve_jobs_exclude_prizepicks():
-    jobs = resolve_jobs(exclude=["wnba_prizepick", "nba_prizepick", "mlb_prizepick"])
+    jobs = resolve_jobs(
+        exclude=["wnba_prizepick", "nba_prizepick", "mlb_prizepick", "nfl_prizepick"]
+    )
     names = [j.name for j in jobs]
     assert "wnba_prizepick" not in names
     assert "nba_prizepick" not in names
     assert "mlb_prizepick" not in names
+    assert "nfl_prizepick" not in names
     assert names == [
         "wnba_novig",
         "wnba_prophetx",
@@ -146,6 +220,12 @@ def test_resolve_jobs_exclude_prizepicks():
         "mlb_draftking",
         "mlb_fanduel",
         "mlb_pinnacle",
+        "nfl_novig",
+        "nfl_prophetx",
+        "nfl_underdog",
+        "nfl_draftking",
+        "nfl_fanduel",
+        "nfl_pinnacle",
     ]
 
 

@@ -3,7 +3,7 @@
 Hasura rejects ad-hoc queries (`query is not allowed`). Event IDs come from
 `GET /nbx/v1/trading/MLB/page`; markets use the website's EventMarkets_Query.
 
-After writing JSON snapshots, upserts to odds.mlb_novig / odds.mlb_novig_team
+After writing Parquet snapshots, upserts to odds.player_props / odds.team_lines
 unless NOVIG_SKIP_DB is set.
 """
 
@@ -492,11 +492,14 @@ _MARKET_VISIBLE_WHERE: dict[str, Any] = {
 
 try:
     from .paths import ensure_repo_on_path
-except ImportError:  # python mlb_novig.py from this directory
+except ImportError:  # script or file-loader: this directory is not a package
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from paths import ensure_repo_on_path
 
 _ROOT = str(ensure_repo_on_path(__file__))
-_DEFAULT_OUTPUT_DIR = os.path.join(_ROOT, "data", "props", "novig", "mlb")
+from src.scrapers.game_clock import game_has_started  # noqa: E402
+_DEFAULT_OUTPUT_DIR = os.path.join(_ROOT, "data", "props", "novig", "mlb", "props")
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
 
 
@@ -504,14 +507,13 @@ def output_filename(league: str, now: datetime, *, kind: str) -> str:
     if kind not in ("props", "team"):
         raise ValueError(f"kind must be 'props' or 'team', got {kind!r}")
     stamp = now.astimezone(_OUTPUT_TZ).strftime("%Y-%m-%d_%H%M%S")
-    return f"novig_{league.strip().lower()}_{stamp}_{kind}.json"
+    return f"novig_{league.strip().lower()}_{stamp}_{kind}.parquet"
 
 
 def team_output_path(props_path: str) -> str:
-    if props_path.endswith("_props.json"):
-        return props_path[: -len("_props.json")] + "_team.json"
-    root, ext = os.path.splitext(props_path)
-    return f"{root}_team{ext or '.json'}"
+    from src.scrapers.snapshot_io import team_snapshot_path
+
+    return str(team_snapshot_path(props_path))
 
 
 def resolve_props_output_path(*, now: datetime | None = None) -> str:
@@ -521,8 +523,10 @@ def resolve_props_output_path(*, now: datetime | None = None) -> str:
     name = output_filename("mlb", when, kind="props")
     if env_file:
         expanded = os.path.expanduser(env_file)
-        if expanded.lower().endswith(".json") and not os.path.isdir(expanded):
-            return expanded
+        if expanded.lower().endswith((".json", ".parquet")) and not os.path.isdir(expanded):
+            from src.scrapers.snapshot_io import parquet_path
+
+            return str(parquet_path(expanded))
         os.makedirs(expanded, exist_ok=True)
         return os.path.join(expanded, name)
     base = env_dir or _DEFAULT_OUTPUT_DIR
@@ -1128,11 +1132,13 @@ def write_snapshots(
     props_payload = {**base, "snapshot_kind": "props", "games": props_games}
     team_payload = {**base, "snapshot_kind": "team", "games": team_games}
     team_path = team_output_path(props_path)
+    written: list[str] = []
     for path, payload in ((props_path, props_payload), (team_path, team_payload)):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as output_file:
-            json.dump(payload, output_file, ensure_ascii=False, indent=2)
-    return props_path, team_path
+        from src.scrapers.snapshot_io import write_snapshot
+
+        written.append(str(write_snapshot(path, payload)))
+    return written[0], written[1]
 
 
 def _count_usable_quotes(
@@ -1162,23 +1168,90 @@ def fetch_via_selenium() -> tuple[list[dict[str, Any]], dict[str, list[dict[str,
     )
 
 
+def _event_market_workers() -> int:
+    raw = os.environ.get("NOVIG_MARKET_WORKERS", "6").strip()
+    try:
+        return max(1, int(raw))
+    except ValueError:
+        return 6
+
+
+def pregame_events(
+    events: list[dict[str, Any]],
+    *,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Drop games that are live, finished, or already past start."""
+    kept: list[dict[str, Any]] = []
+    dropped = 0
+    for event in events:
+        game = event.get("game") if isinstance(event, dict) else None
+        start = game.get("scheduled_start") if isinstance(game, dict) else None
+        status = event.get("status") if isinstance(event, dict) else None
+        if isinstance(event, dict) and game_has_started(start, status=status, now=now):
+            dropped += 1
+            continue
+        if isinstance(event, dict):
+            kept.append(event)
+    if dropped:
+        logger.info("Skipping %s Novig game(s) that already started", dropped)
+    return kept
+
+
 def _fetch_graphql_snapshots(
     session: requests.Session,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    events = fetch_mlb_events(session)
+    import threading
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    events = pregame_events(fetch_mlb_events(session))
+    event_ids = [
+        str(event.get("id"))
+        for event in events
+        if event.get("id") is not None
+    ]
     markets_by_event_id: dict[str, list[dict[str, Any]]] = {}
-    for event in events:
-        event_id = event.get("id")
-        if event_id is None:
-            continue
-        markets_by_event_id[str(event_id)] = fetch_event_markets(
-            session, str(event_id)
-        )
+    workers = min(_event_market_workers(), max(1, len(event_ids)))
+    logger.info(
+        "Fetching Novig markets for %s event(s) with %s worker(s)",
+        len(event_ids),
+        workers,
+    )
+
+    thread_local = threading.local()
+
+    def _worker_session() -> requests.Session:
+        sess = getattr(thread_local, "session", None)
+        if sess is None:
+            sess = requests.Session()
+            sess.headers.update(session.headers)
+            thread_local.session = sess
+        return sess
+
+    def _one(event_id: str) -> tuple[str, list[dict[str, Any]]]:
+        try:
+            return event_id, fetch_event_markets(_worker_session(), event_id)
+        except Exception as exc:
+            logger.warning(
+                "Novig markets failed for event %s (%s); retrying once",
+                event_id,
+                exc,
+            )
+            return event_id, fetch_event_markets(_worker_session(), event_id)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(_one, eid) for eid in event_ids]
+        for fut in as_completed(futures):
+            event_id, markets = fut.result()
+            markets_by_event_id[event_id] = markets
+
     props_games, team_games = build_game_snapshots(events, markets_by_event_id)
     return events, props_games, team_games
 
 
 def run() -> None:
+    from src.scrapers.stage_report import StageReport, stage_timer
+
     logging.basicConfig(
         level=getattr(
             logging,
@@ -1187,6 +1260,7 @@ def run() -> None:
         ),
         format="[%(levelname)-8s] %(name)s: %(message)s",
     )
+    report = StageReport(book="novig", league="mlb")
     session = requests.Session()
     events: list[dict[str, Any]] = []
     props_games: list[dict[str, Any]] = []
@@ -1194,9 +1268,11 @@ def run() -> None:
     graphql_failed = False
 
     try:
-        events, props_games, team_games = _fetch_graphql_snapshots(session)
+        with stage_timer(report, "download"):
+            events, props_games, team_games = _fetch_graphql_snapshots(session)
     except Exception as exc:
         graphql_failed = True
+        report.error = str(exc)
         logger.error("GraphQL fetch failed: %s", exc)
 
     n_props, n_team = _count_usable_quotes(props_games, team_games)
@@ -1208,17 +1284,20 @@ def run() -> None:
         if selenium_fallback_enabled():
             logger.warning("Attempting Selenium fallback for Novig MLB...")
             try:
-                events, markets_by_event_id = fetch_via_selenium()
-                props_games, team_games = build_game_snapshots(
-                    events, markets_by_event_id
-                )
+                with stage_timer(report, "selenium_fallback"):
+                    events, markets_by_event_id = fetch_via_selenium()
+                    props_games, team_games = build_game_snapshots(
+                        events, markets_by_event_id
+                    )
                 n_props, n_team = _count_usable_quotes(props_games, team_games)
             except Exception as exc:
                 logger.error("Selenium fallback failed: %s", exc)
-                sys.exit(1)
+                report.mark_json(ok=False)
+                sys.exit(report.log_and_exit_code())
             if n_props == 0 and n_team == 0:
                 logger.error("Selenium fallback returned no usable quotes")
-                sys.exit(1)
+                report.mark_json(ok=False)
+                sys.exit(report.log_and_exit_code())
         else:
             if graphql_failed:
                 logger.error(
@@ -1230,12 +1309,15 @@ def run() -> None:
                     "set NOVIG_ALLOW_SELENIUM to attempt browser fallback",
                     len(events),
                 )
-            sys.exit(1)
+            report.mark_json(ok=False)
+            sys.exit(report.log_and_exit_code())
 
     props_path = resolve_props_output_path()
-    props_path, team_path = write_snapshots(
-        props_games, team_games, props_path=props_path
-    )
+    with stage_timer(report, "parse"):
+        props_path, team_path = write_snapshots(
+            props_games, team_games, props_path=props_path
+        )
+    report.mark_json(ok=True, rows=n_props + n_team)
     logger.info(
         "Wrote Novig snapshots: props_games=%s team_games=%s props_quotes=%s "
         "team_markets=%s props=%s team=%s",
@@ -1246,12 +1328,19 @@ def run() -> None:
         props_path,
         team_path,
     )
-    load_supabase_snapshots(
-        props_games,
-        team_games,
-        props_path=props_path,
-        team_path=team_path,
-    )
+    with stage_timer(report, "upsert"):
+        db_ok, rows = load_supabase_snapshots(
+            props_games,
+            team_games,
+            props_path=props_path,
+            team_path=team_path,
+        )
+    report.mark_db(ok=db_ok, rows=rows)
+    if not db_ok:
+        report.error = report.error or "supabase load failed"
+    total = sum(report.stages_s.values())
+    report.set_stage("total", total)
+    sys.exit(report.log_and_exit_code())
 
 
 def load_supabase_snapshots(
@@ -1261,8 +1350,12 @@ def load_supabase_snapshots(
     scraped_at: datetime | None = None,
     props_path: str | None = None,
     team_path: str | None = None,
-) -> None:
-    """Upsert snapshot games to odds.mlb_novig / odds.mlb_novig_team."""
+) -> tuple[bool, int]:
+    """Upsert snapshot games to odds.player_props / odds.team_lines.
+
+    Returns ``(ok, rows_upserted)``. Timeouts and other DB errors are failures —
+    JSON may still have been written, but the run is not a successful load.
+    """
     try:
         from src.odds.load_snapshots import (
             load_novig_props_snapshot,
@@ -1283,8 +1376,10 @@ def load_supabase_snapshots(
             f" props_path={props_path}" if props_path else "",
             f" team_path={team_path}" if team_path else "",
         )
+        return True, int(n_props) + int(n_team)
     except Exception as exc:
         logger.error("Supabase Novig load failed (JSON kept): %s", exc)
+        return False, 0
 
 
 if __name__ == "__main__":

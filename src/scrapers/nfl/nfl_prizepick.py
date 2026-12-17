@@ -9,7 +9,7 @@ Install for better success rate:
     pip install playwright && playwright install chromium
 
 Optional environment variables:
-    PRIZEPICKS_OUTPUT: Override default output path (must end in .json)
+    PRIZEPICKS_OUTPUT: Override default output path (must end in .parquet)
     PRIZEPICKS_COOKIE: Browser session cookie (from DevTools)
     PRIZEPICKS_COOKIE_FILE: Path to file containing cookie (default: an auto-managed
                              file under data/props/prizepicks/ — see below)
@@ -48,8 +48,8 @@ league_id note:
     noisy 403s before the real projections fetch.
 
 Default output (one file per league):
-    data/props/prizepicks/prizepicks_{league}_YYYY-MM-DD_HHMMSS.json
-    e.g. prizepicks_nfl_2026-07-31_180238.json
+    data/props/prizepicks/{league}/prizepicks_{league}_YYYY-MM-DD_HHMMSS.json
+    e.g. data/props/prizepicks/nfl/prizepicks_nfl_2026-07-31_180238.json
 
 Usage:
     python -m src.scrapers.nfl.nfl_prizepick                    # Fetch and save
@@ -79,10 +79,13 @@ import requests
 
 try:
     from .paths import ensure_repo_on_path
-except ImportError:  # python nfl_prizepick.py from this directory
+except ImportError:  # script or file-loader: this directory is not a package
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from paths import ensure_repo_on_path
 
 _ROOT = str(ensure_repo_on_path(__file__))
+from src.scrapers.game_clock import game_has_started  # noqa: E402
 _DEFAULT_OUTPUT_DIR = os.path.join(_ROOT, "data", "props", "prizepicks")
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
 
@@ -247,8 +250,8 @@ def resolve_output_path(
 
     Checks:
     1. PRIZEPICKS_OUTPUT env var (if .json file) — used as-is when set
-    2. Default: data/props/prizepicks/prizepicks_{league}_YYYY-MM-DD_HHMMSS.json
-       e.g. prizepicks_nfl_2026-07-31_180238.json
+    2. Default: data/props/prizepicks/{league}/prizepicks_{league}_YYYY-MM-DD_HHMMSS.json
+       e.g. data/props/prizepicks/nfl/prizepicks_nfl_2026-07-31_180238.json
 
     Args:
         league: League label embedded in the default filename (nfl)
@@ -259,22 +262,30 @@ def resolve_output_path(
     """
     env_path = os.environ.get("PRIZEPICKS_OUTPUT", "").strip()
 
-    if env_path and env_path.lower().endswith(".json"):
+    if env_path and env_path.lower().endswith((".json", ".parquet")):
         expanded = os.path.expanduser(env_path)
         if not expanded.endswith(("/", "\\")) and not os.path.isdir(expanded):
-            # When saving per-league under an explicit path, insert slug before .json
             if league:
                 root, ext = os.path.splitext(expanded)
                 slug = league_slug(league)
                 if not root.lower().endswith(f"_{slug}"):
                     expanded = f"{root}_{slug}{ext}"
+            from src.scrapers.snapshot_io import parquet_path
+
+            expanded = str(parquet_path(expanded))
             logger.info(f"Using PRIZEPICKS_OUTPUT: {expanded}")
             return expanded
 
     stamp = when or datetime.now(_OUTPUT_TZ)
     slug = league_slug(league) if league else "mixed"
-    filename = stamp.strftime(f"prizepicks_{slug}_%Y-%m-%d_%H%M%S.json")
-    path = os.path.join(_DEFAULT_OUTPUT_DIR, filename)
+    filename = stamp.strftime(f"prizepicks_{slug}_%Y-%m-%d_%H%M%S.parquet")
+    from src.scrapers.snapshot_io import snapshot_directory
+
+    directory = snapshot_directory(
+        "PRIZEPICKS_OUTPUT_DIR",
+        os.path.join(_DEFAULT_OUTPUT_DIR, slug, "props"),
+    )
+    path = os.path.join(directory, filename)
 
     logger.info(f"Using default output path: {path}")
     return path
@@ -1223,6 +1234,14 @@ def try_fetch_with_playwright(
 
 
 
+def _env_flag(name: str) -> bool:
+    return os.environ.get(name, "").strip().lower() in {"1", "true", "yes"}
+
+
+# run_all_odds treats this exit as "queue Playwright fallback".
+PRIZEPICKS_NEED_BROWSER_EXIT = 3
+
+
 def fetch_projections_payloads(
     leagues: tuple[tuple[str, int], ...] | None = None,
 ) -> dict[str, dict[str, Any]]:
@@ -1236,11 +1255,16 @@ def fetch_projections_payloads(
     4. Fall back to Playwright (headed; solve captcha if needed)
     5. If all fail, provide helpful error message
 
+    Env:
+      PRIZEPICKS_NO_BROWSER=1 — HTTP only; SystemExit(3) if HTTP fails
+      PRIZEPICKS_BROWSER_ONLY=1 — Playwright only (runner browser queue)
+
     Returns:
         Mapping league name → API response with 'data' / 'included'
 
     Raises:
         requests.HTTPError: If all fetch attempts fail
+        SystemExit: exit code 3 when NO_BROWSER and HTTP fails
     """
     if leagues is None:
         leagues = resolve_leagues(DEFAULT_LEAGUE_NAMES)
@@ -1258,13 +1282,24 @@ def fetch_projections_payloads(
     )
     logger.info("=" * 70)
 
-    result = try_fetch_with_curl_cffi(leagues)
-    if result is not None:
-        return result
+    no_browser = _env_flag("PRIZEPICKS_NO_BROWSER")
+    browser_only = _env_flag("PRIZEPICKS_BROWSER_ONLY")
 
-    result = try_fetch_with_requests(leagues)
-    if result is not None:
-        return result
+    if not browser_only:
+        result = try_fetch_with_curl_cffi(leagues)
+        if result is not None:
+            return result
+
+        result = try_fetch_with_requests(leagues)
+        if result is not None:
+            return result
+
+        if no_browser:
+            logger.error(
+                "PrizePicks HTTP exhausted with PRIZEPICKS_NO_BROWSER=1 "
+                f"(exit {PRIZEPICKS_NEED_BROWSER_EXIT} for browser queue)"
+            )
+            raise SystemExit(PRIZEPICKS_NEED_BROWSER_EXIT)
 
     result = try_fetch_with_playwright(leagues)
     if result is not None:
@@ -1337,6 +1372,7 @@ def extract_projections(
     skipped_wrong_type = 0
     skipped_no_line_score = 0
     skipped_no_player = 0
+    skipped_started = 0
     added = 0
 
     for proj in raw_projections:
@@ -1349,6 +1385,10 @@ def extract_projections(
 
         if line_score is None:
             skipped_no_line_score += 1
+            continue
+
+        if game_has_started(attrs.get("start_time"), status=attrs.get("status")):
+            skipped_started += 1
             continue
 
         rel = proj.get("relationships") or {}
@@ -1379,7 +1419,8 @@ def extract_projections(
 
     logger.info(
         f"Extraction complete ({league}): added={added}, skipped_type={skipped_wrong_type}, "
-        f"skipped_no_line={skipped_no_line_score}, skipped_no_player={skipped_no_player}"
+        f"skipped_no_line={skipped_no_line_score}, skipped_no_player={skipped_no_player}, "
+        f"skipped_started={skipped_started}"
     )
 
     return projections
@@ -1393,6 +1434,33 @@ def extract_projections_from_payloads(
     for league_name, payload in payloads.items():
         rows.extend(extract_projections(payload, league=league_name))
     return rows
+
+
+def excluded_odds_types() -> frozenset[str]:
+    """Odds types dropped before change-filter/upsert (not from the JSON file).
+
+    Set ``PRIZEPICKS_EXCLUDE_ODDS_TYPES=demon,goblin`` when those lines are unused.
+    """
+    raw = os.environ.get("PRIZEPICKS_EXCLUDE_ODDS_TYPES", "").strip()
+    if not raw:
+        return frozenset()
+    return frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
+
+
+def filter_projections_for_db(projections: list[Projection]) -> list[Projection]:
+    """Drop optional unused odds_types before Supabase load."""
+    deny = excluded_odds_types()
+    if not deny:
+        return projections
+    kept = [p for p in projections if (p.odds_type or "").strip().lower() not in deny]
+    dropped = len(projections) - len(kept)
+    if dropped:
+        logger.info(
+            "PrizePicks DB filter dropped %s projection(s) with odds_type in %s",
+            dropped,
+            sorted(deny),
+        )
+    return kept
 
 
 # ============================================================================
@@ -1434,8 +1502,9 @@ def save_projections(
     )
 
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(export.to_dict(), f, ensure_ascii=False, indent=2)
+        from src.scrapers.snapshot_io import write_snapshot
+
+        path = str(write_snapshot(path, export.to_dict()))
         logger.info(f"✓ Saved successfully to {path}")
     except IOError as e:
         logger.error(f"Failed to write file: {e}")
@@ -1455,9 +1524,14 @@ def load_projections_from_file(path: str) -> list[Projection]:
     logger.info(f"Loading projections from: {path}")
 
     try:
-        with open(path, encoding="utf-8") as f:
-            obj = json.load(f)
-    except (IOError, json.JSONDecodeError) as e:
+        if str(path).lower().endswith(".parquet"):
+            from src.scrapers.snapshot_io import read_snapshot
+
+            obj = read_snapshot(path)
+        else:
+            with open(path, encoding="utf-8") as f:
+                obj = json.load(f)
+    except (OSError, json.JSONDecodeError, ValueError) as e:
         logger.error(f"Failed to load file: {e}")
         raise
 
@@ -1529,6 +1603,7 @@ class PrizePicks_Scraper:
         self.output_paths: list[str] = []
         self.projections: list[Projection] = []
         self.scraped_at: datetime | None = None
+        self._db_failed = False
         logger.info("Initialization complete")
 
     @property
@@ -1561,49 +1636,69 @@ class PrizePicks_Scraper:
             try:
                 from src.odds.load_snapshots import load_prizepicks_snapshot
 
+                db_rows = filter_projections_for_db(rows)
                 n = load_prizepicks_snapshot(
-                    [p.to_dict() for p in rows],
+                    [p.to_dict() for p in db_rows],
                     league=league_slug(league_name),
                     scraped_at=scraped_at,
                 )
                 logger.info(
-                    f"Supabase odds.nfl_prizepicks upserted {n} rows ({league_name})"
+                    f"Supabase odds.player_props upserted {n} rows ({league_name})"
                 )
             except Exception as e:
                 logger.error(f"Supabase prizepicks load failed (JSON kept): {e}")
+                self._db_failed = True
             paths.append(path)
         self.output_paths = paths
         return paths
 
-    def run(self) -> None:
-        """Execute the full scrape pipeline for NFL."""
+    def run(self) -> int:
+        """Execute the full scrape pipeline for NFL. Returns process exit code."""
+        from src.scrapers.stage_report import StageReport, stage_timer
+
+        report = StageReport(book="prizepick", league="nfl")
         try:
             logger.info("\n[Step 1/2] Fetching data...")
-            payloads = fetch_projections_payloads()
+            with stage_timer(report, "download"):
+                payloads = fetch_projections_payloads()
 
             logger.info("\n[Step 2/2] Extracting and saving...")
-            self.projections = extract_projections_from_payloads(payloads)
-            self.scraped_at = datetime.now(timezone.utc)
-            paths = self._save_by_league(self.projections)
+            with stage_timer(report, "parse"):
+                self.projections = extract_projections_from_payloads(payloads)
+                self.scraped_at = datetime.now(timezone.utc)
+                paths = self._save_by_league(self.projections)
 
             by_league: dict[str, int] = {}
             for p in self.projections:
                 by_league[p.league] = by_league.get(p.league, 0) + 1
             summary = ", ".join(f"{k}={v}" for k, v in sorted(by_league.items())) or "none"
 
+            report.mark_json(ok=True, rows=len(self.projections))
+            report.mark_db(ok=not self._db_failed)
+            report.set_stage("total", sum(report.stages_s.values()))
+
             logger.info("=" * 70)
-            logger.info(
-                f"✓ SUCCESS: {len(self.projections)} projections saved ({summary})"
-            )
+            if self._db_failed:
+                logger.error(
+                    f"JSON saved ({summary}) but Supabase load failed — "
+                    "marking run unsuccessful"
+                )
+            else:
+                logger.info(
+                    f"✓ SUCCESS: {len(self.projections)} projections saved ({summary})"
+                )
             for path in paths:
                 logger.info(f"  → {path}")
             logger.info("=" * 70)
+            return report.log_and_exit_code()
 
         except Exception as e:
             logger.error("=" * 70)
             logger.error(f"✗ FAILED: {type(e).__name__}: {e}")
             logger.error("=" * 70)
-            raise
+            report.mark_json(ok=False)
+            report.error = str(e)
+            return report.log_and_exit_code()
 
     def load_from_file(self, path: str) -> None:
         """Load projections from file."""
@@ -1699,7 +1794,7 @@ Environment variables:
     else:
         logger.info("Starting PrizePicks NFL scraper...")
         scraper = PrizePicks_Scraper()
-        scraper.run()
+        code = scraper.run()
 
         if args.tsv_all:
             print()
@@ -1709,6 +1804,7 @@ Environment variables:
             print()
             print_projections_tsv(scraper.projections, limit=args.head)
 
+        raise SystemExit(code)
 
 if __name__ == "__main__":
     main()

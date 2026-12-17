@@ -51,6 +51,8 @@ sys.path.insert(0, _ROOT)
 
 from dotenv import load_dotenv
 
+from src.scrapers.game_clock import game_has_started
+
 load_dotenv(os.path.join(_ROOT, ".env"))
 
 logger = logging.getLogger(__name__)
@@ -74,6 +76,7 @@ _DEFAULT_OUTPUT_DIR = os.path.join(
     "props",
     "pinnacle",
     "nfl",
+    "props",
 )
 
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
@@ -171,21 +174,13 @@ def output_filename(
         value = now.astimezone(_OUTPUT_TZ)
 
     return value.strftime(
-        f"pinnacle_nfl_%Y-%m-%d_%H%M%S_{kind}.json"
+        f"pinnacle_nfl_%Y-%m-%d_%H%M%S_{kind}.parquet"
     )
 
 def team_output_path(props_path: str) -> str:
-    if props_path.endswith("_props.json"):
-        return (
-            props_path[: -len("_props.json")]
-            + "_team.json"
-        )
+    from src.scrapers.snapshot_io import team_snapshot_path
 
-    base, extension = os.path.splitext(
-        props_path
-    )
-
-    return f"{base}_team{extension or '.json'}"
+    return str(team_snapshot_path(props_path))
 
 def resolve_output_path() -> str:
     output = os.environ.get(
@@ -559,6 +554,12 @@ def game_urls_from_league_matchups(
             continue
 
         if row.get("parentId") is not None:
+            continue
+
+        if game_has_started(
+            row.get("startTime") or row.get("start_time"),
+            status=row.get("status"),
+        ):
             continue
 
         matchup_id = row.get("id")
@@ -2004,29 +2005,10 @@ class PinnacleScraper:
             exist_ok=True,
         )
 
-        with open(
-            props_path,
-            "w",
-            encoding="utf-8",
-        ) as output:
-            json.dump(
-                props,
-                output,
-                indent=2,
-                ensure_ascii=False,
-            )
+        from src.scrapers.snapshot_io import write_snapshot
 
-        with open(
-            team_path,
-            "w",
-            encoding="utf-8",
-        ) as output:
-            json.dump(
-                teams,
-                output,
-                indent=2,
-                ensure_ascii=False,
-            )
+        props_path = str(write_snapshot(props_path, props))
+        team_path = str(write_snapshot(team_path, teams))
 
         return props_path, team_path
 
@@ -2137,6 +2119,18 @@ class PinnacleScraper:
                 urls
             )
 
+        n_before = len(games)
+        games = [
+            game
+            for game in games
+            if not game_has_started(game.get("start_time"))
+        ]
+        if len(games) != n_before:
+            logger.info(
+                "Skipping %s Pinnacle game(s) that already started",
+                n_before - len(games),
+            )
+
         props_path, team_path = (
             self.write_snapshots(games)
         )
@@ -2151,6 +2145,13 @@ class PinnacleScraper:
             len(game.get("props") or [])
             for game in games
         )
+
+        from src.scrapers.stage_report import StageReport
+
+        report = StageReport(book="pinnacle", league="nfl")
+        report.mark_json(ok=True, rows=prop_count)
+        report.mark_db(ok=db_ok)
+        report.log_and_exit_code()
 
         print(
             f"✓ [nfl] Saved {len(games)} "

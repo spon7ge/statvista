@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from src.scrapers.nfl import nfl_fanduel as fd
 
 
@@ -33,6 +35,42 @@ def test_match_stat_uses_nfl_names() -> None:
     assert fd.match_stat("Anytime Touchdown Scorer") == "touchdowns"
     assert fd.match_stat("Pass Completions") == "passing_completions"
     assert fd.match_stat("Interceptions Thrown") == "interceptions"
+
+
+def test_save_picks_splits_props_and_team_folders(tmp_path) -> None:
+    from src.scrapers.snapshot_io import read_snapshot
+
+    props_path = tmp_path / "nfl" / "props" / "fanduel_nfl_2026-12-16_210000.parquet"
+    pick = fd.Pick(
+        full_name="Patrick Mahomes",
+        stat_name="passing_yards",
+        stat_value=275.5,
+        updated_at=None,
+        choice="over",
+        american_price=-115,
+        decimal_price=None,
+        implied_probability=None,
+        sport_id="NFL",
+    )
+    line = fd.GameLine(
+        market="Moneyline",
+        side="Kansas City Chiefs",
+        line=None,
+        american=-150,
+        event_name="Chiefs @ Bills",
+        start_time=None,
+        sport_id="NFL",
+    )
+    written_props, written_team = fd.save_picks([pick], str(props_path), game_lines=[line])
+    props_file = Path(written_props)
+    team_file = Path(written_team)
+    assert props_file.parent.name == "props"
+    assert team_file.parent.name == "team"
+    assert props_file.parent.parent == team_file.parent.parent == tmp_path / "nfl"
+    assert read_snapshot(written_props)["picks"][0]["full_name"] == "Patrick Mahomes"
+    assert read_snapshot(written_props)["game_lines"] == []
+    assert read_snapshot(written_team)["game_lines"][0]["market"] == "Moneyline"
+    assert read_snapshot(written_team)["picks"] == []
 
 
 def test_game_markets_are_not_player_props() -> None:

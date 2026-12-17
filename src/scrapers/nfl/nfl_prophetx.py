@@ -41,12 +41,15 @@ _ROOT = os.path.dirname(
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
+from src.scrapers.game_clock import game_has_started  # noqa: E402
+
 _DEFAULT_OUTPUT_DIR = os.path.join(
     _ROOT,
     "data",
     "props",
     "prophetx",
     "nfl",
+    "props",
 )
 
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
@@ -141,18 +144,13 @@ def output_filename(
 
     return (
         f"prophetx_{league.strip().lower()}_"
-        f"{stamp}_{kind}.json"
+        f"{stamp}_{kind}.parquet"
     )
 
 def team_output_path(props_path: str) -> str:
-    if props_path.endswith("_props.json"):
-        return (
-            props_path[: -len("_props.json")]
-            + "_team.json"
-        )
+    from src.scrapers.snapshot_io import team_snapshot_path
 
-    root, ext = os.path.splitext(props_path)
-    return f"{root}_team{ext or '.json'}"
+    return str(team_snapshot_path(props_path))
 
 def resolve_props_output_path(
     *,
@@ -180,10 +178,12 @@ def resolve_props_output_path(
         expanded = os.path.expanduser(env_file)
 
         if (
-            expanded.lower().endswith(".json")
+            expanded.lower().endswith((".json", ".parquet"))
             and not os.path.isdir(expanded)
         ):
-            return expanded
+            from src.scrapers.snapshot_io import parquet_path
+
+            return str(parquet_path(expanded))
 
         os.makedirs(expanded, exist_ok=True)
         return os.path.join(expanded, name)
@@ -1028,6 +1028,7 @@ def write_snapshots(
     team_path = team_output_path(
         props_path
     )
+    written: list[str] = []
 
     for path, payload in (
         (props_path, props_payload),
@@ -1040,19 +1041,11 @@ def write_snapshots(
             exist_ok=True,
         )
 
-        with open(
-            path,
-            "w",
-            encoding="utf-8",
-        ) as output_file:
-            json.dump(
-                payload,
-                output_file,
-                ensure_ascii=False,
-                indent=2,
-            )
+        from src.scrapers.snapshot_io import write_snapshot
 
-    return props_path, team_path
+        written.append(str(write_snapshot(path, payload)))
+
+    return written[0], written[1]
 
 def load_supabase_snapshots(
     props_games: list[dict[str, Any]],
@@ -1138,6 +1131,32 @@ def _count_quotes(
 
     return prop_count, team_count
 
+def pregame_events(
+    events: list[dict[str, Any]],
+    *,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Drop games that are live, finished, or already past start."""
+    kept: list[dict[str, Any]] = []
+    dropped = 0
+    for event in events:
+        if isinstance(event, dict) and game_has_started(
+            event.get("scheduled"),
+            status=event.get("status"),
+            now=now,
+        ):
+            dropped += 1
+            continue
+        if isinstance(event, dict):
+            kept.append(event)
+    if dropped:
+        logger.info(
+            "Skipping %s ProphetX game(s) that already started",
+            dropped,
+        )
+    return kept
+
+
 def run() -> None:
     logging.basicConfig(
         level=getattr(
@@ -1160,9 +1179,11 @@ def run() -> None:
         resolve_nfl_tournament_id(session)
     )
 
-    events = fetch_nfl_events(
-        session,
-        tournament_id,
+    events = pregame_events(
+        fetch_nfl_events(
+            session,
+            tournament_id,
+        )
     )
 
     event_ids = [
@@ -1222,12 +1243,18 @@ def run() -> None:
         team_path,
     )
 
+    from src.scrapers.stage_report import StageReport
+
+    report = StageReport(book="prophetx", league="nfl")
+    report.mark_json(ok=True, rows=prop_count)
     load_supabase_snapshots(
         props_games,
         team_games,
         props_path=props_path,
         team_path=team_path,
     )
+    report.mark_db(ok=True)
+    report.log_and_exit_code()
 
 if __name__ == "__main__":
     run()

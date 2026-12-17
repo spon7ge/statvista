@@ -1,7 +1,8 @@
 """
 DraftKings Sportsbook prop odds scraper — NFL edition.
 
-Fetches NFL player prop markets from the DraftKings Sportsbook API and exports clean JSON.
+Fetches NFL player props and full-game team lines (moneyline, spread, total)
+from the DraftKings Sportsbook API and exports clean JSON.
 
 Includes detailed logging at each step to make debugging easy.
 
@@ -11,7 +12,7 @@ Usage:
 
 Environment variables:
 
-    DK_OUTPUT: Override default output path (must end in .json);
+    DK_OUTPUT: Override default output path (must end in .parquet);
                sport slug is appended when saving multiple leagues
     DK_EVENT_GROUP: Override the NFL event group id (default: 88808)
     DK_LEAGUE_PAGE: Override the NFL sportsbook page used to discover prop tabs
@@ -26,13 +27,32 @@ import json
 import logging
 import os
 import re
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from typing import Any, Iterator
 from zoneinfo import ZoneInfo
 
 import requests
+from curl_cffi.requests import Session as CurlSession
+from curl_cffi.requests.exceptions import RequestException as CurlRequestException
+
+try:
+    from src.scrapers.stage_report import retry_after_seconds
+except ImportError:  # loose script
+    def retry_after_seconds(response: Any, *, default: float) -> float:
+        try:
+            header = response.headers.get("Retry-After") if response is not None else None
+        except Exception:
+            header = None
+        if not header:
+            return default
+        try:
+            return max(float(header), 0.0)
+        except (TypeError, ValueError):
+            return default
 
 # ============================================================================
 # Configuration
@@ -40,12 +60,16 @@ import requests
 
 try:
     from .paths import ensure_repo_on_path
-except ImportError:  # python nfl_draftking.py from this directory
+except ImportError:  # script or file-loader: this directory is not a package
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from paths import ensure_repo_on_path
 
 _ROOT = str(ensure_repo_on_path(__file__))
+from src.scrapers.game_clock import game_has_started  # noqa: E402
 
-_DEFAULT_OUTPUT_DIR = os.path.join(_ROOT, "data", "props", "draftkings")
+_BOOK_DIR = os.path.join(_ROOT, "data", "props", "draftkings")
+_DEFAULT_OUTPUT_DIR = os.path.join(_BOOK_DIR, "nfl")
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
 _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
 
@@ -58,8 +82,9 @@ _DEFAULT_CONFIG: dict[str, Any] = {
     "dk_api_base": (
         "https://sportsbook-nash.draftkings.com/sites/US-SB/api/sportscontent/controldata"
     ),
-    # Categories whose subcategories hold player props. Matched case-insensitively as
-    # substrings; widen this rather than the stat patterns when a whole tab is missing.
+    # Explicit names win when set. Empty keeps the NFL substring allowlist,
+    # and live / first-event tabs are still excluded.
+    "dk_subcategory_names": [],
     "dk_category_allowlist": [
         "pass",
         "rush",
@@ -70,7 +95,8 @@ _DEFAULT_CONFIG: dict[str, Any] = {
         "tackle",
         "prop",
     ],
-    "dk_request_delay": 0.4,
+    "dk_request_delay": 0.0,
+    "dk_concurrency": 8,
     "dk_max_retries": 3,
     "dk_timeout": 30,
     "headers": {
@@ -131,6 +157,19 @@ _GAME_MARKET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"both\s+teams|either\s+team|\brace\s+to\b|\bmargin\b"),
     re.compile(r"first\s+touchdown|last\s+touchdown|first\s+td\s+scorer"),
 )
+
+# Full-game names on the Game Lines tab. Alternates and period boards stay out.
+_PERIOD_MARKET = re.compile(
+    r"\bquarter\b|\b1st\s+half\b|\bfirst\s+half\b|"
+    r"\b2nd\s+half\b|\bsecond\s+half\b|\bhalftime\b"
+)
+_TEAM_LINE_NAMES = {
+    "moneyline": "moneyline",
+    "spread": "spread",
+    "point spread": "spread",
+    "total": "total",
+    "total points": "total",
+}
 
 _TEAM_SPLIT = re.compile(r"\s+(?:@|v|vs\.?|at)\s+", re.IGNORECASE)
 _NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
@@ -200,6 +239,29 @@ class Subcategory:
     name: str
 
 @dataclass
+class GameLine:
+    """One side of a full-game moneyline, spread, or total."""
+
+    market: str
+    side: str
+    line: float | None
+    american: int
+    event_name: str
+    start_time: str | None
+    sport_id: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to the flat game_lines shape the arbitrage reader expects."""
+        return {
+            "market": self.market,
+            "event_name": self.event_name,
+            "start_time": self.start_time,
+            "side": self.side,
+            "line": self.line,
+            "american": self.american,
+        }
+
+@dataclass
 class ExportData:
     """Complete export payload."""
 
@@ -207,12 +269,15 @@ class ExportData:
     fetched_at: str = ""
     count: int = 0
     picks: list[dict[str, Any]] | None = None
+    game_lines: list[dict[str, Any]] | None = None
 
     def __post_init__(self) -> None:
         if not self.fetched_at:
             self.fetched_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         if self.picks is None:
             self.picks = []
+        if self.game_lines is None:
+            self.game_lines = []
         self.count = len(self.picks) if self.picks else 0
 
     def to_dict(self) -> dict[str, Any]:
@@ -222,6 +287,7 @@ class ExportData:
             "fetched_at": self.fetched_at,
             "count": self.count,
             "picks": self.picks or [],
+            "game_lines": self.game_lines or [],
         }
 
 # ============================================================================
@@ -343,9 +409,9 @@ def _maybe_dump(payload: dict[str, Any], name: str) -> None:
         return
     raw_dir = os.path.join(_DEFAULT_OUTPUT_DIR, "raw")
     os.makedirs(raw_dir, exist_ok=True)
-    path = os.path.join(raw_dir, f"{name}.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    from src.scrapers.snapshot_io import write_snapshot
+
+    path = str(write_snapshot(os.path.join(raw_dir, name), payload))
     logger.debug(f"Dumped raw payload: {path}")
 
 def american_to_decimal(american: int) -> float | None:
@@ -368,8 +434,14 @@ def decimal_to_american(decimal: float) -> int | None:
 # API Fetching
 # ============================================================================
 
-def build_session(headers: dict[str, str]) -> requests.Session:
-    session = requests.Session()
+# Akamai (AkamaiGHost) 403s the requests/curl TLS fingerprint on the Nash
+# markets API. A Chrome impersonation profile is what returns JSON.
+_REQUEST_ERRORS = (requests.RequestException, CurlRequestException)
+_FETCH_ERRORS = (*_REQUEST_ERRORS, ValueError)
+
+
+def build_session(headers: dict[str, str]) -> CurlSession:
+    session = CurlSession(impersonate="chrome")
     session.headers.update(headers)
     return session
 
@@ -403,13 +475,22 @@ def fetch_json(
             data = response.json()
             logger.debug(f"{label}: status={response.status_code}, keys={list(data.keys())}")
             return data
-        except (requests.RequestException, ValueError) as e:
+        except _FETCH_ERRORS as e:
             last_error = e
             if attempt >= max(1, max_retries):
                 break
-            backoff = 2 ** (attempt - 1)
+            default_backoff = float(2 ** (attempt - 1))
+            if (
+                isinstance(e, requests.HTTPError)
+                and getattr(e, "response", None) is not None
+                and e.response.status_code == 429
+            ):
+                backoff = retry_after_seconds(e.response, default=default_backoff)
+            else:
+                backoff = default_backoff
             logger.warning(
-                f"{label}: attempt {attempt}/{max_retries} failed ({e}); retrying in {backoff}s"
+                f"{label}: attempt {attempt}/{max_retries} failed ({e}); "
+                f"retrying in {backoff}s"
             )
             time.sleep(backoff)
 
@@ -439,7 +520,7 @@ def fetch_text(
                 )
             response.raise_for_status()
             return response.text
-        except requests.RequestException as e:
+        except _REQUEST_ERRORS as e:
             last_error = e
             if attempt >= max(1, max_retries):
                 break
@@ -477,15 +558,48 @@ def _extract_nav_root(html: str) -> dict[str, Any]:
     raise ValueError("NavRoot JSON unterminated")
 
 
-def subcategories_from_nav(html: str, allow: list[str]) -> list[Subcategory]:
-    """
-    Walk the league nav tree and keep player-prop tabs under allowlisted categories.
+_LIVE_OR_FIRST_RE = re.compile(
+    r"\blive\b|\b1st\b|\bfirst\b|\bearly\s+exit\b",
+    re.IGNORECASE,
+)
 
-    Game lines and period tabs are dropped even when they have a subcategory id.
-    Duplicate subcategory ids (e.g. Early Exit copies) keep the first occurrence.
+
+def subcategory_allowed(
+    *,
+    category_name: str,
+    name: str,
+    names: list[str] | None = None,
+    allow: list[str] | None = None,
+) -> bool:
+    """True when a nav tab should be fetched (explicit names preferred)."""
+    hay = f"{category_name} {name}".lower()
+    if _LIVE_OR_FIRST_RE.search(hay):
+        return False
+    name_set = {str(n).strip().lower() for n in (names or []) if str(n).strip()}
+    if name_set:
+        return name.strip().lower() in name_set
+    allow_l = [str(token).lower() for token in (allow or []) if str(token).strip()]
+    if not allow_l:
+        return True
+    return any(token in hay for token in allow_l)
+
+
+def subcategories_from_nav(
+    html: str,
+    allow: list[str] | None = None,
+    *,
+    names: list[str] | None = None,
+) -> list[Subcategory]:
+    """
+    Walk the league nav tree and keep player-prop tabs.
+
+    Prefer ``names`` (exact subcategory titles). Legacy ``allow`` is substring match
+    on category/title. Live / first-event tabs are always excluded.
+    Duplicate subcategory ids keep the first occurrence.
     """
     nav = _extract_nav_root(html)
-    allow_l = [str(token).lower() for token in allow if str(token).strip()]
+    allow_l = [str(token).lower() for token in (allow or []) if str(token).strip()]
+    name_list = list(names or [])
     seen: set[str] = set()
     subcategories: list[Subcategory] = []
 
@@ -494,21 +608,24 @@ def subcategories_from_nav(html: str, allow: list[str]) -> list[Subcategory]:
         seo = str(node.get("seoId") or "")
         params = node.get("parameters") if isinstance(node.get("parameters"), dict) else {}
         next_category = category_name
-        node_hay = f"{title} {seo}".lower()
-        if not params.get("subcategoryId") and allow_l and any(token in node_hay for token in allow_l):
-            next_category = title or category_name
+        # Folder nodes (no subcategoryId) become the category label for children.
+        if not params.get("subcategoryId") and title:
+            next_category = title
 
         subcategory_id = str(params.get("subcategoryId") or "")
         category_id = str(params.get("categoryId") or "")
         tags = {str(tag).lower() for tag in (node.get("tags") or [])}
-        hay = f"{next_category} {title} {seo}".lower()
-        in_allow = (not allow_l) or any(token in hay for token in allow_l)
         if (
             subcategory_id
             and category_id
             and subcategory_id not in seen
-            and in_allow
             and "playerprops" in tags
+            and subcategory_allowed(
+                category_name=next_category or title,
+                name=title,
+                names=name_list,
+                allow=allow_l,
+            )
         ):
             seen.add(subcategory_id)
             subcategories.append(
@@ -526,6 +643,43 @@ def subcategories_from_nav(html: str, allow: list[str]) -> list[Subcategory]:
 
     walk(nav, "")
     return subcategories
+
+
+def game_line_subcategory_from_nav(html: str) -> Subcategory | None:
+    """Return the full-game Game Lines tab. Player-prop discovery leaves it out."""
+    nav = _extract_nav_root(html)
+    found: list[tuple[bool, Subcategory]] = []
+
+    def walk(node: dict[str, Any], category_name: str) -> None:
+        title = str(node.get("title") or "")
+        params = node.get("parameters") if isinstance(node.get("parameters"), dict) else {}
+        next_category = category_name
+        if not params.get("subcategoryId") and title:
+            next_category = title
+        subcategory_id = str(params.get("subcategoryId") or "")
+        category_id = str(params.get("categoryId") or "")
+        tags = {str(tag).lower() for tag in (node.get("tags") or [])}
+        if subcategory_id and category_id and title.strip().lower() == "game lines":
+            found.append(
+                (
+                    "primarymarket" in tags,
+                    Subcategory(
+                        category_id=category_id,
+                        subcategory_id=subcategory_id,
+                        category_name=next_category or title,
+                        name=title,
+                    ),
+                )
+            )
+        for child in node.get("children") or []:
+            if isinstance(child, dict):
+                walk(child, next_category)
+
+    walk(nav, "")
+    if not found:
+        return None
+    found.sort(key=lambda item: not item[0])
+    return found[0][1]
 
 
 def _selection_player(selection: dict[str, Any]) -> str:
@@ -601,14 +755,15 @@ def payload_to_offers(
     return offers, events
 
 
-def fetch_event_group(
+def fetch_league(
     session: requests.Session,
     cfg: dict[str, Any],
-) -> tuple[dict[str, Event], list[Subcategory]]:
+) -> tuple[dict[str, Event], list[Subcategory], Subcategory | None]:
     """
-    Discover NFL prop tabs from the league page nav tree.
+    Discover NFL prop tabs and the Game Lines tab from the league page.
 
     Events are filled in later from each subcategory markets payload.
+    The subcategory cap applies only to prop tabs.
     """
     page = str(cfg.get("dk_league_page") or _DEFAULT_CONFIG["dk_league_page"])
     html = fetch_text(
@@ -618,19 +773,65 @@ def fetch_event_group(
         max_retries=int(cfg.get("dk_max_retries", 3)),
         label="NFL league page",
     )
+    names = [str(c) for c in (cfg.get("dk_subcategory_names") or [])]
     allow = [str(c).lower() for c in (cfg.get("dk_category_allowlist") or [])]
-    subcategories = subcategories_from_nav(html, allow)
+    subcategories = subcategories_from_nav(html, allow, names=names or None)
+    game_lines = game_line_subcategory_from_nav(html)
+    game_label = game_lines.subcategory_id if game_lines else "missing"
 
     logger.info(
-        f"League nav: events=0 (loaded with markets), prop subcategories={len(subcategories)}"
+        "League nav: events=0 (loaded with markets), "
+        f"prop subcategories={len(subcategories)}, game_lines={game_label}"
     )
 
     cap = os.environ.get("DK_MAX_SUBCATEGORIES", "").strip()
     if cap.isdigit() and int(cap) > 0:
-        logger.info(f"DK_MAX_SUBCATEGORIES set — limiting to first {cap} subcategory(ies)")
+        logger.info(
+            f"DK_MAX_SUBCATEGORIES set — limiting to first {cap} subcategory(ies)"
+        )
         subcategories = subcategories[: int(cap)]
 
-    return {}, subcategories
+    return {}, subcategories, game_lines
+
+
+def fetch_event_group(
+    session: requests.Session,
+    cfg: dict[str, Any],
+) -> tuple[dict[str, Event], list[Subcategory]]:
+    """Discover NFL prop tabs from the league page nav tree."""
+    events, subcategories, _game_lines = fetch_league(session, cfg)
+    return events, subcategories
+
+
+def _without_started_offers(
+    offers: list[dict[str, Any]],
+    events: dict[str, Event],
+    raw_events: Any,
+) -> tuple[list[dict[str, Any]], dict[str, Event]]:
+    """Drop offers for games that have already started."""
+    status_by_id: dict[str, object] = {}
+    for rec in raw_events or []:
+        if not isinstance(rec, dict):
+            continue
+        event_id = str(rec.get("id") or rec.get("eventId") or "")
+        if not event_id:
+            continue
+        status_by_id[event_id] = rec.get("eventStatus") or rec.get("status") or rec.get("state")
+    started = {
+        event_id
+        for event_id, event in events.items()
+        if game_has_started(event.start_time, status=status_by_id.get(event_id))
+    }
+    if not started:
+        return offers, events
+    logger.info("Skipping %s DraftKings game(s) that already started", len(started))
+    kept_offers = [
+        offer for offer in offers if str(offer.get("eventId") or "") not in started
+    ]
+    kept_events = {
+        event_id: event for event_id, event in events.items() if event_id not in started
+    }
+    return kept_offers, kept_events
 
 
 def fetch_subcategory_offers(
@@ -667,16 +868,19 @@ def fetch_subcategory_offers(
             max_retries=int(cfg.get("dk_max_retries", 3)),
             label=f"subcategory {sub.category_name}/{sub.name}",
         )
-    except (requests.RequestException, ValueError) as e:
+    except _FETCH_ERRORS as e:
         logger.warning(f"subcategory {sub.name!r} unavailable ({e}); continuing")
         return []
 
     _maybe_dump(payload, f"sub_{sub.category_id}_{sub.subcategory_id}")
     offers, payload_events = payload_to_offers(payload, competition="NFL")
+    offers, payload_events = _without_started_offers(
+        offers, payload_events, payload.get("events")
+    )
     if events is not None:
         events.update(payload_events)
 
-    delay = float(cfg.get("dk_request_delay", 0.4) or 0)
+    delay = float(cfg.get("dk_request_delay", 0) or 0)
     if delay:
         time.sleep(delay)
     return offers
@@ -790,6 +994,134 @@ def is_offer_open(offer: dict[str, Any]) -> bool:
         return False
     status = str(offer.get("offerStatus") or offer.get("status") or "").upper()
     return status not in ("SUSPENDED", "CLOSED", "SETTLED", "RESULTED")
+
+def _team_market_kind(market_name: str) -> str | None:
+    """Map a full-game board onto moneyline, spread, or total."""
+    lowered = (market_name or "").strip().lower()
+    if not lowered or "alternate" in lowered or "team total" in lowered:
+        return None
+    if _PERIOD_MARKET.search(lowered):
+        return None
+    return _TEAM_LINE_NAMES.get(lowered)
+
+def _game_line_sides(
+    offer: dict[str, Any],
+    kind: str,
+    event: Event,
+) -> tuple[list[GameLine], float] | None:
+    """Both priced sides of one board, plus how far the prices sit from even."""
+    teams = team_names(event.name)
+    rows: list[GameLine] = []
+    implieds: list[float] = []
+    for outcome in _iter_records(offer.get("outcomes")):
+        american, _decimal, implied = extract_prices(outcome)
+        if american is None or american == 0:
+            continue
+        label = str(outcome.get("label") or "").strip()
+        if kind == "total":
+            choice, value = parse_outcome_selection(label, outcome.get("line"))
+            if choice not in ("over", "under"):
+                continue
+            line = value if value is not None else _to_float(outcome.get("line"))
+            if line is None:
+                continue
+            side = choice
+            number: float | None = abs(line)
+        else:
+            if label.lower() not in teams:
+                continue
+            side = label
+            if kind == "moneyline":
+                number = None
+            else:
+                number = _to_float(outcome.get("line"))
+                if number is None:
+                    number = _first_number(label)
+                if number is None:
+                    continue
+        rows.append(
+            GameLine(
+                market=kind,
+                side=side,
+                line=number,
+                american=american,
+                event_name=event.name,
+                start_time=event.start_time,
+                sport_id=(event.competition or "NFL").upper(),
+            )
+        )
+        implieds.append(implied if implied is not None else 1.0)
+
+    kept: list[GameLine] = []
+    kept_implied: list[float] = []
+    seen: set[str] = set()
+    for row, implied in zip(rows, implieds, strict=True):
+        token = row.side.lower()
+        if token in seen:
+            continue
+        seen.add(token)
+        kept.append(row)
+        kept_implied.append(implied)
+    if kind == "total":
+        complete = seen == {"over", "under"}
+    else:
+        complete = len(kept) == 2
+    if not complete:
+        return None
+    score = sum(abs(price - 0.5) for price in kept_implied)
+    return kept, score
+
+def game_lines_from_offers(
+    offers: list[dict[str, Any]],
+    events: dict[str, Event],
+    sport_allowlist: frozenset[str] | None = None,
+) -> list[GameLine]:
+    """
+    Pull each event's main full-game moneyline, spread, and total.
+
+    When more than one full-game board is present, keep the prices closest
+    to even, which is the number the other books post as the main line.
+    """
+    chosen: dict[str, dict[str, tuple[float, int, list[GameLine]]]] = {}
+    for offer in offers:
+        if not is_offer_open(offer):
+            continue
+        kind = _team_market_kind(str(offer.get("label") or ""))
+        event = events.get(str(offer.get("eventId") or ""))
+        if kind is None or event is None:
+            continue
+        sport_id = (event.competition or "NFL").upper()
+        if sport_allowlist is not None and sport_id not in sport_allowlist:
+            continue
+        built = _game_line_sides(offer, kind, event)
+        if built is None:
+            continue
+        rows, score = built
+        name = str(offer.get("label") or "").strip().lower()
+        name_rank = 0 if name in _TEAM_LINE_NAMES else 1
+        current = chosen.setdefault(event.event_id, {}).get(kind)
+        if current is None or (score, name_rank) < (current[0], current[1]):
+            chosen[event.event_id][kind] = (score, name_rank, rows)
+
+    out: list[GameLine] = []
+    for event in events.values():
+        boards = chosen.get(event.event_id) or {}
+        for kind in ("moneyline", "spread", "total"):
+            board = boards.get(kind)
+            if board is not None:
+                out.extend(board[2])
+    logger.info(
+        f"Extracted {len(out)} full-game team line(s) from {len(events)} event(s)"
+    )
+    return out
+
+def extract_game_lines(
+    payload: dict[str, Any],
+    sport_allowlist: frozenset[str] | None = None,
+) -> list[GameLine]:
+    """Flatten a Nash Game Lines payload into full-game team lines."""
+    offers, events = payload_to_offers(payload, competition="NFL")
+    return game_lines_from_offers(offers, events, sport_allowlist)
 
 def extract_offer_picks(
     offers: list[dict[str, Any]],
@@ -936,19 +1268,43 @@ def extract_picks(
     }
     unmatched: set[str] = set()
     picks: list[Pick] = []
+    counters_lock = threading.Lock()
+    events_lock = threading.Lock()
+    concurrency = max(1, int(cfg.get("dk_concurrency", 8) or 8))
+    logger.info(
+        f"Scheduling {len(subcategories)} subcategory request(s) "
+        f"with concurrency={concurrency}"
+    )
 
-    for index, sub in enumerate(subcategories, start=1):
-        logger.info(f"[{index}/{len(subcategories)}] {sub.category_name} / {sub.name}")
-        offers = fetch_subcategory_offers(session, cfg, sub, events)
+    thread_local = threading.local()
+
+    def _worker_session() -> requests.Session:
+        sess = getattr(thread_local, "session", None)
+        if sess is None:
+            sess = build_session(dict(session.headers))
+            thread_local.session = sess
+        return sess
+
+    def _one(sub: Subcategory) -> list[Pick]:
+        with events_lock:
+            offers = fetch_subcategory_offers(_worker_session(), cfg, sub, events)
         if not offers:
             logger.warning(f"subcategory {sub.name!r}: no offers returned")
-            continue
-
-        sub_picks = extract_offer_picks(
-            offers, sub, events, fetched_at, counters, unmatched, sport_allowlist
+            return []
+        with counters_lock:
+            sub_picks = extract_offer_picks(
+                offers, sub, events, fetched_at, counters, unmatched, sport_allowlist
+            )
+        logger.info(
+            f"{sub.category_name} / {sub.name}: offers={len(offers)}, "
+            f"picks={len(sub_picks)}"
         )
-        logger.info(f"  offers={len(offers)}, picks={len(sub_picks)}")
-        picks.extend(sub_picks)
+        return sub_picks
+
+    with ThreadPoolExecutor(max_workers=concurrency) as pool:
+        futures = [pool.submit(_one, sub) for sub in subcategories]
+        for fut in as_completed(futures):
+            picks.extend(fut.result())
 
     picks = dedupe_picks(picks)
 
@@ -975,7 +1331,7 @@ def resolve_output_path(sport: str) -> str:
 
     Checks:
     1. DK_OUTPUT env var (if .json file) — used as-is for a single sport
-    2. Default: data/props/draftkings/draftkings_{sport}_YYYY-MM-DD_HHMMSS.json
+    2. Default: data/props/draftkings/{sport}/draftkings_{sport}_YYYY-MM-DD_HHMMSS.json
 
     Returns:
         Absolute path to output file
@@ -983,19 +1339,28 @@ def resolve_output_path(sport: str) -> str:
     env_path = os.environ.get("DK_OUTPUT", "").strip()
     sport_slug = sport.strip().lower() or "unknown"
 
-    if env_path and env_path.lower().endswith(".json"):
+    if env_path and env_path.lower().endswith((".json", ".parquet")):
         expanded = os.path.expanduser(env_path)
         if not expanded.endswith(("/", "\\")) and not os.path.isdir(expanded):
             # When env points at a single file and we have multiple sports, stamp sport in.
             root, ext = os.path.splitext(expanded)
             if sport_slug not in os.path.basename(root).lower():
                 expanded = f"{root}_{sport_slug}{ext}"
+            from src.scrapers.snapshot_io import parquet_path
+
+            expanded = str(parquet_path(expanded))
             logger.info(f"Using DK_OUTPUT: {expanded}")
             return expanded
 
     now = datetime.now(_OUTPUT_TZ)
-    filename = now.strftime(f"draftkings_{sport_slug}_%Y-%m-%d_%H%M%S.json")
-    path = os.path.join(_DEFAULT_OUTPUT_DIR, filename)
+    filename = now.strftime(f"draftkings_{sport_slug}_%Y-%m-%d_%H%M%S.parquet")
+    from src.scrapers.snapshot_io import snapshot_directory
+
+    directory = snapshot_directory(
+        "DK_OUTPUT_DIR",
+        os.path.join(_BOOK_DIR, sport_slug, "props"),
+    )
+    path = os.path.join(directory, filename)
     logger.info(f"Using default output path: {path}")
     return path
 
@@ -1007,34 +1372,50 @@ def group_picks_by_sport(picks: list[Pick]) -> dict[str, list[Pick]]:
         grouped.setdefault(key, []).append(pick)
     return grouped
 
+def group_game_lines_by_sport(lines: list[GameLine]) -> dict[str, list[GameLine]]:
+    """Group team lines by sport_id (empty → unknown)."""
+    grouped: dict[str, list[GameLine]] = {}
+    for line in lines:
+        key = line.sport_id or "unknown"
+        grouped.setdefault(key, []).append(line)
+    return grouped
+
 def sport_to_league(sport: str) -> str | None:
     """Map DraftKings event group name to odds league slug (nfl only)."""
     if sport.strip().upper() == "NFL":
         return "nfl"
     return None
 
-def save_picks(picks: list[Pick], path: str) -> None:
-    """
-    Save picks to JSON file.
+def save_picks(
+    picks: list[Pick],
+    path: str,
+    game_lines: list[GameLine] | None = None,
+) -> tuple[str, str]:
+    """Save player props and full-game team lines in separate league folders.
 
-    Args:
-        picks: List of Pick objects
-        path: Output file path
+    ``path`` is the props file under ``{league}/props``. Team lines are written
+    to ``{league}/team`` beside it.
     """
-    logger.info(f"Saving {len(picks)} picks to {path}...")
-
-    parent = os.path.dirname(os.path.abspath(path))
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-        logger.debug(f"Ensured directory exists: {parent}")
+    lines = game_lines or []
+    logger.info(f"Saving {len(picks)} picks and {len(lines)} game lines to {path}...")
 
     pick_dicts = [p.to_dict() for p in picks]
-    export = ExportData(picks=pick_dicts)
+    props_export = ExportData(picks=pick_dicts, game_lines=[])
+    team_export = ExportData(
+        fetched_at=props_export.fetched_at,
+        picks=[],
+        game_lines=[line.to_dict() for line in lines],
+    )
 
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(export.to_dict(), f, ensure_ascii=False, indent=2)
-        logger.info(f"✓ Saved successfully to {path}")
+        from src.scrapers.snapshot_io import write_props_and_team
+
+        props_path, team_path = write_props_and_team(
+            path, props_export.to_dict(), team_export.to_dict()
+        )
+        logger.info(f"✓ Saved props to {props_path}")
+        logger.info(f"✓ Saved team lines to {team_path}")
+        return str(props_path), str(team_path)
     except IOError as e:
         logger.error(f"Failed to write file: {e}")
         raise
@@ -1051,11 +1432,14 @@ class DraftKingsScraper:
         self.config = load_config()
         self.output_paths: list[str] = []
         self.picks: list[Pick] = []
+        self.game_lines: list[GameLine] = []
         self.scraped_at: datetime | None = None
+        self._db_failed = False
+        self._db_rows = 0
         logger.info("Initialization complete")
 
     def _load_sport_to_supabase(self, sport: str, sport_picks: list[Pick]) -> None:
-        """Upsert one sport batch to odds.nfl_draftkings; JSON save is already done."""
+        """Upsert one sport batch to odds.player_props; JSON save is already done."""
         league = sport_to_league(sport)
         if league is None:
             logger.info(f"Skipping Supabase load for unmapped sport {sport!r}")
@@ -1068,68 +1452,126 @@ class DraftKingsScraper:
                 league=league,
                 scraped_at=self.scraped_at,
             )
-            logger.info(f"Supabase odds.nfl_draftkings upserted {n} rows ({sport})")
+            self._db_rows += int(n)
+            logger.info(f"Supabase odds.player_props upserted {n} rows ({sport})")
         except Exception as e:
+            self._db_failed = True
             logger.error(f"Supabase draftkings load failed (JSON kept): {e}")
 
-    def run(self) -> None:
-        """Execute the full scrape pipeline."""
+    def run(self) -> int:
+        """Execute the full scrape pipeline. Returns process exit code."""
+        try:
+            from src.scrapers.stage_report import StageReport, stage_timer
+        except ImportError:
+            StageReport = None  # type: ignore[misc, assignment]
+            stage_timer = None  # type: ignore[assignment]
+
+        report = StageReport(book="draftking", league="nfl") if StageReport else None
         logger.info("=" * 70)
         logger.info("STARTING DRAFTKINGS SCRAPER (NFL)")
         logger.info("=" * 70)
 
         try:
-            # Step 1: Discover events and prop tabs
             logger.info("\n[Step 1/3] Discovering events and prop subcategories...")
             session = build_session(self.config.get("headers", {}))
-            events, subcategories = fetch_event_group(session, self.config)
-
-            # Step 2: Fetch each subcategory and extract
-            logger.info("\n[Step 2/3] Extracting picks...")
             sport_allowlist = get_sport_allowlist(self.config)
-            self.picks = extract_picks(
-                session, self.config, events, subcategories, sport_allowlist
-            )
 
-            # Step 3: Save one file per sport (draftkings_nfl_*, …)
+            def _download() -> None:
+                events, subcategories, game_sub = fetch_league(
+                    session, self.config
+                )
+                logger.info("\n[Step 2/3] Extracting picks...")
+                self.picks = extract_picks(
+                    session, self.config, events, subcategories, sport_allowlist
+                )
+                if game_sub is None:
+                    logger.warning("NFL nav has no Game Lines tab; team lines skipped")
+                    self.game_lines = []
+                    return
+                offers = fetch_subcategory_offers(
+                    session, self.config, game_sub, events
+                )
+                self.game_lines = game_lines_from_offers(
+                    offers, events, sport_allowlist
+                )
+
+            if report and stage_timer:
+                with stage_timer(report, "download"):
+                    _download()
+            else:
+                _download()
+
             logger.info("\n[Step 3/3] Saving to file...")
             self.scraped_at = datetime.now(timezone.utc)
             grouped = group_picks_by_sport(self.picks)
+            lines_grouped = group_game_lines_by_sport(self.game_lines)
             self.output_paths = []
 
-            if not grouped:
-                # Still write an empty NFL file when allowlist includes it, else first allowlist sport
-                fallback = "NFL"
-                if sport_allowlist:
-                    fallback = sorted(sport_allowlist)[0]
-                path = resolve_output_path(fallback)
-                save_picks([], path)
-                self._load_sport_to_supabase(fallback, [])
-                self.output_paths.append(path)
+            def _save_and_load() -> None:
+                sports = sorted(set(grouped) | set(lines_grouped))
+                if not sports:
+                    fallback = "NFL"
+                    if sport_allowlist:
+                        fallback = sorted(sport_allowlist)[0]
+                    path = resolve_output_path(fallback)
+                    self.output_paths.extend(save_picks([], path))
+                    self._load_sport_to_supabase(fallback, [])
+                else:
+                    for sport in sports:
+                        path = resolve_output_path(sport)
+                        self.output_paths.extend(
+                            save_picks(
+                                grouped.get(sport, []),
+                                path,
+                                game_lines=lines_grouped.get(sport, []),
+                            )
+                        )
+                        self._load_sport_to_supabase(
+                            sport, grouped.get(sport, [])
+                        )
+
+            if report and stage_timer:
+                with stage_timer(report, "upsert"):
+                    _save_and_load()
             else:
-                for sport, sport_picks in sorted(grouped.items()):
-                    path = resolve_output_path(sport)
-                    save_picks(sport_picks, path)
-                    self._load_sport_to_supabase(sport, sport_picks)
-                    self.output_paths.append(path)
+                _save_and_load()
+
+            if report:
+                report.mark_json(
+                    ok=True, rows=len(self.picks) + len(self.game_lines)
+                )
+                report.mark_db(ok=not self._db_failed, rows=self._db_rows)
+                report.set_stage("total", sum(report.stages_s.values()))
 
             logger.info("=" * 70)
-            logger.info(
-                f"✓ SUCCESS: {len(self.picks)} picks saved across "
-                f"{len(self.output_paths)} file(s)"
-            )
+            if self._db_failed:
+                logger.error(
+                    f"JSON saved ({len(self.picks)} picks, "
+                    f"{len(self.game_lines)} game lines) but Supabase load failed"
+                )
+            else:
+                logger.info(
+                    f"✓ SUCCESS: {len(self.picks)} picks and "
+                    f"{len(self.game_lines)} game lines saved across "
+                    f"{len(self.output_paths)} file(s)"
+                )
             logger.info("=" * 70)
+            return report.log_and_exit_code() if report else (1 if self._db_failed else 0)
 
         except Exception as e:
             logger.error("=" * 70)
             logger.error(f"✗ FAILED: {type(e).__name__}: {e}")
             logger.error("=" * 70)
+            if report:
+                report.mark_json(ok=False)
+                report.error = str(e)
+                return report.log_and_exit_code()
             raise
+
 
 # ============================================================================
 # Entry Point
 # ============================================================================
 
 if __name__ == "__main__":
-    scraper = DraftKingsScraper()
-    scraper.run()
+    raise SystemExit(DraftKingsScraper().run())

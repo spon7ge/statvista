@@ -8,7 +8,7 @@ Usage:
     python underdog_scraper_mlb.py
 
 Environment variables:
-    UNDERDOG_OUTPUT: Override default output path (must end in .json);
+    UNDERDOG_OUTPUT: Override default output path (must end in .parquet);
                      sport slug is appended when saving multiple leagues
     UNDERDOG_URL: Override API endpoint
     LOG_LEVEL: Set logging level (DEBUG, INFO, WARNING, ERROR)
@@ -33,10 +33,13 @@ import requests
 
 try:
     from .paths import ensure_repo_on_path
-except ImportError:  # python mlb_underdog.py from this directory
+except ImportError:  # script or file-loader: this directory is not a package
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from paths import ensure_repo_on_path
 
 _ROOT = str(ensure_repo_on_path(__file__))
+from src.scrapers.game_clock import game_has_started  # noqa: E402
 _DEFAULT_OUTPUT_DIR = os.path.join(_ROOT, "data", "props", "underdogs", "mlb")
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
 _CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.json")
@@ -313,6 +316,23 @@ def build_player_lookup(
     return out
 
 
+def _started_match_ids(payload: dict[str, Any]) -> set[str]:
+    """Match ids whose game is live, finished, or already past start."""
+    started: set[str] = set()
+    for key in ("games", "solo_games"):
+        for game in payload.get(key) or []:
+            if not isinstance(game, dict) or game.get("id") is None:
+                continue
+            start = (
+                game.get("scheduled_at")
+                or game.get("scheduledAt")
+                or game.get("start_time")
+            )
+            if game_has_started(start, status=game.get("status")):
+                started.add(str(game["id"]))
+    return started
+
+
 def extract_picks(
     payload: dict[str, Any],
     sport_allowlist: frozenset[str] | None,
@@ -341,7 +361,14 @@ def extract_picks(
     suspended_lines = 0
     skipped_options = 0
     skipped_sport = 0
+    skipped_started = 0
     added = 0
+    started_matches = _started_match_ids(payload)
+    match_by_appearance = {
+        str(appearance.get("id")): appearance.get("match_id")
+        for appearance in (payload.get("appearances") or [])
+        if isinstance(appearance, dict) and appearance.get("id") is not None
+    }
 
     for line in lines:
         # Skip suspended lines
@@ -376,6 +403,11 @@ def extract_picks(
             if not aid:
                 continue
 
+            match_id = match_by_appearance.get(str(aid))
+            if match_id is not None and str(match_id) in started_matches:
+                skipped_started += 1
+                continue
+
             sid = app_sports.get(str(aid), "")
 
             # Filter by sport if allowlist is set
@@ -408,7 +440,7 @@ def extract_picks(
     logger.info(
         f"Extraction complete: added={added}, "
         f"suspended_lines={suspended_lines}, suspended_options={skipped_options}, "
-        f"skipped_sport={skipped_sport}"
+        f"skipped_sport={skipped_sport}, skipped_started={skipped_started}"
     )
 
     return picks
@@ -432,20 +464,28 @@ def resolve_output_path(sport: str) -> str:
     env_path = os.environ.get("UNDERDOG_OUTPUT", "").strip()
     sport_slug = sport.strip().lower() or "unknown"
 
-    if env_path and env_path.lower().endswith(".json"):
+    if env_path and env_path.lower().endswith((".json", ".parquet")):
         expanded = os.path.expanduser(env_path)
         if not expanded.endswith(("/", "\\")) and not os.path.isdir(expanded):
             # When env points at a single file and we have multiple sports, stamp sport in.
             root, ext = os.path.splitext(expanded)
             if sport_slug not in os.path.basename(root).lower():
                 expanded = f"{root}_{sport_slug}{ext}"
+            from src.scrapers.snapshot_io import parquet_path
+
+            expanded = str(parquet_path(expanded))
             logger.info(f"Using UNDERDOG_OUTPUT: {expanded}")
             return expanded
 
-    # Default path: underdog_mlb_YYYY-MM-DD_HHMMSS.json
     now = datetime.now(_OUTPUT_TZ)
-    filename = now.strftime(f"underdog_{sport_slug}_%Y-%m-%d_%H%M%S.json")
-    path = os.path.join(_DEFAULT_OUTPUT_DIR, filename)
+    filename = now.strftime(f"underdog_{sport_slug}_%Y-%m-%d_%H%M%S.parquet")
+    from src.scrapers.snapshot_io import snapshot_directory
+
+    directory = snapshot_directory(
+        "UNDERDOG_OUTPUT_DIR",
+        os.path.join(_DEFAULT_OUTPUT_DIR, "props"),
+    )
+    path = os.path.join(directory, filename)
 
     logger.info(f"Using default output path: {path}")
     return path
@@ -490,8 +530,9 @@ def save_picks(picks: list[Pick], path: str) -> None:
 
     # Write file
     try:
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(export.to_dict(), f, ensure_ascii=False, indent=2)
+        from src.scrapers.snapshot_io import write_snapshot
+
+        path = str(write_snapshot(path, export.to_dict()))
         logger.info(f"✓ Saved successfully to {path}")
     except IOError as e:
         logger.error(f"Failed to write file: {e}")
@@ -514,7 +555,7 @@ class UnderdogScraper:
         logger.info("Initialization complete")
 
     def _load_sport_to_supabase(self, sport: str, sport_picks: list[Pick]) -> None:
-        """Upsert one sport batch to odds.mlb_underdogs; JSON save is already done."""
+        """Upsert one sport batch to odds.player_props; JSON save is already done."""
         league = sport_to_league(sport)
         if league is None:
             logger.info(f"Skipping Supabase load for unmapped sport {sport!r}")
@@ -527,7 +568,7 @@ class UnderdogScraper:
                 league=league,
                 scraped_at=self.scraped_at,
             )
-            logger.info(f"Supabase odds.mlb_underdogs upserted {n} rows ({sport})")
+            logger.info(f"Supabase odds.player_props upserted {n} rows ({sport})")
         except Exception as e:
             logger.error(f"Supabase underdog load failed (JSON kept): {e}")
 

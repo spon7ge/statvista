@@ -29,19 +29,19 @@ def test_output_filenames() -> None:
     now = datetime(2026, 8, 9, 14, 30, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
     assert (
         nv.output_filename("wnba", now, kind="props")
-        == "novig_wnba_2026-08-09_143000_props.json"
+        == "novig_wnba_2026-08-09_143000_props.parquet"
     )
     assert (
         nv.output_filename("wnba", now, kind="team")
-        == "novig_wnba_2026-08-09_143000_team.json"
+        == "novig_wnba_2026-08-09_143000_team.parquet"
     )
 
 
 def test_team_path_from_props() -> None:
     nv = _load_scraper()
     assert (
-        nv.team_output_path("/tmp/novig_wnba_2026-08-09_143000_props.json")
-        == "/tmp/novig_wnba_2026-08-09_143000_team.json"
+        nv.team_output_path("/tmp/novig_wnba_2026-08-09_143000_props.parquet")
+        == "/tmp/novig_wnba_2026-08-09_143000_team.parquet"
     )
 
 
@@ -52,7 +52,7 @@ def test_resolve_props_output_path_default(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(nv, "_DEFAULT_OUTPUT_DIR", str(tmp_path))
     now = datetime(2026, 8, 9, 14, 30, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
     path = nv.resolve_props_output_path(now=now)
-    assert path == str(tmp_path / "novig_wnba_2026-08-09_143000_props.json")
+    assert path == str(tmp_path / "novig_wnba_2026-08-09_143000_props.parquet")
 
 
 def test_probability_to_american() -> None:
@@ -90,7 +90,7 @@ def test_normalize_event() -> None:
         "description": "New York Liberty @ Las Vegas Aces",
         "status": "OPEN_PREGAME",
         "game": {
-            "scheduled_start": "2026-08-10T00:00:00+00:00",
+            "scheduled_start": "2027-08-10T00:00:00+00:00",
             "homeTeam": {"id": "home-1", "name": "Las Vegas Aces"},
             "awayTeam": {"id": "away-1", "name": "New York Liberty"},
         },
@@ -98,7 +98,7 @@ def test_normalize_event() -> None:
     out = nv.normalize_event(event)
     assert out["event_id"] == "evt-1"
     assert out["name"] == "New York Liberty @ Las Vegas Aces"
-    assert out["scheduled"] == "2026-08-10T00:00:00+00:00"
+    assert out["scheduled"] == "2027-08-10T00:00:00+00:00"
     assert out["status"] == "not_started"
     assert out["competitors"][0]["name"] == "Las Vegas Aces"
     assert out["competitors"][0]["seq"] == 0
@@ -341,13 +341,15 @@ def test_write_snapshots_roundtrip(tmp_path) -> None:
     import json
 
     nv = _load_scraper()
-    props_path = str(tmp_path / "novig_wnba_2026-08-09_120000_props.json")
+    props_path = str(tmp_path / "novig_wnba_2026-08-09_120000_props.parquet")
     props_games = [{"event_id": "e1", "name": "A @ B", "props": []}]
     team_games = [{"event_id": "e1", "name": "A @ B", "team_markets": {}}]
     p, t = nv.write_snapshots(props_games, team_games, props_path=props_path)
-    assert p.endswith("_props.json")
-    assert t.endswith("_team.json")
-    props_payload = json.loads(Path(p).read_text())
+    assert p.endswith("_props.parquet")
+    assert t.endswith("_team.parquet")
+    from src.scrapers.snapshot_io import read_snapshot
+
+    props_payload = read_snapshot(p)
     assert props_payload["source"] == "novig"
     assert props_payload["snapshot_kind"] == "props"
     assert props_payload["league"] == "wnba"
@@ -362,7 +364,7 @@ def test_build_game_snapshots_merges() -> None:
             "description": "A @ B",
             "status": "OPEN_PREGAME",
             "game": {
-                "scheduled_start": "2026-08-10T00:00:00+00:00",
+                "scheduled_start": "2027-08-10T00:00:00+00:00",
                 "homeTeam": {"id": "h", "name": "B"},
                 "awayTeam": {"id": "a", "name": "A"},
             },
@@ -461,7 +463,7 @@ def test_run_writes_snapshots_on_success(monkeypatch, tmp_path) -> None:
             "description": "A @ B",
             "status": "OPEN_PREGAME",
             "game": {
-                "scheduled_start": "2026-08-10T00:00:00+00:00",
+                "scheduled_start": "2027-08-10T00:00:00+00:00",
                 "homeTeam": {"id": "h", "name": "B"},
                 "awayTeam": {"id": "a", "name": "A"},
             },
@@ -484,7 +486,7 @@ def test_run_writes_snapshots_on_success(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(nv, "fetch_wnba_events", lambda _s: events)
     monkeypatch.setattr(nv, "fetch_event_markets", lambda _s, _e: markets)
     monkeypatch.setattr(nv, "_DEFAULT_OUTPUT_DIR", str(tmp_path))
-    monkeypatch.setattr(nv, "load_supabase_snapshots", lambda *a, **k: None)
+    monkeypatch.setattr(nv, "load_supabase_snapshots", lambda *a, **k: (True, 0))
     monkeypatch.delenv("NOVIG_OUTPUT", raising=False)
     monkeypatch.delenv("NOVIG_OUTPUT_DIR", raising=False)
     now = datetime(2026, 8, 9, 12, 0, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
@@ -494,13 +496,17 @@ def test_run_writes_snapshots_on_success(monkeypatch, tmp_path) -> None:
         lambda: str(tmp_path / nv.output_filename("wnba", now, kind="props")),
     )
 
-    nv.run()
+    with pytest.raises(SystemExit) as exc:
+        nv.run()
+    assert exc.value.code == 0
 
-    props_path = tmp_path / "novig_wnba_2026-08-09_120000_props.json"
-    team_path = tmp_path / "novig_wnba_2026-08-09_120000_team.json"
+    props_path = tmp_path / "novig_wnba_2026-08-09_120000_props.parquet"
+    team_path = tmp_path / "novig_wnba_2026-08-09_120000_team.parquet"
     assert props_path.is_file()
     assert team_path.is_file()
-    props_payload = json.loads(props_path.read_text())
+    from src.scrapers.snapshot_io import read_snapshot
+
+    props_payload = read_snapshot(props_path)
     assert props_payload["source"] == "novig"
     assert props_payload["league"] == "wnba"
     assert len(props_payload["games"]) == 1

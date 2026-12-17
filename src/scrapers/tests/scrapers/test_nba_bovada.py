@@ -1,0 +1,110 @@
+"""Unit tests for Bovada NBA coupon unwrapping (no live network)."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+_SCRAPER_PATH = Path(__file__).resolve().parents[2] / "nba" / "nba_bovada.py"
+
+
+def _load_scraper():
+    spec = importlib.util.spec_from_file_location("nba_bovada", _SCRAPER_PATH)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["nba_bovada"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+bv = _load_scraper()
+
+_COUPON = [
+    {
+        "path": [
+            {"id": "2958468", "link": "/basketball/nba", "description": "NBA"},
+        ],
+        "events": [
+            {
+                "id": "34774816",
+                "description": "Los Angeles Lakers @ Minnesota Timberwolves",
+                "link": "/basketball/nba/los-angeles-lakers-minnesota-timberwolves",
+            },
+            {
+                "id": "34808026",
+                "description": "Dallas Mavericks @ Philadelphia 76ers",
+                "link": "/basketball/nba/dallas-mavericks-philadelphia-76ers",
+            },
+        ],
+    }
+]
+
+
+class _Session:
+    def close(self) -> None:
+        return None
+
+
+def test_extract_events_unwraps_coupon_blocks() -> None:
+    events = bv.extract_events(_COUPON)
+
+    assert [event["id"] for event in events] == ["34774816", "34808026"]
+
+
+def test_extract_events_keeps_a_bare_event_list() -> None:
+    events = bv.extract_events(_COUPON[0]["events"])
+
+    assert [event["id"] for event in events] == ["34774816", "34808026"]
+
+
+def test_extract_events_keeps_dict_wrapper() -> None:
+    events = bv.extract_events({"events": _COUPON[0]["events"]})
+
+    assert [event["id"] for event in events] == ["34774816", "34808026"]
+
+
+def test_discover_events_returns_games_inside_coupon_blocks(monkeypatch) -> None:
+    monkeypatch.setattr(bv, "request_json", lambda *args, **kwargs: _COUPON)
+    monkeypatch.setattr(bv, "make_session", _Session)
+
+    events = bv.BovadaScraper().discover_events()
+
+    assert [event["id"] for event in events] == ["34774816", "34808026"]
+
+
+def test_fetch_event_detail_reads_coupon_json_event(monkeypatch) -> None:
+    captured: dict[str, str] = {}
+    detail_event = {
+        "id": "34774816",
+        "link": "/basketball/nba/los-angeles-lakers-minnesota-timberwolves",
+        "displayGroups": [
+            {"description": "Game Lines", "markets": []},
+        ],
+    }
+
+    def fake_request(_session, url, **kwargs):
+        captured["url"] = url
+        return [{"path": _COUPON[0]["path"], "events": [detail_event]}]
+
+    monkeypatch.setattr(bv, "request_json", fake_request)
+    monkeypatch.setattr(bv, "make_session", _Session)
+
+    summary = {
+        "id": "34774816",
+        "link": "/basketball/nba/los-angeles-lakers-minnesota-timberwolves",
+    }
+    _event, detail, status = bv.fetch_event_detail(
+        summary,
+        domain="bovada.lv",
+        timeout=1,
+        retries=0,
+    )
+
+    assert status == "success"
+    assert captured["url"] == (
+        "https://www.bovada.lv/services/sports/event/coupon/events/A/description"
+        "/basketball/nba/los-angeles-lakers-minnesota-timberwolves"
+    )
+    assert detail["id"] == "34774816"
+    assert detail["displayGroups"][0]["description"] == "Game Lines"

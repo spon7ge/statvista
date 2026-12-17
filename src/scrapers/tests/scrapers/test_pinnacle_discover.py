@@ -31,15 +31,15 @@ pin = _load_scraper()
 
 def test_props_and_team_filenames() -> None:
     now = datetime(2026, 8, 3, 12, 0, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
-    assert pin._pinnacle_output_filename("wnba", now, kind="props").endswith("_props.json")
-    assert pin._pinnacle_output_filename("wnba", now, kind="team").endswith("_team.json")
+    assert pin._pinnacle_output_filename("wnba", now, kind="props").endswith("_props.parquet")
+    assert pin._pinnacle_output_filename("wnba", now, kind="team").endswith("_team.parquet")
     assert (
         pin._pinnacle_output_filename("wnba", now, kind="props")
-        == "pinnacle_wnba_2026-08-03_120000_props.json"
+        == "pinnacle_wnba_2026-08-03_120000_props.parquet"
     )
     assert (
         pin._pinnacle_output_filename("wnba", now, kind="team")
-        == "pinnacle_wnba_2026-08-03_120000_team.json"
+        == "pinnacle_wnba_2026-08-03_120000_team.parquet"
     )
 
 
@@ -113,7 +113,7 @@ class TestCollectGameUrls:
 class TestRunDbExit:
     def test_run_returns_db_ok_false_when_supabase_fails(self, monkeypatch, tmp_path) -> None:
         scraper = pin.PinnacleScraper("wnba")
-        scraper.output_path = str(tmp_path / "out_props.json")
+        scraper.output_path = str(tmp_path / "out_props.parquet")
 
         class _FakeDriver:
             def quit(self) -> None:
@@ -134,7 +134,7 @@ class TestRunDbExit:
         assert isinstance(payload, dict)
         assert payload.get("league") == "wnba"
         assert db_ok is False
-        assert (tmp_path / "out_props.json").is_file()
+        assert (tmp_path / "out_props.parquet").is_file()
 
     def test_run_all_propagates_db_ok(self, monkeypatch, tmp_path) -> None:
         monkeypatch.setenv("PINNACLE_LEAGUES", "wnba")

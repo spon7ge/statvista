@@ -23,7 +23,7 @@ def _load_scraper():
 def test_run_upserts_props_and_team_snapshots(monkeypatch, tmp_path) -> None:
     pin = _load_scraper()
     scraper = pin.PinnacleScraper("mlb")
-    scraper.output_path = str(tmp_path / "pinnacle_mlb_test_props.json")
+    scraper.output_path = str(tmp_path / "pinnacle_mlb_test_props.parquet")
 
     class _FakeDriver:
         def quit(self) -> None:
@@ -59,14 +59,14 @@ def test_run_upserts_props_and_team_snapshots(monkeypatch, tmp_path) -> None:
     assert db_ok is True
     assert payload.get("league") == "mlb"
     assert calls == ["props", "team"]
-    assert (tmp_path / "pinnacle_mlb_test_props.json").is_file()
-    assert (tmp_path / "pinnacle_mlb_test_team.json").is_file()
+    assert (tmp_path / "pinnacle_mlb_test_props.parquet").is_file()
+    assert (tmp_path / "pinnacle_mlb_test_team.parquet").is_file()
 
 
 def test_run_db_ok_false_when_props_upsert_fails(monkeypatch, tmp_path) -> None:
     pin = _load_scraper()
     scraper = pin.PinnacleScraper("mlb")
-    scraper.output_path = str(tmp_path / "pinnacle_mlb_test_props.json")
+    scraper.output_path = str(tmp_path / "pinnacle_mlb_test_props.parquet")
 
     class _FakeDriver:
         def quit(self) -> None:
@@ -86,7 +86,7 @@ def test_run_db_ok_false_when_props_upsert_fails(monkeypatch, tmp_path) -> None:
     payload, db_ok = scraper.run()
     assert isinstance(payload, dict)
     assert db_ok is False
-    assert (tmp_path / "pinnacle_mlb_test_props.json").is_file()
+    assert (tmp_path / "pinnacle_mlb_test_props.parquet").is_file()
 
 
 def test_output_filenames() -> None:
@@ -94,19 +94,19 @@ def test_output_filenames() -> None:
     now = datetime(2026, 8, 3, 12, 0, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
     assert (
         pin._pinnacle_output_filename("mlb", now, kind="props")
-        == "pinnacle_mlb_2026-08-03_120000_props.json"
+        == "pinnacle_mlb_2026-08-03_120000_props.parquet"
     )
     assert (
         pin._pinnacle_output_filename("mlb", now, kind="team")
-        == "pinnacle_mlb_2026-08-03_120000_team.json"
+        == "pinnacle_mlb_2026-08-03_120000_team.parquet"
     )
 
 
 def test_team_path_from_props() -> None:
     pin = _load_scraper()
     assert (
-        pin._pinnacle_team_output_path("/tmp/pinnacle_mlb_2026-08-03_120000_props.json")
-        == "/tmp/pinnacle_mlb_2026-08-03_120000_team.json"
+        pin._pinnacle_team_output_path("/tmp/pinnacle_mlb_2026-08-03_120000_props.parquet")
+        == "/tmp/pinnacle_mlb_2026-08-03_120000_team.parquet"
     )
 
 

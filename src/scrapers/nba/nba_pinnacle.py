@@ -1,12 +1,15 @@
 """
-Pinnacle NBA player props scraper via Selenium (no Arcadia REST client).
+Pinnacle NBA player props scraper. One Chrome discovers games; guest Arcadia HTTP
+fetches odds. Chrome remains the fallback when HTTP misses a game.
 Basketball / NBA only.
 
 Flow:
-  1) Open https://www.pinnacle.com/en/basketball/nba/matchups/#all
-  2) Collect each game URL like …/basketball/nba/{slug}/{matchup_id}/#all
-  3) Visit each game page; Arcadia responses are decoded from Chrome DevTools
-     (responses the site loaded in the browser after navigation).
+  1) Open https://www.pinnacle.com/en/basketball/nba/matchups/#all in one Chrome
+     and collect game URLs plus the guest Arcadia headers that page used.
+  2) Fetch each game's straight + related payloads over HTTP
+     (PINNACLE_HTTP_CONCURRENCY, default 8). PINNACLE_HTTP=0 forces Chrome.
+  3) If a game's HTTP fetch fails, visit that game in Chrome and decode Arcadia
+     from the performance log. Bodies are kept across polls.
 
 Requirements: Google Chrome + Selenium-managed chromedriver.
 Optional PINNACLE_CHROME_VISIBLE=1 (disable headless if pages load oddly).
@@ -67,6 +70,16 @@ except ImportError:  # python nba_pinnacle.py from this directory
     from paths import ensure_repo_on_path
 
 _ROOT = str(ensure_repo_on_path(__file__))
+from src.scrapers.game_clock import game_has_started  # noqa: E402
+from src.scrapers.pinnacle_arcadia import (  # noqa: E402
+    CollectStats,
+    MatchupCapture,
+    absorb_matchup_bodies,
+    build_game_record,
+    collect_games,
+    latency_percentile,
+    remember_guest_headers,
+)
 
 try:
     from selenium.webdriver.common.by import By  # type: ignore[import-untyped]
@@ -140,15 +153,14 @@ def _pinnacle_output_filename(
         d = now.replace(tzinfo=dt.timezone.utc).astimezone(_PINNACLE_OUTPUT_TZ)
     else:
         d = now.astimezone(_PINNACLE_OUTPUT_TZ)
-    return d.strftime(f"pinnacle_{league}_%Y-%m-%d_%H%M%S_{kind}.json")
+    return d.strftime(f"pinnacle_{league}_%Y-%m-%d_%H%M%S_{kind}.parquet")
 
 
 def _pinnacle_team_output_path(props_path: str) -> str:
-    """Derive team JSON path from the props output path."""
-    if props_path.endswith("_props.json"):
-        return props_path[: -len("_props.json")] + "_team.json"
-    base, ext = os.path.splitext(props_path)
-    return f"{base}_team{ext or '.json'}"
+    """Derive the team Parquet path from the props output path."""
+    from src.scrapers.snapshot_io import team_snapshot_path
+
+    return str(team_snapshot_path(props_path))
 
 
 def _pinnacle_props_payload(base: dict[str, Any], games: list[dict[str, Any]]) -> dict[str, Any]:
@@ -165,7 +177,7 @@ def _insert_league_suffix(path: str, league: str) -> str:
     """out.json -> out_nba.json (used when PINNACLE_OUTPUT is a fixed file and multiple
     leagues are being scraped in the same invocation, so they don't overwrite each other)."""
     base, ext = os.path.splitext(path)
-    ext = ext or ".json"
+    ext = ".parquet" if ext.lower() in ("", ".json") else ext
     return f"{base}_{league}{ext}"
 
 
@@ -339,12 +351,19 @@ def game_urls_from_league_matchups(
     """
     league = expected_league.strip().lower()
     cand: set[str] = set()
+    skipped_started = 0
     for row in rows or []:
         if not isinstance(row, dict):
             continue
         if row.get("type") != "matchup":
             continue
         if row.get("parentId") is not None:
+            continue
+        if game_has_started(
+            row.get("startTime") or row.get("start_time"),
+            status=row.get("status"),
+        ):
+            skipped_started += 1
             continue
         mid = row.get("id")
         if mid is None:
@@ -358,6 +377,10 @@ def game_urls_from_league_matchups(
         )
         if canon:
             cand.add(canon)
+    if skipped_started:
+        logger.info(
+            "Skipping %s Pinnacle game(s) that already started", skipped_started
+        )
     return sorted(cand)
 
 
@@ -425,7 +448,7 @@ class PinnacleScraper:
 
         out_file = os.environ.get("PINNACLE_OUTPUT", "").strip()
         out_dir = os.environ.get("PINNACLE_OUTPUT_DIR", "").strip()
-        default_dir = os.path.join(_DEFAULT_PINNACLE_BASE_DIR, league)
+        default_dir = os.path.join(_DEFAULT_PINNACLE_BASE_DIR, league, "props")
 
         if out_file:
             expanded = os.path.expanduser(out_file)
@@ -434,12 +457,15 @@ class PinnacleScraper:
                     expanded.rstrip("/\\"),
                     _pinnacle_output_filename(league, kind="props"),
                 )
-            elif expanded.lower().endswith(".json"):
-                self.output_path = (
+            elif expanded.lower().endswith((".json", ".parquet")):
+                from src.scrapers.snapshot_io import parquet_path
+
+                chosen = (
                     _insert_league_suffix(expanded, league)
                     if multi_league_run
                     else expanded
                 )
+                self.output_path = str(parquet_path(chosen))
             else:
                 self.output_path = os.path.join(expanded, _pinnacle_output_filename(league, kind="props"))
         elif out_dir:
@@ -462,8 +488,9 @@ class PinnacleScraper:
         self.page_wait = float(os.environ.get("PINNACLE_PAGE_WAIT", "8"))
         self.max_games = int(os.environ.get("PINNACLE_MAX_GAMES", "50"))
 
-        cpu = os.cpu_count() or 8
-        _default_workers = min(6, max(2, cpu // 2))
+        # Prefer 3 Chromes by default: fewer cold-starts and less swap than 5–6
+        # on typical laptop memory. Override with PINNACLE_WORKERS.
+        _default_workers = 3
         try:
             self.parallel_workers = max(
                 1,
@@ -504,6 +531,7 @@ class PinnacleScraper:
         except ValueError:
             self.games_per_worker = 2
         self._last_effective_parallel: int | None = None
+        self._guest_headers: dict[str, str] = {}
 
     def _chrome_visible(self) -> bool:
         return os.environ.get("PINNACLE_CHROME_VISIBLE", "").lower() in (
@@ -574,15 +602,21 @@ class PinnacleScraper:
         return min(self.parallel_workers, n, max(1, ideal))
 
     def _scroll_lazy(self, driver, rounds: int | None = None) -> None:
+        """Scroll until no new game URLs appear, or ``rounds`` is exhausted."""
         if By is None:
             return
 
         r = self.discover_scroll_rounds if rounds is None else rounds
+        prev_count = len(self._read_game_urls_from_driver(driver))
         for _ in range(max(1, r)):
             driver.execute_script(
                 "window.scrollBy({top: window.innerHeight * 0.85, behavior: 'instant'})",
             )
             time.sleep(self.discover_scroll_pause)
+            cur_count = len(self._read_game_urls_from_driver(driver))
+            if cur_count <= prev_count:
+                break
+            prev_count = cur_count
 
     def _dismiss_cookie_banner(self, driver) -> None:
         """Accept cookies when the consent modal blocks or delays list hydration."""
@@ -632,9 +666,11 @@ class PinnacleScraper:
                 pd = msg.get("params") or {}
                 rid = pd.get("requestId")
                 if meth == "Network.requestWillBeSent":
-                    u = (pd.get("request") or {}).get("url") or ""
+                    req = pd.get("request") or {}
+                    u = req.get("url") or ""
                     if rid and "guest.api.arcadia.pinnacle.com" in u:
                         urls_by_rid[rid] = u
+                        remember_guest_headers(self._guest_headers, req.get("headers") or {})
                 elif meth == "Network.responseReceived":
                     u = (pd.get("response") or {}).get("url") or ""
                     if rid and "guest.api.arcadia.pinnacle.com" in u:
@@ -742,6 +778,7 @@ class PinnacleScraper:
                     u = req.get("url") or ""
                     if rid and "guest.api.arcadia.pinnacle.com" in u:
                         urls_by_rid[rid] = u
+                        remember_guest_headers(self._guest_headers, req.get("headers") or {})
 
                 elif meth == "Network.responseReceived":
                     resp = pd.get("response") or {}
@@ -785,66 +822,50 @@ class PinnacleScraper:
         except json.JSONDecodeError:
             return None
 
+    def _absorb_finished_arcadia(self, driver, state: MatchupCapture, matchup_id: str) -> None:
+        absorb_matchup_bodies(
+            state,
+            self._finished_arcadia_requests(driver),
+            matchup_id,
+            lambda request_id: self._response_body_json(driver, request_id),
+        )
+
     def _extract_matchup_arcadia_arrays(
         self,
         driver,
         matchup_id: str,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-        """Pull latest straight + related payloads for matchup_id from network log."""
-
-        arcs = self._finished_arcadia_requests(driver)
-        best_straight: list[dict[str, Any]] = []
-        best_related: list[dict[str, Any]] = []
-
-        slug_rel = f"/matchups/{matchup_id}/related"
-        slug_str = f"/matchups/{matchup_id}/markets/related/straight"
-
-        for rid, u in arcs.items():
-            parsed = urlparse(u)
-            path_norm = parsed.path.replace("//", "/")
-            path_ok = f"/matchups/{matchup_id}/" in u
-            rel_ok = slug_rel.split("?")[0] in path_norm
-            st_ok = slug_str.split("?")[0] in path_norm
-            if not path_ok:
-                continue
-            data_any = self._response_body_json(driver, rid)
-            if not isinstance(data_any, list):
-                continue
-
-            rows = [
-                row for row in data_any if isinstance(row, dict)
-            ]
-            if rel_ok and rows:
-                best_related = rows
-            elif st_ok and rows:
-                best_straight = rows
-
-        return best_straight, best_related
+        """One performance-log read. Prefer ``_poll_matchup_arcadia_ready``."""
+        state = MatchupCapture()
+        self._absorb_finished_arcadia(driver, state, matchup_id)
+        return state.straight, state.related
 
     def _poll_matchup_arcadia_ready(
         self,
         driver,
         matchup_id: str,
     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+        """Poll until both Arcadia payloads are stored.
+
+        The performance log is cleared on every read, so a straight body that
+        arrives in an earlier poll has to stay on ``state`` until related arrives.
         """
-        Poll performance log until straight + related Arcadia arrays decode, instead of
-        long fixed sleeps per attempt.
-        """
+        state = MatchupCapture()
         deadline = time.time() + max(5.0, self.arcadia_timeout)
         iterations = 0
         while time.time() < deadline:
-            straight, related = self._extract_matchup_arcadia_arrays(driver, matchup_id)
-            if straight and related:
+            self._absorb_finished_arcadia(driver, state, matchup_id)
+            if state.ready:
                 if self.post_arcadia_buffer > 0:
                     time.sleep(self.post_arcadia_buffer)
-                return straight, related
+                return state.straight, state.related
             time.sleep(max(0.1, self.arcadia_poll))
             iterations += 1
             if iterations % 5 == 0:
                 driver.execute_script(
                     "window.dispatchEvent(new Event('resize'));",
                 )
-        return [], []
+        return state.straight, state.related
 
     def props_from_arcadia_arrays(
         self,
@@ -1043,69 +1064,15 @@ class PinnacleScraper:
             EC.presence_of_element_located((By.CSS_SELECTOR, "#root")),
         )
         straight, raw_markets = self._poll_matchup_arcadia_ready(driver, mid)
-        if not straight or not raw_markets:
-            # Fallback: brief fixed waits for slow CDP / cache (mirrors old behavior)
-            for attempt in range(4):
-                time.sleep(max(2.0, self.page_wait * 0.5))
-                straight, raw_markets = self._extract_matchup_arcadia_arrays(driver, mid)
-                if straight and raw_markets:
-                    break
-                driver.execute_script("window.dispatchEvent(new Event('resize'));")
-
-        props = self.props_from_arcadia_arrays(straight, raw_markets)
-
-        label = slug.replace("-", " ").title().replace(" Vs ", " vs ") if slug else ""
-        parsed = urlparse(driver.current_url)
-        parts = _participants_from_slug(slug)
-        start_time: str | None = None
-        try:
-            mid_int = int(mid)
-        except (TypeError, ValueError):
-            mid_int = None
-        if mid_int is not None:
-            for market in raw_markets:
-                if market.get("type") != "matchup":
-                    continue
-                try:
-                    if int(market.get("id")) != mid_int:
-                        continue
-                except (TypeError, ValueError):
-                    continue
-                ordered = sorted(
-                    [
-                        p
-                        for p in (market.get("participants") or [])
-                        if isinstance(p, dict) and p.get("name")
-                    ],
-                    key=lambda p: (
-                        0 if p.get("alignment") == "away" else 1,
-                        p.get("order") if p.get("order") is not None else 99,
-                    ),
-                )
-                names = [str(p["name"]) for p in ordered]
-                if len(names) >= 2:
-                    parts = names
-                    label = f"{names[0]} vs {names[1]}"
-                st = market.get("startTime")
-                if isinstance(st, str) and st:
-                    start_time = st
-                break
-
-        team_markets = self.team_markets_from_arcadia_arrays(straight, raw_markets, mid, parts)
-
-        game: dict[str, Any] = {
-            "matchup_id": int(mid),
-            "source_url": driver.current_url,
-            "path": parsed.path,
-            "league": self.league.upper(),
-            "start_time": start_time,
-            "label": label,
-            "participants": parts,
-            "props": props,
-            "team_markets": team_markets,
-        }
-
-        return game
+        return build_game_record(
+            self,
+            game_url=game_url,
+            current_url=driver.current_url,
+            matchup_id=mid,
+            slug=slug,
+            straight=straight,
+            raw_markets=raw_markets,
+        )
 
     def _scrape_games_sequential(self, urls: list[str]) -> list[dict[str, Any]]:
         driver = self._build_driver(discovery=False)
@@ -1187,12 +1154,14 @@ class PinnacleScraper:
             f"max_workers={self.parallel_workers} target {self.games_per_worker} games/browser",
         )
 
+        started = time.perf_counter()
         discover_driver = self._build_driver(discovery=True)
         self._last_effective_parallel = None
         try:
             urls = self.discover_game_urls(discover_driver)
         finally:
             discover_driver.quit()
+        discover_s = time.perf_counter() - started
 
         if not urls:
             print(
@@ -1200,17 +1169,29 @@ class PinnacleScraper:
                 "try PINNACLE_CHROME_VISIBLE=1 or extend PINNACLE_PAGE_WAIT.",
             )
             games_out: list[dict[str, Any]] = []
-        elif self.parallel_workers <= 1:
-            print(f"[{self.league}] Collected {len(urls)} game URL(s); scraping…")
-            games_out = self._scrape_games_sequential(urls)
+            stats = CollectStats("none", 0, 0, 0, 0, [], 0.0)
+            download_s = 0.0
         else:
-            k = self._effective_parallel_workers(len(urls))
-            print(
-                f"[{self.league}] Collected {len(urls)} game URL(s); scraping with {k} "
-                f"worker(s) (≤{self.games_per_worker} games/browser, "
-                f"max {self.parallel_workers} configured)…",
+            download_started = time.perf_counter()
+            games_out, stats = collect_games(
+                self,
+                urls,
+                guest_headers=self._guest_headers,
+                parse_url=matchup_id_and_slug_from_game_url,
             )
-            games_out = self._scrape_games_parallel(urls)
+            download_s = time.perf_counter() - download_started
+
+        n_before = len(games_out)
+        games_out = [
+            game
+            for game in games_out
+            if not game_has_started(game.get("start_time"))
+        ]
+        if len(games_out) != n_before:
+            logger.info(
+                "Skipping %s Pinnacle game(s) that already started",
+                n_before - len(games_out),
+            )
 
         payload_base: dict[str, Any] = {
             "fetched_at": dt.datetime.now(_PINNACLE_OUTPUT_TZ).isoformat(timespec="seconds"),
@@ -1224,6 +1205,7 @@ class PinnacleScraper:
             "games_per_worker_target": self.games_per_worker,
             "arcadia_timeout_s": self.arcadia_timeout,
             "arcadia_poll_s": self.arcadia_poll,
+            "fetch_mode": stats.mode,
         }
         props_payload = _pinnacle_props_payload(payload_base, games_out)
         team_payload = _pinnacle_team_payload(payload_base, games_out)
@@ -1234,13 +1216,18 @@ class PinnacleScraper:
         if out_dir and not os.path.exists(out_dir):
             os.makedirs(out_dir, exist_ok=True)
 
-        with open(props_path, "w", encoding="utf-8") as f:
-            json.dump(props_payload, f, indent=2, ensure_ascii=False)
-        with open(team_path, "w", encoding="utf-8") as f:
-            json.dump(team_payload, f, indent=2, ensure_ascii=False)
+        from src.scrapers.snapshot_io import write_snapshot
+
+        write_started = time.perf_counter()
+        props_path = str(write_snapshot(props_path, props_payload))
+        team_path = str(write_snapshot(team_path, team_payload))
+        write_s = time.perf_counter() - write_started
 
         scraped_at = dt.datetime.now(dt.timezone.utc)
         db_ok = True
+        n_props_db = 0
+        n_team_db = 0
+        upsert_started = time.perf_counter()
         try:
             from src.odds.load_snapshots import (
                 load_pinnacle_props_snapshot,
@@ -1253,7 +1240,7 @@ class PinnacleScraper:
                 scraped_at=scraped_at,
             )
             logger.info(
-                "Supabase odds.nba_pinnacle upserted %s rows (%s)",
+                "Supabase odds.player_props upserted %s rows (%s)",
                 n_props_db,
                 self.league,
             )
@@ -1263,7 +1250,7 @@ class PinnacleScraper:
                 scraped_at=scraped_at,
             )
             logger.info(
-                "Supabase odds.nba_pinnacle_team upserted %s rows (%s)",
+                "Supabase odds.team_lines upserted %s rows (%s)",
                 n_team_db,
                 self.league,
             )
@@ -1271,7 +1258,43 @@ class PinnacleScraper:
             db_ok = False
             logger.warning("Supabase nba pinnacle load failed (JSON kept): %s", exc)
 
+        upsert_s = time.perf_counter() - upsert_started
         n_props = sum(len(g.get("props") or []) for g in games_out)
+        total_s = time.perf_counter() - started
+        p50 = latency_percentile(stats.latencies_s, 50)
+        p95 = latency_percentile(stats.latencies_s, 95)
+        perf = {
+            "discover_s": round(discover_s, 3),
+            "download_s": round(download_s, 3),
+            "parse_s": round(stats.parse_s, 3),
+            "write_s": round(write_s, 3),
+            "upsert_s": round(upsert_s, 3),
+            "total_s": round(total_s, 3),
+            "games": len(games_out),
+            "props": n_props,
+            "mode": stats.mode,
+            "http_ok": stats.http_ok,
+            "http_fallback": stats.http_fallback,
+            "requests": stats.requests,
+            "rate_limits": stats.rate_limits,
+            "latency_p50_s": None if p50 is None else round(p50, 3),
+            "latency_p95_s": None if p95 is None else round(p95, 3),
+        }
+        print(f"PINNACLE_PERF {json.dumps(perf, sort_keys=True)}", flush=True)
+        from src.scrapers.stage_report import StageReport
+
+        report = StageReport(book="pinnacle", league=self.league)
+        report.set_stage("discover", discover_s)
+        report.set_stage("download", download_s)
+        report.set_stage("parse", stats.parse_s)
+        report.set_stage("write", write_s)
+        report.set_stage("upsert", upsert_s)
+        report.set_stage("total", total_s)
+        report.mark_json(ok=True, rows=n_props)
+        report.rate_limits = stats.rate_limits
+        if os.environ.get("ODDS_WRITE_DB", "").strip().lower() in {"1", "true", "yes"}:
+            report.mark_db(ok=db_ok, rows=n_props_db + n_team_db)
+        report.log_and_exit_code()
         print(
             f"✓ [{self.league}] Saved {len(games_out)} games, {n_props} player prop rows "
             f"→ {props_path} + {team_path}",

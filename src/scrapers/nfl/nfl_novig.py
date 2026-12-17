@@ -1,7 +1,10 @@
-"""Novig NFL scraper — public GraphQL (team markets + player props).
+"""Novig NFL scraper — public REST events + allowlisted GraphQL markets.
 
-After writing JSON snapshots, upserts to odds.nfl_novig and
-odds.nfl_novig_team unless NOVIG_SKIP_DB is set.
+Hasura rejects ad-hoc queries (`query is not allowed`). Event IDs come from
+`GET /nbx/v1/trading/NFL/page`; markets use the same EventMarkets_Query as NBA.
+
+After writing Parquet snapshots, upserts to odds.player_props / odds.team_lines
+unless NOVIG_SKIP_DB is set.
 """
 
 from __future__ import annotations
@@ -21,85 +24,20 @@ import requests
 logger = logging.getLogger(__name__)
 
 GRAPHQL_URL = "https://api.novig.us/v1/graphql"
+REST_BASE = "https://api.novig.us/nbx/v1"
+TRADING_PAGE_URL = f"{REST_BASE}/trading/NFL/page"
 
 DEFAULT_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
         "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/120.0.0.0 Safari/537.36"
+        "Chrome/148.0.7778.280 Safari/537.36"
     ),
     "Accept": "application/json",
     "Content-Type": "application/json",
+    "Origin": "https://novig.com",
+    "Referer": "https://novig.com/",
 }
-
-_GET_NFL_EVENTS_QUERY = """
-query GetNflEvents($limit: Int!, $offset: Int!) {
-  event(
-    where: {
-      status: { _in: ["OPEN_PREGAME", "OPEN_INGAME"] }
-      game: { league: { _eq: "NFL" } }
-    }
-    limit: $limit
-    offset: $offset
-  ) {
-    id
-    description
-    status
-    game {
-      scheduled_start
-      league
-      homeTeam { id name }
-      awayTeam { id name }
-    }
-  }
-}
-"""
-
-_GET_NFL_EVENTS_INLINE_QUERY = """
-query GetNflEvents {
-  event(
-    where: {
-      status: { _in: ["OPEN_PREGAME", "OPEN_INGAME"] }
-      game: { league: { _eq: "NFL" } }
-    }
-    limit: 500
-  ) {
-    id
-    description
-    status
-    game {
-      scheduled_start
-      league
-      homeTeam { id name }
-      awayTeam { id name }
-    }
-  }
-}
-"""
-
-# Omit nested orders because joining open CASH orders under every outcome can
-# exceed Hasura's request limit. American odds come from available.
-_GET_EVENT_MARKETS_QUERY = """
-query GetEventMarkets($id: uuid!) {
-  event(where: { id: { _eq: $id } }) {
-    markets {
-      id
-      description
-      type
-      strike
-      player { id name }
-      outcomes {
-        id
-        description
-        available
-        last
-      }
-    }
-  }
-}
-"""
-
-_EVENTS_PAGE_SIZE = 100
 
 _ROOT = os.path.dirname(
     os.path.dirname(
@@ -112,12 +50,20 @@ _ROOT = os.path.dirname(
 if _ROOT not in sys.path:
     sys.path.insert(0, _ROOT)
 
+from src.scrapers.game_clock import game_has_started  # noqa: E402
+from src.scrapers.nba.nba_novig import (  # noqa: E402
+    EVENT_MARKETS_OPERATION,
+    _EVENT_MARKETS_QUERY,
+    _MARKET_VISIBLE_WHERE,
+)
+
 _DEFAULT_OUTPUT_DIR = os.path.join(
     _ROOT,
     "data",
     "props",
     "novig",
     "nfl",
+    "props",
 )
 
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
@@ -130,6 +76,10 @@ PROP_TYPE_TO_STAT: dict[str, str] = {
     "PASSING_ATTEMPTS": "passing_attempts",
     "PASSING_INTERCEPTIONS": "interceptions",
     "INTERCEPTIONS": "interceptions",
+    "INTERCEPTIONS_THROWN": "interceptions",
+    "PASSING_AND_RUSHING_YARDS": "passing_rushing_yards",
+    "LONGEST_COMPLETION": "longest_completion",
+    "TOUCHDOWNS": "touchdowns",
     "RUSHING_YARDS": "rushing_yards",
     "RUSHING_ATTEMPTS": "rushing_attempts",
     "RUSH_ATTEMPTS": "rushing_attempts",
@@ -173,18 +123,13 @@ def output_filename(
 
     return (
         f"novig_{league.strip().lower()}_"
-        f"{stamp}_{kind}.json"
+        f"{stamp}_{kind}.parquet"
     )
 
 def team_output_path(props_path: str) -> str:
-    if props_path.endswith("_props.json"):
-        return (
-            props_path[: -len("_props.json")]
-            + "_team.json"
-        )
+    from src.scrapers.snapshot_io import team_snapshot_path
 
-    root, ext = os.path.splitext(props_path)
-    return f"{root}_team{ext or '.json'}"
+    return str(team_snapshot_path(props_path))
 
 def resolve_props_output_path(
     *,
@@ -212,10 +157,12 @@ def resolve_props_output_path(
         expanded = os.path.expanduser(env_file)
 
         if (
-            expanded.lower().endswith(".json")
+            expanded.lower().endswith((".json", ".parquet"))
             and not os.path.isdir(expanded)
         ):
-            return expanded
+            from src.scrapers.snapshot_io import parquet_path
+
+            return str(parquet_path(expanded))
 
         os.makedirs(expanded, exist_ok=True)
         return os.path.join(expanded, name)
@@ -460,11 +407,14 @@ def extract_props(
         player_key = (
             player.get("id")
             or player.get("name")
+            or player.get("full_name")
         )
 
         row: dict[str, Any] = {
             "player": str(
-                player.get("name") or ""
+                player.get("name")
+                or player.get("full_name")
+                or ""
             ),
             "stat": stat,
             "line": line,
@@ -897,10 +847,13 @@ def _graphql_post(
     variables: dict[str, Any] | None = None,
     *,
     retries: int = 3,
+    operation_name: str | None = None,
 ) -> Any:
     payload: dict[str, Any] = {
         "query": query,
     }
+    if operation_name:
+        payload["operationName"] = operation_name
 
     if variables is not None:
         payload["variables"] = variables
@@ -951,12 +904,14 @@ def graphql(
     variables: dict[str, Any] | None = None,
     *,
     retries: int = 3,
+    operation_name: str | None = None,
 ) -> Any:
     body = _graphql_post(
         session,
         query,
         variables,
         retries=retries,
+        operation_name=operation_name,
     )
 
     if body.get("errors"):
@@ -1004,90 +959,80 @@ def _events_from_graphql_payload(
         if isinstance(event, dict)
     ]
 
+def _event_from_game_card(card: dict[str, Any]) -> dict[str, Any]:
+    home = card.get("homeTeam") if isinstance(card.get("homeTeam"), dict) else {}
+    away = card.get("awayTeam") if isinstance(card.get("awayTeam"), dict) else {}
+    scoreboard = (
+        card.get("scoreboard") if isinstance(card.get("scoreboard"), dict) else {}
+    )
+    is_live = bool(card.get("isLive"))
+    status = str(
+        scoreboard.get("status")
+        or ("OPEN_INGAME" if is_live else "OPEN_PREGAME")
+    )
+    title = str(scoreboard.get("title") or "").strip()
+    if not title:
+        away_name = str(away.get("name") or "").strip()
+        home_name = str(home.get("name") or "").strip()
+        if away_name and home_name:
+            title = f"{away_name} @ {home_name}"
+    return {
+        "id": card.get("eventId"),
+        "description": title,
+        "status": status,
+        "game": {
+            "scheduled_start": card.get("scheduledStart"),
+            "league": card.get("league") or "NFL",
+            "homeTeam": {"id": home.get("id"), "name": home.get("name")},
+            "awayTeam": {"id": away.get("id"), "name": away.get("name")},
+        },
+    }
+
+
+def events_from_trading_page(payload: Any) -> list[dict[str, Any]]:
+    if not isinstance(payload, dict):
+        return []
+    events: list[dict[str, Any]] = []
+    for section in payload.get("sections") or []:
+        if not isinstance(section, dict):
+            continue
+        content = section.get("content")
+        if not isinstance(content, dict):
+            continue
+        for card in content.get("components") or []:
+            if isinstance(card, dict) and card.get("type") == "game_event_card":
+                events.append(_event_from_game_card(card))
+    return events
+
+
 def fetch_nfl_events(
     session: requests.Session,
 ) -> list[dict[str, Any]]:
-    cap = _max_events_cap()
-    events: list[dict[str, Any]] = []
-    offset = 0
-    use_inline_query = False
-
-    while True:
-        if use_inline_query:
-            payload = graphql(
-                session,
-                _GET_NFL_EVENTS_INLINE_QUERY,
-            )
-
-            events.extend(
-                _events_from_graphql_payload(
-                    payload
-                )
-            )
-            break
-
-        limit = _EVENTS_PAGE_SIZE
-
-        if cap is not None:
-            remaining = cap - len(events)
-
-            if remaining <= 0:
-                break
-
-            limit = min(
-                limit,
-                remaining,
-            )
-
+    last_err: Exception | None = None
+    for attempt in range(3):
         try:
-            payload = graphql(
-                session,
-                _GET_NFL_EVENTS_QUERY,
-                {
-                    "limit": limit,
-                    "offset": offset,
-                },
+            response = session.get(
+                TRADING_PAGE_URL,
+                headers=DEFAULT_HEADERS,
+                timeout=60,
             )
-        except RuntimeError as exc:
-            if any(
-                token in str(exc).lower()
-                for token in (
-                    "limit",
-                    "offset",
-                    "variable",
-                )
-            ):
-                use_inline_query = True
-                events.clear()
+            if response.status_code in (429, 500, 502, 503, 504) and attempt + 1 < 3:
+                time.sleep(0.5 * (attempt + 1))
                 continue
+            response.raise_for_status()
+            events = events_from_trading_page(response.json())
+            cap = _max_events_cap()
+            if cap is not None:
+                events = events[:cap]
+            return events
+        except (requests.RequestException, ValueError) as exc:
+            last_err = exc
+            if attempt + 1 >= 3:
+                break
+            time.sleep(0.5 * (attempt + 1))
+    assert last_err is not None
+    raise last_err
 
-            raise
-
-        chunk = _events_from_graphql_payload(
-            payload
-        )
-
-        if not chunk:
-            break
-
-        events.extend(chunk)
-
-        if (
-            cap is not None
-            and len(events) >= cap
-        ):
-            events = events[:cap]
-            break
-
-        if len(chunk) < limit:
-            break
-
-        offset += len(chunk)
-
-    if cap is not None:
-        events = events[:cap]
-
-    return events
 
 def fetch_event_markets(
     session: requests.Session,
@@ -1095,8 +1040,12 @@ def fetch_event_markets(
 ) -> list[dict[str, Any]]:
     payload = graphql(
         session,
-        _GET_EVENT_MARKETS_QUERY,
-        {"id": event_id},
+        _EVENT_MARKETS_QUERY,
+        {
+            "eventId": event_id,
+            "marketVisibleWhere": _MARKET_VISIBLE_WHERE,
+        },
+        operation_name=EVENT_MARKETS_OPERATION,
     )
 
     events = _events_from_graphql_payload(
@@ -1202,6 +1151,7 @@ def write_snapshots(
     team_path = team_output_path(
         props_path
     )
+    written: list[str] = []
 
     for path, payload in (
         (props_path, props_payload),
@@ -1214,19 +1164,11 @@ def write_snapshots(
             exist_ok=True,
         )
 
-        with open(
-            path,
-            "w",
-            encoding="utf-8",
-        ) as output_file:
-            json.dump(
-                payload,
-                output_file,
-                ensure_ascii=False,
-                indent=2,
-            )
+        from src.scrapers.snapshot_io import write_snapshot
 
-    return props_path, team_path
+        written.append(str(write_snapshot(path, payload)))
+
+    return written[0], written[1]
 
 def _count_usable_quotes(
     props_games: list[dict[str, Any]],
@@ -1261,6 +1203,28 @@ def fetch_via_selenium() -> tuple[
         "CDP capture."
     )
 
+def pregame_events(
+    events: list[dict[str, Any]],
+    *,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Drop games that are live, finished, or already past start."""
+    kept: list[dict[str, Any]] = []
+    dropped = 0
+    for event in events:
+        game = event.get("game") if isinstance(event, dict) else None
+        start = game.get("scheduled_start") if isinstance(game, dict) else None
+        status = event.get("status") if isinstance(event, dict) else None
+        if isinstance(event, dict) and game_has_started(start, status=status, now=now):
+            dropped += 1
+            continue
+        if isinstance(event, dict):
+            kept.append(event)
+    if dropped:
+        logger.info("Skipping %s Novig game(s) that already started", dropped)
+    return kept
+
+
 def _fetch_graphql_snapshots(
     session: requests.Session,
 ) -> tuple[
@@ -1268,7 +1232,7 @@ def _fetch_graphql_snapshots(
     list[dict[str, Any]],
     list[dict[str, Any]],
 ]:
-    events = fetch_nfl_events(session)
+    events = pregame_events(fetch_nfl_events(session))
 
     markets_by_event_id: dict[
         str,
@@ -1508,12 +1472,18 @@ def run() -> None:
         team_path,
     )
 
+    from src.scrapers.stage_report import StageReport
+
+    report = StageReport(book="novig", league="nfl")
+    report.mark_json(ok=True, rows=prop_count + team_count)
     load_supabase_snapshots(
         props_games,
         team_games,
         props_path=props_path,
         team_path=team_path,
     )
+    report.mark_db(ok=True)
+    report.log_and_exit_code()
 
 if __name__ == "__main__":
     run()

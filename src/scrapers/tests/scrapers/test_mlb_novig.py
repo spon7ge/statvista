@@ -31,19 +31,19 @@ def test_output_filenames() -> None:
     now = datetime(2026, 8, 9, 14, 30, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
     assert (
         nv.output_filename("mlb", now, kind="props")
-        == "novig_mlb_2026-08-09_143000_props.json"
+        == "novig_mlb_2026-08-09_143000_props.parquet"
     )
     assert (
         nv.output_filename("mlb", now, kind="team")
-        == "novig_mlb_2026-08-09_143000_team.json"
+        == "novig_mlb_2026-08-09_143000_team.parquet"
     )
 
 
 def test_team_path_from_props() -> None:
     nv = _load_scraper()
     assert (
-        nv.team_output_path("/tmp/novig_mlb_2026-08-09_143000_props.json")
-        == "/tmp/novig_mlb_2026-08-09_143000_team.json"
+        nv.team_output_path("/tmp/novig_mlb_2026-08-09_143000_props.parquet")
+        == "/tmp/novig_mlb_2026-08-09_143000_team.parquet"
     )
 
 
@@ -54,7 +54,7 @@ def test_resolve_props_output_path_default(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(nv, "_DEFAULT_OUTPUT_DIR", str(tmp_path))
     now = datetime(2026, 8, 9, 14, 30, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
     path = nv.resolve_props_output_path(now=now)
-    assert path == str(tmp_path / "novig_mlb_2026-08-09_143000_props.json")
+    assert path == str(tmp_path / "novig_mlb_2026-08-09_143000_props.parquet")
 
 
 def test_probability_to_american() -> None:
@@ -224,61 +224,52 @@ def test_extract_props_skips_both_sides_empty() -> None:
     assert nv.extract_props(markets) == []
 
 
-def test_fetch_mlb_events_parses_data(monkeypatch) -> None:
+def _trading_page(*event_ids: str) -> dict[str, Any]:
+    return {
+        "sections": [
+            {
+                "content": {
+                    "components": [
+                        {
+                            "type": "game_event_card",
+                            "eventId": event_id,
+                            "league": "MLB",
+                            "awayTeam": {"id": "a", "name": "NYY"},
+                            "homeTeam": {"id": "h", "name": "BOS"},
+                            "scoreboard": {
+                                "title": "NYY @ BOS",
+                                "status": "OPEN_PREGAME",
+                            },
+                        }
+                        for event_id in event_ids
+                    ]
+                }
+            }
+        ]
+    }
+
+
+def test_fetch_mlb_events_parses_trading_page() -> None:
     nv = _load_scraper()
     session = MagicMock()
-    payload = {
-        "data": {
-            "event": [
-                {"id": "e1", "description": "A @ B", "status": "OPEN_PREGAME", "game": {}},
-            ]
-        }
-    }
-    monkeypatch.setattr(nv, "graphql", lambda *_a, **_k: payload)
+    response = MagicMock()
+    response.status_code = 200
+    response.json.return_value = _trading_page("e1")
+    session.get.return_value = response
     events = nv.fetch_mlb_events(session)
     assert len(events) == 1
     assert events[0]["id"] == "e1"
-
-
-def test_fetch_mlb_events_inline_limit_offset_fallback(monkeypatch) -> None:
-    nv = _load_scraper()
-    session = MagicMock()
-    inline_payload = {
-        "data": {
-            "event": [
-                {"id": "e1", "description": "A @ B", "status": "OPEN_PREGAME", "game": {}},
-            ]
-        }
-    }
-    calls: list[tuple[str, dict[str, Any] | None]] = []
-
-    def fake_graphql(_session, query, variables=None, **_k):
-        calls.append((query, variables))
-        if variables is not None:
-            raise RuntimeError("GraphQL errors: unknown variable limit")
-        return inline_payload
-
-    monkeypatch.setattr(nv, "graphql", fake_graphql)
-    events = nv.fetch_mlb_events(session)
-    assert len(events) == 1
-    assert events[0]["id"] == "e1"
-    assert len(calls) == 2
-    assert calls[0][1] is not None
-    assert calls[1][1] is None
+    assert events[0]["game"]["league"] == "MLB"
+    assert session.get.call_args.args[0].endswith("/trading/MLB/page")
 
 
 def test_fetch_mlb_events_honors_max_events(monkeypatch) -> None:
     nv = _load_scraper()
     session = MagicMock()
-    payload = {
-        "data": {
-            "event": [
-                {"id": "e1", "description": "A @ B", "status": "OPEN_PREGAME", "game": {}},
-                {"id": "e2", "description": "C @ D", "status": "OPEN_INGAME", "game": {}},
-            ]
-        }
-    }
-    monkeypatch.setattr(nv, "graphql", lambda *_a, **_k: payload)
+    response = MagicMock()
+    response.status_code = 200
+    response.json.return_value = _trading_page("e1", "e2")
+    session.get.return_value = response
     monkeypatch.setenv("NOVIG_MAX_EVENTS", "1")
     events = nv.fetch_mlb_events(session)
     assert len(events) == 1
@@ -287,8 +278,8 @@ def test_fetch_mlb_events_honors_max_events(monkeypatch) -> None:
 
 def test_event_markets_query_uses_uuid_variable() -> None:
     nv = _load_scraper()
-    query = nv._GET_EVENT_MARKETS_QUERY
-    assert "$id: uuid!" in query
+    query = nv._EVENT_MARKETS_QUERY
+    assert "$eventId: uuid" in query
     assert "$id: String!" not in query
     # Nested orders exceed Novig's 4s GraphQL timeout; odds use `available`.
     assert "orders" not in query
@@ -364,13 +355,15 @@ def test_write_snapshots_roundtrip(tmp_path) -> None:
     import json
 
     nv = _load_scraper()
-    props_path = str(tmp_path / "novig_mlb_2026-08-09_120000_props.json")
+    props_path = str(tmp_path / "novig_mlb_2026-08-09_120000_props.parquet")
     props_games = [{"event_id": "e1", "name": "A @ B", "props": []}]
     team_games = [{"event_id": "e1", "name": "A @ B", "team_markets": {}}]
     p, t = nv.write_snapshots(props_games, team_games, props_path=props_path)
-    assert p.endswith("_props.json")
-    assert t.endswith("_team.json")
-    props_payload = json.loads(Path(p).read_text())
+    assert p.endswith("_props.parquet")
+    assert t.endswith("_team.parquet")
+    from src.scrapers.snapshot_io import read_snapshot
+
+    props_payload = read_snapshot(p)
     assert props_payload["source"] == "novig"
     assert props_payload["snapshot_kind"] == "props"
     assert props_payload["league"] == "mlb"
@@ -385,7 +378,7 @@ def test_build_game_snapshots_merges() -> None:
             "description": "A @ B",
             "status": "OPEN_PREGAME",
             "game": {
-                "scheduled_start": "2026-08-10T00:00:00+00:00",
+                "scheduled_start": "2027-08-10T00:00:00+00:00",
                 "homeTeam": {"id": "h", "name": "B"},
                 "awayTeam": {"id": "a", "name": "A"},
             },
@@ -482,7 +475,7 @@ def test_run_writes_snapshots_on_success(monkeypatch, tmp_path) -> None:
             "description": "A @ B",
             "status": "OPEN_PREGAME",
             "game": {
-                "scheduled_start": "2026-08-10T00:00:00+00:00",
+                "scheduled_start": "2027-08-10T00:00:00+00:00",
                 "homeTeam": {"id": "h", "name": "B"},
                 "awayTeam": {"id": "a", "name": "A"},
             },
@@ -504,18 +497,23 @@ def test_run_writes_snapshots_on_success(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr(nv, "fetch_mlb_events", lambda _s: events)
     monkeypatch.setattr(nv, "fetch_event_markets", lambda _s, _e: markets)
+    monkeypatch.setattr(nv, "load_supabase_snapshots", lambda *a, **k: (True, 0))
     monkeypatch.setattr(nv, "_DEFAULT_OUTPUT_DIR", str(tmp_path))
     monkeypatch.delenv("NOVIG_OUTPUT", raising=False)
     monkeypatch.delenv("NOVIG_OUTPUT_DIR", raising=False)
     now = datetime(2026, 8, 9, 12, 0, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
     monkeypatch.setattr(nv, "resolve_props_output_path", lambda: str(tmp_path / nv.output_filename("mlb", now, kind="props")))
 
-    nv.run()
+    with pytest.raises(SystemExit) as exc:
+        nv.run()
+    assert exc.value.code == 0
 
-    props_path = tmp_path / "novig_mlb_2026-08-09_120000_props.json"
-    team_path = tmp_path / "novig_mlb_2026-08-09_120000_team.json"
+    props_path = tmp_path / "novig_mlb_2026-08-09_120000_props.parquet"
+    team_path = tmp_path / "novig_mlb_2026-08-09_120000_team.parquet"
     assert props_path.is_file()
     assert team_path.is_file()
-    props_payload = json.loads(props_path.read_text())
+    from src.scrapers.snapshot_io import read_snapshot
+
+    props_payload = read_snapshot(props_path)
     assert props_payload["source"] == "novig"
     assert len(props_payload["games"]) == 1

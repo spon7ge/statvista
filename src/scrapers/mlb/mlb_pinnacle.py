@@ -63,7 +63,9 @@ from zoneinfo import ZoneInfo
 
 try:
     from .paths import ensure_repo_on_path
-except ImportError:  # python mlb_pinnacle.py from this directory
+except ImportError:  # script or file-loader: this directory is not a package
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from paths import ensure_repo_on_path
 
 _ROOT = str(ensure_repo_on_path(__file__))
@@ -77,6 +79,8 @@ except ImportError:
 sys.path.insert(0, _ROOT)
 
 from dotenv import load_dotenv
+
+from src.scrapers.game_clock import game_has_started
 
 load_dotenv(os.path.join(_ROOT, ".env"))
 
@@ -141,15 +145,14 @@ def _pinnacle_output_filename(
         d = now.replace(tzinfo=dt.timezone.utc).astimezone(_PINNACLE_OUTPUT_TZ)
     else:
         d = now.astimezone(_PINNACLE_OUTPUT_TZ)
-    return d.strftime(f"pinnacle_{league}_%Y-%m-%d_%H%M%S_{kind}.json")
+    return d.strftime(f"pinnacle_{league}_%Y-%m-%d_%H%M%S_{kind}.parquet")
 
 
 def _pinnacle_team_output_path(props_path: str) -> str:
-    """Derive team JSON path from the props output path."""
-    if props_path.endswith("_props.json"):
-        return props_path[: -len("_props.json")] + "_team.json"
-    base, ext = os.path.splitext(props_path)
-    return f"{base}_team{ext or '.json'}"
+    """Derive the team Parquet path from the props output path."""
+    from src.scrapers.snapshot_io import team_snapshot_path
+
+    return str(team_snapshot_path(props_path))
 
 
 def _pinnacle_props_payload(base: dict[str, Any], games: list[dict[str, Any]]) -> dict[str, Any]:
@@ -347,6 +350,11 @@ def game_urls_from_league_matchups(
             continue
         if row.get("parentId") is not None:
             continue
+        if game_has_started(
+            row.get("startTime") or row.get("start_time"),
+            status=row.get("status"),
+        ):
+            continue
         mid = row.get("id")
         if mid is None:
             continue
@@ -426,7 +434,7 @@ class PinnacleScraper:
 
         out_file = os.environ.get("PINNACLE_OUTPUT", "").strip()
         out_dir = os.environ.get("PINNACLE_OUTPUT_DIR", "").strip()
-        default_dir = os.path.join(_DEFAULT_PINNACLE_BASE_DIR, league)
+        default_dir = os.path.join(_DEFAULT_PINNACLE_BASE_DIR, league, "props")
 
         if out_file:
             expanded = os.path.expanduser(out_file)
@@ -1226,6 +1234,18 @@ class PinnacleScraper:
             "arcadia_timeout_s": self.arcadia_timeout,
             "arcadia_poll_s": self.arcadia_poll,
         }
+        n_before = len(games_out)
+        games_out = [
+            game
+            for game in games_out
+            if not game_has_started(game.get("start_time"))
+        ]
+        if len(games_out) != n_before:
+            logger.info(
+                "Skipping %s Pinnacle game(s) that already started",
+                n_before - len(games_out),
+            )
+
         props_payload = _pinnacle_props_payload(payload_base, games_out)
         team_payload = _pinnacle_team_payload(payload_base, games_out)
 
@@ -1235,10 +1255,10 @@ class PinnacleScraper:
         if out_dir and not os.path.exists(out_dir):
             os.makedirs(out_dir, exist_ok=True)
 
-        with open(props_path, "w", encoding="utf-8") as f:
-            json.dump(props_payload, f, indent=2, ensure_ascii=False)
-        with open(team_path, "w", encoding="utf-8") as f:
-            json.dump(team_payload, f, indent=2, ensure_ascii=False)
+        from src.scrapers.snapshot_io import write_snapshot
+
+        props_path = str(write_snapshot(props_path, props_payload))
+        team_path = str(write_snapshot(team_path, team_payload))
 
         scraped_at = dt.datetime.now(dt.timezone.utc)
         db_ok = True
@@ -1254,7 +1274,7 @@ class PinnacleScraper:
                 scraped_at=scraped_at,
             )
             logger.info(
-                "Supabase odds.mlb_pinnacle upserted %s rows (%s)",
+                "Supabase odds.player_props upserted %s rows (%s)",
                 n_props_db,
                 self.league,
             )
@@ -1264,7 +1284,7 @@ class PinnacleScraper:
                 scraped_at=scraped_at,
             )
             logger.info(
-                "Supabase odds.mlb_pinnacle_team upserted %s rows (%s)",
+                "Supabase odds.team_lines upserted %s rows (%s)",
                 n_team_db,
                 self.league,
             )
@@ -1273,6 +1293,12 @@ class PinnacleScraper:
             logger.warning("Supabase mlb pinnacle load failed (JSON kept): %s", exc)
 
         n_props = sum(len(g.get("props") or []) for g in games_out)
+        from src.scrapers.stage_report import StageReport
+
+        report = StageReport(book="pinnacle", league=self.league)
+        report.mark_json(ok=True, rows=n_props)
+        report.mark_db(ok=db_ok)
+        report.log_and_exit_code()
         print(
             f"✓ [{self.league}] Saved {len(games_out)} games, {n_props} player prop rows "
             f"→ {props_path} + {team_path}",

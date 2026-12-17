@@ -26,19 +26,19 @@ def test_output_filenames() -> None:
     now = datetime(2026, 8, 5, 14, 30, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
     assert (
         px.output_filename("mlb", now, kind="props")
-        == "prophetx_mlb_2026-08-05_143000_props.json"
+        == "prophetx_mlb_2026-08-05_143000_props.parquet"
     )
     assert (
         px.output_filename("mlb", now, kind="team")
-        == "prophetx_mlb_2026-08-05_143000_team.json"
+        == "prophetx_mlb_2026-08-05_143000_team.parquet"
     )
 
 
 def test_team_path_from_props() -> None:
     px = _load_scraper()
     assert (
-        px.team_output_path("/tmp/prophetx_mlb_2026-08-05_143000_props.json")
-        == "/tmp/prophetx_mlb_2026-08-05_143000_team.json"
+        px.team_output_path("/tmp/prophetx_mlb_2026-08-05_143000_props.parquet")
+        == "/tmp/prophetx_mlb_2026-08-05_143000_team.parquet"
     )
 
 
@@ -49,7 +49,7 @@ def test_resolve_props_output_path_default(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(px, "_DEFAULT_OUTPUT_DIR", str(tmp_path))
     now = datetime(2026, 8, 5, 14, 30, 0, tzinfo=ZoneInfo("America/Los_Angeles"))
     path = px.resolve_props_output_path(now=now)
-    assert path == str(tmp_path / "prophetx_mlb_2026-08-05_143000_props.json")
+    assert path == str(tmp_path / "prophetx_mlb_2026-08-05_143000_props.parquet")
 
 
 def test_pick_main_market_line_favourite() -> None:
@@ -424,18 +424,20 @@ def test_build_game_snapshots_splits_props_and_team() -> None:
 
 def test_write_snapshots(tmp_path) -> None:
     px = _load_scraper()
-    props_path = str(tmp_path / "prophetx_mlb_2026-08-05_143000_props.json")
+    props_path = str(tmp_path / "prophetx_mlb_2026-08-05_143000_props.parquet")
     props_games = [{"event_id": 1, "props": []}]
     team_games = [{"event_id": 1, "team_markets": {}}]
     p_path, t_path = px.write_snapshots(
         props_games, team_games, props_path=props_path
     )
-    assert p_path.endswith("_props.json")
-    assert t_path.endswith("_team.json")
+    assert p_path.endswith("_props.parquet")
+    assert t_path.endswith("_team.parquet")
     import json
 
-    props_payload = json.loads(Path(p_path).read_text())
-    team_payload = json.loads(Path(t_path).read_text())
+    from src.scrapers.snapshot_io import read_snapshot
+
+    props_payload = read_snapshot(p_path)
+    team_payload = read_snapshot(t_path)
     assert props_payload["snapshot_kind"] == "props"
     assert team_payload["snapshot_kind"] == "team"
     assert props_payload["league"] == "mlb"
