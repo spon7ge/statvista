@@ -8,13 +8,15 @@ from app.domains.nba.prop_board_mains import _main_from_snapshot_rows
 from app.domains.wnba.prop_fair import american_to_fair_pct
 
 
-def test_nba_book_chip_order_is_supabase_only():
+def test_nba_book_chip_order_is_the_scraped_books():
     assert BOOK_CHIP_ORDER == (
         "prophetx",
         "novig",
         "pinnacle",
         "draftkings",
         "fanduel",
+        "kalshi",
+        "bovada",
         "prizepicks",
         "underdog",
     )

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from unittest.mock import patch
-
 import pytest
 
 from app.core import odds_snapshots as svc
@@ -33,11 +31,14 @@ def test_nba_table_maps_use_nba_tables():
         ("fetch_latest_fanduel", "nba_fanduel"),
     ],
 )
-def test_fetch_latest_nba_uses_nba_table(fetcher_name: str, table: str):
+def test_fetch_latest_nba_uses_nba_table(fetcher_name: str, table: str, monkeypatch):
+    del table
     fetcher = getattr(svc, fetcher_name)
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        fetcher("nba")
-
-    sql, league = fetch_rows.call_args.args
-    assert f"FROM odds.{table}" in sql
-    assert league == "nba"
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append((league, kind)) or [],
+    )
+    assert fetcher("nba") == []
+    kind = "game" if fetcher_name.endswith("_team") else "prop"
+    assert calls == [("nba", kind)]

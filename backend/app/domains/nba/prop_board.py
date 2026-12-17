@@ -1,15 +1,18 @@
-"""Assemble GET /api/nba/props/board from seven Supabase book snapshots."""
+"""Assemble GET /api/nba/props/board from the books the NBA scrapers publish."""
 
 from __future__ import annotations
 
+import asyncio
 import inspect
 import logging
 from datetime import datetime, timezone
 from typing import Any
 
 from app.core.odds_snapshots import (
+    fetch_latest_bovada,
     fetch_latest_draftkings,
     fetch_latest_fanduel,
+    fetch_latest_kalshi,
     fetch_latest_novig,
     fetch_latest_pinnacle,
     fetch_latest_prizepicks,
@@ -75,7 +78,7 @@ Enrichment = tuple[dict[str, PlayerCtx], list[str], set[str]]
 
 
 def collect_board_quotes() -> list[BoardQuote]:
-    """Load main lines from the seven NBA board books."""
+    """Load main lines from every NBA book the scrapers publish."""
     names: dict[str, str] = {}
     quotes: list[BoardQuote] = []
 
@@ -102,6 +105,8 @@ def collect_board_quotes() -> list[BoardQuote]:
         ("pinnacle", fetch_latest_pinnacle),
         ("draftkings", fetch_latest_draftkings),
         ("fanduel", fetch_latest_fanduel),
+        ("kalshi", fetch_latest_kalshi),
+        ("bovada", fetch_latest_bovada),
     )
     for book, fetcher in sportsbook_fetchers:
         rows = fetcher("nba")
@@ -170,7 +175,7 @@ async def get_nba_prop_board(book: str | None = None) -> NbaPropBoardResponse:
     anchor_book = resolve_board_book(book)
     clusters = [
         cluster
-        for cluster in cluster_quotes(collect_board_quotes())
+        for cluster in cluster_quotes(await asyncio.to_thread(collect_board_quotes))
         if any(quote.book == anchor_book for quote in cluster.quotes)
     ]
     loaded = load_enrichment(clusters)

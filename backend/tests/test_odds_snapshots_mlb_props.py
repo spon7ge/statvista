@@ -10,78 +10,60 @@ from src.odds import load_snapshots
 
 
 @pytest.mark.parametrize(
-    ("fetcher", "table"),
-    [
-        (svc.fetch_latest_prizepicks, "mlb_prizepicks"),
-        (svc.fetch_latest_underdog, "mlb_underdogs"),
-        (svc.fetch_latest_pinnacle, "mlb_pinnacle"),
-    ],
+    "fetcher",
+    [svc.fetch_latest_prizepicks, svc.fetch_latest_underdog, svc.fetch_latest_pinnacle],
 )
-def test_mlb_prop_fetchers_route_to_league_table(fetcher, table):
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        fetcher(" MLB ")
+def test_mlb_prop_fetchers_read_the_odds_api(fetcher, monkeypatch):
+    calls: list[tuple[str, str]] = []
 
-    sql, league = fetch_rows.call_args.args
-    assert f"FROM odds.{table}" in sql
-    assert "DISTINCT ON" in sql
-    assert "scraped_at DESC" in sql
-    assert "scraped_at >= :since" in sql
-    assert f"SELECT MAX(scraped_at) FROM odds.{table}" not in sql
-    assert league == "mlb"
+    def fake(league: str, kind: str) -> list[dict]:
+        calls.append((league, kind))
+        return []
+
+    monkeypatch.setattr("app.core.odds_api.get_quotes", fake)
+    assert fetcher(" MLB ") == []
+    assert calls == [("mlb", "prop")]
 
 
-def test_fetch_latest_prophetx_reads_latest_mlb_snapshot():
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        svc.fetch_latest_prophetx()
-
-    sql, league = fetch_rows.call_args.args
-    assert (
-        "player_name, stat_name, line_score, side, american_price, stake, scraped_at"
-        in sql
+def test_fetch_latest_prophetx_reads_mlb_props(monkeypatch):
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append((league, kind)) or [],
     )
-    assert "FROM odds.mlb_prophetx" in sql
-    assert "DISTINCT ON" in sql
-    assert "scraped_at >= :since" in sql
-    assert "scraped_at DESC" in sql
-    assert "AND is_main = true" not in sql
-    assert "SELECT MAX(scraped_at) FROM odds.mlb_prophetx" not in sql
-    assert league == "mlb"
+    assert svc.fetch_latest_prophetx() == []
+    assert calls == [("mlb", "prop")]
 
 
-def test_fetch_latest_novig_reads_latest_mlb_snapshot():
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        svc.fetch_latest_novig()
-
-    sql, league = fetch_rows.call_args.args
-    assert (
-        "player_name, stat_name, line_score, side, american_price, stake, scraped_at"
-        in sql
+def test_fetch_latest_novig_reads_mlb_props(monkeypatch):
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append((league, kind)) or [],
     )
-    assert "FROM odds.mlb_novig" in sql
-    assert "DISTINCT ON" in sql
-    assert "scraped_at DESC" in sql
-    assert "AND is_main = true" not in sql
-    assert "SELECT MAX(scraped_at) FROM odds.mlb_novig" not in sql
-    assert league == "mlb"
+    assert svc.fetch_latest_novig() == []
+    assert calls == [("mlb", "prop")]
 
 
-@pytest.mark.parametrize(
-    ("fetcher", "table"),
-    [
-        (svc.fetch_latest_prophetx, "mlb_prophetx"),
-        (svc.fetch_latest_novig, "mlb_novig"),
-    ],
-)
-def test_fetch_latest_px_novig_mains_only_filters_is_main(fetcher, table):
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        fetcher("mlb", mains_only=True)
+@pytest.mark.parametrize("fetcher", [svc.fetch_latest_prophetx, svc.fetch_latest_novig])
+def test_fetch_latest_px_novig_mains_only_drops_alts(fetcher, monkeypatch):
+    quote = {
+        "book": "prophetx" if fetcher is svc.fetch_latest_prophetx else "novig",
+        "subject_name": "Mike Trout",
+        "market_raw": "hits",
+        "side": "over",
+        "line": 1.5,
+        "price_american": -110,
+        "is_main": False,
+        "book_event_id": "e1",
+        "scraped_at": "2026-06-01T18:00:00+00:00",
+        "changed_at": "2026-06-01T18:00:00+00:00",
+    }
+    monkeypatch.setattr("app.core.odds_api.get_quotes", lambda league, kind: [quote])
+    from app.core.odds_api import clear_memo
 
-    sql, league = fetch_rows.call_args.args
-    assert f"FROM odds.{table}" in sql
-    assert "AND is_main = true" in sql
-    assert "scraped_at >= :since" in sql
-    assert "DISTINCT ON" in sql
-    assert league == "mlb"
+    clear_memo()
+    assert fetcher("mlb", mains_only=True) == []
 
 
 def test_load_pinnacle_props_snapshot_routes_mlb_to_mlb_table(monkeypatch):

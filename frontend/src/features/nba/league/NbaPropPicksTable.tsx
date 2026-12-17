@@ -48,6 +48,7 @@ const BOOK_SHORT: Record<string, string> = {
   caesars: "CZR",
   bet365: "365",
   kalshi: "KAL",
+  bovada: "BOV",
   fliff: "FLF",
   prizepicks: "PP",
   underdog: "UD",

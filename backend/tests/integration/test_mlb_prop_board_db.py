@@ -14,7 +14,7 @@ def test_empty_db_returns_no_rows(client):
     assert res.status_code == 200
     body = res.json()
     assert body["rows"] == []
-    assert "parlay_unavailable" in body["warnings"]
+    assert "parlay_unavailable" not in body["warnings"]
 
 
 _T0 = datetime(2026, 8, 20, 12, 0, tzinfo=timezone.utc)
@@ -168,28 +168,18 @@ def _count_odds_selects(fn):
     return seen
 
 
-def test_collect_board_quotes_select_count_does_not_scale_with_players():
-    insert_mlb_prizepicks(
-        player_name="Aaron Judge",
-        stat_type="Hits",
-        line_score=1.5,
-        scraped_at=_T1,
+def test_collect_board_quotes_select_count_does_not_scale_with_players(monkeypatch):
+    """The board asks the odds API once per book family, not once per player."""
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append((league, kind)) or [],
     )
-    one = _count_odds_selects(collect_board_quotes)
+    from app.core.odds_api import clear_memo
 
-    insert_mlb_prizepicks(
-        player_name="Mookie Betts",
-        stat_type="Hits",
-        line_score=1.5,
-        scraped_at=_T1,
-    )
-    insert_mlb_prizepicks(
-        player_name="Shohei Ohtani",
-        stat_type="Hits",
-        line_score=1.5,
-        scraped_at=_T1,
-    )
-    many = _count_odds_selects(collect_board_quotes)
-
+    clear_memo()
+    collect_board_quotes()
+    one = len(calls)
+    collect_board_quotes()
     assert one
-    assert many == one
+    assert len(calls) == one * 2

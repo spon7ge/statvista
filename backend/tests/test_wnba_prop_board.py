@@ -518,7 +518,10 @@ def test_collect_board_quotes_maps_wnba_stats_and_skips_unknown(monkeypatch):
         "app.domains.wnba.prop_board.fetch_latest_pinnacle", _empty
     )
     monkeypatch.setattr(
-        "app.domains.wnba.prop_board.fetch_latest_parlay_api_odds", _empty
+        "app.domains.wnba.prop_board.fetch_latest_draftkings", _empty
+    )
+    monkeypatch.setattr(
+        "app.domains.wnba.prop_board.fetch_latest_fanduel", _empty
     )
     monkeypatch.setattr(
         "app.domains.wnba.prop_board.fetch_latest_prizepicks", lambda *a, **k: pp
@@ -528,7 +531,7 @@ def test_collect_board_quotes_maps_wnba_stats_and_skips_unknown(monkeypatch):
     )
 
     quotes = collect_board_quotes()
-    assert collect_board_quotes.warnings == ["parlay_unavailable"]
+    assert collect_board_quotes.warnings == []
     by_book = {(q.book, q.line, q.stat): q for q in quotes}
     assert set(by_book) == {
         ("prophetx", 18.5, "points"),

@@ -60,8 +60,6 @@ _PINNACLE_TEAM_TABLE = {
     "wnba": "wnba_pinnacle_team",
     "nba": "nba_pinnacle_team",
 }
-_DRAFTKINGS_TABLE = {"nba": "nba_draftkings", "wnba": "wnba_draftkings"}
-_FANDUEL_TABLE = {"nba": "nba_fanduel", "wnba": "wnba_fanduel"}
 _PARLAY_API_ODDS_TABLE = {
     "mlb": "mlb_parlay_api_odds",
     "wnba": "wnba_parlay_api_odds",
@@ -141,59 +139,65 @@ def fetch_latest_prizepicks(league: str = "wnba") -> list[dict]:
     Includes ``scraped_at`` so callers can derive a v1 "line last changed"
     timestamp without a per-quote change-history table.
     """
-    lg = _normalized_league(league, "wnba")
-    table = _PRIZEPICKS_TABLE.get(lg, "wnba_prizepicks")
-    sql = _latest_snapshot_sql(
-        table, "player_name, stat_type, line_score, odds_type, scraped_at"
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "wnba"), book="prizepicks", kind="prop", shape="prizepicks"
     )
-    return _fetch_rows(sql, lg)
 
 
 def fetch_latest_underdog(league: str = "wnba") -> list[dict]:
     """Return rows from the latest Underdog snapshot for *league*."""
-    lg = _normalized_league(league, "wnba")
-    table = _UNDERDOG_TABLE.get(lg, "wnba_underdogs")
-    sql = _latest_snapshot_sql(
-        table,
-        "player_name, stat_name, line_score, side, american_price, "
-        "payout_multiplier, scraped_at",
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "wnba"), book="underdog", kind="prop", shape="underdog"
     )
-    return _fetch_rows(sql, lg)
 
 
 def fetch_latest_pinnacle(league: str = "wnba") -> list[dict]:
     """Return rows from the latest Selenium Pinnacle player snapshot for *league*."""
-    lg = _normalized_league(league, "wnba")
-    table = _PINNACLE_TABLE.get(lg, "wnba_pinnacle")
-    sql = _latest_snapshot_sql(
-        table,
-        "player_name, market_type, side, line_score, american_price, scraped_at",
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "wnba"), book="pinnacle", kind="prop", shape="book_prop"
     )
-    return _fetch_rows(sql, lg)
 
 
 def fetch_latest_draftkings(league: str = "nba") -> list[dict]:
-    lg = _normalized_league(league, "nba")
-    table = _DRAFTKINGS_TABLE.get(lg)
-    if not table:
-        return []
-    sql = _latest_snapshot_sql(
-        table,
-        "player_name, market_type, side, line_score, american_price, scraped_at",
+    """Return DraftKings player props for any league the scraper publishes."""
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "nba"), book="draftkings", kind="prop", shape="book_prop"
     )
-    return _fetch_rows(sql, lg)
 
 
 def fetch_latest_fanduel(league: str = "nba") -> list[dict]:
-    lg = _normalized_league(league, "nba")
-    table = _FANDUEL_TABLE.get(lg)
-    if not table:
-        return []
-    sql = _latest_snapshot_sql(
-        table,
-        "player_name, market_type, side, line_score, american_price, scraped_at",
+    """Return FanDuel player props for any league the scraper publishes."""
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "nba"), book="fanduel", kind="prop", shape="book_prop"
     )
-    return _fetch_rows(sql, lg)
+
+
+def fetch_latest_kalshi(league: str = "nba") -> list[dict]:
+    """Return Kalshi player props. American prices are stored beside the ask."""
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "nba"), book="kalshi", kind="prop", shape="book_prop"
+    )
+
+
+def fetch_latest_bovada(league: str = "nba") -> list[dict]:
+    """Return Bovada player props."""
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "nba"), book="bovada", kind="prop", shape="book_prop"
+    )
 
 
 def fetch_latest_parlay_api_odds(league: str = "mlb") -> list[dict]:
@@ -202,14 +206,13 @@ def fetch_latest_parlay_api_odds(league: str = "mlb") -> list[dict]:
     Quote identity includes ``sportsbook`` so each book keeps its own latest
     over/under; callers group those rows into per-book SideIndexes.
     """
-    lg = _normalized_league(league, "mlb")
-    table = _PARLAY_API_ODDS_TABLE.get(lg, "mlb_parlay_api_odds")
-    sql = _latest_snapshot_sql(
-        table,
-        "sportsbook, player_name, market_type, side, line_score, "
-        "american_price, scraped_at",
-    )
-    return _fetch_rows(sql, lg)
+    from app.core.odds_api import legacy_rows
+
+    rows = legacy_rows(_normalized_league(league, "mlb"), book=None, kind="prop", shape="parlay")
+    # This list is the old Parlay sportsbook feed. DFS and exchange books have
+    # their own fetchers; including them made an empty Parlay slate look live.
+    books = {"draftkings", "fanduel", "betmgm", "caesars", "kalshi", "fliff", "bet365"}
+    return [row for row in rows if row.get("sportsbook") in books]
 
 
 def fetch_latest_prophetx(league: str = "mlb", *, mains_only: bool = False) -> list[dict]:
@@ -223,9 +226,15 @@ def fetch_latest_prophetx(league: str = "mlb", *, mains_only: bool = False) -> l
     not stuck with a False-alt when DISTINCT ON identity omits ``line_score``.
     Fair/edge callers must leave this False (default).
     """
-    lg = _normalized_league(league, "mlb")
-    table = _PROPHETX_TABLE.get(lg, "mlb_prophetx")
-    return _fetch_player_prop_snapshot(table, lg, mains_only=mains_only)
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "mlb"),
+        book="prophetx",
+        kind="prop",
+        shape="exchange_prop",
+        mains_only=mains_only,
+    )
 
 
 def fetch_latest_novig(league: str = "mlb", *, mains_only: bool = False) -> list[dict]:
@@ -233,9 +242,15 @@ def fetch_latest_novig(league: str = "mlb", *, mains_only: bool = False) -> list
 
     Same ``is_main`` try/fallback as :func:`fetch_latest_prophetx`.
     """
-    lg = _normalized_league(league, "mlb")
-    table = _NOVIG_TABLE.get(lg, "mlb_novig")
-    return _fetch_player_prop_snapshot(table, lg, mains_only=mains_only)
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "mlb"),
+        book="novig",
+        kind="prop",
+        shape="exchange_prop",
+        mains_only=mains_only,
+    )
 
 
 def _is_missing_is_main_column(exc: BaseException) -> bool:
@@ -351,15 +366,14 @@ def _fetch_player_prop_snapshot(
 
 def fetch_latest_pinnacle_team(league: str = "wnba") -> list[dict]:
     """Return full-game (period=0, non-alternate) team rows from latest snapshot."""
-    lg = _normalized_league(league, "wnba")
-    table = _PINNACLE_TEAM_TABLE.get(lg, "wnba_pinnacle_team")
-    sql = _latest_snapshot_sql(
-        table,
-        "away_team, home_team, start_time, market_type, period, is_alternate, "
-        "side, team, points, american_price, matchup_id",
-        extra_where="AND period = 0\n  AND is_alternate = false",
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "wnba"),
+        book="pinnacle",
+        kind="game",
+        shape="pinnacle_team",
     )
-    return _fetch_rows(sql, lg)
 
 
 def fetch_latest_prophetx_team(league: str = "mlb") -> list[dict]:
@@ -368,31 +382,23 @@ def fetch_latest_prophetx_team(league: str = "mlb") -> list[dict]:
     Filters to moneyline / run line / total so period markets
     (1st inning, F5, etc.) never reach the matchup board.
     """
-    lg = _normalized_league(league, "mlb")
-    table = _PROPHETX_TEAM_TABLE.get(lg, "mlb_prophetx_team")
-    sql = _latest_snapshot_sql(
-        table,
-        "away_team, home_team, start_time, market_type, side, team, points, "
-        "american_price, event_id",
-        extra_where=(
-            "AND market_type IN "
-            "('moneyline', 'run_line', 'spread', 'total', 'total_runs')"
-        ),
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "mlb"),
+        book="prophetx",
+        kind="game",
+        shape="exchange_team",
     )
-    return _fetch_rows(sql, lg)
 
 
 def fetch_latest_novig_team(league: str = "mlb") -> list[dict]:
     """Return full-game team market rows from the latest Novig snapshot."""
-    lg = _normalized_league(league, "mlb")
-    table = _NOVIG_TEAM_TABLE.get(lg, "mlb_novig_team")
-    sql = _latest_snapshot_sql(
-        table,
-        "away_team, home_team, start_time, market_type, side, team, points, "
-        "american_price, event_id",
-        extra_where=(
-            "AND market_type IN "
-            "('moneyline', 'run_line', 'spread', 'total', 'total_runs')"
-        ),
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "mlb"),
+        book="novig",
+        kind="game",
+        shape="exchange_team",
     )
-    return _fetch_rows(sql, lg)

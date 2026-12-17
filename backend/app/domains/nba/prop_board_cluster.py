@@ -13,6 +13,8 @@ BOOK_CHIP_ORDER = (
     "pinnacle",
     "draftkings",
     "fanduel",
+    "kalshi",
+    "bovada",
     "prizepicks",
     "underdog",
 )

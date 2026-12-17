@@ -1,19 +1,22 @@
-from unittest.mock import patch
+def test_fetch_latest_prophetx_wnba_reads_wnba(monkeypatch):
+    from app.core import odds_snapshots as svc
 
-from app.core import odds_snapshots as svc
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append((league, kind)) or [],
+    )
+    assert svc.fetch_latest_prophetx("wnba") == []
+    assert calls == [("wnba", "prop")]
 
 
-def test_fetch_latest_prophetx_wnba_reads_wnba_table():
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        svc.fetch_latest_prophetx("wnba")
-    sql, league = fetch_rows.call_args.args
-    assert "FROM odds.wnba_prophetx" in sql
-    assert league == "wnba"
+def test_fetch_latest_novig_wnba_reads_wnba(monkeypatch):
+    from app.core import odds_snapshots as svc
 
-
-def test_fetch_latest_novig_wnba_reads_wnba_table():
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        svc.fetch_latest_novig("wnba")
-    sql, league = fetch_rows.call_args.args
-    assert "FROM odds.wnba_novig" in sql
-    assert league == "wnba"
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append((league, kind)) or [],
+    )
+    assert svc.fetch_latest_novig("wnba") == []
+    assert calls == [("wnba", "prop")]

@@ -50,3 +50,13 @@ if SHARP_API_KEY:
 PARLAY_API_KEY: str | None = os.environ.get("PARLAY_API_KEY") or None
 if PARLAY_API_KEY:
     PARLAY_API_KEY = PARLAY_API_KEY.strip().strip("'").strip('"') or None
+
+# Read-only odds API. The backend does not open book or third-party odds connections.
+ODDS_API_URL: str = os.environ.get("ODDS_API_URL", "http://127.0.0.1:8100").rstrip("/")
+ODDS_API_TOKEN: str | None = os.environ.get("ODDS_API_TOKEN") or None
+if ODDS_API_TOKEN:
+    ODDS_API_TOKEN = ODDS_API_TOKEN.strip().strip("'").strip('"') or None
+try:
+    ODDS_API_TIMEOUT_SECONDS = float(os.environ.get("ODDS_API_TIMEOUT_SECONDS", "3"))
+except ValueError:
+    ODDS_API_TIMEOUT_SECONDS = 3.0

@@ -88,7 +88,7 @@ def test_betmgm_is_unknown_book():
         resolve_board_book("betmgm")
 
 
-def test_collect_board_quotes_loads_only_seven_nba_books(monkeypatch):
+def test_collect_board_quotes_loads_every_scraped_nba_book(monkeypatch):
     calls: list[tuple[str, str]] = []
 
     def rows_for(book: str, stat_field: str):
@@ -118,7 +118,7 @@ def test_collect_board_quotes_loads_only_seven_nba_books(monkeypatch):
             f"app.domains.nba.prop_board.fetch_latest_{book}",
             rows_for(book, "stat_name"),
         )
-    for book in ("pinnacle", "draftkings", "fanduel"):
+    for book in ("pinnacle", "draftkings", "fanduel", "kalshi", "bovada"):
         monkeypatch.setattr(
             f"app.domains.nba.prop_board.fetch_latest_{book}",
             rows_for(book, "market_type"),
@@ -140,6 +140,8 @@ def test_collect_board_quotes_loads_only_seven_nba_books(monkeypatch):
         ("pinnacle", "nba"),
         ("draftkings", "nba"),
         ("fanduel", "nba"),
+        ("kalshi", "nba"),
+        ("bovada", "nba"),
         ("prizepicks", "nba"),
         ("underdog", "nba"),
     ]
@@ -149,5 +151,7 @@ def test_collect_board_quotes_loads_only_seven_nba_books(monkeypatch):
         "pinnacle",
         "draftkings",
         "fanduel",
+        "kalshi",
+        "bovada",
     }
     assert not hasattr(collect_board_quotes, "warnings")

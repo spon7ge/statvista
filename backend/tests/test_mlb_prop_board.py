@@ -563,12 +563,13 @@ def test_collect_board_quotes_mains_and_dfs_skip_unknown(monkeypatch):
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_prophetx", lambda *a, **k: px)
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_novig", _empty)
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_pinnacle", _empty)
-    monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_parlay_api_odds", _empty)
+    monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_draftkings", _empty)
+    monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_fanduel", _empty)
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_prizepicks", lambda *a, **k: pp)
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_underdog", lambda *a, **k: ud)
 
     quotes = collect_board_quotes()
-    assert collect_board_quotes.warnings == ["parlay_unavailable"]
+    assert collect_board_quotes.warnings == []
     by_book = {(q.book, q.line, q.stat): q for q in quotes}
     assert set(by_book) == {
         ("prophetx", 1.5, "hits"),

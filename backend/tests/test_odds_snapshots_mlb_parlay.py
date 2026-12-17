@@ -1,45 +1,39 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from unittest.mock import patch
-
 from app.core import odds_snapshots as svc
 from app.domains.mlb import props as mlb_props
 from app.domains.mlb.prop_fair import american_to_fair_pct
 
 
-def test_fetch_latest_parlay_api_odds_mlb_sql():
-    assert hasattr(svc, "fetch_latest_parlay_api_odds")
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        svc.fetch_latest_parlay_api_odds("mlb")
-
-    sql, league = fetch_rows.call_args.args
-    assert "FROM odds.mlb_parlay_api_odds" in sql
-    assert "DISTINCT ON (sportsbook, league, player_name, market_type, side)" in sql
-    assert "scraped_at DESC" in sql
-    assert "sportsbook, player_name, market_type, side, line_score" in sql
-    assert "american_price, scraped_at" in sql
-    assert "SELECT MAX(scraped_at) FROM odds.mlb_parlay_api_odds" not in sql
-    assert league == "mlb"
+def test_fetch_latest_parlay_api_odds_mlb(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append(league) or [],
+    )
+    assert svc.fetch_latest_parlay_api_odds("mlb") == []
+    assert calls == ["mlb"]
 
 
-def test_fetch_latest_parlay_api_odds_defaults_to_mlb_table():
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        svc.fetch_latest_parlay_api_odds()
+def test_fetch_latest_parlay_api_odds_defaults_to_mlb(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append(league) or [],
+    )
+    assert svc.fetch_latest_parlay_api_odds() == []
+    assert calls == ["mlb"]
 
-    sql, league = fetch_rows.call_args.args
-    assert "FROM odds.mlb_parlay_api_odds" in sql
-    assert league == "mlb"
 
-
-def test_fetch_latest_parlay_api_odds_wnba_sql():
-    with patch.object(svc, "_fetch_rows", return_value=[]) as fetch_rows:
-        svc.fetch_latest_parlay_api_odds(" WNBA ")
-
-    sql, league = fetch_rows.call_args.args
-    assert "FROM odds.wnba_parlay_api_odds" in sql
-    assert "DISTINCT ON (sportsbook, league, player_name, market_type, side)" in sql
-    assert league == "wnba"
+def test_fetch_latest_parlay_api_odds_wnba(monkeypatch):
+    calls: list[str] = []
+    monkeypatch.setattr(
+        "app.core.odds_api.get_quotes",
+        lambda league, kind: calls.append(league) or [],
+    )
+    assert svc.fetch_latest_parlay_api_odds(" WNBA ") == []
+    assert calls == ["wnba"]
 
 
 def test_index_parlay_api_odds_by_book_builds_side_keys():

@@ -8,8 +8,9 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.odds_snapshots import (
+    fetch_latest_draftkings,
+    fetch_latest_fanduel,
     fetch_latest_novig,
-    fetch_latest_parlay_api_odds,
     fetch_latest_pinnacle,
     fetch_latest_prizepicks,
     fetch_latest_prophetx,
@@ -45,10 +46,8 @@ from app.domains.wnba.prop_board_form import h2h_rate, hit_rates, opponent_abbre
 from app.domains.wnba.props import (
     MainLineIndex,
     _as_datetime,
-    _main_from_side_index,
     _main_from_snapshot_rows,
     _parse_american,
-    index_parlay_api_odds_by_book,
 )
 from app.domains.wnba.schemas_prop_board import (
     WnbaPropBoardBookChip,
@@ -69,25 +68,12 @@ class UnknownBoardBookError(ValueError):
 PRIZEPICKS_AMERICAN = -137
 
 _VALID_SIDES: tuple[str, ...] = ("over", "under")
-_PARLAY_BOOKS: tuple[str, ...] = (
-    "draftkings",
-    "fanduel",
-    "betmgm",
-    "caesars",
-    "kalshi",
-    "fliff",
-    "bet365",
-)
 PlayerCtx = dict[str, Any]
 Enrichment = tuple[dict[str, PlayerCtx], list[str], set[str]]
 
 
 def collect_board_quotes() -> list[BoardQuote]:
-    """Load sportsbook mains + DFS mains as ``BoardQuote``s.
-
-    Parlay snapshot miss appends ``parlay_unavailable`` on
-    ``collect_board_quotes.warnings`` (never raises).
-    """
+    """Load sportsbook mains + DFS mains from the books the scrapers publish."""
     warnings: list[str] = []
     names: dict[str, str] = {}
     quotes: list[BoardQuote] = []
@@ -116,33 +102,22 @@ def collect_board_quotes() -> list[BoardQuote]:
         )
     )
 
-    pin_rows = fetch_latest_pinnacle("wnba")
-    _remember_names(names, pin_rows)
-    quotes.extend(
-        _quotes_from_mains(
-            "pinnacle",
-            _main_from_snapshot_rows(
-                pin_rows, player_field="player_name", stat_field="market_type"
-            ),
-            names,
-        )
-    )
-
-    try:
-        snap_rows = fetch_latest_parlay_api_odds("wnba")
-    except Exception:
-        snap_rows = []
-    if not snap_rows:
-        warnings.append("parlay_unavailable")
-    else:
-        _remember_names(names, snap_rows)
-        indexes = index_parlay_api_odds_by_book(snap_rows)
-        for book in _PARLAY_BOOKS:
-            quotes.extend(
-                _quotes_from_mains(
-                    book, _main_from_side_index(indexes.get(book, {})), names
-                )
+    for book, fetcher in (
+        ("pinnacle", fetch_latest_pinnacle),
+        ("draftkings", fetch_latest_draftkings),
+        ("fanduel", fetch_latest_fanduel),
+    ):
+        rows = fetcher("wnba")
+        _remember_names(names, rows)
+        quotes.extend(
+            _quotes_from_mains(
+                book,
+                _main_from_snapshot_rows(
+                    rows, player_field="player_name", stat_field="market_type"
+                ),
+                names,
             )
+        )
 
     quotes.extend(_prizepicks_quotes(fetch_latest_prizepicks("wnba")))
     quotes.extend(_underdog_quotes(fetch_latest_underdog("wnba")))
