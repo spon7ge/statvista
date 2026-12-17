@@ -108,3 +108,138 @@ def test_fetch_event_detail_reads_coupon_json_event(monkeypatch) -> None:
     )
     assert detail["id"] == "34774816"
     assert detail["displayGroups"][0]["description"] == "Game Lines"
+
+
+def _price(*, american: str, handicap: str | None = None) -> dict:
+    price = {"american": american, "decimal": "1.91"}
+    if handicap is not None:
+        price["handicap"] = handicap
+    return price
+
+
+def test_parse_game_keeps_game_lines_and_player_points_apart() -> None:
+    detail = {
+        "id": "34774816",
+        "description": "Los Angeles Lakers @ Minnesota Timberwolves",
+        "displayGroups": [
+            {
+                "description": "Game Lines",
+                "markets": [
+                    {
+                        "id": "ml",
+                        "description": "Moneyline",
+                        "outcomes": [
+                            {
+                                "description": "Los Angeles Lakers",
+                                "type": "A",
+                                "price": _price(american="-155"),
+                            },
+                            {
+                                "description": "Minnesota Timberwolves",
+                                "type": "H",
+                                "price": _price(american="120"),
+                            },
+                        ],
+                    },
+                    {
+                        "id": "spread",
+                        "description": "Point Spread",
+                        "outcomes": [
+                            {
+                                "description": "Los Angeles Lakers",
+                                "type": "A",
+                                "price": _price(american="-110", handicap="3.5"),
+                            },
+                            {
+                                "description": "Minnesota Timberwolves",
+                                "type": "H",
+                                "price": _price(american="-110", handicap="-3.5"),
+                            },
+                        ],
+                    },
+                    {
+                        "id": "total",
+                        "description": "Total",
+                        "outcomes": [
+                            {
+                                "description": "Over",
+                                "type": "O",
+                                "price": _price(american="-105", handicap="225.5"),
+                            },
+                            {
+                                "description": "Under",
+                                "type": "U",
+                                "price": _price(american="-115", handicap="225.5"),
+                            },
+                        ],
+                    },
+                ],
+            },
+            {
+                "description": "Game Props",
+                "markets": [
+                    {
+                        "id": "quarters",
+                        "description": "To Win 2 or more quarters",
+                        "outcomes": [
+                            {
+                                "description": "Los Angeles Lakers",
+                                "type": "A",
+                                "price": _price(american="-150"),
+                            }
+                        ],
+                    }
+                ],
+            },
+            {
+                "description": "Player Points",
+                "markets": [
+                    {
+                        "id": "reaves-pts",
+                        "description": "Total Points - Austin Reaves (LAL)",
+                        "outcomes": [
+                            {
+                                "description": "Over",
+                                "type": "O",
+                                "price": _price(american="-120", handicap="19.5"),
+                            },
+                            {
+                                "description": "Under",
+                                "type": "U",
+                                "price": _price(american="-110", handicap="19.5"),
+                            },
+                        ],
+                    }
+                ],
+            },
+        ],
+    }
+
+    game = bv.parse_game(
+        {"id": "34774816"},
+        detail,
+        domain="bovada.lv",
+        detail_status="success",
+    )
+
+    assert len(game["team_markets"]["moneyline"]) == 1
+    moneyline = game["team_markets"]["moneyline"][0]["lines"]
+    assert [row["team"] for row in moneyline] == [
+        "Los Angeles Lakers",
+        "Minnesota Timberwolves",
+    ]
+    assert moneyline[0]["american"] == -155
+    assert moneyline[0]["side"] == "away"
+
+    spread = game["team_markets"]["spread"][0]["lines"]
+    assert spread[0]["team"] == "Los Angeles Lakers"
+    assert spread[0]["points"] == 3.5
+
+    total = game["team_markets"]["total"][0]["lines"]
+    assert [row["side"] for row in total] == ["over", "under"]
+    assert total[0]["points"] == 225.5
+    assert total[0]["american"] == -105
+
+    assert game["props"][0]["player"] == "Austin Reaves"
+    assert game["props"][0]["stat"] == "points"
+    assert game["props"][0]["line"] == 19.5

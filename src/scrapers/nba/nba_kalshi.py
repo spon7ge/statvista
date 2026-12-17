@@ -23,8 +23,6 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ed25519, padding
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent / ".env")
-
 logger = logging.getLogger(__name__)
 
 try:
@@ -38,8 +36,25 @@ from src.scrapers.game_clock import game_has_started  # noqa: E402
 _DEFAULT_OUTPUT_DIR = os.path.join(_ROOT, "data", "props", "kalshi", "nba", "props")
 _OUTPUT_TZ = ZoneInfo("America/Los_Angeles")
 
-API_KEY_ID = os.getenv("KALSHI_API_KEY_ID", "")
-PRIVATE_KEY_PATH = os.getenv("KALSHI_PRIVATE_KEY", "")
+
+def repo_dotenv_path() -> str:
+    """Repo-root ``.env``, where ``KALSHI_API_KEY_ID`` and ``KALSHI_PRIVATE_KEY`` live."""
+    return os.path.join(_ROOT, ".env")
+
+
+def load_repo_env() -> None:
+    load_dotenv(repo_dotenv_path())
+
+
+def credentials() -> tuple[str, str]:
+    """Return ``(KALSHI_API_KEY_ID, KALSHI_PRIVATE_KEY)`` after loading the repo ``.env``."""
+    load_repo_env()
+    key_id = os.getenv("KALSHI_API_KEY_ID", "").strip().strip("'").strip('"')
+    private_key = os.getenv("KALSHI_PRIVATE_KEY", "").strip()
+    return key_id, private_key
+
+
+load_repo_env()
 
 BASE_URL = "https://api.elections.kalshi.com"
 API_PREFIX = "/trade-api/v2"
@@ -65,7 +80,7 @@ PROP_SERIES: dict[str, str] = {
 }
 
 _SPREAD_TITLE = re.compile(
-    r"^(?P<team>.+?) wins by over \d+(?:\.\d+)? points?$",
+    r"^(?P<team>.+?) wins by over \d+(?:\.\d+)? points?\??$",
     re.IGNORECASE,
 )
 
@@ -86,11 +101,19 @@ def team_output_path(props_path: str) -> str:
     return str(team_snapshot_path(props_path))
 
 
-def resolve_props_output_path(*, now: datetime | None = None, out: str | None = None) -> str:
+def resolve_props_output_path(
+    *,
+    now: datetime | None = None,
+    out: str | None = None,
+    league: str = "nba",
+    default_dir: str | None = None,
+    output_env: str = "KALSHI_OUTPUT",
+    output_dir_env: str = "KALSHI_OUTPUT_DIR",
+) -> str:
     when = now or datetime.now(_OUTPUT_TZ)
-    env_file = (out or os.environ.get("KALSHI_OUTPUT", "")).strip()
-    env_dir = os.environ.get("KALSHI_OUTPUT_DIR", "").strip()
-    name = output_filename("nba", when, kind="props")
+    env_file = (out or os.environ.get(output_env, "")).strip()
+    env_dir = os.environ.get(output_dir_env, "").strip()
+    name = output_filename(league, when, kind="props")
     if env_file:
         expanded = os.path.expanduser(env_file)
         if expanded.lower().endswith((".json", ".parquet")) and not os.path.isdir(expanded):
@@ -99,7 +122,7 @@ def resolve_props_output_path(*, now: datetime | None = None, out: str | None = 
             return str(parquet_path(expanded))
         os.makedirs(expanded, exist_ok=True)
         return os.path.join(expanded, name)
-    base = env_dir or _DEFAULT_OUTPUT_DIR
+    base = env_dir or default_dir or _DEFAULT_OUTPUT_DIR
     os.makedirs(base, exist_ok=True)
     return os.path.join(base, name)
 
@@ -207,11 +230,18 @@ def _series_and_game(event_ticker: str) -> tuple[str, str] | None:
     return series, game
 
 
-def _market_kind(series: str) -> tuple[str, str] | None:
-    if series in TEAM_SERIES:
-        return "team", TEAM_SERIES[series]
-    if series in PROP_SERIES:
-        return "prop", PROP_SERIES[series]
+def _market_kind(
+    series: str,
+    *,
+    team_series: dict[str, str] | None = None,
+    prop_series: dict[str, str] | None = None,
+) -> tuple[str, str] | None:
+    teams = TEAM_SERIES if team_series is None else team_series
+    props = PROP_SERIES if prop_series is None else prop_series
+    if series in teams:
+        return "team", teams[series]
+    if series in props:
+        return "prop", props[series]
     return None
 
 
@@ -239,7 +269,7 @@ def _team_id(market: dict[str, Any]) -> str | None:
     strike = market.get("custom_strike")
     if not isinstance(strike, dict):
         return None
-    team = strike.get("basketball_team")
+    team = strike.get("basketball_team") or strike.get("football_team")
     return str(team) if team else None
 
 
@@ -412,12 +442,17 @@ def build_game_snapshots(
     markets: list[dict[str, Any]],
     *,
     now: datetime | None = None,
+    team_series: dict[str, str] | None = None,
+    prop_series: dict[str, str] | None = None,
+    moneyline_series: str = "KXNBAGAME",
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Group allowlisted markets into props games and team-line games.
 
     Games that have already started are omitted. Anything outside the team-line
     and prop series (futures, awards, halves) is ignored.
     """
+    teams = TEAM_SERIES if team_series is None else team_series
+    props_map = PROP_SERIES if prop_series is None else prop_series
     by_game: dict[str, dict[str, list[dict[str, Any]]]] = {}
     order: list[str] = []
     for market in markets:
@@ -427,7 +462,7 @@ def build_game_snapshots(
         if parsed is None:
             continue
         series, game = parsed
-        kind = _market_kind(series)
+        kind = _market_kind(series, team_series=teams, prop_series=props_map)
         if kind is None:
             continue
         bucket, key = kind
@@ -446,7 +481,7 @@ def build_game_snapshots(
         if _game_started(flat, now=now):
             dropped += 1
             continue
-        base = _game_base(game, flat)
+        base = _game_base(game, flat, moneyline_series=moneyline_series)
         moneyline = grouped.get("team:moneyline", [])
         team_markets: dict[str, Any] = {}
         ml_rows = _moneyline_rows(moneyline)
@@ -459,7 +494,7 @@ def build_game_snapshots(
         if total_rows:
             team_markets["total"] = total_rows
         props: list[dict[str, Any]] = []
-        for stat in PROP_SERIES.values():
+        for stat in props_map.values():
             props.extend(_prop_rows(grouped.get(f"prop:{stat}", []), stat))
         if team_markets:
             team_games.append({**base, "team_markets": team_markets})
@@ -470,7 +505,12 @@ def build_game_snapshots(
     return props_games, team_games
 
 
-def _game_base(game: str, markets: list[dict[str, Any]]) -> dict[str, Any]:
+def _game_base(
+    game: str,
+    markets: list[dict[str, Any]],
+    *,
+    moneyline_series: str = "KXNBAGAME",
+) -> dict[str, Any]:
     names: list[str] = []
     ids: list[str | None] = []
     scheduled = None
@@ -478,7 +518,7 @@ def _game_base(game: str, markets: list[dict[str, Any]]) -> dict[str, Any]:
         if scheduled is None and market.get("occurrence_datetime"):
             scheduled = market.get("occurrence_datetime")
         series = _series_and_game(str(market.get("event_ticker") or ""))
-        if series is None or series[0] != "KXNBAGAME":
+        if series is None or series[0] != moneyline_series:
             continue
         name = str(market.get("yes_sub_title") or "").strip()
         if name and name not in names:
@@ -498,11 +538,11 @@ def _game_base(game: str, markets: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _payload_base(*, fetched_at: str) -> dict[str, Any]:
+def _payload_base(*, fetched_at: str, league: str = "nba") -> dict[str, Any]:
     return {
         "source": "kalshi",
         "fetched_at": fetched_at,
-        "league": "nba",
+        "league": league,
     }
 
 
@@ -511,11 +551,12 @@ def write_snapshots(
     team_games: list[dict[str, Any]],
     *,
     props_path: str,
+    league: str = "nba",
 ) -> tuple[str, str]:
     from src.scrapers.snapshot_io import write_snapshot
 
     fetched_at = datetime.now(_OUTPUT_TZ).isoformat(timespec="seconds")
-    base = _payload_base(fetched_at=fetched_at)
+    base = _payload_base(fetched_at=fetched_at, league=league)
     props_payload = {**base, "snapshot_kind": "props", "games": props_games}
     team_payload = {**base, "snapshot_kind": "team", "games": team_games}
     team_path = team_output_path(props_path)
@@ -561,11 +602,10 @@ def _public_get(
 
 
 def _signed_client() -> KalshiClient | None:
-    key_id = API_KEY_ID.strip()
-    key_path = PRIVATE_KEY_PATH.strip()
-    if not key_id or not key_path or key_id == "YOUR_API_KEY_ID":
+    key_id, private_key = credentials()
+    if not key_id or not private_key or key_id == "YOUR_API_KEY_ID":
         return None
-    return KalshiClient(key_id, key_path)
+    return KalshiClient(key_id, private_key)
 
 
 def fetch_series_markets(
@@ -603,17 +643,19 @@ def fetch_line_markets(
     *,
     status: str = "open",
     client: KalshiClient | None = None,
+    series: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     markets: list[dict[str, Any]] = []
     failures: list[str] = []
-    for series in line_series():
+    tickers = line_series() if series is None else series
+    for ticker in tickers:
         try:
-            batch = fetch_series_markets(session, series, status=status, client=client)
+            batch = fetch_series_markets(session, ticker, status=status, client=client)
         except Exception as exc:
-            logger.error("Kalshi %s failed: %s", series, exc)
-            failures.append(series)
+            logger.error("Kalshi %s failed: %s", ticker, exc)
+            failures.append(ticker)
             continue
-        logger.info("Kalshi %s: %s markets", series, len(batch))
+        logger.info("Kalshi %s: %s markets", ticker, len(batch))
         markets.extend(batch)
     if failures and not markets:
         raise RuntimeError("Kalshi line series failed: " + ", ".join(failures))

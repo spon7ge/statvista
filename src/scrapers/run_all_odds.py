@@ -41,6 +41,11 @@ _BOOK_OUTPUT_ENV = {
     "pinnacle": "PINNACLE_OUTPUT_DIR",
     "prizepick": "PRIZEPICKS_OUTPUT_DIR",
 }
+# NBA and NFL Kalshi scrapers read different directory env vars.
+_KALSHI_OUTPUT_ENV = {
+    "nba": "KALSHI_OUTPUT_DIR",
+    "nfl": "KALSHI_NFL_OUTPUT_DIR",
+}
 
 
 @dataclass(frozen=True)
@@ -72,6 +77,7 @@ SCRAPER_JOBS: tuple[ScraperJob, ...] = (
     ScraperJob("nba_underdog", "nba", "src.scrapers.nba.nba_underdog"),
     ScraperJob("nba_draftking", "nba", "src.scrapers.nba.nba_draftking"),
     ScraperJob("nba_fanduel", "nba", "src.scrapers.nba.nba_fanduel"),
+    ScraperJob("nba_kalshi", "nba", "src.scrapers.nba.nba_kalshi"),
     ScraperJob("nba_pinnacle", "nba", "src.scrapers.nba.nba_pinnacle"),
     ScraperJob("nba_prizepick", "nba", "src.scrapers.nba.nba_prizepick"),
     ScraperJob("mlb_novig", "mlb", "src.scrapers.mlb.mlb_novig"),
@@ -86,6 +92,7 @@ SCRAPER_JOBS: tuple[ScraperJob, ...] = (
     ScraperJob("nfl_underdog", "nfl", "src.scrapers.nfl.nfl_underdog"),
     ScraperJob("nfl_draftking", "nfl", "src.scrapers.nfl.nfl_draftking"),
     ScraperJob("nfl_fanduel", "nfl", "src.scrapers.nfl.nfl_fanduel"),
+    ScraperJob("nfl_kalshi", "nfl", "src.scrapers.nfl.nfl_kalshi"),
     ScraperJob("nfl_pinnacle", "nfl", "src.scrapers.nfl.nfl_pinnacle"),
     ScraperJob("nfl_prizepick", "nfl", "src.scrapers.nfl.nfl_prizepick"),
 )
@@ -142,6 +149,8 @@ def snapshot_dir(book: str, league: str, kind: str) -> str:
 def job_output_env(job: ScraperJob) -> dict[str, str]:
     """Env var that points a scraper at ``data/props/{book}/{league}/props``."""
     book = book_token(job.name)
+    if book == "kalshi":
+        return {_KALSHI_OUTPUT_ENV[job.league]: snapshot_dir(book, job.league, "props")}
     return {_BOOK_OUTPUT_ENV[book]: snapshot_dir(book, job.league, "props")}
 
 

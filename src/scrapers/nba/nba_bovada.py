@@ -552,7 +552,14 @@ def fetch_event_detail(
 # ---------------------------------------------------------------------------
 
 def classify_team_market(label: str) -> str | None:
-    text = label.lower()
+    text = label.lower().strip()
+
+    # "Total Points - Austin Reaves (LAL)" is a player prop, not a game total.
+    if re.search(r"\([^)]+\)\s*$", text):
+        return None
+
+    if any(skip in text for skip in ("odd/even", "overtime", "winning margin")):
+        return None
 
     if any(x in text for x in (
         "moneyline",
@@ -576,7 +583,7 @@ def classify_team_market(label: str) -> str | None:
         "over/under",
         "over under",
         "total score",
-    )):
+    )) or text == "total" or text.endswith(" total"):
         return "total"
 
     return None
@@ -644,6 +651,15 @@ def extract_player_name(market: dict, outcomes: list[dict]) -> str | None:
         "marketName",
         default="",
     ))
+
+    named = re.search(
+        r"(?i)^(?:total\s+)?"
+        r"(?:points|rebounds|assists|steals|blocks|three[\s-]?pointers?|3[\s-]?pointers?)"
+        r"\s*-\s*(.+?)(?:\s*\([^)]+\))?$",
+        label.strip(),
+    )
+    if named:
+        return named.group(1).strip()
 
     match = re.search(
         r"(?i)(?:total\s+)?(?:points|rebounds|assists|steals|blocks)"
@@ -745,6 +761,14 @@ def parse_player_prop(
     return list(grouped.values())
 
 
+_OUTCOME_SIDE = {
+    "A": "away",
+    "H": "home",
+    "O": "over",
+    "U": "under",
+}
+
+
 def parse_team_market(
     market: dict,
     market_type: str,
@@ -761,6 +785,10 @@ def parse_team_market(
         if label:
             entry["label"] = label
 
+        side = _OUTCOME_SIDE.get(str(outcome.get("type") or "").strip().upper())
+        if side is None:
+            side = infer_over_under(label)
+
         team = first_value(
             outcome,
             "competitor",
@@ -772,8 +800,14 @@ def parse_team_market(
         if isinstance(team, dict):
             team = first_value(team, "name", "description")
 
+        if not team and label and side not in {"over", "under"}:
+            team = label
+
         if team:
             entry["team"] = str(team)
+
+        if side:
+            entry["side"] = side
 
         points = extract_line(outcome, market)
 
@@ -864,7 +898,12 @@ def parse_game(
             if not outcomes:
                 continue
 
-            team_type = classify_team_market(combined_label)
+            team_group = group_label.lower() in {"game lines", "alternate lines"}
+            team_type = (
+                classify_team_market(combined_label)
+                if team_group
+                else None
+            )
 
             if team_type:
                 block = parse_team_market(

@@ -10,6 +10,7 @@ import pytest
 from src.scrapers.run_all_odds import (
     KNOWN_NAMES,
     job_output_env,
+    partition_jobs,
     resolve_jobs,
     run_all,
     run_job,
@@ -32,6 +33,7 @@ def test_resolve_jobs_default_includes_prizepicks():
         "nba_underdog",
         "nba_draftking",
         "nba_fanduel",
+        "nba_kalshi",
         "nba_pinnacle",
         "nba_prizepick",
         "mlb_novig",
@@ -46,6 +48,7 @@ def test_resolve_jobs_default_includes_prizepicks():
         "nfl_underdog",
         "nfl_draftking",
         "nfl_fanduel",
+        "nfl_kalshi",
         "nfl_pinnacle",
         "nfl_prizepick",
     ]
@@ -56,6 +59,8 @@ def test_resolve_jobs_default_includes_prizepicks():
     assert by_name["wnba_fanduel"].module == "src.scrapers.wnba.wnba_fanduel"
     assert by_name["nba_draftking"].module == "src.scrapers.nba.nba_draftking"
     assert by_name["nba_fanduel"].module == "src.scrapers.nba.nba_fanduel"
+    assert by_name["nba_kalshi"].module == "src.scrapers.nba.nba_kalshi"
+    assert by_name["nba_kalshi"].league == "nba"
     assert by_name["nba_prizepick"].module == "src.scrapers.nba.nba_prizepick"
     assert by_name["nba_prizepick"].league == "nba"
     assert by_name["mlb_draftking"].module == "src.scrapers.mlb.mlb_draftking"
@@ -63,6 +68,8 @@ def test_resolve_jobs_default_includes_prizepicks():
     assert by_name["mlb_prizepick"].module == "src.scrapers.mlb.mlb_prizepick"
     assert by_name["mlb_prizepick"].league == "mlb"
     assert by_name["nfl_fanduel"].module == "src.scrapers.nfl.nfl_fanduel"
+    assert by_name["nfl_kalshi"].module == "src.scrapers.nfl.nfl_kalshi"
+    assert by_name["nfl_kalshi"].league == "nfl"
     assert by_name["nfl_pinnacle"].module == "src.scrapers.nfl.nfl_pinnacle"
     assert by_name["nfl_prizepick"].module == "src.scrapers.nfl.nfl_prizepick"
     assert by_name["nfl_prizepick"].league == "nfl"
@@ -94,11 +101,13 @@ def test_resolve_jobs_league_nba():
         "nba_underdog",
         "nba_draftking",
         "nba_fanduel",
+        "nba_kalshi",
         "nba_pinnacle",
         "nba_prizepick",
     ]
     by_name = {j.name: j for j in jobs}
     assert by_name["nba_novig"].module == "src.scrapers.nba.nba_novig"
+    assert by_name["nba_kalshi"].module == "src.scrapers.nba.nba_kalshi"
     assert by_name["nba_pinnacle"].module == "src.scrapers.nba.nba_pinnacle"
     assert by_name["nba_draftking"].module == "src.scrapers.nba.nba_draftking"
     assert by_name["nba_fanduel"].module == "src.scrapers.nba.nba_fanduel"
@@ -128,10 +137,13 @@ def test_resolve_jobs_league_nfl():
         "nfl_underdog",
         "nfl_draftking",
         "nfl_fanduel",
+        "nfl_kalshi",
         "nfl_pinnacle",
         "nfl_prizepick",
     ]
     assert all(j.league == "nfl" for j in jobs)
+    by_name = {j.name: j for j in jobs}
+    assert by_name["nfl_kalshi"].module == "src.scrapers.nfl.nfl_kalshi"
 
 
 def test_job_output_env_uses_book_league_props_dir():
@@ -154,6 +166,12 @@ def test_job_output_env_uses_book_league_props_dir():
     assert job_output_env(jobs["nba_fanduel"]) == {
         "FANDUEL_OUTPUT_DIR": os.path.join("data", "props", "fanduel", "nba", "props"),
     }
+    assert job_output_env(jobs["nba_kalshi"]) == {
+        "KALSHI_OUTPUT_DIR": os.path.join("data", "props", "kalshi", "nba", "props"),
+    }
+    assert job_output_env(jobs["nfl_kalshi"]) == {
+        "KALSHI_NFL_OUTPUT_DIR": os.path.join("data", "props", "kalshi", "nfl", "props"),
+    }
 
 
 def test_run_job_sets_props_directory(monkeypatch: pytest.MonkeyPatch):
@@ -171,6 +189,13 @@ def test_run_job_sets_props_directory(monkeypatch: pytest.MonkeyPatch):
     assert captured["NOVIG_OUTPUT_DIR"] == os.path.join(
         "data", "props", "novig", "nfl", "props"
     )
+
+
+def test_kalshi_runs_with_http_books():
+    jobs = resolve_jobs(only=["nba_kalshi", "nfl_kalshi", "nba_pinnacle"])
+    http_jobs, late_jobs = partition_jobs(jobs)
+    assert [j.name for j in http_jobs] == ["nba_kalshi", "nfl_kalshi"]
+    assert [j.name for j in late_jobs] == ["nba_pinnacle"]
 
 
 def test_resolve_jobs_only_subset():
@@ -213,6 +238,7 @@ def test_resolve_jobs_exclude_prizepicks():
         "nba_underdog",
         "nba_draftking",
         "nba_fanduel",
+        "nba_kalshi",
         "nba_pinnacle",
         "mlb_novig",
         "mlb_prophetx",
@@ -225,6 +251,7 @@ def test_resolve_jobs_exclude_prizepicks():
         "nfl_underdog",
         "nfl_draftking",
         "nfl_fanduel",
+        "nfl_kalshi",
         "nfl_pinnacle",
     ]
 

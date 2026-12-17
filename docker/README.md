@@ -57,7 +57,7 @@ Apply migrations once in the Supabase SQL Editor (`db/migrations/`) before the f
 
 ## Odds worker
 
-Default command is a loop:
+Default command is a loop. NBA and NFL Kalshi (`nba_kalshi`, `nfl_kalshi`) run with the other HTTP books and write `data/props/kalshi/{league}/props`.
 
 ```text
 python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick

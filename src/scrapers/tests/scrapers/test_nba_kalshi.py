@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import ed25519
 
 from src.scrapers.nba import nba_kalshi as kx
 from src.scrapers.snapshot_io import read_snapshot
@@ -184,6 +187,34 @@ def test_build_game_snapshots_splits_team_lines_and_props() -> None:
     assert main["over"]["american"] == 150
     assert main["under"]["american"] == -163
     assert alt["line"] == 39.5
+
+
+def test_credentials_come_from_repo_root_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    env_path = Path(kx.repo_dotenv_path())
+    assert env_path == Path(kx._ROOT) / ".env"
+    assert env_path.parent != Path(kx.__file__).resolve().parent
+
+    key = ed25519.Ed25519PrivateKey.generate()
+    pem = key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode()
+    monkeypatch.setenv("KALSHI_API_KEY_ID", "test-key-id")
+    monkeypatch.setenv("KALSHI_PRIVATE_KEY", pem)
+
+    key_id, private_key = kx.credentials()
+    assert key_id == "test-key-id"
+    assert private_key == pem.strip()
+    client = kx._signed_client()
+    assert client is not None
+    assert client.key_id == "test-key-id"
+
+
+def test_signed_client_skips_missing_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("KALSHI_API_KEY_ID", "")
+    monkeypatch.setenv("KALSHI_PRIVATE_KEY", "")
+    assert kx._signed_client() is None
 
 
 def test_write_snapshots_writes_props_and_team(tmp_path) -> None:

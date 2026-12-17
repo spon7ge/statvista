@@ -2,6 +2,8 @@
 PrizePicks NFL projections.
 
 Fetches NFL projections and exports clean JSON.
+Full-game winners, spreads, and totals come from the public sport page
+and are saved next to the prop snapshot.
 Handles DataDome (and legacy PerimeterX) via curl_cffi, requests, then Playwright.
 
 Install for better success rate:
@@ -1473,6 +1475,7 @@ def save_projections(
     *,
     source_path: str | None = None,
     league_label: str | None = None,
+    team_lines: list[Any] | None = None,
 ) -> None:
     """
     Save projections to JSON file.
@@ -1502,10 +1505,21 @@ def save_projections(
     )
 
     try:
-        from src.scrapers.snapshot_io import write_snapshot
+        if team_lines is None:
+            from src.scrapers.snapshot_io import write_snapshot
 
-        path = str(write_snapshot(path, export.to_dict()))
-        logger.info(f"✓ Saved successfully to {path}")
+            path = str(write_snapshot(path, export.to_dict()))
+            logger.info(f"✓ Saved successfully to {path}")
+        else:
+            from src.scrapers.prizepicks_team_lines import write_projections_and_team
+
+            props_path, team_path = write_projections_and_team(
+                path,
+                export.to_dict(),
+                team_lines,
+            )
+            logger.info(f"✓ Saved props to {props_path}")
+            logger.info(f"✓ Saved team lines to {team_path}")
     except IOError as e:
         logger.error(f"Failed to write file: {e}")
         raise
@@ -1602,6 +1616,7 @@ class PrizePicks_Scraper:
         logger.info("Initializing PrizePicks_Scraper...")
         self.output_paths: list[str] = []
         self.projections: list[Projection] = []
+        self.team_lines: list[Any] = []
         self.scraped_at: datetime | None = None
         self._db_failed = False
         logger.info("Initialization complete")
@@ -1613,7 +1628,11 @@ class PrizePicks_Scraper:
             return self.output_paths[-1]
         return resolve_output_path()
 
-    def _save_by_league(self, projections: list[Projection]) -> list[str]:
+    def _save_by_league(
+        self,
+        projections: list[Projection],
+        team_lines: list[Any] | None = None,
+    ) -> list[str]:
         """Write one prizepicks_{league}_*.json file per league present."""
         when = datetime.now(_OUTPUT_TZ)
         by_league: dict[str, list[Projection]] = {}
@@ -1632,7 +1651,14 @@ class PrizePicks_Scraper:
         for league_name in sorted(by_league.keys()):
             rows = by_league[league_name]
             path = resolve_output_path(league_name, when=when)
-            save_projections(rows, path, league_label=league_name)
+            from src.scrapers.prizepicks_team_lines import lines_for_league
+
+            save_projections(
+                rows,
+                path,
+                league_label=league_name,
+                team_lines=lines_for_league(team_lines, league_name),
+            )
             try:
                 from src.odds.load_snapshots import load_prizepicks_snapshot
 
@@ -1666,7 +1692,10 @@ class PrizePicks_Scraper:
             with stage_timer(report, "parse"):
                 self.projections = extract_projections_from_payloads(payloads)
                 self.scraped_at = datetime.now(timezone.utc)
-                paths = self._save_by_league(self.projections)
+                from src.scrapers.prizepicks_team_lines import fetch_team_lines
+
+                self.team_lines = fetch_team_lines("NFL")
+                paths = self._save_by_league(self.projections, self.team_lines)
 
             by_league: dict[str, int] = {}
             for p in self.projections:
@@ -1685,7 +1714,8 @@ class PrizePicks_Scraper:
                 )
             else:
                 logger.info(
-                    f"✓ SUCCESS: {len(self.projections)} projections saved ({summary})"
+                    f"✓ SUCCESS: {len(self.projections)} projections and "
+                    f"{len(self.team_lines)} team lines saved ({summary})"
                 )
             for path in paths:
                 logger.info(f"  → {path}")

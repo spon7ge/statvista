@@ -506,32 +506,34 @@ def sport_to_league(sport: str) -> str | None:
     return None
 
 
-def save_picks(picks: list[Pick], path: str) -> None:
-    """
-    Save picks to JSON file.
+def save_picks(
+    picks: list[Pick],
+    path: str,
+    team_lines: list[Any] | None = None,
+) -> tuple[str, str]:
+    """Save player props under props/ and full-game team lines under team/."""
+    lines = list(team_lines or [])
+    logger.info(f"Saving {len(picks)} picks and {len(lines)} team lines to {path}...")
 
-    Args:
-        picks: List of Pick objects
-        path: Output file path
-    """
-    logger.info(f"Saving {len(picks)} picks to {path}...")
-
-    # Create parent directory
-    parent = os.path.dirname(os.path.abspath(path))
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-        logger.debug(f"Ensured directory exists: {parent}")
-
-    # Build export
     pick_dicts = [p.to_dict() for p in picks]
     export = ExportData(picks=pick_dicts)
+    props = export.to_dict()
+    props["game_lines"] = []
+    team = {
+        "source": props["source"],
+        "fetched_at": props["fetched_at"],
+        "count": 0,
+        "picks": [],
+        "game_lines": [line.to_dict() for line in lines],
+    }
 
-    # Write file
     try:
-        from src.scrapers.snapshot_io import write_snapshot
+        from src.scrapers.snapshot_io import write_props_and_team
 
-        path = str(write_snapshot(path, export.to_dict()))
-        logger.info(f"✓ Saved successfully to {path}")
+        props_path, team_path = write_props_and_team(path, props, team)
+        logger.info(f"✓ Saved props to {props_path}")
+        logger.info(f"✓ Saved team lines to {team_path}")
+        return str(props_path), str(team_path)
     except IOError as e:
         logger.error(f"Failed to write file: {e}")
         raise
@@ -549,6 +551,7 @@ class UnderdogScraper:
         self.config = load_config()
         self.output_paths: list[str] = []
         self.picks: list[Pick] = []
+        self.team_lines: list[Any] = []
         self.scraped_at: datetime | None = None
         logger.info("Initialization complete")
 
@@ -583,35 +586,45 @@ class UnderdogScraper:
             headers = self.config.get("headers", {})
             payload = fetch_underdogfantasy(url, headers)
 
-            # Step 2: Extract
+            # Step 2: Extract props, then the separate prediction-markets board.
             logger.info("\n[Step 2/3] Extracting picks...")
             sport_allowlist = get_sport_allowlist(self.config)
             self.picks = extract_picks(payload, sport_allowlist)
+            from src.scrapers.underdog_team_lines import (
+                extract_team_lines,
+                fetch_team_lines_payload,
+                group_team_lines_by_sport,
+            )
+
+            team_payload = fetch_team_lines_payload(url, headers, sport_allowlist)
+            self.team_lines = extract_team_lines(team_payload, sport_allowlist)
 
             # Step 3: Save one file per sport (underdog_nba_*, …)
             logger.info("\n[Step 3/3] Saving to file...")
             self.scraped_at = datetime.now(timezone.utc)
             grouped = group_picks_by_sport(self.picks)
+            lines_grouped = group_team_lines_by_sport(self.team_lines)
             self.output_paths = []
-            if not grouped:
+            sports = sorted(set(grouped) | set(lines_grouped))
+            if not sports:
                 fallback = "NBA"
                 if sport_allowlist:
                     fallback = sorted(sport_allowlist)[0]
-                path = resolve_output_path(fallback)
-                save_picks([], path)
-                self._load_sport_to_supabase(fallback, [])
-                self.output_paths.append(path)
-            else:
-                for sport, sport_picks in sorted(grouped.items()):
-                    path = resolve_output_path(sport)
-                    save_picks(sport_picks, path)
-                    self._load_sport_to_supabase(sport, sport_picks)
-                    self.output_paths.append(path)
+                sports = [fallback]
+            for sport in sports:
+                path = resolve_output_path(sport)
+                props_path, team_path = save_picks(
+                    grouped.get(sport, []),
+                    path,
+                    team_lines=lines_grouped.get(sport, []),
+                )
+                self._load_sport_to_supabase(sport, grouped.get(sport, []))
+                self.output_paths.extend((props_path, team_path))
 
             logger.info("=" * 70)
             logger.info(
-                f"✓ SUCCESS: {len(self.picks)} picks saved across "
-                f"{len(self.output_paths)} file(s)"
+                f"✓ SUCCESS: {len(self.picks)} picks and {len(self.team_lines)} "
+                f"team lines saved across {len(self.output_paths)} file(s)"
             )
             logger.info("=" * 70)
 
