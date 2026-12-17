@@ -89,6 +89,7 @@ from src.scrapers.pinnacle_arcadia import (
     collect_games,
     remember_guest_headers,
 )
+from src.scrapers.pinnacle_season import off_season_skip
 
 load_dotenv(os.path.join(_ROOT, ".env"))
 
@@ -1201,7 +1202,12 @@ class PinnacleScraper:
 
         return list(merged)
 
-    def run(self) -> tuple[dict[str, Any], bool]:
+    def run(
+        self, *, now: dt.datetime | None = None
+    ) -> tuple[dict[str, Any], bool]:
+        skipped = off_season_skip(self.league, now=now)
+        if skipped is not None:
+            return skipped
         print(
             f"[{self.league}] Using output path: {self.output_path} | "
             f"max_workers={self.parallel_workers} target {self.games_per_worker} games/browser",
