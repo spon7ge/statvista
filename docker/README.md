@@ -60,19 +60,19 @@ Apply migrations once in the Supabase SQL Editor (`db/migrations/`) before the f
 Default command is a loop:
 
 ```text
-python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick
+python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick
 ```
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, or `all` |
-| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick` | Names skipped each cycle |
+| `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
+| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick` | Names skipped each cycle |
 | `ODDS_INTERVAL_SECONDS` | `300` | Sleep between cycles |
 
 One-shot (no loop):
 
 ```bash
-docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick
+docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick
 ```
 
 ## Compose profiles
