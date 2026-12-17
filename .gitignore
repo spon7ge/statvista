@@ -37,18 +37,6 @@ node_modules/
 frontend/dist/
 frontend/node_modules/
 
-# --- dbt ---
-dbt/target/
-dbt/dbt_packages/
-dbt/logs/
-
-# --- Airflow local logs ---
-airflow/logs/
-
-# --- Model training artifacts (optional local binaries) ---
-models/saved_models/*.joblib
-src/models/saved_models/*.joblib
-
 # --- Notebooks / IDE / OS ---
 .ipynb_checkpoints/
 .DS_Store

@@ -21,11 +21,6 @@ node_modules
 **/node_modules
 frontend/dist
 
-# dbt build output
-dbt/target
-dbt/dbt_packages
-dbt/logs
-
 # Env and secrets. Pass these at runtime; never copy them into an image.
 .env
 **/.env
@@ -41,9 +36,3 @@ credentials.json
 .idea
 .DS_Store
 *.ipynb_checkpoints
-
-# Model binaries (mount or bake separately)
-src/models/saved_models/*.joblib
-
-# Notebooks (not needed in images)
-notebooks/

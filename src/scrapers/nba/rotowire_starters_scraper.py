@@ -1,27 +1,17 @@
 """RotoWire daily starting lineups — NBA and WNBA.
 
-Updates ``src/utils/team_info.py``:
-
-* NBA  → ``projectedStartingFive`` / ``questionablePlayers``
-* WNBA → ``projectedStartingFiveWnba`` / ``questionablePlayersWnba``
-
 Examples::
 
     from src.scrapers.nba.rotowire_starters_scraper import NBADailyLineups, WNBADailyLineups
 
     nba = NBADailyLineups()
     nba.getDict()
-    nba.updateTeamInfo()
 
     wnba = WNBADailyLineups()
     wnba.getDict()
-    wnba.updateTeamInfo()
 """
 
 from __future__ import annotations
-
-import re
-from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
@@ -94,12 +84,6 @@ class DailyLineups:
         self.url = url or (NBA_LINEUPS_URL if league == "nba" else WNBA_LINEUPS_URL)
         self.team_abbreviations = (
             NBA_TEAM_ABBREVIATIONS if league == "nba" else WNBA_TEAM_ABBREVIATIONS
-        )
-        self.projected_dict_name = (
-            "projectedStartingFive" if league == "nba" else "projectedStartingFiveWnba"
-        )
-        self.questionable_dict_name = (
-            "questionablePlayers" if league == "nba" else "questionablePlayersWnba"
         )
         self.data: list[dict] = []
         self.soup = self._get_soup()
@@ -346,132 +330,6 @@ class DailyLineups:
             )
         return self.data
 
-    def updateTeamInfo(self, file_path: str | None = None) -> None:
-        """Write confirmed starters / questionable lists into ``team_info.py``."""
-        if not self.data:
-            print("No data available. Run getDict() first.")
-            return
-
-        project_root = Path(__file__).resolve().parents[3]
-        team_info_path = (
-            project_root / "src" / "utils" / "team_info.py"
-            if file_path is None
-            else project_root / file_path
-        )
-        content = team_info_path.read_text(encoding="utf-8")
-
-        updated_lineups: dict[str, list[str]] = {}
-        questionable_players: dict[str, list[str]] = {}
-
-        for matchup in self.data:
-            for side in ("away", "home"):
-                team_name = matchup[side]["team"]
-                team_abbr = matchup[side].get("abbr") or self.team_abbreviations.get(
-                    team_name
-                )
-                if not team_abbr:
-                    print(f"Warning: no abbreviation for {team_name!r} ({side})")
-                    continue
-
-                confirmed_players = list(matchup[side]["confirmed"])
-                team_questionable = list(matchup[side]["questionable"])
-                if team_questionable:
-                    questionable_players[team_abbr] = team_questionable
-
-                if confirmed_players:
-                    updated_lineups[team_abbr] = confirmed_players[:5]
-                    if len(confirmed_players) < 5:
-                        print(
-                            f"Note: {team_abbr} ({team_name}) has "
-                            f"{len(confirmed_players)} confirmed players"
-                        )
-
-        content = self._update_dict_in_file(
-            content, self.projected_dict_name, updated_lineups
-        )
-        content = self._update_or_add_dict_in_file(
-            content, self.questionable_dict_name, questionable_players
-        )
-        team_info_path.write_text(content, encoding="utf-8")
-
-        print(f"Successfully updated {team_info_path}")
-        print(
-            f"[{self.league.upper()}] Updated {len(updated_lineups)} teams "
-            f"→ {self.projected_dict_name}"
-        )
-        print(
-            f"[{self.league.upper()}] Updated {len(questionable_players)} teams "
-            f"→ {self.questionable_dict_name}"
-        )
-
-    def _update_dict_in_file(self, content, dict_name, updated_data):
-        start_match = re.search(rf"{dict_name}\s*=\s*\{{", content)
-        if not start_match:
-            # Create empty dict then fill
-            content = content.rstrip() + f"\n\n{dict_name} = {{\n}}\n"
-            start_match = re.search(rf"{dict_name}\s*=\s*\{{", content)
-            if not start_match:
-                print(f"Error: Could not find or create {dict_name} in file")
-                return content
-
-        start_pos = start_match.start()
-        brace_count = 0
-        end_pos = start_pos
-        for i, char in enumerate(content[start_pos:], start_pos):
-            if char == "{":
-                brace_count += 1
-            elif char == "}":
-                brace_count -= 1
-                if brace_count == 0:
-                    end_pos = i + 1
-                    break
-
-        existing_content = content[start_pos:end_pos]
-        existing_teams = re.findall(r'"([A-Z]{2,3})"', existing_content)
-
-        new_dict_lines = [f"{dict_name} = {{"]
-        for abbr in sorted(set(list(updated_data.keys()) + existing_teams)):
-            if abbr in updated_data:
-                players = updated_data[abbr]
-                players_str = ", ".join(f'"{p}"' for p in players)
-                new_dict_lines.append(f'    "{abbr}": [{players_str}],')
-            else:
-                team_match = re.search(
-                    rf'"{abbr}":\s*\[(.*?)\](?:,|$)', existing_content, re.DOTALL
-                )
-                if team_match:
-                    new_dict_lines.append(f'    "{abbr}": [{team_match.group(1)}],')
-        new_dict_lines.append("}")
-
-        before = content[:start_pos]
-        after = content[end_pos:]
-        return before + "\n".join(new_dict_lines) + "\n\n" + after.lstrip()
-
-    def _update_or_add_dict_in_file(self, content, dict_name, data):
-        start_match = re.search(rf"{dict_name}\s*=\s*\{{", content)
-        new_dict_lines = [f"{dict_name} = {{"]
-        for abbr in sorted(data.keys()):
-            players_str = ", ".join(f'"{p}"' for p in data[abbr])
-            new_dict_lines.append(f'    "{abbr}": [{players_str}],')
-        new_dict_lines.append("}")
-        block = "\n".join(new_dict_lines)
-
-        if start_match:
-            start_pos = start_match.start()
-            brace_count = 0
-            end_pos = start_pos
-            for i, char in enumerate(content[start_pos:], start_pos):
-                if char == "{":
-                    brace_count += 1
-                elif char == "}":
-                    brace_count -= 1
-                    if brace_count == 0:
-                        end_pos = i + 1
-                        break
-            return content[:start_pos] + block + "\n\n" + content[end_pos:].lstrip()
-
-        return content.rstrip() + f"\n\n# Questionable / may not play ({self.league})\n{block}\n"
-
     def getQuestionablePlayers(self) -> dict[str, list[str]]:
         if not self.data:
             print("No data available. Run getDict() first.")
@@ -524,7 +382,6 @@ if __name__ == "__main__":
 
     p = argparse.ArgumentParser(description="Scrape RotoWire daily lineups")
     p.add_argument("--league", choices=("nba", "wnba", "all"), default="wnba")
-    p.add_argument("--update", action="store_true", help="Write team_info.py")
     p.add_argument("--print", dest="do_print", action="store_true")
     args = p.parse_args()
 
@@ -537,5 +394,3 @@ if __name__ == "__main__":
             print(scraper)
         print("Questionable:", scraper.getQuestionablePlayers())
         print("Out:", scraper.getOutPlayers())
-        if args.update:
-            scraper.updateTeamInfo()
