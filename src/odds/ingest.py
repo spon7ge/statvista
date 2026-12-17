@@ -98,7 +98,10 @@ def maintain() -> int:
     days = _retention_days()
     engine = _engine()
     if engine is None:
-        raise RuntimeError("SUPABASE_DB_URL is not set")
+        raise RuntimeError(
+            "Postgres is not configured. Set DATABASE_URL, or POSTGRES_USER, "
+            "POSTGRES_PASSWORD, and POSTGRES_DB."
+        )
     cutoff = datetime.now(timezone.utc) - timedelta(days=days)
     with engine.begin() as conn:
         result = conn.execute(
@@ -946,12 +949,11 @@ def _row_payload(row: Any) -> dict[str, Any]:
 
 
 def _engine() -> Engine | None:
-    url = os.environ.get("SUPABASE_DB_URL")
-    if not url:
-        return None
     try:
-        from src.utils.db import get_engine
+        from src.utils.db import get_engine, postgres_url
 
+        if not postgres_url():
+            return None
         return get_engine()
     except Exception:
         logger.exception("history_gap engine unavailable")

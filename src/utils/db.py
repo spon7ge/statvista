@@ -3,58 +3,76 @@ import os
 import re
 from datetime import date, datetime, timezone
 from functools import lru_cache
+from urllib.parse import quote_plus
+
 import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
 from psycopg2.extras import execute_values
 from sqlalchemy import create_engine, text
-from supabase import create_client, Client
 
 load_dotenv()
 
-# ── supabase-py client (PostgREST) ────────────────────────────────────────────
+_POSTGRES_MISSING = (
+    "Postgres is not configured. Set DATABASE_URL, or POSTGRES_USER, "
+    "POSTGRES_PASSWORD, and POSTGRES_DB."
+)
 
-@lru_cache(maxsize=1)
-def get_client() -> Client:
-    url = os.environ.get("SUPABASE_URL")
-    # Use the service role key for backend scripts — it bypasses RLS and has
-    # full access to all schemas including raw.  Fall back to the anon key if
-    # the service role key is not set (read-only / public operations only).
-    key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_KEY")
-    return create_client(url, key)
 
-def upsert(table: str, schema: str, rows: list[dict], on_conflict: str) -> None:
-    """Small-batch upsert via supabase-py / PostgREST."""
-    if not rows:
-        return
-    client = get_client()
-    (
-        client.schema(schema)
-        .table(table)
-        .upsert(rows, on_conflict=on_conflict)
-        .execute()
+def _with_psycopg2_driver(url: str) -> str:
+    """Force the installed psycopg2 driver. A bare postgresql:// URL selects psycopg v3."""
+    if url.startswith("postgresql+psycopg2://"):
+        return url
+    for prefix in ("postgresql+psycopg://", "postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg2://" + url[len(prefix) :]
+    return url
+
+
+def postgres_url() -> str | None:
+    """Direct Postgres DSN. ``DATABASE_URL`` wins; otherwise build it from POSTGRES_*.
+
+    Host scrapers use ``127.0.0.1`` and ``POSTGRES_PORT`` from ``.env``.
+    Containers set ``POSTGRES_HOST=postgres`` and ``POSTGRES_PORT=5432``.
+    """
+    explicit = os.environ.get("DATABASE_URL", "").strip()
+    if explicit:
+        return _libpq_url(explicit)
+    user = os.environ.get("POSTGRES_USER", "").strip()
+    database = os.environ.get("POSTGRES_DB", "").strip()
+    if not user or not database or "POSTGRES_PASSWORD" not in os.environ:
+        return None
+    host = os.environ.get("POSTGRES_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    port = os.environ.get("POSTGRES_PORT", "5432").strip() or "5432"
+    if not port.isdigit():
+        raise RuntimeError(f"POSTGRES_PORT must be an integer, got {port!r}")
+    password = quote_plus(os.environ["POSTGRES_PASSWORD"])
+    return (
+        "postgresql://"
+        f"{quote_plus(user)}:{password}@{host}:{port}/{quote_plus(database)}"
     )
+
+
+def _libpq_url(url: str) -> str:
+    """URL accepted by psycopg2.connect. SQLAlchemy gets the driver in get_engine."""
+    for prefix in ("postgresql+psycopg2://", "postgresql+psycopg://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql://" + url[len(prefix) :]
+    return url
 
 
 # ── SQLAlchemy engine (direct Postgres wire) ──────────────────────────────────
 
 @lru_cache(maxsize=4)
 def get_engine(pool_size: int | None = None, statement_timeout_ms: int | None = None):
-    """Return a SQLAlchemy engine pointed at SUPABASE_DB_URL.
-
-    Set SUPABASE_DB_URL in .env (see .env.example).
-    Port 5432 (direct / session pooler) or 6543 (transaction pooler) both work;
-    prefer 5432 for bulk upserts and streamed reads (``read_df_streamed``).
+    """Return a SQLAlchemy engine for the configured Postgres database.
 
     The odds API passes a pool of 3 and a 3s statement timeout. Scrapers keep
     the default pool so that timeout does not apply to their writes.
     """
-    url = os.environ.get("SUPABASE_DB_URL")
+    url = postgres_url()
     if not url:
-        raise RuntimeError(
-            "SUPABASE_DB_URL is not set. "
-            "Add it to .env — see .env.example for the format."
-        )
+        raise RuntimeError(_POSTGRES_MISSING)
     kwargs: dict = {"pool_pre_ping": True}
     if pool_size is not None:
         kwargs["pool_size"] = pool_size
@@ -62,7 +80,7 @@ def get_engine(pool_size: int | None = None, statement_timeout_ms: int | None = 
     if statement_timeout_ms is not None:
         timeout = int(statement_timeout_ms)
         kwargs["connect_args"] = {"options": f"-c statement_timeout={timeout}"}
-    return create_engine(url, **kwargs)
+    return create_engine(_with_psycopg2_driver(url), **kwargs)
 
 
 # Conflict column defaults for raw.* (and other) upsert targets.
@@ -217,22 +235,6 @@ def _upsert_df_postgres(
         conn.close()
 
 
-def _upsert_df_supabase(
-    table: str,
-    records: list[dict],
-    schema: str,
-    conflict_cols: list[str],
-    batch_size: int,
-) -> None:
-    on_conflict = ",".join(conflict_cols)
-    total = len(records)
-    for i in range(0, total, batch_size):
-        upsert(table, schema, records[i : i + batch_size], on_conflict=on_conflict)
-        done = min(i + batch_size, total)
-        if done == total or done % (batch_size * 5) == 0:
-            print(f"    … {done:,}/{total:,} rows", flush=True)
-
-
 # Role default on the hosted database is 2 minutes. A 2,000-row conflict
 # update is ~20s when the server is quiet and ran past that cap after the
 # other game-log upserts, which aborted the whole load.
@@ -252,17 +254,14 @@ def upsert_df(
     batch_size: int = 2000,
     *,
     lineage_col: str | None = "fetched_at",
-    postgres_only: bool = False,
 ) -> None:
-    """Upsert a DataFrame into a Postgres/Supabase table.
+    """Upsert a DataFrame into a Postgres table.
 
     - Column names are normalized to Postgres snake_case (``GAME_ID``, ``gameId`` → ``game_id``).
     - A lineage timestamp column (default ``fetched_at``) is stamped on every row.
     - NaN / NaT become NULL.
-    - Rows are sent in batches of ``batch_size`` via ``execute_values`` (Postgres)
-      or PostgREST upserts (supabase-py fallback).
-    - ``postgres_only=True`` requires the direct Postgres path and re-raises
-      on failure, including a missing ``SUPABASE_DB_URL``.
+    - Rows are sent in batches of ``batch_size`` via ``execute_values``.
+    - A missing database URL or a failed write is raised. There is no REST fallback.
 
     The table must already exist (run scripts/migrations/001_raw_gamelogs.sql).
     Unknown DataFrame columns that have no matching table column are silently
@@ -302,30 +301,10 @@ def upsert_df(
         if dropped:
             print(f"  → dropped {dropped} row(s) with null PK ({', '.join(required_pk)})")
 
-    # Prefer direct Postgres (faster for large frames). Fall back to supabase-py
-    # when SUPABASE_DB_URL is missing or the wire connection fails. Column
-    # alignment uses information_schema and must stay inside the Postgres try so
-    # REST fallback still works when port 5432/6543 is unreachable.
-    via = "postgres"
-    try:
-        aligned = _align_df_to_table(df, schema=schema, table=table)
-        cols, rows = _df_to_tuples(aligned)
-        _upsert_df_postgres(table, rows, schema, conflict_cols, cols, batch_size)
-    except Exception as exc:
-        if postgres_only or not os.environ.get("SUPABASE_URL"):
-            raise
-        if exc.__class__.__name__ in ("UndefinedColumn", "UndefinedTable", "DataError"):
-            raise
-        print(
-            f"  → Postgres wire failed ({exc.__class__.__name__}); "
-            "using supabase-py (much slower — fix SUPABASE_DB_URL for bulk loads)"
-        )
-        cols, rows = _df_to_tuples(df)
-        records = [dict(zip(cols, row)) for row in rows]
-        _upsert_df_supabase(table, records, schema, conflict_cols, batch_size)
-        via = "supabase-py"
-
-    print(f"  ✓ {schema}.{table} — {len(rows):,} rows upserted ({via})") 
+    aligned = _align_df_to_table(df, schema=schema, table=table)
+    cols, rows = _df_to_tuples(aligned)
+    _upsert_df_postgres(table, rows, schema, conflict_cols, cols, batch_size)
+    print(f"  ✓ {schema}.{table} — {len(rows):,} rows upserted (postgres)") 
 
 
 @lru_cache(maxsize=32)
@@ -364,46 +343,18 @@ def _align_df_to_table(
     return out[keep]
 
 
-def _is_timeout_error(exc: BaseException) -> bool:
-    if exc.__class__.__name__ == "QueryCanceled":
-        return True
-    msg = str(exc).lower()
-    return "statement timeout" in msg or "canceling statement" in msg
-
-
 def read_df(
     table: str,
     schema: str = "raw",
     *,
     where: str | None = None,
     params: dict | list | tuple | None = None,
-    eq: dict[str, object] | None = None,
-    like: dict[str, str] | None = None,
-    in_: dict[str, list] | None = None,
 ) -> pd.DataFrame:
-    """Read a Postgres/Supabase table into a DataFrame.
-
-    Tries direct Postgres first. On connection/auth/timeout failure, falls back
-    to paginated supabase-py when possible (``eq`` / ``like`` / ``in_``, or a
-    full-table read with no SQL ``where``).
-    """
+    """Read a Postgres table into a DataFrame."""
     q = f'SELECT * FROM "{schema}"."{table}"'
     if where:
         q += f" WHERE {where}"
-    try:
-        return pd.read_sql(q, get_engine(), params=params)
-    except Exception as exc:
-        can_rest = bool(os.environ.get("SUPABASE_URL")) and (
-            eq is not None or like is not None or in_ is not None or where is None
-        )
-        if not can_rest:
-            raise
-        print(
-            f"  → Postgres read failed ({exc.__class__.__name__}"
-            f"{'; timeout' if _is_timeout_error(exc) else ''}); "
-            f"using supabase-py for {schema}.{table}"
-        )
-        return _read_df_rest(table, schema=schema, eq=eq, like=like, in_=in_)
+    return pd.read_sql(q, get_engine(), params=params)
 
 
 def read_df_streamed(
@@ -443,60 +394,7 @@ def read_df_streamed(
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
 
-def _read_df_rest(
-    table: str,
-    *,
-    schema: str = "raw",
-    eq: dict[str, object] | None = None,
-    like: dict[str, str] | None = None,
-    in_: dict[str, list] | None = None,
-    page_size: int = 1000,
-) -> pd.DataFrame:
-    """Paginated table read via PostgREST (for when direct Postgres is unavailable)."""
-    client = get_client()
-
-    def _base_query():
-        q = client.schema(schema).table(table).select("*")
-        for col, val in (eq or {}).items():
-            q = q.eq(col, val)
-        for col, val in (like or {}).items():
-            q = q.like(col, val)
-        return q
-
-    if in_:
-        frames: list[pd.DataFrame] = []
-        for col, values in in_.items():
-            chunk_size = 150
-            for i in range(0, len(values), chunk_size):
-                chunk = values[i : i + chunk_size]
-                offset = 0
-                while True:
-                    q = _base_query().in_(col, chunk).range(offset, offset + page_size - 1)
-                    batch = q.execute().data
-                    if not batch:
-                        break
-                    frames.append(pd.DataFrame(batch))
-                    if len(batch) < page_size:
-                        break
-                    offset += page_size
-        if not frames:
-            return pd.DataFrame()
-        return pd.concat(frames, ignore_index=True)
-
-    offset = 0
-    frames = []
-    while True:
-        batch = _base_query().range(offset, offset + page_size - 1).execute().data
-        if not batch:
-            break
-        frames.append(pd.DataFrame(batch))
-        if len(batch) < page_size:
-            break
-        offset += page_size
-    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
-
-
 if __name__ == "__main__":
-    test_client = get_client()
-    result = test_client.schema("raw").table("team_base").select("*").limit(1).execute()
-    print("Connected to raw.team_base. Row count probe:", len(result.data), "rows returned (0 = table empty, not an error)")
+    with get_engine().connect() as conn:
+        conn.execute(text("SELECT 1"))
+    print("Postgres connection ok")

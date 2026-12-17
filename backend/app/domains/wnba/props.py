@@ -1,12 +1,12 @@
 """Assemble GET /api/wnba/props/today: DFS board + fair/edge/tier per row.
 
 Pipeline (WNBA parity with MLB props assemble):
-  1. Load the selected app's DFS lines from the PrizePicks Supabase snapshot
+  1. Load the selected app's DFS lines from the PrizePicks Postgres snapshot
      (app=prizepicks) or Underdog snapshot (app=underdog) and bucket into one
      board row per (player, stat, line). Never seed PrizePicks from Parlay.
-  2. Index ProphetX, Novig, and Pinnacle scrapers; merge Parlay book indexes
-     (draftkings, fanduel) by (player, stat, side, line) — exact line only, no
-     closest-line fallback. Pinnacle expand quotes keep ``role="comparison"``.
+  2. Index ProphetX, Novig, Pinnacle, DraftKings, and FanDuel scraper quotes
+     by (player, stat, side, line) — exact line only, no closest-line fallback.
+     Pinnacle expand quotes keep ``role="comparison"``.
   3. Attach each book's **main** O/U (own line, alts excluded) on ``books_main``.
   4. For each side offered by the DFS app at that line, compute fair% via
      ``compute_fair`` and edge vs. the format breakeven; the recommended side
@@ -22,6 +22,8 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.odds_snapshots import (
+    fetch_latest_draftkings,
+    fetch_latest_fanduel,
     fetch_latest_novig,
     fetch_latest_pinnacle,
     fetch_latest_prizepicks,
@@ -53,11 +55,6 @@ from app.domains.wnba.schemas_prop_picks import (
     WnbaPropRow,
 )
 from app.providers.espn.wnba_roster import get_wnba_player_index, norm_player_name
-from app.providers.parlay.wnba_board import (
-    FETCH_TIMEOUT_SECONDS,
-    ParlayWnbaNormalized,
-    fetch_wnba_parlay_board_normalized,
-)
 from src.odds.parlay_main_lines import balance_score
 
 logger = logging.getLogger(__name__)
@@ -682,12 +679,6 @@ def _apply_roster_enrichment(
     return enriched
 
 
-def _empty_parlay(*, unavailable: bool = True) -> ParlayWnbaNormalized:
-    return ParlayWnbaNormalized(
-        prizepicks_board=[], book_indexes={}, as_of=None, unavailable=unavailable
-    )
-
-
 async def get_wnba_props_today(*, app: str, format: str, legs: int) -> WnbaPropPicksResponse:
     """Assemble the DFS-first WNBA prop player board for one app/format/legs."""
     validate_query(app, format, legs)
@@ -701,14 +692,6 @@ async def get_wnba_props_today(*, app: str, format: str, legs: int) -> WnbaPropP
     now = _utcnow()
     breakeven = breakeven_pct(app, format, legs)
 
-    parlay_raised = False
-    try:
-        parlay = await fetch_wnba_parlay_board_normalized(timeout=FETCH_TIMEOUT_SECONDS)
-    except Exception as exc:
-        logger.warning("Parlay WNBA props unavailable: %s", exc)
-        parlay_raised = True
-        parlay = _empty_parlay()
-
     if app == "prizepicks":
         dfs_rows = fetch_latest_prizepicks("wnba")
         seed_error = "prizepicks_unavailable" if not dfs_rows else None
@@ -717,16 +700,9 @@ async def get_wnba_props_today(*, app: str, format: str, legs: int) -> WnbaPropP
         seed_error = None
     board = _build_board(app, dfs_rows)
 
-    # Empty PP snapshot is prizepicks_unavailable even when Parlay is healthy.
-    # Underdog empty + Parlay failed keeps the existing parlay_unavailable token.
     error: str | None = seed_error
     if not board and error is None:
-        if parlay_raised or parlay.unavailable:
-            error = "parlay_unavailable"
-        elif app == "prizepicks":
-            error = "prizepicks_unavailable"
-        else:
-            error = "underdog_unavailable"
+        error = "prizepicks_unavailable" if app == "prizepicks" else "underdog_unavailable"
 
     prophetx_idx = _index_snapshot_rows(
         fetch_latest_prophetx("wnba"), player_field="player_name", stat_field="stat_name"
@@ -754,14 +730,23 @@ async def get_wnba_props_today(*, app: str, format: str, legs: int) -> WnbaPropP
     pin_main = _main_from_snapshot_rows(
         pinnacle_rows, player_field="player_name", stat_field="market_type"
     )
+    dk_rows = fetch_latest_draftkings("wnba")
+    fd_rows = fetch_latest_fanduel("wnba")
+    scraper_indexes = {
+        "draftkings": _index_snapshot_rows(
+            dk_rows, player_field="player_name", stat_field="market_type"
+        ),
+        "fanduel": _index_snapshot_rows(
+            fd_rows, player_field="player_name", stat_field="market_type"
+        ),
+    }
     parlay_mains = {
-        "draftkings": _main_from_side_index(parlay.book_indexes.get("draftkings", {})),
-        "fanduel": _main_from_side_index(parlay.book_indexes.get("fanduel", {})),
-        "betmgm": _main_from_side_index(parlay.book_indexes.get("betmgm", {})),
-        "caesars": _main_from_side_index(parlay.book_indexes.get("caesars", {})),
-        "kalshi": _main_from_side_index(parlay.book_indexes.get("kalshi", {})),
-        "fliff": _main_from_side_index(parlay.book_indexes.get("fliff", {})),
-        "bet365": _main_from_side_index(parlay.book_indexes.get("bet365", {})),
+        "draftkings": _main_from_snapshot_rows(
+            dk_rows, player_field="player_name", stat_field="market_type"
+        ),
+        "fanduel": _main_from_snapshot_rows(
+            fd_rows, player_field="player_name", stat_field="market_type"
+        ),
     }
 
     rows = _assemble_rows(
@@ -770,7 +755,7 @@ async def get_wnba_props_today(*, app: str, format: str, legs: int) -> WnbaPropP
         prophetx_idx,
         novig_idx,
         pinnacle_idx,
-        parlay.book_indexes,
+        scraper_indexes,
         now,
         px_main=px_main,
         novig_main=novig_main,

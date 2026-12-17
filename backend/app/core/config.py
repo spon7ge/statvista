@@ -10,9 +10,6 @@ load_dotenv(_REPO_ROOT / ".env")
 REPO_ROOT = _REPO_ROOT
 DATA_DIR = REPO_ROOT / "data" / "props"
 
-# Supabase / PostgreSQL — used by app/core/db.py
-SUPABASE_DB_URL: str | None = os.environ.get("SUPABASE_DB_URL")
-
 BOOK_FILE_BASE: dict[str, str] = {
     "prizepicks": "prizepicks",
     "underdog": "underdog",

@@ -1,4 +1,4 @@
-"""MlbPropBooks field set for Parlay + Supabase scraper books."""
+"""MlbPropBooks field set for Parlay + Postgres scraper books."""
 
 from __future__ import annotations
 

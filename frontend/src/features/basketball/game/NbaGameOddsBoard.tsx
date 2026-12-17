@@ -24,11 +24,15 @@ function formatAsOf(asOf: string | null): string | null {
 }
 
 const SPORTSBOOK_LABELS: Record<string, string> = {
+  bovada: "Bovada",
   draftkings: "DraftKings",
   fanduel: "FanDuel",
+  kalshi: "Kalshi",
   novig: "Novig",
   pinnacle: "Pinnacle",
+  prizepicks: "PrizePicks",
   prophetx: "ProphetX",
+  underdog: "Underdog",
 };
 
 function formatSportsbook(sportsbook: string | null | undefined): string | null {

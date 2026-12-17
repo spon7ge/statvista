@@ -1448,7 +1448,7 @@ def excluded_odds_types() -> frozenset[str]:
 
 
 def filter_projections_for_db(projections: list[Projection]) -> list[Projection]:
-    """Drop optional unused odds_types before Supabase load."""
+    """Drop optional unused odds_types before Postgres load."""
     deny = excluded_odds_types()
     if not deny:
         return projections
@@ -1667,10 +1667,10 @@ class PrizePicks_Scraper:
                     scraped_at=scraped_at,
                 )
                 logger.info(
-                    f"Supabase odds.player_props upserted {n} rows ({league_name})"
+                    f"Postgres odds.player_props upserted {n} rows ({league_name})"
                 )
             except Exception as e:
-                logger.error(f"Supabase prizepicks load failed (JSON kept): {e}")
+                logger.error(f"Postgres prizepicks load failed (JSON kept): {e}")
                 self._db_failed = True
             paths.append(path)
         self.output_paths = paths
@@ -1707,7 +1707,7 @@ class PrizePicks_Scraper:
             logger.info("=" * 70)
             if self._db_failed:
                 logger.error(
-                    f"JSON saved ({summary}) but Supabase load failed — "
+                    f"JSON saved ({summary}) but Postgres load failed — "
                     "marking run unsuccessful"
                 )
             else:

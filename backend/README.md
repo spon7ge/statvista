@@ -1,6 +1,6 @@
 # statvista API
 
-FastAPI backend for the statvista dashboard. **All endpoints read from Supabase only** — no NBA API or Odds API calls are made in this service.
+FastAPI backend for the statvista dashboard. **All endpoints read from Postgres only** — no NBA API or Odds API calls are made in this service.
 
 ## Setup
 
@@ -9,7 +9,7 @@ cd backend
 pip install -r requirements.txt
 ```
 
-Ensure repo-root `.env` has `SUPABASE_DB_URL`.
+Ensure repo-root `.env` has `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`.
 
 ## Run
 
@@ -105,13 +105,13 @@ Vite proxies `/api` requests to the backend.
 
 ## Odds store
 
-Odds quotes live in the `odds` schema (`src/odds/store/schema.sql`), not the old per-book tables. Apply it once against Supabase or an existing database. Safe to re-run:
+Odds quotes live in the `odds` schema (`src/odds/store/schema.sql`), not the old per-book tables. Apply it once against Postgres. Safe to re-run:
 
 ```bash
 PYTHONPATH=. python -m src.odds.store init
 ```
 
-The command reads `SUPABASE_DB_URL`. A new local Postgres container applies the same file on first boot.
+The command reads `DATABASE_URL` or `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. A new local Postgres container applies the same file on first boot.
 
 Local odds loop, once Redis is up:
 

@@ -19,7 +19,6 @@ DOCKERFILES = (
 COMPOSE_FILES = (
     ROOT / "docker-compose.yml",
     ROOT / "docker-compose.local-db.yml",
-    ROOT / "docker-compose.supabase.yml",
 )
 DATABASE_CONTAINER_PORTS = {"5432", "3306", "6379"}
 
@@ -160,9 +159,11 @@ def test_compose_requires_a_database_password() -> None:
     assert "hoopvista" not in local
 
 
-def test_supabase_override_requires_the_env_url() -> None:
-    text = (ROOT / "docker-compose.supabase.yml").read_text()
-    assert "${SUPABASE_DB_URL:?set SUPABASE_DB_URL in .env}" in text
+def test_compose_does_not_use_supabase() -> None:
+    for path in COMPOSE_FILES:
+        text = path.read_text()
+        assert "SUPABASE" not in text
+        assert "supabase" not in text
 
 
 def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
@@ -191,7 +192,8 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     assert "http://127.0.0.1:8100/v1/health" in text
     local_db = (ROOT / "docker-compose.local-db.yml").read_text()
     assert "odds-api:" in local_db
-    assert local_db.count("@postgres:5432/") >= 3
+    assert local_db.count("POSTGRES_HOST: postgres") >= 3
+    assert local_db.count('POSTGRES_PORT: "5432"') >= 3
 
 
 def _env_assignment(text: str, name: str) -> str | None:

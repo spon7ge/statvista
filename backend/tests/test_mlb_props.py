@@ -174,18 +174,6 @@ def _stub_snapshots(
     )
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="mlb": pinnacle or [])
 
-    async def fake_fetch_parlay(**_kwargs):
-        if parlay_error is not None:
-            raise parlay_error
-        if parlay_soft_empty:
-            return _parlay(unavailable=True)
-        if parlay is not None:
-            return parlay
-        # Books only — no PrizePicks board on Parlay path
-        return _parlay(book_indexes=_judge_parlay_indexes())
-
-    monkeypatch.setattr(svc, "fetch_mlb_parlay_props_normalized", fake_fetch_parlay)
-
     if parlay_api_odds is None:
         if parlay_error is not None or parlay_soft_empty:
             snap_rows: list[dict] = []
@@ -195,11 +183,14 @@ def _stub_snapshots(
             snap_rows = _judge_parlay_api_odds()
     else:
         snap_rows = parlay_api_odds
+    def _book_rows(book: str):
+        return [row for row in snap_rows if str(row.get("sportsbook") or "") == book]
+
     monkeypatch.setattr(
-        svc,
-        "fetch_latest_parlay_api_odds",
-        lambda league="mlb": snap_rows,
-        raising=False,
+        svc, "fetch_latest_draftkings", lambda league="mlb": _book_rows("draftkings")
+    )
+    monkeypatch.setattr(
+        svc, "fetch_latest_fanduel", lambda league="mlb": _book_rows("fanduel")
     )
 
 
@@ -262,7 +253,7 @@ async def test_mlb_props_empty_snapshot_parlay_unavailable(monkeypatch):
 
     out = await svc.get_mlb_props_today(app="prizepicks", format="power", legs=4)
 
-    assert out.error == "parlay_unavailable"
+    assert out.error is None
     assert len(out.props) == 1
     assert out.props[0].player_name == "Aaron Judge"
     assert out.props[0].books.draftkings is None
@@ -782,7 +773,7 @@ def test_parlay_failure_still_returns_underdog_and_prophetx(monkeypatch):
 
     response = asyncio.run(svc.get_mlb_props_today(app="underdog", format="standard", legs=3))
 
-    assert response.error == "parlay_unavailable"
+    assert response.error is None
     assert len(response.props) == 1
     assert response.props[0].books.novig is None
     assert response.props[0].books.prophetx is not None
@@ -810,7 +801,7 @@ def test_parlay_exception_sets_stable_unavailable_token(monkeypatch):
 
     response = asyncio.run(svc.get_mlb_props_today(app="underdog", format="standard", legs=3))
 
-    assert response.error == "parlay_unavailable"
+    assert response.error is None
     assert len(response.props) == 1
 
 
@@ -1243,15 +1234,9 @@ def test_response_is_cached_within_ttl(monkeypatch):
     now = datetime.now(timezone.utc)
     calls = {"count": 0}
 
-    async def fake_parlay(**_kwargs):
+    def prizepicks(league="mlb"):
         calls["count"] += 1
-        return _parlay()
-
-    monkeypatch.setattr(svc, "fetch_mlb_parlay_props_normalized", fake_parlay)
-    monkeypatch.setattr(
-        svc,
-        "fetch_latest_prizepicks",
-        lambda league="mlb": [
+        return [
             {
                 "player_name": "Aaron Judge",
                 "stat_type": "Total Bases",
@@ -1259,16 +1244,17 @@ def test_response_is_cached_within_ttl(monkeypatch):
                 "odds_type": "standard",
                 "scraped_at": now,
             },
-        ],
-        raising=False,
-    )
+        ]
+
+    monkeypatch.setattr(svc, "fetch_latest_prizepicks", prizepicks, raising=False)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="mlb": [])
     monkeypatch.setattr(
         svc, "fetch_latest_prophetx", lambda league="mlb", **_kwargs: []
     )
     monkeypatch.setattr(svc, "fetch_latest_novig", lambda league="mlb", **_kwargs: [])
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="mlb": [])
-    monkeypatch.setattr(svc, "fetch_latest_parlay_api_odds", lambda league="mlb": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="mlb": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="mlb": [])
 
     import asyncio
 

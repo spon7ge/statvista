@@ -61,7 +61,7 @@ def odds_test_db_url() -> str:
 
 
 def test_init_applies_schema_twice(odds_test_db_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("SUPABASE_DB_URL", odds_test_db_url)
+    monkeypatch.setenv("DATABASE_URL", odds_test_db_url)
     from src.odds.store.__main__ import main
 
     assert main(["init"]) == 0

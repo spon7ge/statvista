@@ -1418,11 +1418,11 @@ class DraftKingsScraper:
         self._db_rows = 0
         logger.info("Initialization complete")
 
-    def _load_sport_to_supabase(self, sport: str, sport_picks: list[Pick]) -> None:
+    def _load_sport_to_postgres(self, sport: str, sport_picks: list[Pick]) -> None:
         """Upsert one sport batch to odds.player_props; JSON save is already done."""
         league = sport_to_league(sport)
         if league is None:
-            logger.info(f"Skipping Supabase load for unmapped sport {sport!r}")
+            logger.info(f"Skipping Postgres load for unmapped sport {sport!r}")
             return
         try:
             from src.odds.load_snapshots import load_draftkings_snapshot
@@ -1433,10 +1433,10 @@ class DraftKingsScraper:
                 scraped_at=self.scraped_at,
             )
             self._db_rows += int(n)
-            logger.info(f"Supabase odds.player_props upserted {n} rows ({sport})")
+            logger.info(f"Postgres odds.player_props upserted {n} rows ({sport})")
         except Exception as e:
             self._db_failed = True
-            logger.error(f"Supabase draftkings load failed (JSON kept): {e}")
+            logger.error(f"Postgres draftkings load failed (JSON kept): {e}")
 
     def run(self) -> int:
         """Execute the full scrape pipeline. Returns process exit code."""
@@ -1495,7 +1495,7 @@ class DraftKingsScraper:
                         fallback = sorted(sport_allowlist)[0]
                     path = resolve_output_path(fallback)
                     self.output_paths.extend(save_picks([], path))
-                    self._load_sport_to_supabase(fallback, [])
+                    self._load_sport_to_postgres(fallback, [])
                 else:
                     for sport in sports:
                         path = resolve_output_path(sport)
@@ -1506,7 +1506,7 @@ class DraftKingsScraper:
                                 game_lines=lines_grouped.get(sport, []),
                             )
                         )
-                        self._load_sport_to_supabase(
+                        self._load_sport_to_postgres(
                             sport, grouped.get(sport, [])
                         )
 
@@ -1527,7 +1527,7 @@ class DraftKingsScraper:
             if self._db_failed:
                 logger.error(
                     f"JSON saved ({len(self.picks)} picks, "
-                    f"{len(self.game_lines)} game lines) but Supabase load failed"
+                    f"{len(self.game_lines)} game lines) but Postgres load failed"
                 )
             else:
                 logger.info(

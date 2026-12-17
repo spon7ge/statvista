@@ -1,12 +1,11 @@
 """Database connection utilities.
 
-All reads go through gold.* and silver.* tables in Supabase (PostgreSQL).
+All reads go through gold.* and silver.* tables in Postgres.
 No NBA API or Odds API calls — the backend is read-only against the DB.
 """
 from __future__ import annotations
 
 import contextlib
-import os
 from collections.abc import Generator
 from typing import Any
 
@@ -16,11 +15,13 @@ from fastapi import HTTPException
 
 
 def _dsn() -> str:
-    url = os.environ.get("SUPABASE_DB_URL")
+    from src.utils.db import postgres_url
+
+    url = postgres_url()
     if not url:
         raise HTTPException(
             status_code=503,
-            detail="SUPABASE_DB_URL is not configured on the server.",
+            detail="Postgres is not configured on the server.",
         )
     return url
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from sqlalchemy import create_engine
@@ -36,16 +35,20 @@ def _statements(sql: str) -> list[str]:
 
 
 def init_schema(url: str | None = None) -> None:
-    """Apply ``schema.sql``. Safe to re-run against Supabase or local Postgres.
+    """Apply ``schema.sql``. Safe to re-run.
 
-    ``url`` overrides ``SUPABASE_DB_URL`` so a test database is not written
-    through the process-wide engine cache.
+    ``url`` overrides the configured Postgres DSN so a test database is not
+    written through the process-wide engine cache.
     """
-    dsn = url or os.environ.get("SUPABASE_DB_URL")
-    if not dsn:
+    from src.utils.db import _with_psycopg2_driver, postgres_url
+
+    configured = url or postgres_url()
+    if not configured:
         raise RuntimeError(
-            "SUPABASE_DB_URL is not set. Add it to .env before initializing the odds store."
+            "Postgres is not configured. Set DATABASE_URL, or POSTGRES_USER, "
+            "POSTGRES_PASSWORD, and POSTGRES_DB, before initializing the odds store."
         )
+    dsn = _with_psycopg2_driver(configured)
     statements = _statements(_SCHEMA_PATH.read_text(encoding="utf-8"))
     # AUTOCOMMIT: a pooled connection otherwise wraps the script in a
     # transaction that rolls back when the connection is closed.

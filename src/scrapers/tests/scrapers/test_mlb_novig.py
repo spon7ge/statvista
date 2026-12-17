@@ -497,7 +497,7 @@ def test_run_writes_snapshots_on_success(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr(nv, "fetch_mlb_events", lambda _s: events)
     monkeypatch.setattr(nv, "fetch_event_markets", lambda _s, _e: markets)
-    monkeypatch.setattr(nv, "load_supabase_snapshots", lambda *a, **k: (True, 0))
+    monkeypatch.setattr(nv, "load_postgres_snapshots", lambda *a, **k: (True, 0))
     monkeypatch.setattr(nv, "_DEFAULT_OUTPUT_DIR", str(tmp_path))
     monkeypatch.delenv("NOVIG_OUTPUT", raising=False)
     monkeypatch.delenv("NOVIG_OUTPUT_DIR", raising=False)

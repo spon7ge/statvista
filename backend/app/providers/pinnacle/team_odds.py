@@ -1,4 +1,4 @@
-"""WNBA matchup odds: Selenium Pinnacle team lines with Sharp fallback."""
+"""WNBA matchup odds from scraper snapshots: Pinnacle, ProphetX, and Novig."""
 
 from __future__ import annotations
 
@@ -448,20 +448,15 @@ async def get_today_odds() -> WnbaOddsResponse:
             fetch_latest_novig_team, league="wnba", sportsbook="novig"
         )
 
-        sharp_games, sharp_errors = await _fetch_sharp_games()
-        games = merge_pinnacle_prefer_sharp(pin_games, sharp_games)
         book_boards = collect_book_boards(px_games, novig_games, pin_games)
-
-        error = "; ".join(sharp_errors) if sharp_errors else None
-        if not games and sharp_errors:
-            error = "; ".join(sharp_errors)
+        games = book_boards
 
         response = WnbaOddsResponse(
             as_of=_utcnow_iso(),
-            sportsbook=_response_sportsbook(games),
+            sportsbook=_response_sportsbook(games) if games else "",
             games=games,
             book_boards=book_boards,
-            error=error,
+            error=None,
         )
         _cache["response"] = response
         _cache["expires_at"] = now + CACHE_TTL_SECONDS

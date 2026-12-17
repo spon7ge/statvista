@@ -11,7 +11,7 @@ app = FastAPI(
     description=(
         "statvista basketball and baseball data backend. Live pages read ESPN, "
         "stats.wnba.com, the MLB Stats API, RotoWire, ParlayAPI, SharpAPI game odds, "
-        "and Supabase odds snapshots. Scoreboard, game detail, odds, and prop-board "
+        "and Postgres odds snapshots. Scoreboard, game detail, odds, and prop-board "
         "routes are the public surface."
     ),
 )

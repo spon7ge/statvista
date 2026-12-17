@@ -466,7 +466,7 @@ def test_write_snapshots(tmp_path) -> None:
     assert props_payload["source"] == "prophetx"
 
 
-def test_load_supabase_snapshots_upserts_wnba_team(monkeypatch, caplog) -> None:
+def test_load_postgres_snapshots_upserts_wnba_team(monkeypatch, caplog) -> None:
     px = _load_scraper()
     calls: list[tuple] = []
 
@@ -479,14 +479,14 @@ def test_load_supabase_snapshots_upserts_wnba_team(monkeypatch, caplog) -> None:
         fake_load,
         raising=False,
     )
-    # Path used inside load_supabase after dynamic import
+    # Path used inside load_postgres after dynamic import
     import src.odds.load_snapshots as load_mod
 
     monkeypatch.setattr(load_mod, "load_prophetx_team_snapshot", fake_load)
 
     team_games = [{"event_id": 1, "team_markets": {}}]
     with caplog.at_level(logging.INFO):
-        px.load_supabase_snapshots(
+        px.load_postgres_snapshots(
             [{"event_id": 1, "props": []}],
             team_games,
             props_path="/tmp/props.json",

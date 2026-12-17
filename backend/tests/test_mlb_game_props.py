@@ -75,16 +75,10 @@ def _stub_snapshots(
     ud_board: list[dict] | None = None,
     parlay_api_odds: list[dict] | None = None,
 ):
-    async def fake_parlay(**_k):
-        if parlay_error is not None:
-            raise parlay_error
-        if parlay_soft_empty:
-            return _parlay(unavailable=True)
-        if parlay is not None:
-            return parlay
-        return _parlay()
-
-    monkeypatch.setattr(gp, "fetch_mlb_parlay_props_normalized", fake_parlay)
+    pp_rows: list[dict] = []
+    if parlay is not None and parlay_error is None and not parlay_soft_empty:
+        pp_rows = list(parlay.prizepicks_board)
+    monkeypatch.setattr(gp, "fetch_latest_prizepicks", lambda league="mlb": pp_rows)
     monkeypatch.setattr(gp, "fetch_latest_underdog", lambda league="mlb": ud_board or [])
     monkeypatch.setattr(gp, "fetch_latest_prophetx", lambda league="mlb": [])
     monkeypatch.setattr(gp, "fetch_latest_novig", lambda league="mlb": [])
@@ -98,11 +92,14 @@ def _stub_snapshots(
             snap_rows = []
     else:
         snap_rows = parlay_api_odds
+    def _book_rows(book: str) -> list[dict]:
+        return [row for row in snap_rows if str(row.get("sportsbook") or "") == book]
+
     monkeypatch.setattr(
-        gp,
-        "fetch_latest_parlay_api_odds",
-        lambda league="mlb": snap_rows,
-        raising=False,
+        gp, "fetch_latest_draftkings", lambda league="mlb": _book_rows("draftkings")
+    )
+    monkeypatch.setattr(
+        gp, "fetch_latest_fanduel", lambda league="mlb": _book_rows("fanduel")
     )
 
 
@@ -453,7 +450,7 @@ async def test_get_mlb_props_for_game_parlay_soft_fail_underdog_still_has_catego
     )
 
     res = await gp.get_mlb_props_for_game(game_pk="746123", app="underdog")
-    assert res.error == "parlay_unavailable"
+    assert res.error is None
     assert len(res.categories) > 0
     names = {p.player_name for c in res.categories for p in c.players}
     assert "Aaron Judge" in names
@@ -514,7 +511,7 @@ async def test_get_mlb_props_for_game_composes_parlay_and_roster_errors(monkeypa
     monkeypatch.setattr(gp, "get_mlb_player_index", roster_raises)
 
     res = await gp.get_mlb_props_for_game(game_pk="746123", app="prizepicks")
-    assert res.error == "parlay_unavailable,roster_unavailable"
+    assert res.error == "roster_unavailable"
     assert res.categories == []
 
 

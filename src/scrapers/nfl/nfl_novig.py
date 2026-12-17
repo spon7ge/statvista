@@ -1265,7 +1265,7 @@ def _fetch_graphql_snapshots(
         team_games,
     )
 
-def load_supabase_snapshots(
+def load_postgres_snapshots(
     props_games: list[dict[str, Any]],
     team_games: list[dict[str, Any]],
     *,
@@ -1277,7 +1277,7 @@ def load_supabase_snapshots(
 
     if _env_enabled("NOVIG_SKIP_DB"):
         logger.info(
-            "Skipping Supabase load because "
+            "Skipping Postgres load because "
             "NOVIG_SKIP_DB is set"
         )
         return
@@ -1310,7 +1310,7 @@ def load_supabase_snapshots(
         )
 
         logger.info(
-            "Supabase Novig NFL upserted "
+            "Postgres Novig NFL upserted "
             "props=%s team=%s%s%s",
             prop_count,
             team_count,
@@ -1328,7 +1328,7 @@ def load_supabase_snapshots(
 
     except Exception as exc:
         logger.error(
-            "Supabase Novig NFL load failed "
+            "Postgres Novig NFL load failed "
             "(JSON kept): %s",
             exc,
         )
@@ -1476,7 +1476,7 @@ def run() -> None:
 
     report = StageReport(book="novig", league="nfl")
     report.mark_json(ok=True, rows=prop_count + team_count)
-    load_supabase_snapshots(
+    load_postgres_snapshots(
         props_games,
         team_games,
         props_path=props_path,

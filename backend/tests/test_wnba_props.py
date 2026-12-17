@@ -95,12 +95,13 @@ async def test_prizepicks_board_from_supabase_not_parlay(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": pp)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_prophetx", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_novig", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
 
     async def fake_roster():
         return {}
@@ -133,7 +134,6 @@ async def test_exact_line_only_and_px_novig_set_fair(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": board)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(
@@ -173,6 +173,8 @@ async def test_exact_line_only_and_px_novig_set_fair(monkeypatch):
         ],
     )
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
 
     async def fake_roster():
         return {}
@@ -209,12 +211,13 @@ async def test_empty_seed_sets_error(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_prophetx", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_novig", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
 
     async def fake_roster():
         return {}
@@ -236,12 +239,13 @@ async def test_empty_underdog_seed_sets_underdog_unavailable(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_prophetx", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_novig", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
 
     async def fake_roster():
         return {}
@@ -286,12 +290,13 @@ async def test_league_roster_index_attaches_team_and_headshot(monkeypatch):
             }
         }
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": board)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_prophetx", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_novig", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
     monkeypatch.setattr(svc, "get_wnba_player_index", fake_roster)
 
     out = await svc.get_wnba_props_today(app="prizepicks", format="power", legs=4)
@@ -333,7 +338,6 @@ async def test_no_sharp_read_sorts_last(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": board)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(
@@ -365,6 +369,8 @@ async def test_no_sharp_read_sorts_last(monkeypatch):
         ],
     )
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
 
     async def fake_roster():
         return {}
@@ -400,7 +406,6 @@ async def test_mismatched_pinnacle_line_omitted(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": board)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_prophetx", lambda league="wnba", **_kw: [])
@@ -419,6 +424,8 @@ async def test_mismatched_pinnacle_line_omitted(monkeypatch):
             },
         ],
     )
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
     async def fake_roster():
         return {}
 
@@ -453,7 +460,6 @@ async def test_books_main_attaches_main_quotes(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": pp)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(
@@ -491,6 +497,8 @@ async def test_books_main_attaches_main_quotes(monkeypatch):
     )
     monkeypatch.setattr(svc, "fetch_latest_novig", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
 
     async def fake_roster():
         return {}
@@ -526,7 +534,6 @@ async def test_books_main_joins_accent_variant_names(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": pp)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(
@@ -555,6 +562,8 @@ async def test_books_main_joins_accent_variant_names(monkeypatch):
     )
     monkeypatch.setattr(svc, "fetch_latest_novig", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
 
     async def fake_roster():
         return {}
@@ -589,7 +598,6 @@ async def test_books_main_joins_aliased_middle_name(monkeypatch):
             unavailable=False,
         )
 
-    monkeypatch.setattr(svc, "fetch_wnba_parlay_board_normalized", fake_parlay)
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": pp)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
     monkeypatch.setattr(
@@ -618,6 +626,8 @@ async def test_books_main_joins_aliased_middle_name(monkeypatch):
     )
     monkeypatch.setattr(svc, "fetch_latest_prophetx", lambda league="wnba", **_kw: [])
     monkeypatch.setattr(svc, "fetch_latest_pinnacle", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_draftkings", lambda league="wnba": [])
+    monkeypatch.setattr(svc, "fetch_latest_fanduel", lambda league="wnba": [])
 
     async def fake_roster():
         return {}

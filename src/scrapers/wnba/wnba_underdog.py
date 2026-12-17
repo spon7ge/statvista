@@ -557,11 +557,11 @@ class UnderdogScraper:
         self.scraped_at: datetime | None = None
         logger.info("Initialization complete")
 
-    def _load_sport_to_supabase(self, sport: str, sport_picks: list[Pick]) -> None:
+    def _load_sport_to_postgres(self, sport: str, sport_picks: list[Pick]) -> None:
         """Upsert one sport batch to odds.player_props; JSON save is already done."""
         league = sport_to_league(sport)
         if league is None:
-            logger.info(f"Skipping Supabase load for unmapped sport {sport!r}")
+            logger.info(f"Skipping Postgres load for unmapped sport {sport!r}")
             return
         try:
             from src.odds.load_snapshots import load_underdog_snapshot
@@ -571,9 +571,9 @@ class UnderdogScraper:
                 league=league,
                 scraped_at=self.scraped_at,
             )
-            logger.info(f"Supabase odds.player_props upserted {n} rows ({sport})")
+            logger.info(f"Postgres odds.player_props upserted {n} rows ({sport})")
         except Exception as e:
-            logger.error(f"Supabase underdog load failed (JSON kept): {e}")
+            logger.error(f"Postgres underdog load failed (JSON kept): {e}")
     
     def run(self) -> None:
         """Execute the full scrape pipeline."""
@@ -621,7 +621,7 @@ class UnderdogScraper:
                     path,
                     team_lines=lines_grouped.get(sport, []),
                 )
-                self._load_sport_to_supabase(sport, grouped.get(sport, []))
+                self._load_sport_to_postgres(sport, grouped.get(sport, []))
                 self.output_paths.extend((props_path, team_path))
 
             logger.info("=" * 70)

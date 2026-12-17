@@ -118,7 +118,7 @@ def test_run_db_ok_false_when_props_upsert_fails(monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(scraper, "discover_game_urls", lambda driver: [])
 
     def _fail_props(*_args, **_kwargs):
-        raise RuntimeError("supabase down")
+        raise RuntimeError("postgres down")
 
     monkeypatch.setattr(
         "src.odds.load_snapshots.load_pinnacle_props_snapshot",

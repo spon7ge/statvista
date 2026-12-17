@@ -111,7 +111,7 @@ def api_db(odds_db_url: str, monkeypatch: pytest.MonkeyPatch):
     from src.utils.db import get_engine
 
     init_schema(odds_db_url)
-    monkeypatch.setenv("SUPABASE_DB_URL", odds_db_url)
+    monkeypatch.setenv("DATABASE_URL", odds_db_url)
     monkeypatch.setenv("ODDS_INGEST_ENABLED", "1")
     monkeypatch.setenv("ODDS_API_TOKEN", _TOKEN)
     get_engine.cache_clear()
@@ -360,7 +360,7 @@ def test_redis_down_is_degraded_and_both_down_is_503(
 
     from src.utils.db import get_engine
 
-    monkeypatch.setenv("SUPABASE_DB_URL", "postgresql://nope:nope@127.0.0.1:1/nope")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://nope:nope@127.0.0.1:1/nope")
     get_engine.cache_clear()
     dead = _app(lambda: _WHEN)
     health = _get(dead, "/v1/health")

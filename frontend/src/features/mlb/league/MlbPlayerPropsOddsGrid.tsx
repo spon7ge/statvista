@@ -7,11 +7,6 @@ export const MLB_PLAYER_PROP_GRID_BOOKS = [
   "novig",
   "draftkings",
   "fanduel",
-  "betmgm",
-  "caesars",
-  "kalshi",
-  "fliff",
-  "bet365",
   "pinnacle",
 ] as const;
 

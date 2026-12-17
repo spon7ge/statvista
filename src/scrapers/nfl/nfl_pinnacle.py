@@ -2022,7 +2022,7 @@ class PinnacleScraper:
 
         return props_path, team_path
 
-    def load_supabase(
+    def load_postgres(
         self,
         games: list[dict[str, Any]],
         *,
@@ -2033,7 +2033,7 @@ class PinnacleScraper:
             "PINNACLE_SKIP_DB"
         ):
             logger.info(
-                "Skipping Supabase because "
+                "Skipping Postgres because "
                 "PINNACLE_SKIP_DB is set"
             )
             return True
@@ -2065,7 +2065,7 @@ class PinnacleScraper:
             )
 
             logger.info(
-                "Supabase NFL Pinnacle upserted "
+                "Postgres NFL Pinnacle upserted "
                 "props=%s team=%s "
                 "props_path=%s team_path=%s",
                 props_count,
@@ -2078,7 +2078,7 @@ class PinnacleScraper:
 
         except Exception as exc:
             logger.warning(
-                "Supabase NFL Pinnacle load "
+                "Postgres NFL Pinnacle load "
                 "failed (JSON kept): %s",
                 exc,
             )
@@ -2171,7 +2171,7 @@ class PinnacleScraper:
             self.write_snapshots(games)
         )
 
-        db_ok = self.load_supabase(
+        db_ok = self.load_postgres(
             games,
             props_path=props_path,
             team_path=team_path,

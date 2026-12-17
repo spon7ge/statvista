@@ -38,7 +38,7 @@ def test_normalize_parlay_props_main_line_and_sides():
     assert over.fanduel.odds_american == -114
     assert over.draftkings is not None
     assert over.draftkings.odds_american == -120
-    # Pinnacle is Selenium/Supabase-owned; normalize skips Parlay pinnacle rows.
+    # Pinnacle is Selenium/Postgres-owned; normalize skips Parlay pinnacle rows.
     assert over.pinnacle is None
     assert over.caesars is None
     assert over.betmgm is None

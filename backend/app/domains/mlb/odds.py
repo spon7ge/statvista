@@ -1,8 +1,4 @@
-"""MLB matchup odds: Pinnacle → ProphetX → Novig → FanDuel → DraftKings.
-
-Preview ``book_boards`` show ProphetX / Novig / Pinnacle only; Sharp FD/DK
-remain a matchups ``games[]`` fallback when snapshots are empty.
-"""
+"""MLB matchup odds from scraper snapshots: Pinnacle, ProphetX, and Novig."""
 
 from __future__ import annotations
 
@@ -427,22 +423,15 @@ async def get_today_odds() -> MlbOddsResponse:
         px_games = normalize_team_odds_rows(px_rows, sportsbook="prophetx")
         novig_rows = fetch_latest_novig_team("mlb")
         novig_games = normalize_team_odds_rows(novig_rows, sportsbook="novig")
-        _fd_games, _dk_games, sharp_merged, sharp_errors = await _fetch_sharp_games()
-        games = merge_odds_by_priority(
-            pin_games, px_games, novig_games, sharp_merged
-        )
+        games = merge_odds_by_priority(pin_games, px_games, novig_games)
         book_boards = collect_book_boards(px_games, novig_games, pin_games)
-
-        error = "; ".join(sharp_errors) if sharp_errors else None
-        if not games and sharp_errors:
-            error = "; ".join(sharp_errors)
 
         response = MlbOddsResponse(
             as_of=_utcnow_iso(),
-            sportsbook=_response_sportsbook(games),
+            sportsbook=_response_sportsbook(games) if games else "",
             games=games,
             book_boards=book_boards,
-            error=error,
+            error=None,
         )
         _cache["response"] = response
         _cache["expires_at"] = now + CACHE_TTL_SECONDS

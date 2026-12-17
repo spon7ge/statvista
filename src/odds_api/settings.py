@@ -8,6 +8,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from src.utils.db import postgres_url
+
 _ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
@@ -26,7 +28,7 @@ def load_settings(env_file: Path | None = None) -> Settings:
     load_dotenv(env_file or _ENV_FILE, override=False)
     token = (os.environ.get("ODDS_API_TOKEN") or "").strip() or None
     redis_url = (os.environ.get("REDIS_URL") or "").strip() or None
-    database_url = (os.environ.get("SUPABASE_DB_URL") or "").strip() or None
+    database_url = postgres_url()
     prefix = os.environ.get("ODDS_REDIS_PREFIX", "odds:v1:") or "odds:v1:"
     raw_stale = os.environ.get("ODDS_STALE_AFTER_SECONDS", "900")
     try:

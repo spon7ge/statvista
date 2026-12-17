@@ -1,4 +1,4 @@
-"""Read latest PrizePicks / Underdog / Pinnacle / ProphetX / Novig / Parlay API odds snapshots from Supabase.
+"""Read latest PrizePicks / Underdog / Pinnacle / ProphetX / Novig / Parlay API odds snapshots from Postgres.
 
 Board queries return the latest row per quote identity (``DISTINCT ON``), not a
 single ``MAX(scraped_at)`` batch.

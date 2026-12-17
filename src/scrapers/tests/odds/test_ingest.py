@@ -64,7 +64,7 @@ def ingest_db(odds_db_url: str, monkeypatch: pytest.MonkeyPatch):
     from src.utils.db import get_engine
 
     init_schema(odds_db_url)
-    monkeypatch.setenv("SUPABASE_DB_URL", odds_db_url)
+    monkeypatch.setenv("DATABASE_URL", odds_db_url)
     monkeypatch.setenv("ODDS_INGEST_ENABLED", "1")
     monkeypatch.delenv("REDIS_URL", raising=False)
     get_engine.cache_clear()

@@ -13,7 +13,7 @@ Browser
   → 127.0.0.1:8100  (odds-api: Redis first, Postgres if Redis is empty or down)
   → odds            (loop: Novig, ProphetX, Pinnacle, Underdog → Postgres and Redis)
   → redis           (board projection; Postgres stays authoritative)
-  → postgres        (local-db profile)  or  hosted Supabase
+  → postgres        (local-db profile)
 ```
 
 Published ports bind to `127.0.0.1` only. Put a TLS proxy on the host (Caddy, or the platform) in front of `127.0.0.1:8080` before the site is reachable from another machine. The API does not need a public port: nginx already proxies `/api`.
@@ -48,22 +48,13 @@ python -m src.scrapers.wnba.wnba_prizepick
 python -m src.scrapers.nfl.nfl_prizepick
 ```
 
-## External Supabase
-
-Skip local Postgres and point at your Supabase project:
-
-```bash
-# .env — set SUPABASE_DB_URL to the Supabase connection string
-docker compose -f docker-compose.yml -f docker-compose.supabase.yml up -d --build
-```
-
 Apply the odds store once before the first ingest. Safe to re-run:
 
 ```bash
 PYTHONPATH=. python -m src.odds.store init
 ```
 
-That uses `SUPABASE_DB_URL`. A brand-new local Postgres also applies `src/odds/store/schema.sql` on first boot. An existing volume does not, so run the command above against it.
+That uses `DATABASE_URL` or `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. A brand-new local Postgres also applies `src/odds/store/schema.sql` on first boot. An existing volume does not, so run the command above against it.
 
 ## Odds worker
 
@@ -101,7 +92,7 @@ docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --
 
 | Profile | Extra services | Use case |
 |---------|----------------|----------|
-| *(default)* | `web`, `api`, `odds` | Uses `SUPABASE_DB_URL` from `.env` |
+| *(default)* | `web`, `api`, `odds` | Reads `POSTGRES_*` from `.env` |
 | `local-db` | `postgres` | Add `-f docker-compose.local-db.yml`. Postgres on 127.0.0.1:5433 |
 
 ## Volumes
@@ -122,7 +113,7 @@ chmod a+rwx data/cache data/props
 
 ## Local Postgres backup
 
-Supabase stores its own backups. For the `local-db` volume, dump from the running container and restore into a second database so the check does not touch the live one:
+For the `local-db` volume, dump from the running container and restore into a second database so the check does not touch the live one:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres \
@@ -140,7 +131,7 @@ docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile lo
 
 ## Frontend without Docker
 
-`cd frontend && npm run dev` still proxies `/api` → `localhost:8000`. You can run only `api` (+ `postgres` or Supabase) and keep Vite on the host.
+`cd frontend && npm run dev` still proxies `/api` → `localhost:8000`. You can run only `api` and `postgres` and keep Vite on the host.
 
 ## Image security
 
@@ -158,7 +149,7 @@ Base images are patch-pinned slim or alpine tags. After a rebuild, scan with `do
 | `set POSTGRES_PASSWORD in .env` | Copy `.env.docker.example` to `.env` and set `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. |
 | `data/cache is not writable` | `mkdir -p data/cache data/props && chmod a+rwx data/cache data/props` |
 | `could not translate host name "host.docker.internal"` | Host scrapers must use `localhost:5433` in `.env` (see `.env.docker.example`). Recreate api/odds after changing compose so containers use the `postgres` hostname. |
-| API `503` / DB host not found | Start with `-f docker-compose.local-db.yml --profile local-db`, or set `SUPABASE_DB_URL` and use `docker-compose.supabase.yml` |
-| SSL error locally | Use `?sslmode=disable` in the local URL |
+| API `503` / DB host not found | Start with `-f docker-compose.local-db.yml --profile local-db` so containers use host `postgres` and port `5432` |
+| SSL error locally | Host scrapers use `127.0.0.1` and `POSTGRES_PORT` with no SSL |
 | Props/Legs empty | Wait for an `odds` cycle; run PrizePicks on the host |
 | PrizePicks in the odds container | Leave `ODDS_EXCLUDE` as-is; run those modules locally |

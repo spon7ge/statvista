@@ -58,8 +58,6 @@ docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile lo
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db down
 ```
 
-Hosted Supabase instead of local Postgres: set `SUPABASE_DB_URL` in `.env`, then `docker compose -f docker-compose.yml -f docker-compose.supabase.yml up -d --build`.
-
 More: **[docker/README.md](docker/README.md)**.
 
 ## Run without Docker
@@ -76,7 +74,7 @@ pip install -r requirements.txt
 PYTHONPATH=..:. uvicorn app.main:app --reload --port 8000
 ```
 
-Optional: a repo-root `.env` with `SUPABASE_DB_URL`, `SHARP_API_KEY` (MLB and NBA game odds), and `PARLAY_API_KEY` (props). Games still load from public APIs without it; **Props** need the snapshots in that database.
+Optional: a repo-root `.env` with `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `SHARP_API_KEY` (MLB and NBA game odds), and `PARLAY_API_KEY` (props). Games still load from public APIs without it; **Props** need the snapshots in that database.
 
 ### Site
 
@@ -133,14 +131,14 @@ MLB game center (live summary):
 | [MLB Stats API](https://statsapi.mlb.com/) | MLB scoreboard, lineups, and live/final game feeds |
 | [ParlayAPI](https://parlay-api.com/) | Player props, and WNBA game odds |
 | SharpAPI | MLB and NBA game odds (moneylines, spreads, totals) |
-| Supabase (Postgres) | Odds snapshots the prop boards and game pages read |
+| Postgres | Odds snapshots the prop boards and game pages read |
 | [RotoWire](https://www.rotowire.com/) | Projected starters / lineups |
 
 ---
 
 ## Tech stack
 
-React 19, Vite, TanStack Query, Tailwind · FastAPI + Pydantic · Postgres (Supabase or local)
+React 19, Vite, TanStack Query, Tailwind · FastAPI + Pydantic · Postgres
 
 More setup: [frontend/README.md](frontend/README.md) · [backend/README.md](backend/README.md) · [docker/README.md](docker/README.md)
 

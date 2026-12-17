@@ -1281,7 +1281,7 @@ class PinnacleScraper:
                 scraped_at=scraped_at,
             )
             logger.info(
-                "Supabase odds.player_props upserted %s rows (%s)",
+                "Postgres odds.player_props upserted %s rows (%s)",
                 n_props_db,
                 self.league,
             )
@@ -1291,13 +1291,13 @@ class PinnacleScraper:
                 scraped_at=scraped_at,
             )
             logger.info(
-                "Supabase odds.team_lines upserted %s rows (%s)",
+                "Postgres odds.team_lines upserted %s rows (%s)",
                 n_team_db,
                 self.league,
             )
         except Exception as exc:
             db_ok = False
-            logger.warning("Supabase pinnacle load failed (JSON kept): %s", exc)
+            logger.warning("Postgres pinnacle load failed (JSON kept): %s", exc)
 
         n_props = sum(len(g.get("props") or []) for g in games_out)
         from src.scrapers.stage_report import StageReport
@@ -1311,7 +1311,7 @@ class PinnacleScraper:
             f"→ {props_path} + {team_path}",
         )
         if not db_ok:
-            print(f"⚠ [{self.league}] Supabase upsert failed; see logs", file=sys.stderr)
+            print(f"⚠ [{self.league}] Postgres upsert failed; see logs", file=sys.stderr)
 
         return props_payload, db_ok
 

@@ -440,7 +440,7 @@ def write_snapshots(
     return written[0], written[1]
 
 
-def load_supabase_snapshots(
+def load_postgres_snapshots(
     props_games: list[dict[str, Any]],
     team_games: list[dict[str, Any]],
     *,
@@ -463,7 +463,7 @@ def load_supabase_snapshots(
             team_games, league="mlb", scraped_at=when
         )
         logger.info(
-            "Supabase ProphetX upserted props=%s team=%s%s%s",
+            "Postgres ProphetX upserted props=%s team=%s%s%s",
             n_props,
             n_team,
             f" props_path={props_path}" if props_path else "",
@@ -471,7 +471,7 @@ def load_supabase_snapshots(
         )
         return True, int(n_props) + int(n_team)
     except Exception as exc:
-        logger.error("Supabase ProphetX load failed (JSON kept): %s", exc)
+        logger.error("Postgres ProphetX load failed (JSON kept): %s", exc)
         return False, 0
 
 
@@ -592,7 +592,7 @@ def run() -> None:
         team_path,
     )
     with stage_timer(report, "upsert"):
-        db_ok, rows = load_supabase_snapshots(
+        db_ok, rows = load_postgres_snapshots(
             props_games,
             team_games,
             props_path=props_path,

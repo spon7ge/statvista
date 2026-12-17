@@ -445,7 +445,7 @@ def test_write_snapshots(tmp_path) -> None:
     assert props_payload["source"] == "prophetx"
 
 
-def test_load_supabase_snapshots_calls_loaders(monkeypatch, caplog) -> None:
+def test_load_postgres_snapshots_calls_loaders(monkeypatch, caplog) -> None:
     px = _load_scraper()
     calls: list[tuple[str, list, str]] = []
 
@@ -469,7 +469,7 @@ def test_load_supabase_snapshots_calls_loaders(monkeypatch, caplog) -> None:
     props_games = [{"event_id": 1, "props": []}]
     team_games = [{"event_id": 1, "team_markets": {}}]
     with caplog.at_level("INFO"):
-        px.load_supabase_snapshots(
+        px.load_postgres_snapshots(
             props_games,
             team_games,
             props_path="/tmp/props.json",
@@ -480,12 +480,12 @@ def test_load_supabase_snapshots_calls_loaders(monkeypatch, caplog) -> None:
         ("props", props_games, "mlb"),
         ("team", team_games, "mlb"),
     ]
-    assert "Supabase ProphetX upserted props=3 team=5" in caplog.text
+    assert "Postgres ProphetX upserted props=3 team=5" in caplog.text
     assert "props_path=/tmp/props.json" in caplog.text
     assert "team_path=/tmp/team.json" in caplog.text
 
 
-def test_load_supabase_snapshots_logs_error_on_failure(
+def test_load_postgres_snapshots_logs_error_on_failure(
     monkeypatch, caplog
 ) -> None:
     px = _load_scraper()
@@ -499,7 +499,7 @@ def test_load_supabase_snapshots_logs_error_on_failure(
     )
 
     with caplog.at_level("ERROR"):
-        px.load_supabase_snapshots([], [])
+        px.load_postgres_snapshots([], [])
 
-    assert "Supabase ProphetX load failed (JSON kept)" in caplog.text
+    assert "Postgres ProphetX load failed (JSON kept)" in caplog.text
     assert "db down" in caplog.text

@@ -8,16 +8,12 @@
 #   odds      HTTP scrapers on a loop (PrizePicks stays on the host)
 #   redis     Board projection. Postgres stays authoritative.
 #
-# Containers use SUPABASE_DB_URL from .env. That value is the host URL
-# (localhost for local Postgres, the Supabase host otherwise).
-#
-# Local Postgres also needs docker-compose.local-db.yml, which points
-# containers at the postgres hostname and refuses to start without a password:
+# Containers read POSTGRES_* from .env. Local Postgres also needs
+# docker-compose.local-db.yml, which points containers at the postgres
+# hostname (port 5432 on the compose network) and refuses to start without
+# a password:
 #   cp .env.docker.example .env
 #   docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
-#
-# Supabase:
-#   docker compose -f docker-compose.yml -f docker-compose.supabase.yml up -d --build
 #
 # See docker/README.md for full docs.
 
@@ -44,7 +40,6 @@ services:
       - path: .env
         required: false
     environment:
-      SUPABASE_DB_URL: ${SUPABASE_DB_URL:?set SUPABASE_DB_URL in .env}
       # nginx on the same origin does not need CORS. The default is Vite on
       # the host. Set CORS_ORIGINS in .env to the public site origin when a
       # browser on another host calls the API directly.
@@ -119,7 +114,6 @@ services:
       - path: .env
         required: false
     environment:
-      SUPABASE_DB_URL: ${SUPABASE_DB_URL:?set SUPABASE_DB_URL in .env}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
       ODDS_REDIS_PREFIX: ${ODDS_REDIS_PREFIX:-odds:v1:}
       ODDS_STALE_AFTER_SECONDS: ${ODDS_STALE_AFTER_SECONDS:-900}
@@ -147,7 +141,6 @@ services:
       - path: .env
         required: false
     environment:
-      SUPABASE_DB_URL: ${SUPABASE_DB_URL:?set SUPABASE_DB_URL in .env}
       ODDS_LEAGUE: ${ODDS_LEAGUE:-all}
       ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick}
       ODDS_INTERVAL_SECONDS: ${ODDS_INTERVAL_SECONDS:-300}

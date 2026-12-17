@@ -21,11 +21,6 @@ export const BOOK_CHIP_ORDER = [
   "pinnacle",
   "draftkings",
   "fanduel",
-  "betmgm",
-  "caesars",
-  "bet365",
-  "kalshi",
-  "fliff",
   "prizepicks",
   "underdog",
 ] as const;

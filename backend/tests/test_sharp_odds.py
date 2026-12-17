@@ -193,16 +193,43 @@ def test_get_today_odds_uses_fd_when_dk_fetch_fails():
     assert all(g.sportsbook == "fanduel" for g in body.games)
 
 
-def test_odds_route_returns_games_when_fetch_ok():
-    payload = json.loads(FIXTURE.read_text())
+_WNBA_PIN_ROWS = [
+    {
+        "away_team": "Seattle Storm",
+        "home_team": "Atlanta Dream",
+        "start_time": "2026-07-31T23:00:00Z",
+        "market_type": "spread",
+        "side": "home",
+        "team": "Atlanta Dream",
+        "points": -12.5,
+        "american_price": -110,
+    },
+    {
+        "away_team": "Seattle Storm",
+        "home_team": "Atlanta Dream",
+        "start_time": "2026-07-31T23:00:00Z",
+        "market_type": "total",
+        "side": "over",
+        "points": 179.5,
+        "american_price": -110,
+    },
+]
 
-    async def fake_fetch(sportsbook: str = "draftkings"):
-        return payload["data"]
 
+def test_odds_route_returns_scraper_snapshots():
     with (
-        patch("app.providers.pinnacle.team_odds.fetch_latest_pinnacle_team", return_value=[]),
-        patch.object(svc, "SHARP_API_KEY", "sk_test"),
-        patch("app.providers.pinnacle.team_odds.fetch_sharp_odds_rows", side_effect=fake_fetch),
+        patch(
+            "app.providers.pinnacle.team_odds.fetch_latest_pinnacle_team",
+            return_value=_WNBA_PIN_ROWS,
+        ),
+        patch(
+            "app.providers.pinnacle.team_odds.fetch_latest_prophetx_team",
+            return_value=[],
+        ),
+        patch(
+            "app.providers.pinnacle.team_odds.fetch_latest_novig_team",
+            return_value=[],
+        ),
     ):
         client = TestClient(app)
         res = client.get("/api/wnba/odds/today")
@@ -210,19 +237,22 @@ def test_odds_route_returns_games_when_fetch_ok():
     assert res.status_code == 200
     assert res.headers.get("cache-control") == "no-store"
     body = res.json()
-    assert body["sportsbook"] == "draftkings"
+    assert body["sportsbook"] == "pinnacle"
     assert body["as_of"]
-    assert len(body["games"]) == 2
-    atl = next(g for g in body["games"] if g["home_abbrev"] == "ATL")
+    assert body["error"] is None
+    assert len(body["games"]) == 1
+    atl = body["games"][0]
+    assert atl["home_abbrev"] == "ATL"
     assert atl["spread_team_abbrev"] == "ATL"
     assert atl["spread_line"] == -12.5
     assert atl["total"] == 179.5
 
 
-def test_odds_route_empty_when_no_key():
+def test_odds_route_empty_without_scraper_snapshots():
     with (
         patch("app.providers.pinnacle.team_odds.fetch_latest_pinnacle_team", return_value=[]),
-        patch.object(svc, "SHARP_API_KEY", None),
+        patch("app.providers.pinnacle.team_odds.fetch_latest_prophetx_team", return_value=[]),
+        patch("app.providers.pinnacle.team_odds.fetch_latest_novig_team", return_value=[]),
     ):
         client = TestClient(app)
         res = client.get("/api/wnba/odds/today")
@@ -230,37 +260,41 @@ def test_odds_route_empty_when_no_key():
     assert res.status_code == 200
     body = res.json()
     assert body["games"] == []
-    assert body["error"]
+    assert body["error"] is None
 
 
 def test_odds_route_stale_cache_on_error():
-    payload = json.loads(FIXTURE.read_text())
+    real_collect = pin_svc.collect_book_boards
+    calls = {"n": 0}
 
-    async def ok(sportsbook: str = "draftkings"):
-        return payload["data"]
-
-    async def boom(sportsbook: str = "draftkings"):
-        raise RuntimeError("sharp down")
-
-    with (
-        patch("app.providers.pinnacle.team_odds.fetch_latest_pinnacle_team", return_value=[]),
-        patch.object(svc, "SHARP_API_KEY", "sk_test"),
-        patch("app.providers.pinnacle.team_odds.fetch_sharp_odds_rows", side_effect=ok),
-    ):
-        client = TestClient(app)
-        assert client.get("/api/wnba/odds/today").status_code == 200
-
-    pin_svc._cache["expires_at"] = 0
+    def collect(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] > 1:
+            raise RuntimeError("snapshot read failed")
+        return real_collect(*args, **kwargs)
 
     with (
         patch(
             "app.providers.pinnacle.team_odds.fetch_latest_pinnacle_team",
-            side_effect=RuntimeError("db down"),
+            return_value=_WNBA_PIN_ROWS,
         ),
-        patch.object(svc, "SHARP_API_KEY", "sk_test"),
-        patch("app.providers.pinnacle.team_odds.fetch_sharp_odds_rows", side_effect=boom),
+        patch(
+            "app.providers.pinnacle.team_odds.fetch_latest_prophetx_team",
+            return_value=[],
+        ),
+        patch(
+            "app.providers.pinnacle.team_odds.fetch_latest_novig_team",
+            return_value=[],
+        ),
+        patch("app.providers.pinnacle.team_odds.collect_book_boards", side_effect=collect),
     ):
+        client = TestClient(app)
+        first = client.get("/api/wnba/odds/today")
+        assert first.status_code == 200
+        assert len(first.json()["games"]) == 1
+        pin_svc._cache["expires_at"] = 0
         res = client.get("/api/wnba/odds/today")
 
     assert res.status_code == 200
-    assert len(res.json()["games"]) == 2
+    assert len(res.json()["games"]) == 1
+    assert res.json()["games"][0]["home_abbrev"] == "ATL"

@@ -4,10 +4,10 @@ python-dotenv>=1.2.0
 psycopg2-binary>=2.9.12
 # IANA tz database; required on Windows for zoneinfo.ZoneInfo("America/...")
 tzdata>=2025.1
-sqlalchemy>=2.0.51
+# 2.1 treats postgresql:// as psycopg 3; only psycopg2-binary is installed.
+sqlalchemy>=2.0.51,<2.1
 # Odds board cache. The ingest path and the odds API share this client.
 redis>=5.2
-supabase>=2.31.0
 pandas>=3.0.0
 pyarrow>=18.0.0
 numpy>=2.5.0

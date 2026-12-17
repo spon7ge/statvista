@@ -1,8 +1,6 @@
 # Local Postgres. Containers must use the postgres hostname, not the
-# localhost URL in .env (that URL is for scrapers running on the host).
-#
-# A password containing @, /, or # has to be percent-encoded. Compose copies
-# POSTGRES_PASSWORD into the URL as written.
+# localhost port in .env (that port is for scrapers running on the host).
+# The app percent-encodes POSTGRES_PASSWORD when it builds the DSN.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
 
@@ -37,7 +35,8 @@ services:
 
   api:
     environment:
-      SUPABASE_DB_URL: postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}?sslmode=disable
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
     depends_on:
       postgres:
         condition: service_healthy
@@ -45,7 +44,8 @@ services:
 
   odds:
     environment:
-      SUPABASE_DB_URL: postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}?sslmode=disable
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
     depends_on:
       postgres:
         condition: service_healthy
@@ -53,7 +53,8 @@ services:
 
   odds-api:
     environment:
-      SUPABASE_DB_URL: postgresql://${POSTGRES_USER:?set POSTGRES_USER in .env}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:?set POSTGRES_DB in .env}?sslmode=disable
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
     depends_on:
       postgres:
         condition: service_healthy

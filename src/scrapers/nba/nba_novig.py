@@ -1321,7 +1321,7 @@ def run() -> None:
         team_path,
     )
     with stage_timer(report, "upsert"):
-        db_ok, rows = load_supabase_snapshots(
+        db_ok, rows = load_postgres_snapshots(
             props_games,
             team_games,
             props_path=props_path,
@@ -1329,13 +1329,13 @@ def run() -> None:
         )
     report.mark_db(ok=db_ok, rows=rows)
     if not db_ok:
-        report.error = report.error or "supabase load failed"
+        report.error = report.error or "postgres load failed"
     total = sum(report.stages_s.values())
     report.set_stage("total", total)
     sys.exit(report.log_and_exit_code())
 
 
-def load_supabase_snapshots(
+def load_postgres_snapshots(
     props_games: list[dict[str, Any]],
     team_games: list[dict[str, Any]],
     *,
@@ -1362,7 +1362,7 @@ def load_supabase_snapshots(
             team_games, league="nba", scraped_at=when
         )
         logger.info(
-            "Supabase Novig upserted props=%s team=%s%s%s",
+            "Postgres Novig upserted props=%s team=%s%s%s",
             n_props,
             n_team,
             f" props_path={props_path}" if props_path else "",
@@ -1370,7 +1370,7 @@ def load_supabase_snapshots(
         )
         return True, int(n_props) + int(n_team)
     except Exception as exc:
-        logger.error("Supabase Novig load failed (JSON kept): %s", exc)
+        logger.error("Postgres Novig load failed (JSON kept): %s", exc)
         return False, 0
 
 

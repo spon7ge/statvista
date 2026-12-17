@@ -1047,7 +1047,7 @@ def write_snapshots(
 
     return written[0], written[1]
 
-def load_supabase_snapshots(
+def load_postgres_snapshots(
     props_games: list[dict[str, Any]],
     team_games: list[dict[str, Any]],
     *,
@@ -1059,7 +1059,7 @@ def load_supabase_snapshots(
 
     if _env_enabled("PROPHETX_SKIP_DB"):
         logger.info(
-            "Skipping Supabase load because "
+            "Skipping Postgres load because "
             "PROPHETX_SKIP_DB is set"
         )
         return
@@ -1092,7 +1092,7 @@ def load_supabase_snapshots(
         )
 
         logger.info(
-            "Supabase ProphetX NFL upserted "
+            "Postgres ProphetX NFL upserted "
             "props=%s team=%s%s%s",
             prop_count,
             team_count,
@@ -1110,7 +1110,7 @@ def load_supabase_snapshots(
 
     except Exception as exc:
         logger.error(
-            "Supabase ProphetX NFL load failed "
+            "Postgres ProphetX NFL load failed "
             "(JSON kept): %s",
             exc,
         )
@@ -1247,7 +1247,7 @@ def run() -> None:
 
     report = StageReport(book="prophetx", league="nfl")
     report.mark_json(ok=True, rows=prop_count)
-    load_supabase_snapshots(
+    load_postgres_snapshots(
         props_games,
         team_games,
         props_path=props_path,

@@ -360,7 +360,7 @@ def attach_pinnacle_snapshot(
     props: list[WnbaPropLine],
     pin_rows: list[dict[str, Any]],
 ) -> list[WnbaPropLine]:
-    """Attach latest Selenium Pinnacle quotes from Supabase snapshot rows."""
+    """Attach latest Selenium Pinnacle quotes from Postgres snapshot rows."""
     index: dict[tuple[str, str, str], list[WnbaPropBookQuote]] = {}
     for row in pin_rows:
         player = str(row.get("player_name") or "").strip()

@@ -111,7 +111,7 @@ class TestCollectGameUrls:
 
 
 class TestRunDbExit:
-    def test_run_returns_db_ok_false_when_supabase_fails(self, monkeypatch, tmp_path) -> None:
+    def test_run_returns_db_ok_false_when_postgres_fails(self, monkeypatch, tmp_path) -> None:
         scraper = pin.PinnacleScraper("wnba")
         scraper.output_path = str(tmp_path / "out_props.parquet")
 
@@ -123,7 +123,7 @@ class TestRunDbExit:
         monkeypatch.setattr(scraper, "discover_game_urls", lambda driver: [])
 
         def _fail_props(*_args, **_kwargs):
-            raise RuntimeError("supabase down")
+            raise RuntimeError("postgres down")
 
         monkeypatch.setattr(
             "src.odds.load_snapshots.load_pinnacle_props_snapshot",

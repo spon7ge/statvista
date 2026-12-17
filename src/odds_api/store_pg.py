@@ -46,7 +46,10 @@ class PgStore:
 
     def _connect(self) -> Any:
         if not self.database_url:
-            raise RuntimeError("SUPABASE_DB_URL is not set")
+            raise RuntimeError(
+                "Postgres is not configured. Set DATABASE_URL, or POSTGRES_USER, "
+                "POSTGRES_PASSWORD, and POSTGRES_DB."
+            )
         if self._engine is None:
             from src.utils.db import get_engine
 

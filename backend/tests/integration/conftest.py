@@ -60,7 +60,7 @@ def odds_db_url() -> Iterator[str]:
         if host not in {"localhost", "127.0.0.1"}:
             pytest.fail(f"Refusing non-local test DB host: {host!r}")
         _apply_odds_migrations(url)
-        os.environ["SUPABASE_DB_URL"] = url
+        os.environ["DATABASE_URL"] = url
         from src.utils.db import get_engine
 
         get_engine.cache_clear()

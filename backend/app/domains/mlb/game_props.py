@@ -5,19 +5,19 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.odds_snapshots import (
+    fetch_latest_draftkings,
+    fetch_latest_fanduel,
     fetch_latest_novig,
-    fetch_latest_parlay_api_odds,
     fetch_latest_pinnacle,
+    fetch_latest_prizepicks,
     fetch_latest_prophetx,
     fetch_latest_underdog,
 )
 from app.domains.mlb.game_detail import get_mlb_game_detail, is_valid_mlb_game_pk
 from app.domains.mlb.prop_stat_keys import GAME_PROP_CATEGORY_ORDER, display_stat_label
 from app.domains.mlb.props import (
-    FETCH_TIMEOUT_SECONDS,
     _build_board,
     _index_snapshot_rows,
-    index_parlay_api_odds_by_book,
 )
 from app.domains.mlb.schemas_game_props import (
     MlbGamePropBestQuote,
@@ -27,10 +27,6 @@ from app.domains.mlb.schemas_game_props import (
 )
 from app.providers.espn.mlb_roster import get_mlb_player_index
 from app.providers.espn.wnba_roster import norm_player_name
-from app.providers.parlay.mlb_props import (
-    ParlayMlbNormalized,
-    fetch_mlb_parlay_props_normalized,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -63,12 +59,6 @@ def _compose_error(existing: str | None, new: str) -> str:
     if new in parts:
         return existing
     return f"{existing},{new}"
-
-
-def _empty_parlay(*, unavailable: bool = True) -> ParlayMlbNormalized:
-    return ParlayMlbNormalized(
-        prizepicks_board=[], book_indexes={}, as_of=None, unavailable=unavailable
-    )
 
 
 def pick_best_quote(candidates: list[tuple[str, int]]) -> MlbGamePropBestQuote | None:
@@ -149,16 +139,8 @@ async def get_mlb_props_for_game(*, game_pk: str, app: str) -> MlbGamePropsRespo
     now = datetime.now(timezone.utc)
     error: str | None = None
 
-    # Live fetch is persist-only for sportsbook indexes; PrizePicks board still
-    # comes from the live Parlay payload for this game-scoped path.
-    try:
-        parlay = await fetch_mlb_parlay_props_normalized(timeout=FETCH_TIMEOUT_SECONDS)
-    except Exception as exc:
-        logger.warning("Parlay MLB props unavailable: %s", exc)
-        parlay = _empty_parlay()
-
     if app == "prizepicks":
-        dfs_rows = parlay.prizepicks_board
+        dfs_rows = fetch_latest_prizepicks("mlb")
     else:
         dfs_rows = fetch_latest_underdog("mlb")
     board = _build_board(app, dfs_rows)
@@ -172,15 +154,18 @@ async def get_mlb_props_for_game(*, game_pk: str, app: str) -> MlbGamePropsRespo
     pinnacle_idx = _index_snapshot_rows(
         fetch_latest_pinnacle("mlb"), player_field="player_name", stat_field="market_type"
     )
-    snap_rows = fetch_latest_parlay_api_odds("mlb")
-    snapshot_indexes = index_parlay_api_odds_by_book(snap_rows)
-    if not snap_rows:
-        error = _compose_error(error, "parlay_unavailable")
+    dk_rows = fetch_latest_draftkings("mlb")
+    fd_rows = fetch_latest_fanduel("mlb")
     indexes: dict[str, SideIndex] = {
         "prophetx": prophetx_idx,
         "novig": novig_idx,
         "pinnacle": pinnacle_idx,
-        **snapshot_indexes,
+        "draftkings": _index_snapshot_rows(
+            dk_rows, player_field="player_name", stat_field="market_type"
+        ),
+        "fanduel": _index_snapshot_rows(
+            fd_rows, player_field="player_name", stat_field="market_type"
+        ),
     }
 
     try:
