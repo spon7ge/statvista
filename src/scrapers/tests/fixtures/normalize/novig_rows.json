@@ -1,0 +1,18 @@
+{
+  "props": [
+    {
+      "league": "nfl",
+      "event_id": "0f5c2c3a-1b2c-4d5e-8f90-aabbccddeeff",
+      "away_team": "Buffalo Bills",
+      "home_team": "Kansas City Chiefs",
+      "player_name": "Josh Allen",
+      "stat_name": "passing_yards",
+      "line_score": 275.5,
+      "side": "under",
+      "american_price": -102,
+      "stake": 8,
+      "is_main": false,
+      "scraped_at": "2026-12-17T16:00:00+00:00"
+    }
+  ]
+}

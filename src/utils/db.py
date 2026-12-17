@@ -38,13 +38,16 @@ def upsert(table: str, schema: str, rows: list[dict], on_conflict: str) -> None:
 
 # ── SQLAlchemy engine (direct Postgres wire) ──────────────────────────────────
 
-@lru_cache(maxsize=1)
-def get_engine():
+@lru_cache(maxsize=4)
+def get_engine(pool_size: int | None = None, statement_timeout_ms: int | None = None):
     """Return a SQLAlchemy engine pointed at SUPABASE_DB_URL.
 
     Set SUPABASE_DB_URL in .env (see .env.example).
     Port 5432 (direct / session pooler) or 6543 (transaction pooler) both work;
     prefer 5432 for bulk upserts and streamed reads (``read_df_streamed``).
+
+    The odds API passes a pool of 3 and a 3s statement timeout. Scrapers keep
+    the default pool so that timeout does not apply to their writes.
     """
     url = os.environ.get("SUPABASE_DB_URL")
     if not url:
@@ -52,7 +55,14 @@ def get_engine():
             "SUPABASE_DB_URL is not set. "
             "Add it to .env — see .env.example for the format."
         )
-    return create_engine(url, pool_pre_ping=True)
+    kwargs: dict = {"pool_pre_ping": True}
+    if pool_size is not None:
+        kwargs["pool_size"] = pool_size
+        kwargs["max_overflow"] = 0
+    if statement_timeout_ms is not None:
+        timeout = int(statement_timeout_ms)
+        kwargs["connect_args"] = {"options": f"-c statement_timeout={timeout}"}
+    return create_engine(url, **kwargs)
 
 
 # Conflict column defaults for raw.* (and other) upsert targets.

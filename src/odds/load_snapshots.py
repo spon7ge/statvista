@@ -24,6 +24,15 @@ from src.odds.snapshot_rows import (
     underdog_picks_to_rows,
 )
 from src.odds.change_filter import apply_change_filter
+from src.odds.normalize.mappers import (
+    exchange_prop_rows_to_quotes,
+    exchange_team_rows_to_quotes,
+    pinnacle_prop_rows_to_quotes,
+    pinnacle_team_rows_to_quotes,
+    prizepicks_rows_to_quotes,
+    sportsbook_rows_to_quotes,
+    underdog_rows_to_quotes,
+)
 from src.utils.db import upsert_df
 
 logger = logging.getLogger(__name__)
@@ -178,6 +187,35 @@ def odds_writes_enabled() -> bool:
     return os.environ.get("ODDS_WRITE_DB", "").strip().lower() in {"1", "true", "yes"}
 
 
+def _publish_ingest(
+    league: str,
+    book: str,
+    quotes: list,
+    *,
+    scraped_at: datetime,
+    kind: str,
+    completeness: str = "full",
+) -> None:
+    """Hand a board to ingest before any legacy skip or dedupe.
+
+    Ingest is gated by ``ODDS_INGEST_ENABLED`` inside ``publish``. A failure
+    here must not stop the snapshot file or the legacy upsert.
+    """
+    try:
+        from src.odds.ingest import publish
+
+        publish(
+            league,
+            book,
+            quotes,
+            scraped_at=scraped_at,
+            completeness=completeness,
+            kinds=(kind,),
+        )
+    except Exception:
+        logger.exception("odds ingest failed league=%s book=%s", league, book)
+
+
 def _skip_db(env_var: str) -> bool:
     global _ODDS_WRITE_OFF_LOGGED
     if not odds_writes_enabled():
@@ -247,11 +285,17 @@ def load_prizepicks_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("PRIZEPICKS_SKIP_DB"):
-        return 0
-
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = prizepicks_projections_to_rows(projections, league=league, scraped_at=scraped_at)
+    _publish_ingest(
+        league,
+        "prizepicks",
+        prizepicks_rows_to_quotes(rows),
+        scraped_at=scraped_at,
+        kind="prop",
+    )
+    if _file_only_league(league) or _skip_db("PRIZEPICKS_SKIP_DB"):
+        return 0
     if not rows:
         return 0
 
@@ -302,11 +346,17 @@ def load_underdog_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("UNDERDOG_SKIP_DB"):
-        return 0
-
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = underdog_picks_to_rows(picks, league=league, scraped_at=scraped_at)
+    _publish_ingest(
+        league,
+        "underdog",
+        underdog_rows_to_quotes(rows),
+        scraped_at=scraped_at,
+        kind="prop",
+    )
+    if _file_only_league(league) or _skip_db("UNDERDOG_SKIP_DB"):
+        return 0
     if not rows:
         return 0
 
@@ -361,12 +411,19 @@ def load_draftkings_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("DRAFTKINGS_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
-        return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = sportsbook_picks_to_book_rows(
         picks, league=league, scraped_at=scraped_at
     )
+    _publish_ingest(
+        league,
+        "draftkings",
+        sportsbook_rows_to_quotes(rows, book="draftkings"),
+        scraped_at=scraped_at,
+        kind="prop",
+    )
+    if _file_only_league(league) or _skip_db("DRAFTKINGS_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
+        return 0
     if not rows:
         return 0
     df = _coerce_float_columns(pd.DataFrame(rows), ["line_score"])
@@ -394,12 +451,19 @@ def load_fanduel_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("FANDUEL_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
-        return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = sportsbook_picks_to_book_rows(
         picks, league=league, scraped_at=scraped_at
     )
+    _publish_ingest(
+        league,
+        "fanduel",
+        sportsbook_rows_to_quotes(rows, book="fanduel"),
+        scraped_at=scraped_at,
+        kind="prop",
+    )
+    if _file_only_league(league) or _skip_db("FANDUEL_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
+        return 0
     if not rows:
         return 0
     df = _coerce_float_columns(pd.DataFrame(rows), ["line_score"])
@@ -427,13 +491,19 @@ def load_pinnacle_props_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("PINNACLE_SKIP_DB"):
-        return 0
-
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = selenium_pinnacle_props_to_rows(
         games, league=league, scraped_at=scraped_at
     )
+    _publish_ingest(
+        league,
+        "pinnacle",
+        pinnacle_prop_rows_to_quotes(rows),
+        scraped_at=scraped_at,
+        kind="prop",
+    )
+    if _file_only_league(league) or _skip_db("PINNACLE_SKIP_DB"):
+        return 0
     if not rows:
         return 0
 
@@ -473,13 +543,19 @@ def load_pinnacle_team_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("PINNACLE_SKIP_DB"):
-        return 0
-
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = selenium_pinnacle_team_to_rows(
         games, league=league, scraped_at=scraped_at
     )
+    _publish_ingest(
+        league,
+        "pinnacle",
+        pinnacle_team_rows_to_quotes(rows),
+        scraped_at=scraped_at,
+        kind="game",
+    )
+    if _file_only_league(league) or _skip_db("PINNACLE_SKIP_DB"):
+        return 0
     if not rows:
         return 0
 
@@ -532,10 +608,17 @@ def load_prophetx_props_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("PROPHETX_SKIP_DB"):
-        return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = prophetx_props_to_rows(games, league=league, scraped_at=scraped_at)
+    _publish_ingest(
+        league,
+        "prophetx",
+        exchange_prop_rows_to_quotes(rows, book="prophetx"),
+        scraped_at=scraped_at,
+        kind="prop",
+    )
+    if _file_only_league(league) or _skip_db("PROPHETX_SKIP_DB"):
+        return 0
     if not rows:
         return 0
     df = _coerce_float_columns(pd.DataFrame(rows), ["line_score", "stake"])
@@ -574,10 +657,17 @@ def load_prophetx_team_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("PROPHETX_SKIP_DB"):
-        return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = prophetx_team_to_rows(games, league=league, scraped_at=scraped_at)
+    _publish_ingest(
+        league,
+        "prophetx",
+        exchange_team_rows_to_quotes(rows, book="prophetx"),
+        scraped_at=scraped_at,
+        kind="game",
+    )
+    if _file_only_league(league) or _skip_db("PROPHETX_SKIP_DB"):
+        return 0
     if not rows:
         return 0
     df = _coerce_float_columns(pd.DataFrame(rows), ["points", "stake"])
@@ -647,10 +737,17 @@ def load_novig_props_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("NOVIG_SKIP_DB"):
-        return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = novig_props_to_rows(games, league=league, scraped_at=scraped_at)
+    _publish_ingest(
+        league,
+        "novig",
+        exchange_prop_rows_to_quotes(rows, book="novig"),
+        scraped_at=scraped_at,
+        kind="prop",
+    )
+    if _file_only_league(league) or _skip_db("NOVIG_SKIP_DB"):
+        return 0
     if not rows:
         return 0
     df = _coerce_float_columns(pd.DataFrame(rows), ["line_score", "stake"])
@@ -678,10 +775,17 @@ def load_novig_team_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _file_only_league(league) or _skip_db("NOVIG_SKIP_DB"):
-        return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = novig_team_to_rows(games, league=league, scraped_at=scraped_at)
+    _publish_ingest(
+        league,
+        "novig",
+        exchange_team_rows_to_quotes(rows, book="novig"),
+        scraped_at=scraped_at,
+        kind="game",
+    )
+    if _file_only_league(league) or _skip_db("NOVIG_SKIP_DB"):
+        return 0
     if not rows:
         return 0
     df = _coerce_float_columns(pd.DataFrame(rows), ["points", "stake"])

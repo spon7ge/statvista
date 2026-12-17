@@ -532,6 +532,9 @@ def save_picks(
         props_path, team_path = write_props_and_team(path, props, team)
         logger.info(f"✓ Saved props to {props_path}")
         logger.info(f"✓ Saved team lines to {team_path}")
+        from src.odds.ingest import publish_team_lines
+
+        publish_team_lines("wnba", "underdog", team["game_lines"], fetched_at=props["fetched_at"])
         return str(props_path), str(team_path)
     except IOError as e:
         logger.error(f"Failed to write file: {e}")

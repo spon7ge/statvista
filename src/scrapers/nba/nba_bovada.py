@@ -1132,46 +1132,15 @@ class BovadaScraper:
 
         props_path = write_snapshot(str(props_path), p_payload)
         team_path = write_snapshot(str(team_path), t_payload)
+        from src.odds.ingest import publish_bovada_snapshots
+
+        publish_bovada_snapshots(
+            games,
+            league=str(base.get("league") or "nba"),
+            fetched_at=base.get("fetched_at"),
+        )
 
         return p_payload, str(props_path), str(team_path)
-
-    def load_database(self, games: list[dict], scraped_at: dt.datetime):
-        """
-        Optional Bovada DB loaders.
-
-        These imports are intentionally isolated: if you have not added the
-        Bovada-specific loader functions yet, snapshots are still written.
-        """
-        try:
-            from src.odds.load_snapshots import (
-                load_bovada_props_snapshot,
-                load_bovada_team_snapshot,
-            )
-
-            n_props = load_bovada_props_snapshot(
-                games,
-                league=LEAGUE,
-                scraped_at=scraped_at,
-            )
-
-            n_team = load_bovada_team_snapshot(
-                games,
-                league=LEAGUE,
-                scraped_at=scraped_at,
-            )
-
-            return True, n_props, n_team
-
-        except ImportError:
-            logger.warning(
-                "Bovada DB loaders are not installed; snapshots were saved "
-                "but no DB upsert was performed."
-            )
-            return False, 0, 0
-
-        except Exception:
-            logger.exception("Bovada database upsert failed")
-            return False, 0, 0
 
     def run_once(self):
         started = time.perf_counter()
@@ -1230,12 +1199,9 @@ class BovadaScraper:
         )
         write_s = time.perf_counter() - write_started
 
-        upsert_started = time.perf_counter()
-        db_ok, n_props_db, n_team_db = self.load_database(
-            games,
-            dt.datetime.now(dt.timezone.utc),
-        )
-        upsert_s = time.perf_counter() - upsert_started
+        # write_snapshots publishes the boards. There is no legacy loader.
+        db_ok = False
+        upsert_s = 0.0
 
         n_props = sum(len(g.get("props") or []) for g in games)
         n_team = sum(

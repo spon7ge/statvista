@@ -46,6 +46,14 @@ class _Session:
         return None
 
 
+def test_bovada_imports_without_missing_snapshot_loaders() -> None:
+    """The NBA scraper must load even though the snapshot loaders do not exist yet."""
+    assert bv.BovadaScraper is not None
+    source = _SCRAPER_PATH.read_text(encoding="utf-8")
+    assert "load_bovada_props_snapshot" not in source
+    assert "load_bovada_team_snapshot" not in source
+
+
 def test_extract_events_unwraps_coupon_blocks() -> None:
     events = bv.extract_events(_COUPON)
 

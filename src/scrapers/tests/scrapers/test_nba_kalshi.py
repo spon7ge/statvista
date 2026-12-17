@@ -159,6 +159,7 @@ def test_build_game_snapshots_splits_team_lines_and_props() -> None:
     markets = team["team_markets"]
     assert [row["name"] for row in markets["moneyline"]] == ["Phoenix", "Minnesota"]
     assert markets["moneyline"][0]["american"] == 203
+    assert markets["moneyline"][0]["ask"] == pytest.approx(0.33)
     assert markets["moneyline"][0]["line"] is None
     assert markets["moneyline"][0]["competitor_id"] == "phx-id"
     assert markets["moneyline"][0]["stake"] == pytest.approx(13.86)
@@ -185,6 +186,7 @@ def test_build_game_snapshots_splits_team_lines_and_props() -> None:
     assert main["sub_type"] == "points"
     assert main["market_id"] == "KXNBAPTS-26DEC21PHXMIN-BOOKER-30"
     assert main["over"]["american"] == 150
+    assert main["over"]["ask"] == pytest.approx(0.4)
     assert main["under"]["american"] == -163
     assert alt["line"] == 39.5
 

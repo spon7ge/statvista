@@ -103,6 +103,25 @@ npm run dev
 
 Vite proxies `/api` requests to the backend.
 
+## Odds store
+
+Odds quotes live in the `odds` schema (`src/odds/store/schema.sql`), not the old per-book tables. Apply it once against Supabase or an existing database. Safe to re-run:
+
+```bash
+PYTHONPATH=. python -m src.odds.store init
+```
+
+The command reads `SUPABASE_DB_URL`. A new local Postgres container applies the same file on first boot.
+
+Local odds loop, once Redis is up:
+
+```bash
+docker compose up -d redis
+PYTHONPATH=. uvicorn src.odds_api.app:app --port 8100 --reload
+```
+
+Then start the backend as usual. A host PrizePicks run publishes when `.env` sets `REDIS_URL` and `ODDS_INGEST_ENABLED=1`. Pulled lines leave the board on the next scrape, and a board from before 06:00 America/New_York is not served.
+
 ## Integration tests (API ↔ Postgres)
 
 `backend/tests/integration/` starts ephemeral Postgres 15 via Testcontainers and hits `GET /api/mlb/props/board` against real `odds.*` tables. Docker must be running.

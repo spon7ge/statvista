@@ -1,0 +1,13 @@
+{
+  "rows": [
+    {
+      "league": "nba",
+      "player_name": "Austin Reaves",
+      "market_type": "player_points",
+      "side": "over",
+      "line_score": "19.5",
+      "american_price": -120,
+      "scraped_at": "2026-12-17T16:00:00+00:00"
+    }
+  ]
+}

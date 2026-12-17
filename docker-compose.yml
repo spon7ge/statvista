@@ -6,6 +6,7 @@
 #   web       nginx static site, loopback only. Put Caddy or another TLS
 #             proxy on the host in front of 127.0.0.1:8080.
 #   odds      HTTP scrapers on a loop (PrizePicks stays on the host)
+#   redis     Board projection. Postgres stays authoritative.
 #
 # Containers use SUPABASE_DB_URL from .env. That value is the host URL
 # (localhost for local Postgres, the Supabase host otherwise).
@@ -79,6 +80,63 @@ services:
       start_period: 10s
     restart: unless-stopped
 
+  redis:
+    image: redis:7.4.12-alpine
+    logging: *logging
+    mem_limit: 384m
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+      # redis-cli ping reads this so the healthcheck does not put the password in argv.
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    command:
+      - redis-server
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6380}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  odds-api:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    logging: *logging
+    mem_limit: 512m
+    entrypoint: []
+    command: ["uvicorn", "src.odds_api.app:app", "--host", "0.0.0.0", "--port", "8100"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL:?set SUPABASE_DB_URL in .env}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+      ODDS_REDIS_PREFIX: ${ODDS_REDIS_PREFIX:-odds:v1:}
+      ODDS_STALE_AFTER_SECONDS: ${ODDS_STALE_AFTER_SECONDS:-900}
+      ODDS_API_TOKEN: ${ODDS_API_TOKEN:?set ODDS_API_TOKEN in .env}
+    ports:
+      - "127.0.0.1:${ODDS_API_PORT:-8100}:8100"
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8100/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
   odds:
     build:
       context: .
@@ -91,8 +149,16 @@ services:
     environment:
       SUPABASE_DB_URL: ${SUPABASE_DB_URL:?set SUPABASE_DB_URL in .env}
       ODDS_LEAGUE: ${ODDS_LEAGUE:-all}
-      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick}
+      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick}
       ODDS_INTERVAL_SECONDS: ${ODDS_INTERVAL_SECONDS:-300}
+      ODDS_INGEST_ENABLED: ${ODDS_INGEST_ENABLED:-1}
+      ODDS_REDIS_PREFIX: ${ODDS_REDIS_PREFIX:-odds:v1:}
+      ODDS_HISTORY_RETENTION_DAYS: ${ODDS_HISTORY_RETENTION_DAYS:-365}
+      # Encode @ / # in the password the same way as a Postgres URL.
+      REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}@redis:6379/0
+    depends_on:
+      redis:
+        condition: service_healthy
     volumes:
       - ./data/props:/app/data/props
     restart: unless-stopped

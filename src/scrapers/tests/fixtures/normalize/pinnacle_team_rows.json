@@ -1,0 +1,20 @@
+{
+  "rows": [
+    {
+      "league": "wnba",
+      "matchup_id": 1633005317,
+      "away_team": "Las Vegas Aces",
+      "home_team": "New York Liberty",
+      "start_time": "2026-08-03T23:00:00+00:00",
+      "market_type": "moneyline",
+      "period": 0,
+      "is_alternate": false,
+      "side": "home",
+      "team": "New York Liberty",
+      "points": null,
+      "american_price": -134,
+      "decimal_price": "1.746",
+      "scraped_at": "2026-12-17T16:00:00+00:00"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "league": "nba",
+  "scraped_at": "2026-12-17T16:00:00+00:00",
+  "game_lines": [
+    {
+      "market": "moneyline",
+      "event_name": "Chicago Bulls @ Dallas Mavericks",
+      "start_time": "2030-12-20T01:00:00Z",
+      "side": "Dallas Mavericks",
+      "line": null,
+      "american": -239
+    }
+  ]
+}

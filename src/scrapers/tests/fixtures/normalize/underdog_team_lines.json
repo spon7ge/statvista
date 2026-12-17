@@ -1,0 +1,14 @@
+{
+  "league": "nba",
+  "scraped_at": "2026-12-17T16:00:00+00:00",
+  "game_lines": [
+    {
+      "market": "total",
+      "event_name": "Boston Celtics @ Toronto Raptors",
+      "start_time": "2030-12-20T00:00:00Z",
+      "side": "lower",
+      "line": 6.5,
+      "american": -105
+    }
+  ]
+}

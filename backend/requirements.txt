@@ -3,6 +3,8 @@ uvicorn[standard]>=0.52.0
 python-dotenv>=1.2.0
 psycopg2-binary>=2.9.12
 sqlalchemy>=2.0.51
+# Odds board cache. The ingest path and the odds API share this client.
+redis>=5.2
 pandas>=2.2.0
 numpy>=2.0.0
 supabase>=2.31.0

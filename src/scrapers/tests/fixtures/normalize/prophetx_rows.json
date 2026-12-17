@@ -1,0 +1,35 @@
+{
+  "props": [
+    {
+      "league": "nba",
+      "event_id": 88421,
+      "away_team": "Phoenix Suns",
+      "home_team": "Minnesota Timberwolves",
+      "start_time": "2026-12-22T04:00:00+00:00",
+      "player_name": "Devin Booker",
+      "stat_name": "points",
+      "line_score": 29.5,
+      "side": "over",
+      "american_price": 150,
+      "stake": "12.50",
+      "is_main": true,
+      "scraped_at": "2026-12-17T16:00:00+00:00"
+    }
+  ],
+  "team": [
+    {
+      "league": "nba",
+      "event_id": 88421,
+      "away_team": "Phoenix Suns",
+      "home_team": "Minnesota Timberwolves",
+      "start_time": "2026-12-22T04:00:00+00:00",
+      "market_type": "total",
+      "side": "over",
+      "team": "Over 220.5",
+      "points": 220.5,
+      "american_price": -105,
+      "stake": "40",
+      "scraped_at": "2026-12-17T16:00:00+00:00"
+    }
+  ]
+}

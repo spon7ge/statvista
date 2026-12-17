@@ -254,7 +254,9 @@ def _ask_quote(market: dict[str, Any], side: str) -> dict[str, Any] | None:
         return None
     size = _as_float(market.get(f"{side}_ask_size_fp"))
     stake = round(size * price, 2) if size is not None and size > 0 else None
-    return {"american": american, "stake": stake}
+    # `ask` is the executable probability. American is only the rounded display
+    # price, so the odds store can keep price_prob without another request.
+    return {"american": american, "stake": stake, "ask": price}
 
 
 def _evenness(market: dict[str, Any]) -> float:
@@ -308,6 +310,7 @@ def _side_row(
         "american": quote["american"],
         "line": line,
         "stake": quote["stake"],
+        "ask": quote["ask"],
     }
 
 
@@ -562,6 +565,14 @@ def write_snapshots(
     team_path = team_output_path(props_path)
     written_props = write_snapshot(props_path, props_payload)
     written_team = write_snapshot(team_path, team_payload)
+    from src.odds.ingest import publish_kalshi_snapshots
+
+    publish_kalshi_snapshots(
+        props_games,
+        team_games,
+        league=league,
+        fetched_at=fetched_at,
+    )
     return str(written_props), str(written_team)
 
 

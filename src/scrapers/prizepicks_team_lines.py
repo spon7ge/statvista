@@ -137,6 +137,14 @@ def write_projections_and_team(
         "game_lines": [line.to_dict() for line in team_lines],
     }
     props_path, team_path = write_props_and_team(path, props, team)
+    from src.odds.ingest import publish_team_lines
+
+    publish_team_lines(
+        str(export.get("league") or ""),
+        "prizepicks",
+        team["game_lines"],
+        fetched_at=export.get("fetched_at"),
+    )
     return str(props_path), str(team_path)
 
 

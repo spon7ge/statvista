@@ -28,7 +28,31 @@ fi
 
 echo "odds worker: league=${league} exclude=${exclude} interval=${interval}s"
 
+python -m src.odds.store init
+
+# History prune is cheap, but once a day is enough. A failed maintain leaves
+# the stamp alone so the next cycle retries. The check also runs inside the
+# loop, so a process that stays up past 24 hours still prunes.
+maybe_maintain() {
+  stamp="${props}/.odds-maintain"
+  now=$(date +%s)
+  if [ -f "$stamp" ]; then
+    then_ts=$(stat -c %Y "$stamp")
+    if [ $((now - then_ts)) -lt 86400 ]; then
+      return 0
+    fi
+  fi
+  if python -m src.odds.ingest maintain; then
+    touch "$stamp"
+  else
+    echo "odds maintain failed; will retry on the next cycle" >&2
+  fi
+}
+
+maybe_maintain
+
 while true; do
+  maybe_maintain
   echo "── odds scrape $(date -u +%Y-%m-%dT%H:%M:%SZ) ──"
   set +e
   python -m src.scrapers.run_all_odds --league "$league" --exclude "$exclude"

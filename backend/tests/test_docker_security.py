@@ -169,9 +169,9 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     text = (ROOT / "docker-compose.yml").read_text()
     local = (ROOT / "docker-compose.local-db.yml").read_text()
     assert "x-logging: &logging" in text
-    assert text.count("logging: *logging") == 3
+    assert text.count("logging: *logging") == 5
     assert 'max-size: "10m"' in local
-    assert text.count("mem_limit: 512m") == 3
+    assert text.count("mem_limit: 512m") == 4
     assert local.count("mem_limit: 512m") == 1
     assert "http://localhost:8000" not in text
     assert "http://127.0.0.1:8000/api/health" in text
@@ -180,6 +180,60 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     assert "curl" in api
     assert "http://127.0.0.1:8000/api/health" in api
     assert "http://localhost:8000" not in api
+    assert "image: redis:7.4.12-alpine" in text
+    assert "127.0.0.1:${REDIS_PORT:-6380}:6379" in text
+    assert "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}" in text
+    assert "REDIS_PASSWORD:-" not in text
+    assert "mem_limit: 384m" in text
+    assert "src.odds_api.app:app" in text
+    assert "127.0.0.1:${ODDS_API_PORT:-8100}:8100" in text
+    assert "${ODDS_API_TOKEN:?set ODDS_API_TOKEN in .env}" in text
+    assert "http://127.0.0.1:8100/v1/health" in text
+    local_db = (ROOT / "docker-compose.local-db.yml").read_text()
+    assert "odds-api:" in local_db
+    assert local_db.count("@postgres:5432/") >= 3
+
+
+def _env_assignment(text: str, name: str) -> str | None:
+    """Value of a Dockerfile ``ENV`` assignment, including continued lines.
+
+    ``ENV A=1 \\`` then ``B=2`` is one instruction. A line-anchored search
+    would miss every variable after the first.
+    """
+    match = re.search(
+        rf"(?:^ENV\s+|\\\s*\n\s*){re.escape(name)}=(?P<value>\S+)",
+        text,
+        re.MULTILINE,
+    )
+    return match.group("value") if match else None
+
+
+def _compose_default(text: str, name: str) -> str | None:
+    """Default inside ``${NAME:-default}`` for one compose environment entry."""
+    match = re.search(
+        rf"{re.escape(name)}:\s*\$\{{{re.escape(name)}:-(?P<value>[^}}]+)\}}",
+        text,
+    )
+    return match.group("value") if match else None
+
+
+def test_compose_odds_exclude_matches_image_default() -> None:
+    """The odds container must keep PrizePicks on the host.
+
+    Compose overrides the image ENV, so a shorter default here starts the
+    browser scraper inside the container.
+    """
+    image_default = _env_assignment(
+        (ROOT / "docker" / "Dockerfile.odds").read_text(),
+        "ODDS_EXCLUDE",
+    )
+    compose_default = _compose_default(
+        (ROOT / "docker-compose.yml").read_text(),
+        "ODDS_EXCLUDE",
+    )
+    assert image_default is not None
+    assert compose_default == image_default
+    assert "nfl_prizepick" in (image_default or "")
 
 
 def test_env_file_is_gitignored() -> None:

@@ -9,7 +9,7 @@ if [[ ! -d "$MIGRATIONS_DIR" ]]; then
   exit 0
 fi
 
-echo "Applying HoopVista DB migrations from $MIGRATIONS_DIR ..."
+echo "Applying statvista SQL from $MIGRATIONS_DIR ..."
 
 for f in $(find "$MIGRATIONS_DIR" -maxdepth 1 -name '*.sql' | sort); do
   echo "  → $(basename "$f")"
