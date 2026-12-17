@@ -20,6 +20,48 @@ def _load_scraper():
     return mod
 
 
+def test_run_collects_odds_over_http(monkeypatch, tmp_path) -> None:
+    pin = _load_scraper()
+    scraper = pin.PinnacleScraper("mlb")
+    scraper.output_path = str(tmp_path / "pinnacle_mlb_test_props.parquet")
+    scraper._guest_headers = {"X-API-Key": "guest-key"}
+
+    class _FakeDriver:
+        def quit(self) -> None:
+            return None
+
+    monkeypatch.setattr(scraper, "_build_driver", lambda discovery=False: _FakeDriver())
+    game_url = "https://www.pinnacle.com/en/baseball/mlb/away-vs-home/42/"
+    monkeypatch.setattr(scraper, "discover_game_urls", lambda driver: [game_url])
+    seen: dict[str, object] = {}
+
+    def fake_collect(scraper_arg, urls, *, guest_headers, parse_url):
+        seen["urls"] = list(urls)
+        seen["headers"] = dict(guest_headers)
+        seen["matchup"] = parse_url(urls[0])
+        return (
+            [{"props": [], "team_markets": {}, "start_time": None}],
+            pin.CollectStats("http", 1, 0, 2, 0, [], 0.0),
+        )
+
+    monkeypatch.setattr(pin, "collect_games", fake_collect)
+    monkeypatch.setattr(
+        "src.odds.load_snapshots.load_pinnacle_props_snapshot",
+        lambda *args, **kwargs: 0,
+    )
+    monkeypatch.setattr(
+        "src.odds.load_snapshots.load_pinnacle_team_snapshot",
+        lambda *args, **kwargs: 0,
+    )
+
+    payload, db_ok = scraper.run()
+    assert db_ok is True
+    assert seen["urls"] == [game_url]
+    assert seen["headers"] == {"X-API-Key": "guest-key"}
+    assert seen["matchup"] == ("42", "away-vs-home")
+    assert payload.get("fetch_mode") == "http"
+
+
 def test_run_upserts_props_and_team_snapshots(monkeypatch, tmp_path) -> None:
     pin = _load_scraper()
     scraper = pin.PinnacleScraper("mlb")

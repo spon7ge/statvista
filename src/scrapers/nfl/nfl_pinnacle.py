@@ -1,6 +1,7 @@
-"""Pinnacle NFL player props scraper via Selenium.
+"""Pinnacle NFL player props scraper.
 
-Scrapes NFL player props and team markets from Pinnacle's Arcadia responses.
+One Chrome discovers games. Odds then come from the guest Arcadia API.
+Chrome is the fallback when an HTTP fetch misses, or when PINNACLE_HTTP=0.
 
 Requirements:
     Google Chrome
@@ -52,6 +53,10 @@ sys.path.insert(0, _ROOT)
 from dotenv import load_dotenv
 
 from src.scrapers.game_clock import game_has_started
+from src.scrapers.pinnacle_arcadia import (
+    collect_games,
+    remember_guest_headers,
+)
 
 load_dotenv(os.path.join(_ROOT, ".env"))
 
@@ -793,6 +798,7 @@ class PinnacleScraper:
         self.last_effective_parallel: (
             int | None
         ) = None
+        self._guest_headers: dict[str, str] = {}
 
     def chrome_visible(self) -> bool:
         return _env_enabled(
@@ -1069,9 +1075,8 @@ class PinnacleScraper:
                 continue
 
             if method == "Network.requestWillBeSent":
-                url = (
-                    params.get("request") or {}
-                ).get("url") or ""
+                request = params.get("request") or {}
+                url = request.get("url") or ""
 
                 if (
                     "guest.api.arcadia.pinnacle.com"
@@ -1080,6 +1085,10 @@ class PinnacleScraper:
                     urls_by_request[
                         request_id
                     ] = url
+                    remember_guest_headers(
+                        self._guest_headers,
+                        request.get("headers") or {},
+                    )
 
             elif method == "Network.responseReceived":
                 url = (
@@ -2110,13 +2119,30 @@ class PinnacleScraper:
                 dict[str, Any]
             ] = []
 
-        elif self.parallel_workers <= 1:
-            games = self.scrape_sequential(
-                urls
-            )
         else:
-            games = self.scrape_parallel(
-                urls
+            print(
+                f"[nfl] Collected {len(urls)} game URL(s); "
+                "fetching odds over HTTP (Chrome if a game misses)."
+            )
+
+            def _parse_game_url(
+                url: str,
+            ) -> tuple[str, str | None]:
+                matchup_id, slug, _league = (
+                    matchup_url_parts(url)
+                )
+                return matchup_id, slug
+
+            games, stats = collect_games(
+                self,
+                urls,
+                guest_headers=self._guest_headers,
+                parse_url=_parse_game_url,
+            )
+            print(
+                f"[nfl] fetch_mode={stats.mode} "
+                f"http_ok={stats.http_ok} "
+                f"http_fallback={stats.http_fallback}"
             )
 
         n_before = len(games)

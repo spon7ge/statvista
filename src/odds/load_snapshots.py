@@ -153,7 +153,40 @@ def _parlay_prop_sportsbooks(league: str) -> tuple[str, ...]:
 DEFAULT_SNAPSHOT_MINUTES = 30
 
 
+_ODDS_WRITE_OFF_LOGGED = False
+_FILE_ONLY_LEAGUES = frozenset({"nba", "nfl"})
+_FILE_ONLY_LOGGED: set[str] = set()
+
+
+def _file_only_league(league: str) -> bool:
+    """NBA and NFL snapshots stay on disk. They are not upserted."""
+    lg = (league or "").strip().lower()
+    if lg not in _FILE_ONLY_LEAGUES:
+        return False
+    if lg not in _FILE_ONLY_LOGGED:
+        logger.info("Skipping %s database upsert; snapshots stay on disk", lg)
+        _FILE_ONLY_LOGGED.add(lg)
+    return True
+
+
+def odds_writes_enabled() -> bool:
+    """True only when ``ODDS_WRITE_DB`` is explicitly turned on.
+
+    Scrapers keep writing snapshot files either way. Database upserts stay off
+    until the database is set up and this flag is ``1``, ``true``, or ``yes``.
+    """
+    return os.environ.get("ODDS_WRITE_DB", "").strip().lower() in {"1", "true", "yes"}
+
+
 def _skip_db(env_var: str) -> bool:
+    global _ODDS_WRITE_OFF_LOGGED
+    if not odds_writes_enabled():
+        if not _ODDS_WRITE_OFF_LOGGED:
+            logger.info(
+                "Skipping database upserts; set ODDS_WRITE_DB=1 after the database is ready"
+            )
+            _ODDS_WRITE_OFF_LOGGED = True
+        return True
     return os.environ.get(env_var, "").strip().lower() in {"1", "true", "yes"}
 
 
@@ -214,7 +247,7 @@ def load_prizepicks_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("PRIZEPICKS_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("PRIZEPICKS_SKIP_DB"):
         return 0
 
     scraped_at = scraped_at or datetime.now(timezone.utc)
@@ -269,7 +302,7 @@ def load_underdog_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("UNDERDOG_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("UNDERDOG_SKIP_DB"):
         return 0
 
     scraped_at = scraped_at or datetime.now(timezone.utc)
@@ -328,7 +361,7 @@ def load_draftkings_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("DRAFTKINGS_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("DRAFTKINGS_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
         return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = sportsbook_picks_to_book_rows(
@@ -361,7 +394,7 @@ def load_fanduel_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("FANDUEL_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("FANDUEL_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
         return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = sportsbook_picks_to_book_rows(
@@ -394,7 +427,7 @@ def load_pinnacle_props_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("PINNACLE_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("PINNACLE_SKIP_DB"):
         return 0
 
     scraped_at = scraped_at or datetime.now(timezone.utc)
@@ -440,7 +473,7 @@ def load_pinnacle_team_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("PINNACLE_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("PINNACLE_SKIP_DB"):
         return 0
 
     scraped_at = scraped_at or datetime.now(timezone.utc)
@@ -499,7 +532,7 @@ def load_prophetx_props_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("PROPHETX_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("PROPHETX_SKIP_DB"):
         return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = prophetx_props_to_rows(games, league=league, scraped_at=scraped_at)
@@ -541,7 +574,7 @@ def load_prophetx_team_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("PROPHETX_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("PROPHETX_SKIP_DB"):
         return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = prophetx_team_to_rows(games, league=league, scraped_at=scraped_at)
@@ -614,7 +647,7 @@ def load_novig_props_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("NOVIG_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("NOVIG_SKIP_DB"):
         return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = novig_props_to_rows(games, league=league, scraped_at=scraped_at)
@@ -645,7 +678,7 @@ def load_novig_team_snapshot(
     league: str,
     scraped_at: datetime | None = None,
 ) -> int:
-    if _skip_db("NOVIG_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("NOVIG_SKIP_DB"):
         return 0
     scraped_at = scraped_at or datetime.now(timezone.utc)
     rows = novig_team_to_rows(games, league=league, scraped_at=scraped_at)
@@ -761,7 +794,7 @@ def load_parlay_api_odds_snapshot(
     """Upsert Parlay main lines into the league Parlay API odds table."""
     resolved_books = books if books is not None else _parlay_prop_sportsbooks(league)
     empty = {book: 0 for book in resolved_books}
-    if _skip_db("PARLAY_PROPS_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("PARLAY_PROPS_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
         return empty
 
     scraped_at = scraped_at or datetime.now(timezone.utc)
@@ -808,7 +841,7 @@ def maybe_persist_parlay_props(
     """
     books = _parlay_prop_sportsbooks(league)
     empty = {book: 0 for book in books}
-    if _skip_db("PARLAY_PROPS_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
+    if _file_only_league(league) or _skip_db("PARLAY_PROPS_SKIP_DB") or _skip_db("SHARP_PROPS_SKIP_DB"):
         return empty
     if not parlay_rows:
         return empty

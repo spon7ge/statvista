@@ -1,11 +1,14 @@
 """
-Pinnacle WNBA player props scraper via Selenium (no Arcadia REST client).
+Pinnacle WNBA player props scraper. One Chrome discovers games; guest Arcadia HTTP
+fetches odds. Chrome remains the fallback when HTTP misses a game.
 
 Flow:
-  1) Open https://www.pinnacle.com/en/basketball/{league}/matchups/#all
-  2) Collect each game URL like …/basketball/{league}/{slug}/{matchup_id}/#all
-  3) Visit each game page; Arcadia responses are decoded from Chrome DevTools
-     (responses the site loaded in the browser after navigation).
+  1) Open https://www.pinnacle.com/en/basketball/wnba/matchups/#all in one Chrome
+     and collect game URLs plus the guest Arcadia headers that page used.
+  2) Fetch each game's straight + related payloads over HTTP
+     (PINNACLE_HTTP_CONCURRENCY, default 8). PINNACLE_HTTP=0 forces Chrome.
+  3) If a game's HTTP fetch fails, visit that game in Chrome and decode Arcadia
+     from the performance log.
 
 Requirements: Google Chrome + Selenium-managed chromedriver.
 Optional PINNACLE_CHROME_VISIBLE=1 (disable headless if pages load oddly).
@@ -73,6 +76,11 @@ sys.path.insert(0, _ROOT)
 from dotenv import load_dotenv
 
 from src.scrapers.game_clock import game_has_started
+from src.scrapers.pinnacle_arcadia import (
+    CollectStats,
+    collect_games,
+    remember_guest_headers,
+)
 
 load_dotenv(os.path.join(_ROOT, ".env"))
 
@@ -497,6 +505,7 @@ class PinnacleScraper:
         except ValueError:
             self.games_per_worker = 2
         self._last_effective_parallel: int | None = None
+        self._guest_headers: dict[str, str] = {}
 
     def _chrome_visible(self) -> bool:
         return os.environ.get("PINNACLE_CHROME_VISIBLE", "").lower() in (
@@ -625,9 +634,11 @@ class PinnacleScraper:
                 pd = msg.get("params") or {}
                 rid = pd.get("requestId")
                 if meth == "Network.requestWillBeSent":
-                    u = (pd.get("request") or {}).get("url") or ""
+                    req = pd.get("request") or {}
+                    u = req.get("url") or ""
                     if rid and "guest.api.arcadia.pinnacle.com" in u:
                         urls_by_rid[rid] = u
+                        remember_guest_headers(self._guest_headers, req.get("headers") or {})
                 elif meth == "Network.responseReceived":
                     u = (pd.get("response") or {}).get("url") or ""
                     if rid and "guest.api.arcadia.pinnacle.com" in u:
@@ -1193,17 +1204,22 @@ class PinnacleScraper:
                 "try PINNACLE_CHROME_VISIBLE=1 or extend PINNACLE_PAGE_WAIT.",
             )
             games_out: list[dict[str, Any]] = []
-        elif self.parallel_workers <= 1:
-            print(f"[{self.league}] Collected {len(urls)} game URL(s); scraping…")
-            games_out = self._scrape_games_sequential(urls)
+            stats = CollectStats("none", 0, 0, 0, 0, [], 0.0)
         else:
-            k = self._effective_parallel_workers(len(urls))
             print(
-                f"[{self.league}] Collected {len(urls)} game URL(s); scraping with {k} "
-                f"worker(s) (≤{self.games_per_worker} games/browser, "
-                f"max {self.parallel_workers} configured)…",
+                f"[{self.league}] Collected {len(urls)} game URL(s); "
+                "fetching odds over HTTP (Chrome if a game misses).",
             )
-            games_out = self._scrape_games_parallel(urls)
+            games_out, stats = collect_games(
+                self,
+                urls,
+                guest_headers=self._guest_headers,
+                parse_url=matchup_id_and_slug_from_game_url,
+            )
+            print(
+                f"[{self.league}] fetch_mode={stats.mode} "
+                f"http_ok={stats.http_ok} http_fallback={stats.http_fallback}",
+            )
 
         payload_base: dict[str, Any] = {
             "fetched_at": dt.datetime.now(_PINNACLE_OUTPUT_TZ).isoformat(timespec="seconds"),
@@ -1217,6 +1233,7 @@ class PinnacleScraper:
             "games_per_worker_target": self.games_per_worker,
             "arcadia_timeout_s": self.arcadia_timeout,
             "arcadia_poll_s": self.arcadia_poll,
+            "fetch_mode": stats.mode,
         }
         n_before = len(games_out)
         games_out = [
@@ -1329,6 +1346,7 @@ def run_all() -> tuple[dict[str, dict[str, Any]], bool]:
             import traceback
 
             traceback.print_exc()
+            db_ok = False
     return results, db_ok
 
 

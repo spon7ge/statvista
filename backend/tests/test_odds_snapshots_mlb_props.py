@@ -84,7 +84,8 @@ def test_fetch_latest_px_novig_mains_only_filters_is_main(fetcher, table):
     assert league == "mlb"
 
 
-def test_load_pinnacle_props_snapshot_routes_mlb_to_mlb_table():
+def test_load_pinnacle_props_snapshot_routes_mlb_to_mlb_table(monkeypatch):
+    monkeypatch.setenv("ODDS_WRITE_DB", "1")
     scraped_at = datetime(2026, 8, 5, tzinfo=timezone.utc)
     rows = [
         {

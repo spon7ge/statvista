@@ -1,4 +1,5 @@
-# ETL / ingestion / ML pipeline dependencies
+# Host odds scrapers and snapshot loading.
+# The API image uses backend/requirements.txt (that file still has nba-api).
 python-dotenv>=1.2.0
 psycopg2-binary>=2.9.12
 # IANA tz database; required on Windows for zoneinfo.ZoneInfo("America/...")
@@ -8,10 +9,10 @@ supabase>=2.31.0
 pandas>=3.0.0
 pyarrow>=18.0.0
 numpy>=2.5.0
-scikit-learn>=1.9.0
-xgboost>=3.3.0
-joblib>=1.5.0
-nba-api>=1.11.0
 requests>=2.34.0
 beautifulsoup4>=4.15.0
 playwright>=1.62.0
+# DraftKings imports this at startup; PrizePicks uses it for browser impersonation.
+curl_cffi>=0.17.1
+# Pinnacle scrapers drive Chrome through Selenium.
+selenium>=4.55.0

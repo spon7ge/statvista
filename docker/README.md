@@ -65,6 +65,7 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
+| `ODDS_WRITE_DB` | off | Set to `1` to upsert snapshots. Leave unset until the database is ready. |
 | `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
 | `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick` | Names skipped each cycle |
 | `ODDS_INTERVAL_SECONDS` | `300` | Sleep between cycles |

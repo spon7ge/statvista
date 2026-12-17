@@ -12,6 +12,12 @@ from src.odds import load_snapshots
 
 SCRAPED = datetime(2026, 8, 1, 12, 0, tzinfo=timezone.utc)
 
+
+@pytest.fixture(autouse=True)
+def _enable_odds_writes(monkeypatch):
+    """Existing cases cover the upsert path. The default runtime leaves it off."""
+    monkeypatch.setenv("ODDS_WRITE_DB", "1")
+
 PRIZEPICKS_PROJECTIONS = [
     {
         "player": "A'ja Wilson",
@@ -45,6 +51,64 @@ def mock_upsert(monkeypatch):
         lambda table, df, league: df,
     )
     return mock
+
+
+def test_snapshot_loads_skip_upsert_until_odds_write_db(monkeypatch, mock_upsert):
+    monkeypatch.delenv("ODDS_WRITE_DB", raising=False)
+
+    prizepicks = load_snapshots.load_prizepicks_snapshot(
+        PRIZEPICKS_PROJECTIONS, league="wnba", scraped_at=SCRAPED
+    )
+    fanduel = load_snapshots.load_fanduel_snapshot(
+        [
+            {
+                "full_name": "A'ja Wilson",
+                "stat_name": "Points",
+                "stat_value": 22.5,
+                "choice": "under",
+                "american_price": -105,
+            }
+        ],
+        league="wnba",
+        scraped_at=SCRAPED,
+    )
+
+    assert prizepicks == 0
+    assert fanduel == 0
+    mock_upsert.assert_not_called()
+
+
+def test_nba_and_nfl_snapshot_loads_do_not_upsert(mock_upsert):
+    fanduel_pick = [
+        {
+            "full_name": "Jayson Tatum",
+            "stat_name": "Points",
+            "stat_value": 27.5,
+            "choice": "over",
+            "american_price": -110,
+        }
+    ]
+    nba = load_snapshots.load_prizepicks_snapshot(
+        PRIZEPICKS_PROJECTIONS, league="nba", scraped_at=SCRAPED
+    )
+    nfl = load_snapshots.load_prizepicks_snapshot(
+        PRIZEPICKS_PROJECTIONS, league="nfl", scraped_at=SCRAPED
+    )
+    fanduel = load_snapshots.load_fanduel_snapshot(
+        fanduel_pick, league="nba", scraped_at=SCRAPED
+    )
+    draftkings = load_snapshots.load_draftkings_snapshot(
+        fanduel_pick, league="nfl", scraped_at=SCRAPED
+    )
+
+    assert nba == nfl == fanduel == draftkings == 0
+    mock_upsert.assert_not_called()
+
+    wnba = load_snapshots.load_prizepicks_snapshot(
+        PRIZEPICKS_PROJECTIONS, league="wnba", scraped_at=SCRAPED
+    )
+    assert wnba == 1
+    assert mock_upsert.call_args[0][0] == "wnba_prizepicks"
 
 
 def test_load_prizepicks_snapshot_calls_upsert(mock_upsert):
@@ -86,25 +150,26 @@ def test_load_prizepicks_snapshot_mlb_uses_mlb_table(mock_upsert):
     assert df.iloc[0]["league"] == "mlb"
 
 
-def test_load_prizepicks_nba_uses_nba_table(mock_upsert):
-    load_snapshots.load_prizepicks_snapshot(
+def test_load_prizepicks_nba_stays_on_disk(mock_upsert):
+    assert load_snapshots._prizepicks_table("nba") == "nba_prizepicks"
+    count = load_snapshots.load_prizepicks_snapshot(
         [{"player": "A", "stat_type": "Points", "line_score": 20.5, "odds_type": "standard"}],
         league="nba",
         scraped_at=SCRAPED,
     )
-    assert mock_upsert.call_args[0][0] == "nba_prizepicks"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
-def test_load_prizepicks_nfl_uses_nfl_table(mock_upsert):
+def test_load_prizepicks_nfl_stays_on_disk(mock_upsert):
+    assert load_snapshots._prizepicks_table("nfl") == "nfl_prizepicks"
     count = load_snapshots.load_prizepicks_snapshot(
         [{"player": "A", "stat_type": "Pass Yards", "line_score": 250.5, "odds_type": "standard"}],
         league="nfl",
         scraped_at=SCRAPED,
     )
-    assert count == 1
-    table, df = mock_upsert.call_args[0]
-    assert table == "nfl_prizepicks"
-    assert df.iloc[0]["league"] == "nfl"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_prizepicks_snapshot_empty_returns_zero(mock_upsert):
@@ -197,21 +262,22 @@ def test_load_underdog_snapshot_mlb_uses_mlb_table(mock_upsert):
     assert df.iloc[0]["league"] == "mlb"
 
 
-def test_load_underdog_nba_uses_nba_table(mock_upsert):
-    load_snapshots.load_underdog_snapshot(
+def test_load_underdog_nba_stays_on_disk(mock_upsert):
+    assert load_snapshots._underdog_table("nba") == "nba_underdogs"
+    count = load_snapshots.load_underdog_snapshot(
         UNDERDOG_PICKS, league="nba", scraped_at=SCRAPED
     )
-    assert mock_upsert.call_args[0][0] == "nba_underdogs"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
-def test_load_underdog_nfl_uses_nfl_table(mock_upsert):
+def test_load_underdog_nfl_stays_on_disk(mock_upsert):
+    assert load_snapshots._underdog_table("nfl") == "nfl_underdogs"
     count = load_snapshots.load_underdog_snapshot(
         UNDERDOG_PICKS, league="nfl", scraped_at=SCRAPED
     )
-    assert count == 1
-    table, df = mock_upsert.call_args[0]
-    assert table == "nfl_underdogs"
-    assert df.iloc[0]["league"] == "nfl"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_draftkings_snapshot_nba(mock_upsert):
@@ -225,11 +291,11 @@ def test_load_draftkings_snapshot_nba(mock_upsert):
         }
     ]
     n = load_snapshots.load_draftkings_snapshot(
-        picks, league="nba", scraped_at=SCRAPED
+        picks, league="wnba", scraped_at=SCRAPED
     )
     assert n == 1
     table, df = mock_upsert.call_args[0]
-    assert table == "nba_draftkings"
+    assert table == "wnba_draftkings"
     assert df.iloc[0]["player_name"] == "Jayson Tatum"
     assert df.iloc[0]["market_type"] == "Points"
     assert df.iloc[0]["side"] == "over"
@@ -266,14 +332,12 @@ def test_load_draftkings_nfl_uses_nfl_table(mock_upsert):
             "american_price": -115,
         }
     ]
+    assert load_snapshots._draftkings_table("nfl") == "nfl_draftkings"
     count = load_snapshots.load_draftkings_snapshot(
         picks, league="nfl", scraped_at=SCRAPED
     )
-    assert count == 1
-    table, df = mock_upsert.call_args[0]
-    assert table == "nfl_draftkings"
-    assert df.iloc[0]["league"] == "nfl"
-    assert df.iloc[0]["market_type"] == "passing_yards"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_fanduel_snapshot_wnba_keeps_wnba_table(mock_upsert):
@@ -320,12 +384,10 @@ def test_load_fanduel_nfl_uses_nfl_table(mock_upsert):
             "american_price": -115,
         }
     ]
+    assert load_snapshots._fanduel_table("nfl") == "nfl_fanduel"
     count = load_snapshots.load_fanduel_snapshot(picks, league="nfl", scraped_at=SCRAPED)
-    assert count == 1
-    table, df = mock_upsert.call_args[0]
-    assert table == "nfl_fanduel"
-    assert df.iloc[0]["league"] == "nfl"
-    assert df.iloc[0]["market_type"] == "passing_yards"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_underdog_snapshot_dedupes_conflict_keys(mock_upsert):
@@ -383,7 +445,7 @@ def test_load_prizepicks_coerces_string_line_score(mock_upsert):
             "odds_type": "standard",
         }
     ]
-    load_snapshots.load_prizepicks_snapshot(projections, league="nba", scraped_at=SCRAPED)
+    load_snapshots.load_prizepicks_snapshot(projections, league="wnba", scraped_at=SCRAPED)
     df = mock_upsert.call_args[0][1]
     assert df.iloc[0]["line_score"] == 10.5
 
@@ -647,11 +709,13 @@ def test_load_pinnacle_props_snapshot_calls_upsert(mock_upsert):
     ]
 
 
-def test_load_pinnacle_props_nba_uses_nba_table(mock_upsert):
-    load_snapshots.load_pinnacle_props_snapshot(
+def test_load_pinnacle_props_nba_stays_on_disk(mock_upsert):
+    assert load_snapshots._pinnacle_props_table("nba") == "nba_pinnacle"
+    count = load_snapshots.load_pinnacle_props_snapshot(
         PINNACLE_GAMES, league="nba", scraped_at=SCRAPED
     )
-    assert mock_upsert.call_args[0][0] == "nba_pinnacle"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_pinnacle_team_snapshot_mlb_uses_mlb_table(mock_upsert):
@@ -711,27 +775,27 @@ def test_load_pinnacle_team_snapshot_calls_upsert(mock_upsert):
 
 
 def test_load_pinnacle_props_routes_nfl_not_mlb(mock_upsert):
-    count = load_snapshots.load_pinnacle_props_snapshot(
-        PINNACLE_GAMES, league="nfl", scraped_at=SCRAPED
-    )
-    assert count >= 1
-    mock_upsert.assert_called_once()
-    table, _df = mock_upsert.call_args[0]
+    table = load_snapshots._pinnacle_props_table("nfl")
     assert table == "nfl_pinnacle"
     assert table != "mlb_pinnacle"
     assert table != "wnba_pinnacle"
+    count = load_snapshots.load_pinnacle_props_snapshot(
+        PINNACLE_GAMES, league="nfl", scraped_at=SCRAPED
+    )
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_pinnacle_team_routes_nfl_not_mlb(mock_upsert):
-    count = load_snapshots.load_pinnacle_team_snapshot(
-        PINNACLE_TEAM_GAMES, league="nfl", scraped_at=SCRAPED
-    )
-    assert count >= 1
-    mock_upsert.assert_called_once()
-    table, _df = mock_upsert.call_args[0]
+    table = load_snapshots._pinnacle_team_table("nfl")
     assert table == "nfl_pinnacle_team"
     assert table != "mlb_pinnacle_team"
     assert table != "wnba_pinnacle_team"
+    count = load_snapshots.load_pinnacle_team_snapshot(
+        PINNACLE_TEAM_GAMES, league="nfl", scraped_at=SCRAPED
+    )
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_pinnacle_props_snapshot_skip_db(monkeypatch, mock_upsert):
@@ -856,10 +920,12 @@ def test_load_prophetx_props_routes_nba_table(monkeypatch, mock_upsert):
             ],
         }
     ]
-    load_snapshots.load_prophetx_props_snapshot(
+    assert load_snapshots._prophetx_props_table("nba") == "nba_prophetx"
+    count = load_snapshots.load_prophetx_props_snapshot(
         games, league="nba", scraped_at=SCRAPED
     )
-    assert mock_upsert.call_args[0][0] == "nba_prophetx"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_prophetx_props_routes_nfl_not_mlb(monkeypatch, mock_upsert):
@@ -885,12 +951,12 @@ def test_load_prophetx_props_routes_nfl_not_mlb(monkeypatch, mock_upsert):
             ],
         }
     ]
-    count = load_snapshots.load_prophetx_props_snapshot(games, league="nfl")
-    assert count >= 1
-    mock_upsert.assert_called_once()
-    table, _df = mock_upsert.call_args[0]
+    table = load_snapshots._prophetx_props_table("nfl")
     assert table == "nfl_prophetx"
     assert table != "mlb_prophetx"
+    count = load_snapshots.load_prophetx_props_snapshot(games, league="nfl")
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_prophetx_team_routes_nfl_not_mlb(monkeypatch, mock_upsert):
@@ -922,12 +988,12 @@ def test_load_prophetx_team_routes_nfl_not_mlb(monkeypatch, mock_upsert):
             },
         }
     ]
-    count = load_snapshots.load_prophetx_team_snapshot(games, league="nfl")
-    assert count >= 1
-    mock_upsert.assert_called_once()
-    table, _df = mock_upsert.call_args[0]
+    table = load_snapshots._prophetx_team_table("nfl")
     assert table == "nfl_prophetx_team"
     assert table != "mlb_prophetx_team"
+    count = load_snapshots.load_prophetx_team_snapshot(games, league="nfl")
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_novig_props_skip_db(monkeypatch, mock_upsert):
@@ -998,10 +1064,12 @@ def test_load_novig_props_routes_nba_table(monkeypatch, mock_upsert):
             ],
         }
     ]
-    load_snapshots.load_novig_props_snapshot(
+    assert load_snapshots._novig_props_table("nba") == "nba_novig"
+    count = load_snapshots.load_novig_props_snapshot(
         games, league="nba", scraped_at=SCRAPED
     )
-    assert mock_upsert.call_args[0][0] == "nba_novig"
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_novig_team_routes_wnba_table(monkeypatch, mock_upsert):
@@ -1082,12 +1150,12 @@ def test_load_novig_props_routes_nfl_not_mlb(monkeypatch, mock_upsert):
             ],
         }
     ]
-    count = load_snapshots.load_novig_props_snapshot(games, league="nfl")
-    assert count >= 1
-    mock_upsert.assert_called_once()
-    table, _df = mock_upsert.call_args[0]
+    table = load_snapshots._novig_props_table("nfl")
     assert table == "nfl_novig"
     assert table != "mlb_novig"
+    count = load_snapshots.load_novig_props_snapshot(games, league="nfl")
+    assert count == 0
+    mock_upsert.assert_not_called()
 
 
 def test_load_novig_team_routes_nfl_not_mlb(monkeypatch, mock_upsert):
@@ -1107,9 +1175,9 @@ def test_load_novig_team_routes_nfl_not_mlb(monkeypatch, mock_upsert):
             },
         }
     ]
-    count = load_snapshots.load_novig_team_snapshot(games, league="nfl")
-    assert count >= 1
-    mock_upsert.assert_called_once()
-    table, _df = mock_upsert.call_args[0]
+    table = load_snapshots._novig_team_table("nfl")
     assert table == "nfl_novig_team"
     assert table != "mlb_novig_team"
+    count = load_snapshots.load_novig_team_snapshot(games, league="nfl")
+    assert count == 0
+    mock_upsert.assert_not_called()
