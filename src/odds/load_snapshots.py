@@ -1,10 +1,11 @@
-"""Load scraper / Parlay snapshots into Supabase odds tables."""
+"""Load scraper / Parlay snapshots into Postgres odds tables."""
 
 from __future__ import annotations
 
 import json
 import logging
 import os
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -190,7 +191,7 @@ def odds_writes_enabled() -> bool:
 def _publish_ingest(
     league: str,
     book: str,
-    quotes: list,
+    to_quotes: Callable[[], list],
     *,
     scraped_at: datetime,
     kind: str,
@@ -198,16 +199,19 @@ def _publish_ingest(
 ) -> None:
     """Hand a board to ingest before any legacy skip or dedupe.
 
-    Ingest is gated by ``ODDS_INGEST_ENABLED`` inside ``publish``. A failure
-    here must not stop the snapshot file or the legacy upsert.
+    Quote mapping runs only when ingest is on, and inside this guard. A bad
+    row must not stop the snapshot file or the legacy upsert. ``publish``
+    still no-ops unless ``ODDS_INGEST_ENABLED`` is set.
     """
     try:
-        from src.odds.ingest import publish
+        from src.odds.ingest import ingest_enabled, publish
 
+        if not ingest_enabled():
+            return
         publish(
             league,
             book,
-            quotes,
+            to_quotes(),
             scraped_at=scraped_at,
             completeness=completeness,
             kinds=(kind,),
@@ -290,7 +294,7 @@ def load_prizepicks_snapshot(
     _publish_ingest(
         league,
         "prizepicks",
-        prizepicks_rows_to_quotes(rows),
+        lambda: prizepicks_rows_to_quotes(rows),
         scraped_at=scraped_at,
         kind="prop",
     )
@@ -351,7 +355,7 @@ def load_underdog_snapshot(
     _publish_ingest(
         league,
         "underdog",
-        underdog_rows_to_quotes(rows),
+        lambda: underdog_rows_to_quotes(rows),
         scraped_at=scraped_at,
         kind="prop",
     )
@@ -418,7 +422,7 @@ def load_draftkings_snapshot(
     _publish_ingest(
         league,
         "draftkings",
-        sportsbook_rows_to_quotes(rows, book="draftkings"),
+        lambda: sportsbook_rows_to_quotes(rows, book="draftkings"),
         scraped_at=scraped_at,
         kind="prop",
     )
@@ -458,7 +462,7 @@ def load_fanduel_snapshot(
     _publish_ingest(
         league,
         "fanduel",
-        sportsbook_rows_to_quotes(rows, book="fanduel"),
+        lambda: sportsbook_rows_to_quotes(rows, book="fanduel"),
         scraped_at=scraped_at,
         kind="prop",
     )
@@ -498,7 +502,7 @@ def load_pinnacle_props_snapshot(
     _publish_ingest(
         league,
         "pinnacle",
-        pinnacle_prop_rows_to_quotes(rows),
+        lambda: pinnacle_prop_rows_to_quotes(rows),
         scraped_at=scraped_at,
         kind="prop",
     )
@@ -550,7 +554,7 @@ def load_pinnacle_team_snapshot(
     _publish_ingest(
         league,
         "pinnacle",
-        pinnacle_team_rows_to_quotes(rows),
+        lambda: pinnacle_team_rows_to_quotes(rows),
         scraped_at=scraped_at,
         kind="game",
     )
@@ -613,7 +617,7 @@ def load_prophetx_props_snapshot(
     _publish_ingest(
         league,
         "prophetx",
-        exchange_prop_rows_to_quotes(rows, book="prophetx"),
+        lambda: exchange_prop_rows_to_quotes(rows, book="prophetx"),
         scraped_at=scraped_at,
         kind="prop",
     )
@@ -662,7 +666,7 @@ def load_prophetx_team_snapshot(
     _publish_ingest(
         league,
         "prophetx",
-        exchange_team_rows_to_quotes(rows, book="prophetx"),
+        lambda: exchange_team_rows_to_quotes(rows, book="prophetx"),
         scraped_at=scraped_at,
         kind="game",
     )
@@ -742,7 +746,7 @@ def load_novig_props_snapshot(
     _publish_ingest(
         league,
         "novig",
-        exchange_prop_rows_to_quotes(rows, book="novig"),
+        lambda: exchange_prop_rows_to_quotes(rows, book="novig"),
         scraped_at=scraped_at,
         kind="prop",
     )
@@ -780,7 +784,7 @@ def load_novig_team_snapshot(
     _publish_ingest(
         league,
         "novig",
-        exchange_team_rows_to_quotes(rows, book="novig"),
+        lambda: exchange_team_rows_to_quotes(rows, book="novig"),
         scraped_at=scraped_at,
         kind="game",
     )

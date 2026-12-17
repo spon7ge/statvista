@@ -1181,3 +1181,97 @@ def test_load_novig_team_routes_nfl_not_mlb(monkeypatch, mock_upsert):
     count = load_snapshots.load_novig_team_snapshot(games, league="nfl")
     assert count == 0
     mock_upsert.assert_not_called()
+
+
+_QUOTE_MAPPERS = (
+    "prizepicks_rows_to_quotes",
+    "underdog_rows_to_quotes",
+    "sportsbook_rows_to_quotes",
+    "pinnacle_prop_rows_to_quotes",
+    "pinnacle_team_rows_to_quotes",
+    "exchange_prop_rows_to_quotes",
+    "exchange_team_rows_to_quotes",
+)
+
+
+def _empty_snapshot_loaders():
+    return (
+        load_snapshots.load_prizepicks_snapshot,
+        load_snapshots.load_underdog_snapshot,
+        load_snapshots.load_draftkings_snapshot,
+        load_snapshots.load_fanduel_snapshot,
+        load_snapshots.load_pinnacle_props_snapshot,
+        load_snapshots.load_pinnacle_team_snapshot,
+        load_snapshots.load_prophetx_props_snapshot,
+        load_snapshots.load_prophetx_team_snapshot,
+        load_snapshots.load_novig_props_snapshot,
+        load_snapshots.load_novig_team_snapshot,
+    )
+
+
+def _install_exploding_mappers(monkeypatch):
+    def explode(*_args, **_kwargs):
+        raise RuntimeError("bad row")
+
+    for name in _QUOTE_MAPPERS:
+        monkeypatch.setattr(load_snapshots, name, explode)
+
+
+def test_quote_mapping_is_skipped_when_ingest_is_off(monkeypatch, mock_upsert):
+    monkeypatch.setenv("ODDS_INGEST_ENABLED", "0")
+    calls = []
+
+    def explode(*_args, **_kwargs):
+        calls.append(1)
+        raise RuntimeError("bad row")
+
+    for name in _QUOTE_MAPPERS:
+        monkeypatch.setattr(load_snapshots, name, explode)
+
+    for load in _empty_snapshot_loaders():
+        assert load([], league="wnba", scraped_at=SCRAPED) == 0
+
+    assert calls == []
+    mock_upsert.assert_not_called()
+
+
+def test_bad_quote_row_does_not_abort_snapshot_load(monkeypatch, mock_upsert, caplog):
+    monkeypatch.setenv("ODDS_INGEST_ENABLED", "1")
+    _install_exploding_mappers(monkeypatch)
+
+    with caplog.at_level("ERROR"):
+        count = load_snapshots.load_prizepicks_snapshot(
+            PRIZEPICKS_PROJECTIONS, league="wnba", scraped_at=SCRAPED
+        )
+
+    assert count == 1
+    mock_upsert.assert_called_once()
+    assert "odds ingest failed" in caplog.text
+    assert "bad row" in caplog.text
+
+    mock_upsert.reset_mock()
+    for load in _empty_snapshot_loaders():
+        assert load([], league="wnba", scraped_at=SCRAPED) == 0
+    mock_upsert.assert_not_called()
+
+
+def test_enabled_ingest_publishes_mapped_quotes(monkeypatch, mock_upsert):
+    monkeypatch.setenv("ODDS_INGEST_ENABLED", "1")
+    seen = []
+
+    def capture(league, book, quotes, **kwargs):
+        seen.append((league, book, list(quotes), kwargs.get("kinds")))
+        return None
+
+    monkeypatch.setattr("src.odds.ingest.publish", capture)
+
+    count = load_snapshots.load_prizepicks_snapshot(
+        PRIZEPICKS_PROJECTIONS, league="wnba", scraped_at=SCRAPED
+    )
+
+    assert count == 1
+    assert len(seen) == 1
+    league, book, quotes, kinds = seen[0]
+    assert (league, book, kinds) == ("wnba", "prizepicks", ("prop",))
+    assert quotes
+    mock_upsert.assert_called_once()
