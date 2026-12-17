@@ -54,7 +54,7 @@ def test_run_collects_odds_over_http(monkeypatch, tmp_path) -> None:
         lambda *args, **kwargs: 0,
     )
 
-    payload, db_ok = scraper.run()
+    payload, db_ok = scraper.run(now=datetime(2026, 7, 15, 12, tzinfo=ZoneInfo("America/Los_Angeles")))
     assert db_ok is True
     assert seen["urls"] == [game_url]
     assert seen["headers"] == {"X-API-Key": "guest-key"}
@@ -97,7 +97,7 @@ def test_run_upserts_props_and_team_snapshots(monkeypatch, tmp_path) -> None:
         _fake_team,
     )
 
-    payload, db_ok = scraper.run()
+    payload, db_ok = scraper.run(now=datetime(2026, 7, 15, 12, tzinfo=ZoneInfo("America/Los_Angeles")))
     assert db_ok is True
     assert payload.get("league") == "mlb"
     assert calls == ["props", "team"]
@@ -125,7 +125,7 @@ def test_run_db_ok_false_when_props_upsert_fails(monkeypatch, tmp_path) -> None:
         _fail_props,
     )
 
-    payload, db_ok = scraper.run()
+    payload, db_ok = scraper.run(now=datetime(2026, 7, 15, 12, tzinfo=ZoneInfo("America/Los_Angeles")))
     assert isinstance(payload, dict)
     assert db_ok is False
     assert (tmp_path / "pinnacle_mlb_test_props.parquet").is_file()
