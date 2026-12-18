@@ -25,7 +25,7 @@ export function HomeChromeLayout() {
 
   return (
     <div className="shell">
-      <header className="site-header">
+      <header className="site-header sticky top-0 z-30 bg-c1">
         <button
           type="button"
           aria-label="Open menu"
@@ -41,7 +41,7 @@ export function HomeChromeLayout() {
         </Link>
       </header>
 
-      <aside className="site-aside">
+      <aside className="site-aside sticky top-0 z-30 h-dvh self-start">
         <AppSidebar />
       </aside>
 

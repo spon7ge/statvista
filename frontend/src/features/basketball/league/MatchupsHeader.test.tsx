@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { CHROME_TITLE_TOP } from "@/app/layouts/chrome";
+import { CHROME_STICKY_HEAD, CHROME_TITLE_TOP } from "@/app/layouts/chrome";
 import { MatchupsHeader } from "./MatchupsHeader";
 
 function renderHeader(path = "/mlb/matchups") {
@@ -25,7 +25,10 @@ describe("MatchupsHeader", () => {
     const heading = screen.getByRole("heading", { name: "Games" });
     expect(heading).toHaveClass("chrome-title");
     expect(heading.parentElement).toHaveClass("chrome-title-row");
-    expect(screen.getByTestId("matchups-header")).toHaveClass(CHROME_TITLE_TOP);
+    expect(screen.getByTestId("matchups-header")).toHaveClass(
+      CHROME_TITLE_TOP,
+      ...CHROME_STICKY_HEAD.split(" "),
+    );
 
     const leagues = screen.getByRole("navigation", { name: "Leagues" });
     expect(within(leagues).getByRole("link", { name: "MLB" })).toHaveAttribute(

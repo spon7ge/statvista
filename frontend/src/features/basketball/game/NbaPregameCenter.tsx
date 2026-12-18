@@ -45,9 +45,10 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
                 className="min-w-0 space-y-4"
               >
                 <ProjectedStarters detail={detail} />
-                <NbaGameInfo detail={detail} />
-                <MatchupPrediction detail={detail} />
                 <NbaGameLeaders detail={detail} />
+                <NbaSeasonTeamStats detail={detail} />
+                <MatchupPrediction detail={detail} />
+                <NbaGameInfo detail={detail} />
               </div>
               <div
                 data-testid="nba-preview-right-column"
@@ -58,7 +59,6 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
                   boards={boards}
                   isPending={oddsQuery.isPending}
                 />
-                <NbaSeasonTeamStats detail={detail} />
                 <InjuryReport detail={detail} />
               </div>
             </div>

@@ -5,6 +5,12 @@
  */
 export const CHROME_TITLE_TOP = "pt-8";
 
+/**
+ * Keeps a page title block (Games, Props, About, Blog, Contact) in view
+ * while the column scrolls. Do not put this on the sidebar.
+ */
+export const CHROME_STICKY_HEAD = "sticky top-12 z-20 bg-c1 pb-3 sm:top-0";
+
 /** Horizontal page pad: hug the sidebar; keep a normal right gutter. */
 export const CHROME_PAGE_X = "px-4 sm:pl-2 sm:pr-6";
 

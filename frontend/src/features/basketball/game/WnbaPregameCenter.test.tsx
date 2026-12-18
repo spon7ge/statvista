@@ -238,24 +238,27 @@ describe("WnbaPregameCenter", () => {
     const starters = within(left).getByRole("heading", {
       name: /Projected starters/i,
     });
-    const gameInfo = within(left).getByRole("heading", { name: "Game Info" });
+    const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
+    const teamStats = within(left).getByRole("heading", { name: "Team Stats" });
     const prediction = within(left).getByRole("heading", {
       name: /Matchup prediction/i,
     });
-    const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
+    const gameInfo = within(left).getByRole("heading", { name: "Game Info" });
 
-    expect(follows(starters, gameInfo)).toBe(true);
-    expect(follows(gameInfo, prediction)).toBe(true);
-    expect(follows(prediction, leaders)).toBe(true);
+    expect(follows(starters, leaders)).toBe(true);
+    expect(follows(leaders, teamStats)).toBe(true);
+    expect(follows(teamStats, prediction)).toBe(true);
+    expect(follows(prediction, gameInfo)).toBe(true);
 
     const odds = within(right).getByRole("heading", { name: "Odds" });
-    const teamStats = within(right).getByRole("heading", { name: "Team Stats" });
     const injuries = within(right).getByRole("heading", {
       name: /Injury report/i,
     });
 
-    expect(follows(odds, teamStats)).toBe(true);
-    expect(follows(teamStats, injuries)).toBe(true);
+    expect(follows(odds, injuries)).toBe(true);
+    expect(
+      within(right).queryByRole("heading", { name: "Team Stats" }),
+    ).not.toBeInTheDocument();
 
     expect(screen.queryByText(/Season leaders/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Shot chart/i)).not.toBeInTheDocument();

@@ -65,7 +65,7 @@ describe("HomeChromeLayout", () => {
     const sidebar = screen.getByRole("navigation", { name: "Primary" }).closest(
       "aside",
     );
-    expect(sidebar).toHaveClass("site-aside");
+    expect(sidebar).toHaveClass("site-aside", "sticky", "top-0", "self-start");
     expect(sidebar).not.toHaveClass("border-r");
     const root = container.firstElementChild;
     expect(root).toHaveClass("shell");
@@ -83,7 +83,7 @@ describe("HomeChromeLayout", () => {
     );
 
     const bar = screen.getByRole("banner");
-    expect(bar).toHaveClass("site-header");
+    expect(bar).toHaveClass("site-header", "sticky", "top-0");
     expect(within(bar).getByRole("link", { name: "statvista" })).toHaveAttribute(
       "href",
       "/mlb/matchups",
