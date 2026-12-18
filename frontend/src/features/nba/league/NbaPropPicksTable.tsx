@@ -65,6 +65,7 @@ type NbaPropPicksTableProps = {
   isError?: boolean;
   /** When set, sort that hit-rate column highest → lowest. */
   hitRateWindow?: "l5" | "l10" | "l15" | null;
+  teamLogoUrl?: (abbrev: string) => string | null;
 };
 
 const COLUMNS: {
@@ -262,9 +263,15 @@ function OddsCell({ row }: { row: ApiNbaPropBoardRow }) {
   );
 }
 
-function PlayerIcon({ row }: { row: ApiNbaPropBoardRow }) {
+function PlayerIcon({
+  row,
+  teamLogoUrl,
+}: {
+  row: ApiNbaPropBoardRow;
+  teamLogoUrl: (abbrev: string) => string | null;
+}) {
   const initial = (row.player_name.trim()[0] ?? "?").toUpperCase();
-  const teamLogo = row.team_abbrev ? nbaTeamLogoUrl(row.team_abbrev) : null;
+  const teamLogo = row.team_abbrev ? teamLogoUrl(row.team_abbrev) : null;
   return (
     <div
       data-testid="board-row-player-icon"
@@ -298,10 +305,16 @@ function PlayerIcon({ row }: { row: ApiNbaPropBoardRow }) {
   );
 }
 
-function CompositeCell({ row }: { row: ApiNbaPropBoardRow }) {
+function CompositeCell({
+  row,
+  teamLogoUrl,
+}: {
+  row: ApiNbaPropBoardRow;
+  teamLogoUrl: (abbrev: string) => string | null;
+}) {
   return (
     <div className="flex min-w-[14rem] items-center gap-2.5">
-      <PlayerIcon row={row} />
+      <PlayerIcon row={row} teamLogoUrl={teamLogoUrl} />
       <div className="min-w-0 grow truncate">
         <div
           data-testid="board-row-headline"
@@ -373,6 +386,7 @@ export function NbaPropPicksTable({
   isLoading = false,
   isError = false,
   hitRateWindow = null,
+  teamLogoUrl = nbaTeamLogoUrl,
 }: NbaPropPicksTableProps) {
   const [sort, setSort] = useState<NbaPropBoardSort | null>(null);
   const [page, setPage] = useState(0);
@@ -484,7 +498,7 @@ export function NbaPropPicksTable({
                   className="group"
                 >
                   <td className={`px-2 py-2 ${ROW_BOX_FIRST}`}>
-                    <CompositeCell row={row} />
+                    <CompositeCell row={row} teamLogoUrl={teamLogoUrl} />
                   </td>
                   <td
                     className={`px-2 py-2 font-mono text-sm text-c3 ${ROW_BOX_MIDDLE}`}

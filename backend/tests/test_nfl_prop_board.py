@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from app.domains.betting.player_match_keys import match_player_key
 from app.domains.nba.prop_board_cluster import BoardQuote
 from app.domains.nfl.prop_board import (
     UnknownBoardBookError,
@@ -138,6 +139,57 @@ async def test_missing_logs_leave_hit_rates_empty(monkeypatch):
     assert row.hit_l5 is None
     assert row.hit_h2h is None
     assert board.warnings == ["gamelogs_unavailable"]
+
+
+@pytest.mark.asyncio
+async def test_board_matches_a_suffixed_book_name_to_the_log(monkeypatch):
+    quotes = [
+        BoardQuote("Aaron Jones Sr.", "aaron jones sr.", "rushing_yards", 33.5, "prizepicks", None, None),
+        BoardQuote("Matt Hibner", "matt hibner", "receptions", 2.5, "prizepicks", None, None),
+    ]
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.collect_board_quotes",
+        lambda: (quotes, {}),
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.load_hit_context",
+        lambda: HitContext(
+            current={
+                "aaron jones": [_game(14, "rushing_yards", 40)],
+                "matthew hibner": [_game(14, "receptions", 4)],
+            },
+            h2h={
+                "aaron jones": [_game(14, "rushing_yards", 40, opponent="LAC")],
+                "matthew hibner": [_game(14, "receptions", 4, opponent="LAC")],
+            },
+            profiles={
+                "aaron jones": PlayerProfile("MIN", "LAC", "away", None),
+                "matthew hibner": PlayerProfile("WAS", "LAC", "home", None),
+            },
+            unavailable=False,
+        ),
+    )
+
+    board = await get_nfl_prop_board("prizepicks")
+
+    jones = next(row for row in board.rows if row.player_name == "Aaron Jones Sr." and row.side == "over")
+    hibner = next(row for row in board.rows if row.player_name == "Matt Hibner" and row.side == "over")
+    assert jones.hit_l5 == 100
+    assert jones.opponent_abbrev == "LAC"
+    assert hibner.hit_l5 == 100
+    assert match_player_key("Michael Carter II") != match_player_key("Michael Carter")
+
+
+def _game(week: int, stat: str, value: int, opponent: str = "LAC") -> dict:
+    return {
+        "season": 2026,
+        "week": week,
+        "opponent": opponent,
+        "date": f"2026-12-{week:02d}",
+        "home_away": "away",
+        "played": True,
+        "stats": {stat: value},
+    }
 
 
 def test_betmgm_is_unknown_book():

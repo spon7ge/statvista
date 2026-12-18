@@ -133,4 +133,17 @@ describe("NbaPropPicksTable", () => {
     expect(within(odds).queryByText("KAL")).not.toBeInTheDocument();
     expect(within(odds).getByText("-110")).toBeInTheDocument();
   });
+
+  it("uses the team logo resolver it is given", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[fixtureRow({ team_abbrev: "MIN" })]}
+        teamLogoUrl={() => "https://a.espncdn.com/i/teamlogos/nfl/500/min.png"}
+      />,
+    );
+    expect(screen.getByTestId("board-row-team-logo")).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nfl/500/min.png",
+    );
+  });
 });

@@ -23,7 +23,7 @@ from app.core.odds_snapshots import (
     fetch_latest_prophetx,
     fetch_latest_underdog,
 )
-from app.domains.betting.player_match_keys import match_player_key
+from app.domains.betting.player_match_keys import lookup_keys, match_player_key
 from app.domains.betting.pregame_props import prop_still_upcoming
 from app.domains.betting.prop_stat_keys import display_stat_label
 from app.domains.nba.prop_board_cluster import (
@@ -162,9 +162,9 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
             on_slate=True,
         ):
             continue
-        profile = context.profiles.get(cluster.player_key)
-        games = context.current.get(cluster.player_key, [])
-        history = context.h2h.get(cluster.player_key, [])
+        profile = _context_value(context.profiles, cluster.player_key)
+        games = _context_value(context.current, cluster.player_key, [])
+        history = _context_value(context.h2h, cluster.player_key, [])
         opponent = profile.opponent if profile is not None else None
         for side in ("over", "under"):
             anchor, book_chips = _anchor_and_matches(cluster, side, anchor_book)
@@ -217,6 +217,13 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
         warnings=["gamelogs_unavailable"] if context.unavailable else [],
         rows=rows,
     )
+
+
+def _context_value(mapping: dict, player_key: str, default: Any = None) -> Any:
+    for key in lookup_keys(player_key):
+        if key in mapping:
+            return mapping[key]
+    return default
 
 
 def _market_label(side: str, line: float, stat: str) -> str:

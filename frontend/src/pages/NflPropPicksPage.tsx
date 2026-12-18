@@ -6,6 +6,7 @@ import { useNflPropBoard } from "@/features/nfl/hooks/useNflPropBoard";
 import { NbaPropPicksFilters } from "@/features/nba/league/NbaPropPicksFilters";
 import { NbaPropPicksHeader } from "@/features/nba/league/NbaPropPicksHeader";
 import { NbaPropPicksTable } from "@/features/nba/league/NbaPropPicksTable";
+import { nflTeamLogoUrl } from "@/features/nfl/league/nflTeamLogos";
 import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
 import {
   collectNbaBoardGameOptions,
@@ -135,6 +136,7 @@ export function NflPropPicksPage() {
           isLoading={isLoading}
           isError={showBoardError}
           hitRateWindow={hitRate}
+          teamLogoUrl={nflTeamLogoUrl}
         />
       </section>
     </div>
