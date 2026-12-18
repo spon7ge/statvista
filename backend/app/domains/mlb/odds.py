@@ -2,18 +2,12 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.providers.sharp.odds import (
-    fetch_sharp_odds_rows,
-    merge_odds_prefer_primary,
-    normalize_sharp_odds,
-)
 from app.domains.mlb.schemas import (
     MlbOddsBoard,
     MlbOddsBoardLine,
@@ -22,7 +16,6 @@ from app.domains.mlb.schemas import (
     MlbOddsGame,
     MlbOddsResponse,
 )
-from app.schemas.odds import WnbaOddsGame
 from app.domains.mlb.team_names import abbrev_from_team_name, canonical_mlb_abbrev
 from app.core.odds_snapshots import (
     fetch_latest_novig_team,
@@ -34,11 +27,10 @@ logger = logging.getLogger(__name__)
 
 LA = ZoneInfo("America/Los_Angeles")
 CACHE_TTL_SECONDS = 45.0
-MLB_MARKETS = "run_line,total_runs"
 
 _BOOK_BOARD_ORDER = ("prophetx", "novig", "pinnacle")
 
-# Snapshot + Sharp market_type aliases → board buckets.
+# Snapshot market_type aliases → board buckets.
 _MARKET_KIND = {
     "moneyline": "moneyline",
     "spread": "spread",
@@ -285,10 +277,6 @@ def normalize_pinnacle_team_rows(rows: list[dict[str, Any]]) -> list[MlbOddsGame
     return normalize_team_odds_rows(rows, sportsbook="pinnacle")
 
 
-def _to_mlb_games(games: list[WnbaOddsGame]) -> list[MlbOddsGame]:
-    return [MlbOddsGame.model_validate(g.model_dump()) for g in games]
-
-
 def _team_merge_key(game: MlbOddsGame) -> tuple[str, str]:
     away = canonical_mlb_abbrev(game.away_abbrev) or game.away_abbrev
     home = canonical_mlb_abbrev(game.home_abbrev) or game.home_abbrev
@@ -296,7 +284,7 @@ def _team_merge_key(game: MlbOddsGame) -> tuple[str, str]:
 
 
 def _canonicalize_game(game: MlbOddsGame) -> MlbOddsGame:
-    """Normalize tricode aliases so Pinnacle/Sharp/scoreboard keys align."""
+    """Normalize tricode aliases so snapshot and scoreboard keys align."""
     data = game.model_dump()
     data["away_abbrev"] = canonical_mlb_abbrev(game.away_abbrev) or game.away_abbrev
     data["home_abbrev"] = canonical_mlb_abbrev(game.home_abbrev) or game.home_abbrev
@@ -353,51 +341,6 @@ def collect_book_boards(*sources: list[MlbOddsGame]) -> list[MlbOddsGame]:
         )
     )
     return out
-
-
-def merge_pinnacle_prefer_sharp(
-    pinnacle: list[MlbOddsGame],
-    sharp: list[MlbOddsGame],
-) -> list[MlbOddsGame]:
-    """Prefer Pinnacle per game when it has spread or total; else Sharp."""
-    return merge_odds_by_priority(pinnacle, sharp)
-
-
-async def _fetch_sharp_games() -> tuple[
-    list[MlbOddsGame], list[MlbOddsGame], list[MlbOddsGame], list[str]
-]:
-    """Load Sharp FD+DK games; return (fd, dk, merged, partial errors)."""
-    dk_result, fd_result = await asyncio.gather(
-        fetch_sharp_odds_rows(
-            "draftkings", league="mlb", market=MLB_MARKETS
-        ),
-        fetch_sharp_odds_rows(
-            "fanduel", league="mlb", market=MLB_MARKETS
-        ),
-        return_exceptions=True,
-    )
-    errors: list[str] = []
-    dk_sharp: list[WnbaOddsGame] = []
-    fd_sharp: list[WnbaOddsGame] = []
-    if isinstance(dk_result, BaseException):
-        errors.append(f"draftkings: {dk_result}")
-    else:
-        dk_sharp = normalize_sharp_odds(
-            dk_result, sportsbook="draftkings", wnba_aliases=False
-        )
-    if isinstance(fd_result, BaseException):
-        errors.append(f"fanduel: {fd_result}")
-    else:
-        fd_sharp = normalize_sharp_odds(
-            fd_result, sportsbook="fanduel", wnba_aliases=False
-        )
-
-    fd_games = _to_mlb_games(fd_sharp)
-    dk_games = _to_mlb_games(dk_sharp)
-    if not fd_games and not dk_games:
-        return [], [], [], errors
-    sharp_merged = _to_mlb_games(merge_odds_prefer_primary(fd_sharp, dk_sharp))
-    return fd_games, dk_games, sharp_merged, errors
 
 
 def _response_sportsbook(games: list[MlbOddsGame]) -> str:

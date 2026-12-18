@@ -1,4 +1,4 @@
-"""Select ParlayAPI main prop lines.
+"""Select the main prop line when a book posts alternates.
 
 Sportsbooks: closest to balanced −110/−110.
 DFS books: exact match to the sharpest sportsbook main that DFS also offers;

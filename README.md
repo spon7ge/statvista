@@ -74,7 +74,7 @@ pip install -r requirements.txt
 PYTHONPATH=..:. uvicorn app.main:app --reload --port 8000
 ```
 
-Optional: a repo-root `.env` with `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `SHARP_API_KEY` (MLB and NBA game odds), and `PARLAY_API_KEY` (props). Games still load from public APIs without it; **Props** need the snapshots in that database.
+Optional: a repo-root `.env` with `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. Games still load from public APIs without it; **Props** need the snapshots in that database.
 
 ### Site
 
@@ -129,8 +129,6 @@ MLB game center (live summary):
 | [ESPN](https://www.espn.com/) | WNBA and NBA scoreboards and game detail; WNBA standings for record and last-10; MLB win probability |
 | [stats.wnba.com](https://stats.wnba.com/) | WNBA scoreboard cross-check and player gamelogs for prop hit rates |
 | [MLB Stats API](https://statsapi.mlb.com/) | MLB scoreboard, lineups, and live/final game feeds |
-| [ParlayAPI](https://parlay-api.com/) | Player props, and WNBA game odds |
-| SharpAPI | MLB and NBA game odds (moneylines, spreads, totals) |
 | Postgres | Odds snapshots the prop boards and game pages read |
 | [RotoWire](https://www.rotowire.com/) | Projected starters / lineups |
 

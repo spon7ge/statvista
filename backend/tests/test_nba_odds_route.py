@@ -7,17 +7,14 @@ from fastapi.testclient import TestClient
 
 from app.domains.nba import odds as nba_odds_svc
 from app.main import app
-from app.providers.sharp import odds as sharp_svc
 from app.schemas.odds import WnbaOddsGame, WnbaOddsResponse
 
 
 @pytest.fixture(autouse=True)
 def clear_caches():
     nba_odds_svc._cache.clear()
-    sharp_svc._cache.clear()
     yield
     nba_odds_svc._cache.clear()
-    sharp_svc._cache.clear()
 
 
 @pytest.fixture

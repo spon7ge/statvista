@@ -8,8 +8,6 @@ from fastapi.testclient import TestClient
 from app.domains.wnba import props as svc
 from app.domains.wnba.schemas_prop_picks import WnbaPropPicksResponse
 from app.main import app
-from app.providers.parlay.wnba_board import ParlayWnbaNormalized
-
 
 @pytest.fixture(autouse=True)
 def clear_cache():
@@ -79,21 +77,6 @@ async def test_prizepicks_board_from_supabase_not_parlay(monkeypatch):
         }
     ]
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[
-                {
-                    "player_name": "Wrong Player",
-                    "stat_type": "points",
-                    "line_score": 99.5,
-                    "odds_type": "standard",
-                    "scraped_at": now,
-                }
-            ],
-            book_indexes={},
-            as_of=now.isoformat(),
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": pp)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
@@ -126,13 +109,6 @@ async def test_exact_line_only_and_px_novig_set_fair(monkeypatch):
         "commence_time": "2026-08-11T23:00:00Z",
     }]
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[],
-            book_indexes={},
-            as_of=now.isoformat(),
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": board)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
@@ -195,21 +171,6 @@ async def test_exact_line_only_and_px_novig_set_fair(monkeypatch):
 async def test_empty_seed_sets_error(monkeypatch):
     now = datetime(2026, 8, 11, 20, 0, tzinfo=timezone.utc)
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[
-                {
-                    "player_name": "Wrong Player",
-                    "stat_type": "points",
-                    "line_score": 99.5,
-                    "odds_type": "standard",
-                    "scraped_at": now,
-                }
-            ],
-            book_indexes={},
-            as_of=now.isoformat(),
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
@@ -231,13 +192,6 @@ async def test_empty_seed_sets_error(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_empty_underdog_seed_sets_underdog_unavailable(monkeypatch):
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[],
-            book_indexes={},
-            as_of=None,
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": [])
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
@@ -270,13 +224,6 @@ async def test_league_roster_index_attaches_team_and_headshot(monkeypatch):
         },
     ]
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[],
-            book_indexes={},
-            as_of=now.isoformat(),
-            unavailable=False,
-        )
 
     async def fake_roster():
         return {
@@ -330,13 +277,6 @@ async def test_no_sharp_read_sorts_last(monkeypatch):
         },
     ]
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[],
-            book_indexes={},
-            as_of=now.isoformat(),
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": board)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
@@ -398,13 +338,6 @@ async def test_mismatched_pinnacle_line_omitted(monkeypatch):
         },
     ]
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[],
-            book_indexes={},
-            as_of=now.isoformat(),
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": board)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
@@ -452,13 +385,6 @@ async def test_books_main_attaches_main_quotes(monkeypatch):
         }
     ]
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[],
-            book_indexes={},
-            as_of=None,
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": pp)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
@@ -526,13 +452,6 @@ async def test_books_main_joins_accent_variant_names(monkeypatch):
         }
     ]
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[],
-            book_indexes={},
-            as_of=None,
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": pp)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])
@@ -590,13 +509,6 @@ async def test_books_main_joins_aliased_middle_name(monkeypatch):
         }
     ]
 
-    async def fake_parlay(**kwargs):
-        return ParlayWnbaNormalized(
-            prizepicks_board=[],
-            book_indexes={},
-            as_of=None,
-            unavailable=False,
-        )
 
     monkeypatch.setattr(svc, "fetch_latest_prizepicks", lambda league="wnba": pp)
     monkeypatch.setattr(svc, "fetch_latest_underdog", lambda league="wnba": [])

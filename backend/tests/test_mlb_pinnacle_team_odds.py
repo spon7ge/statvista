@@ -173,42 +173,6 @@ def test_normalize_keeps_board_lines_without_prices():
     assert board.away.total.line == 7.5 and board.away.total.price is None
 
 
-def test_merge_prefers_pinnacle_board():
-    from app.domains.mlb.schemas import (
-        MlbOddsBoard,
-        MlbOddsBoardSide,
-    )
-
-    pin = [
-        MlbOddsGame(
-            home_abbrev="BAL",
-            away_abbrev="LAA",
-            spread_team_abbrev="BAL",
-            spread_line=-1.5,
-            total=7.5,
-            sportsbook="pinnacle",
-            board=MlbOddsBoard(
-                away=MlbOddsBoardSide(moneyline=113),
-                home=MlbOddsBoardSide(moneyline=-115),
-            ),
-        )
-    ]
-    sharp = [
-        MlbOddsGame(
-            home_abbrev="BAL",
-            away_abbrev="LAA",
-            spread_team_abbrev="BAL",
-            spread_line=-1.5,
-            total=8.0,
-            sportsbook="draftkings",
-        )
-    ]
-    merged = svc.merge_pinnacle_prefer_sharp(pin, sharp)
-    assert merged[0].sportsbook == "pinnacle"
-    assert merged[0].board is not None
-    assert merged[0].board.away.moneyline == 113
-
-
 def test_skips_junk_away_runs_events():
     rows = [
         {
@@ -263,66 +227,21 @@ def test_merge_collapses_az_and_ari_aliases():
             sportsbook="pinnacle",
         )
     ]
-    sharp = [
+    later = [
         MlbOddsGame(
             home_abbrev="ARI",
             away_abbrev="SD",
             spread_team_abbrev="SD",
             spread_line=-1.5,
             total=8.5,
-            sportsbook="draftkings",
+            sportsbook="prophetx",
         )
     ]
-    merged = svc.merge_pinnacle_prefer_sharp(pin, sharp)
+    merged = svc.merge_odds_by_priority(pin, later)
     assert len(merged) == 1
     assert merged[0].home_abbrev == "ARI"
     assert merged[0].sportsbook == "pinnacle"
     assert merged[0].total == 9.0
-
-
-def test_merge_falls_back_to_sharp_when_pinnacle_empty_markets():
-    pin = [MlbOddsGame(home_abbrev="CHC", away_abbrev="LAD", sportsbook="pinnacle")]
-    sharp = [
-        MlbOddsGame(
-            home_abbrev="CHC",
-            away_abbrev="LAD",
-            spread_team_abbrev="LAD",
-            spread_line=-1.5,
-            total=8.5,
-            sportsbook="draftkings",
-        )
-    ]
-    merged = svc.merge_pinnacle_prefer_sharp(pin, sharp)
-    assert merged[0].sportsbook == "draftkings"
-    assert merged[0].spread_line == -1.5
-
-
-def test_merge_keeps_pinnacle_when_markets_present():
-    pin = [
-        MlbOddsGame(
-            home_abbrev="CHC",
-            away_abbrev="LAD",
-            spread_team_abbrev="LAD",
-            spread_line=-1.5,
-            total=8.5,
-            sportsbook="pinnacle",
-            game_date="2026-08-03",
-        )
-    ]
-    sharp = [
-        MlbOddsGame(
-            home_abbrev="CHC",
-            away_abbrev="LAD",
-            spread_team_abbrev="LAD",
-            spread_line=-2.0,
-            total=9.0,
-            sportsbook="draftkings",
-            game_date="2026-08-03",
-        )
-    ]
-    merged = svc.merge_pinnacle_prefer_sharp(pin, sharp)
-    assert merged[0].sportsbook == "pinnacle"
-    assert merged[0].spread_line == -1.5
 
 
 @pytest.fixture(autouse=True)

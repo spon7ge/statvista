@@ -37,17 +37,6 @@ def parse_cors_origins(raw: str | None) -> list[str]:
 
 CORS_ORIGINS = parse_cors_origins(os.environ.get("CORS_ORIGINS"))
 
-# SharpAPI — MLB and NBA game odds (optional; empty → empty games)
-SHARP_API_KEY: str | None = os.environ.get("SHARP_API_KEY") or None
-# Strip accidental quotes from .env values like SHARP_API_KEY='sk_...'
-if SHARP_API_KEY:
-    SHARP_API_KEY = SHARP_API_KEY.strip().strip("'").strip('"') or None
-
-# ParlayAPI — props + matchup odds (optional; empty → empty response)
-PARLAY_API_KEY: str | None = os.environ.get("PARLAY_API_KEY") or None
-if PARLAY_API_KEY:
-    PARLAY_API_KEY = PARLAY_API_KEY.strip().strip("'").strip('"') or None
-
 # Read-only odds API. The backend does not open book or third-party odds connections.
 ODDS_API_URL: str = os.environ.get("ODDS_API_URL", "http://127.0.0.1:8100").rstrip("/")
 ODDS_API_TOKEN: str | None = os.environ.get("ODDS_API_TOKEN") or None

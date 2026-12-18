@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from datetime import datetime, timezone
@@ -16,11 +15,6 @@ from app.schemas.odds import (
     WnbaOddsBoardTotal,
     WnbaOddsGame,
     WnbaOddsResponse,
-)
-from app.providers.sharp.odds import (
-    fetch_sharp_odds_rows,
-    merge_odds_prefer_primary,
-    normalize_sharp_odds,
 )
 from app.core.odds_snapshots import (
     fetch_latest_novig_team,
@@ -340,65 +334,6 @@ def collect_book_boards(*sources: list[WnbaOddsGame]) -> list[WnbaOddsGame]:
         )
     )
     return out
-
-
-def merge_pinnacle_prefer_sharp(
-    pinnacle: list[WnbaOddsGame],
-    sharp: list[WnbaOddsGame],
-) -> list[WnbaOddsGame]:
-    """Prefer Pinnacle per game when it has spread or total; else Sharp."""
-    pin_by_team: dict[tuple[str, str], WnbaOddsGame] = {}
-
-    for game in pinnacle:
-        team_key = _team_merge_key(game)
-        prev = pin_by_team.get(team_key)
-        if prev is None or (not _has_markets(prev) and _has_markets(game)):
-            pin_by_team[team_key] = game
-
-    merged_by_team: dict[tuple[str, str], WnbaOddsGame] = {}
-
-    for game in sharp:
-        team_key = _team_merge_key(game)
-        pin = pin_by_team.get(team_key)
-        if pin is not None and _has_markets(pin):
-            merged_by_team[team_key] = pin
-        elif pin is not None and _has_markets(game):
-            merged_by_team[team_key] = game
-        elif _has_markets(game):
-            merged_by_team[team_key] = game
-
-    for game in pinnacle:
-        team_key = _team_merge_key(game)
-        if team_key not in merged_by_team and _has_markets(game):
-            merged_by_team[team_key] = game
-
-    games = [g for g in merged_by_team.values() if _has_markets(g)]
-    games.sort(key=lambda g: (g.game_date or "", g.home_abbrev, g.away_abbrev))
-    return games
-
-
-async def _fetch_sharp_games() -> tuple[list[WnbaOddsGame], list[str]]:
-    """Load Sharp DK+FD games; return (games, partial errors)."""
-    dk_result, fd_result = await asyncio.gather(
-        fetch_sharp_odds_rows("draftkings"),
-        fetch_sharp_odds_rows("fanduel"),
-        return_exceptions=True,
-    )
-    errors: list[str] = []
-    dk_games: list[WnbaOddsGame] = []
-    fd_games: list[WnbaOddsGame] = []
-    if isinstance(dk_result, BaseException):
-        errors.append(f"draftkings: {dk_result}")
-    else:
-        dk_games = normalize_sharp_odds(dk_result, sportsbook="draftkings")
-    if isinstance(fd_result, BaseException):
-        errors.append(f"fanduel: {fd_result}")
-    else:
-        fd_games = normalize_sharp_odds(fd_result, sportsbook="fanduel")
-
-    if not dk_games and not fd_games:
-        return [], errors
-    return merge_odds_prefer_primary(dk_games, fd_games), errors
 
 
 def _response_sportsbook(games: list[WnbaOddsGame]) -> str:

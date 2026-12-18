@@ -9,8 +9,18 @@ from app.domains.mlb.game_props import pick_best_quote, best_side_quote, group_g
 from app.domains.mlb.schemas_game_props import MlbGamePropPlayer
 from app.domains.mlb.prop_stat_keys import display_stat_label
 from app.main import app
+from dataclasses import dataclass
+from typing import Any
+
 from app.providers.espn.wnba_roster import norm_player_name
-from app.providers.parlay.mlb_props import ParlayMlbNormalized
+
+
+@dataclass(frozen=True)
+class _BookFixture:
+    prizepicks_board: list[dict[str, Any]]
+    book_indexes: dict[str, Any]
+    as_of: str | None = None
+    unavailable: bool = False
 
 
 async def _async_return(value):
@@ -32,8 +42,8 @@ def _parlay(
     book_indexes: dict | None = None,
     as_of: str | None = None,
     unavailable: bool = False,
-) -> ParlayMlbNormalized:
-    return ParlayMlbNormalized(
+) -> _BookFixture:
+    return _BookFixture(
         prizepicks_board=board or [],
         book_indexes=book_indexes or {},
         as_of=as_of,
@@ -69,7 +79,7 @@ def _fake_detail(away="NYY", home="BOS"):
 def _stub_snapshots(
     monkeypatch,
     *,
-    parlay: ParlayMlbNormalized | None = None,
+    parlay: _BookFixture | None = None,
     parlay_error: Exception | None = None,
     parlay_soft_empty: bool = False,
     ud_board: list[dict] | None = None,
