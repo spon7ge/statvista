@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from app.domains.betting.player_match_keys import (
     PLAYER_NAME_ALIASES,
+    lookup_keys,
     match_player_key,
     strong_norm_player_name,
 )
@@ -37,22 +38,28 @@ def test_match_player_key_alias_bobby_witt_jr():
     assert match_player_key("Bobby Witt") == "bobby witt"
 
 
-def test_match_player_key_drops_a_generation_suffix():
-    assert match_player_key("Aaron Jones Sr.") == match_player_key("Aaron Jones")
-    assert match_player_key("Michael Pittman Jr.") == match_player_key("Michael Pittman")
-    assert match_player_key("James Cook III") == match_player_key("James Cook")
-    assert match_player_key("KC Concepcion Jr.") == match_player_key("KC Concepcion")
-    assert match_player_key("Kyle Pitts Sr.") == "kyle pitts"
-    assert match_player_key("Travis Etienne Jr.") == "travis etienne"
-    assert match_player_key("Anthony Richardson Sr.") == "anthony richardson"
+def test_lookup_keys_fall_back_to_the_name_without_a_generation_suffix():
+    assert lookup_keys("Aaron Jones Sr.")[1] == match_player_key("Aaron Jones")
+    assert lookup_keys("Michael Pittman Jr.")[1] == "michael pittman"
+    assert lookup_keys("James Cook III")[1] == "james cook"
+    assert lookup_keys("KC Concepcion Jr.")[1] == "kc concepcion"
+    assert "kyle pitts" in lookup_keys("Kyle Pitts Sr.")
+    assert "travis etienne" in lookup_keys("Travis Etienne Jr.")
+    assert "anthony richardson" in lookup_keys("Anthony Richardson Sr.")
 
 
-def test_match_player_key_canonicalizes_a_short_given_name():
-    assert match_player_key("Matt Hibner") == match_player_key("Matthew Hibner")
+def test_lookup_keys_keep_a_suffixed_player_distinct():
+    assert match_player_key("Michael Carter II") != match_player_key("Michael Carter")
+    assert lookup_keys("Michael Carter II")[0] == "michael carter ii"
 
 
-def test_match_player_key_does_not_strip_a_suffix_in_the_middle():
-    assert match_player_key("Junior Seau") == "junior seau"
+def test_lookup_keys_try_the_full_and_short_given_name():
+    assert "matthew hibner" in lookup_keys("Matt Hibner")
+    assert "matt hibner" in lookup_keys("Matthew Hibner")
+
+
+def test_lookup_keys_do_not_strip_a_suffix_in_the_middle():
+    assert lookup_keys("Junior Seau") == ("junior seau",)
 
 
 def test_match_player_key_without_alias_is_strong_norm():

@@ -34,9 +34,27 @@ def match_player_key(name: str) -> str:
     key = strong_norm_player_name(name)
     if not key:
         return ""
-    key = PLAYER_NAME_ALIASES.get(key, key)
-    key = _GENERATION.sub("", key).strip()
-    return _canonical_given_name(key)
+    return PLAYER_NAME_ALIASES.get(key, key)
+
+
+def lookup_keys(name: str) -> tuple[str, ...]:
+    """Exact key, then the same name without a generation suffix or short given name.
+
+    The exact key stays first so Michael Carter II does not take Michael Carter's
+    games. A book that writes ``Aaron Jones Sr.`` still finds ``Aaron Jones``.
+    """
+    key = match_player_key(name)
+    if not key:
+        return ()
+    ordered: list[str] = [key]
+    bare = _GENERATION.sub("", key).strip()
+    if bare and bare not in ordered:
+        ordered.append(bare)
+    for item in tuple(ordered):
+        for variant in (_canonical_given_name(item), _short_given_name(item)):
+            if variant and variant not in ordered:
+                ordered.append(variant)
+    return tuple(ordered)
 
 
 def _canonical_given_name(key: str) -> str:
@@ -45,3 +63,13 @@ def _canonical_given_name(key: str) -> str:
     if mapped is None or not sep:
         return key
     return f"{mapped} {rest}"
+
+
+def _short_given_name(key: str) -> str:
+    first, sep, rest = key.partition(" ")
+    if not sep:
+        return key
+    for short, full in _GIVEN_NAME.items():
+        if first == full:
+            return f"{short} {rest}"
+    return key
