@@ -4,6 +4,8 @@ statvista is a research site for **MLB**, **WNBA**, **NBA**, **NFL**, and **tenn
 
 MLB, WNBA, and NBA have a games slate and a game page. NFL and tennis are props only.
 
+Tennis L5, L10, L15, and head-to-head read the match archive in `tml-data/` at the repo root. That folder is local and not committed. The same files are what a later tennis games slate will use.
+
 **Status:** Not publicly deployed. Run it locally.
 
 Research only — not a betting ticket. Sports betting involves risk.

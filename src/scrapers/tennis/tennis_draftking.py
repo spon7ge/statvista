@@ -334,7 +334,18 @@ def run() -> int:
                     picks.extend(picks_from_offers(offers, events, tab, fetched_at))
         props_path, team_path = save_lines(picks, lines, dk.resolve_output_path("tennis"))
         report.mark_json(ok=True, rows=len(picks) + len(lines))
-        report.mark_db(ok=True, rows=0)
+        try:
+            from src.odds.load_snapshots import load_draftkings_snapshot
+
+            n = load_draftkings_snapshot(
+                [row.to_dict() for row in picks],
+                league="tennis",
+                scraped_at=datetime.now(timezone.utc),
+            )
+            report.mark_db(ok=True, rows=n)
+        except Exception as exc:
+            report.mark_db(ok=False, rows=0)
+            logger.error("DraftKings tennis ingest failed (snapshot kept): %s", exc)
         logger.info(
             "Wrote DraftKings tennis snapshots: picks=%s lines=%s props=%s team=%s",
             len(picks),

@@ -129,7 +129,20 @@ def run() -> int:
         return report.log_and_exit_code()
 
     report.mark_json(ok=True, rows=len(picks) + len(team_lines))
-    report.mark_db(ok=True, rows=0)
+    try:
+        from datetime import datetime, timezone
+
+        from src.odds.load_snapshots import load_underdog_snapshot
+
+        n = load_underdog_snapshot(
+            [row.to_dict() for row in picks],
+            league="tennis",
+            scraped_at=datetime.now(timezone.utc),
+        )
+        report.mark_db(ok=True, rows=n)
+    except Exception as exc:
+        report.mark_db(ok=False, rows=0)
+        logger.error("Underdog tennis ingest failed (snapshot kept): %s", exc)
     logger.info(
         "Wrote Underdog snapshots: picks=%s team_lines=%s props=%s team=%s",
         len(picks),

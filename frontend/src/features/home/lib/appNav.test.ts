@@ -48,7 +48,7 @@ describe("orderedPropsLeagues", () => {
       "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png",
     );
     expect(orderedPropsLeagues().find((l) => l.id === "tennis")?.icon).toBe(
-      "https://a.espncdn.com/i/teamlogos/leagues/500/atp.png",
+      "https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-tennis.png&w=80&h=80&transparent=true",
     );
   });
 });

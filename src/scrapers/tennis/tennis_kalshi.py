@@ -143,6 +143,16 @@ def run(*, status: str = "open", max_markets: int = 0, out: str | None = None) -
             props_path, team_path = write_snapshots(
                 props_games, team_games, props_path=props_path
             )
+            from datetime import datetime, timezone
+
+            from src.odds.ingest import publish_kalshi_snapshots
+
+            publish_kalshi_snapshots(
+                props_games,
+                team_games,
+                league="tennis",
+                fetched_at=datetime.now(timezone.utc),
+            )
     except Exception as exc:
         report.mark_json(ok=False)
         report.error = str(exc)

@@ -637,7 +637,21 @@ def run() -> int:
         report.set_stage("download", download_s)
         report.set_stage("total", time.perf_counter() - started)
         report.mark_json(ok=True, rows=n_props)
-        report.mark_db(ok=True, rows=0)
+        try:
+            from datetime import datetime, timezone
+
+            from src.odds.load_snapshots import (
+                load_pinnacle_props_snapshot,
+                load_pinnacle_team_snapshot,
+            )
+
+            when = datetime.now(timezone.utc)
+            n = load_pinnacle_props_snapshot(games, league="tennis", scraped_at=when)
+            load_pinnacle_team_snapshot(games, league="tennis", scraped_at=when)
+            report.mark_db(ok=True, rows=n)
+        except Exception as exc:
+            report.mark_db(ok=False, rows=0)
+            logger.error("Pinnacle tennis ingest failed (snapshot kept): %s", exc)
         report.rate_limits = stats.rate_limits
         logger.info(
             "Wrote Pinnacle tennis snapshots: games=%s props=%s team_lines=%s props_path=%s team_path=%s",

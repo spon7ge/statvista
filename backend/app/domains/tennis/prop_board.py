@@ -1,12 +1,14 @@
 """Assemble GET /api/tennis/props/board from the books the tennis scrapers publish.
 
-Hit rates stay empty until a tennis match-log index exists. A listed start time
-still drops props after the match starts; rows with no start stay on the board.
+L5, L10, and L15 use this season's Tennis My Life matches. H2H uses every
+archived meeting with the upcoming opponent. A listed start time still drops
+props after the match starts; rows with no start stay on the board.
 """
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from datetime import datetime, timezone
 from typing import Any
 
@@ -39,12 +41,24 @@ from app.domains.nba.prop_board_mains import (
     _parse_american,
 )
 from app.domains.nba.schemas_prop_board import (
+    GameValue,
+    HitCount,
     NbaPropBoardBookChip,
     NbaPropBoardResponse,
     NbaPropBoardRow,
     Side,
 )
+from app.domains.tennis.prop_board_form import (
+    HitContext,
+    h2h_count,
+    h2h_rate,
+    hit_rates,
+    l10_snapshot,
+    load_hit_context,
+)
 from app.domains.tennis.prop_stat_keys import canonical_tennis_stat_key
+
+logger = logging.getLogger(__name__)
 
 PRIZEPICKS_AMERICAN = -137
 _VALID_SIDES: tuple[str, ...] = ("over", "under")
@@ -62,10 +76,11 @@ def resolve_board_book(book: str | None) -> str:
     return book
 
 
-def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
+def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime], dict[str, str]]:
     """Load main lines from every tennis book the scrapers publish."""
     names: dict[str, str] = {}
     starts: dict[str, datetime] = {}
+    opponents: dict[str, str] = {}
     quotes: list[BoardQuote] = []
 
     exchange_fetchers = (
@@ -76,6 +91,7 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
         rows = fetcher("tennis", mains_only=True)
         _remember_names(names, rows)
         _remember_starts(starts, rows)
+        _remember_opponents(opponents, rows)
         quotes.extend(
             _quotes_from_mains(
                 book,
@@ -100,6 +116,7 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
         rows = fetcher("tennis")
         _remember_names(names, rows)
         _remember_starts(starts, rows)
+        _remember_opponents(opponents, rows)
         quotes.extend(
             _quotes_from_mains(
                 book,
@@ -116,23 +133,30 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
     prizepicks_rows = fetch_latest_prizepicks("tennis")
     _remember_names(names, prizepicks_rows)
     _remember_starts(starts, prizepicks_rows)
+    _remember_opponents(opponents, prizepicks_rows)
     quotes.extend(_prizepicks_quotes(prizepicks_rows))
 
     underdog_rows = fetch_latest_underdog("tennis")
     _remember_names(names, underdog_rows)
     _remember_starts(starts, underdog_rows)
+    _remember_opponents(opponents, underdog_rows)
     quotes.extend(_underdog_quotes(underdog_rows))
-    return quotes, starts
+    return quotes, starts, opponents
 
 
 async def get_tennis_prop_board(book: str | None = None) -> NbaPropBoardResponse:
     anchor_book = resolve_board_book(book)
-    quotes, starts = await asyncio.to_thread(collect_board_quotes)
+    quotes, starts, opponents = await asyncio.to_thread(collect_board_quotes)
     clusters = [
         cluster
         for cluster in cluster_quotes(quotes)
         if any(quote.book == anchor_book for quote in cluster.quotes)
     ]
+    try:
+        context = await asyncio.to_thread(load_hit_context)
+    except Exception as exc:
+        logger.warning("tennis match logs unavailable: %s", exc)
+        context = HitContext({}, {}, True)
     now = datetime.now(timezone.utc)
     rows: list[NbaPropBoardRow] = []
     for cluster in clusters:
@@ -143,14 +167,28 @@ async def get_tennis_prop_board(book: str | None = None) -> NbaPropBoardResponse
             on_slate=True,
         ):
             continue
+        opponent = opponents.get(cluster.player_key)
+        games = context.current.get(cluster.player_key, [])
+        history = context.h2h.get(cluster.player_key, [])
         for side in ("over", "under"):
             anchor, book_chips = _anchor_and_matches(cluster, side, anchor_book)
             if anchor is None:
                 continue
+            if context.unavailable:
+                l5 = l10 = l15 = h2h = None
+                snapshot: dict[str, Any] = {"hits": None, "games": []}
+                against = None
+            else:
+                l5, l10, l15 = hit_rates(cluster.stat, side, cluster.line, games)
+                h2h = h2h_rate(cluster.stat, side, cluster.line, history, opponent)
+                snapshot = l10_snapshot(cluster.stat, side, cluster.line, games)
+                against = h2h_count(cluster.stat, side, cluster.line, history, opponent)
+            hits_l10 = snapshot.get("hits")
             rows.append(
                 NbaPropBoardRow(
                     player_key=cluster.player_key,
                     player_name=cluster.player_name,
+                    opponent_abbrev=opponent,
                     stat=cluster.stat,
                     market_label=_market_label(side, cluster.line, cluster.stat),
                     side=side,
@@ -161,12 +199,23 @@ async def get_tennis_prop_board(book: str | None = None) -> NbaPropBoardResponse
                     ip_pct=consensus_ip_pct(
                         [anchor.american, *[chip.american for chip in book_chips]]
                     ),
+                    hit_l5=l5,
+                    hit_l10=l10,
+                    hit_l15=l15,
+                    hit_h2h=h2h,
+                    hits_l10=HitCount(**hits_l10) if isinstance(hits_l10, dict) else None,
+                    hits_h2h=HitCount(**against) if isinstance(against, dict) else None,
+                    last10=[
+                        GameValue(**game)
+                        for game in snapshot.get("games") or []
+                        if game.get("value") is not None
+                    ],
                 )
             )
     rows.sort(key=_row_sort_key)
     return NbaPropBoardResponse(
         as_of=datetime.now(timezone.utc),
-        warnings=[],
+        warnings=["gamelogs_unavailable"] if context.unavailable else [],
         rows=rows,
     )
 
@@ -180,6 +229,21 @@ def _remember_names(names: dict[str, str], rows: list[dict[str, Any]]) -> None:
         player = str(row.get("player_name") or "").strip()
         if player:
             names.setdefault(match_player_key(player), player)
+
+
+def _remember_opponents(opponents: dict[str, str], rows: list[dict[str, Any]]) -> None:
+    for row in rows:
+        player_key = match_player_key(str(row.get("player_name") or ""))
+        home = str(row.get("home_team") or "").strip()
+        away = str(row.get("away_team") or "").strip()
+        if not player_key or not home or not away or player_key in opponents:
+            continue
+        home_key = match_player_key(home)
+        away_key = match_player_key(away)
+        if player_key == home_key:
+            opponents[player_key] = away
+        elif player_key == away_key:
+            opponents[player_key] = home
 
 
 def _remember_starts(starts: dict[str, datetime], rows: list[dict[str, Any]]) -> None:

@@ -4,7 +4,8 @@ import type { LeagueSlug } from "@/shared/lib/types";
 
 const MLB_LOGO = "https://a.espncdn.com/i/teamlogos/leagues/500/mlb.png";
 const NFL_LOGO = "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png";
-const TENNIS_LOGO = "https://a.espncdn.com/i/teamlogos/leagues/500/atp.png";
+const TENNIS_LOGO =
+  "https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-tennis.png&w=80&h=80&transparent=true";
 
 /** Leagues with a props board. NFL and tennis have props and no matchups slate. */
 export type PropsLeagueSlug = LeagueSlug | "nfl" | "tennis";

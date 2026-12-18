@@ -230,7 +230,18 @@ def run() -> int:
         lines = lines_from_markets(markets, events)
         props_path, team_path = fd.save_picks(picks, fd.resolve_output_path("tennis"), lines)
         report.mark_json(ok=True, rows=len(picks) + len(lines))
-        report.mark_db(ok=True, rows=0)
+        try:
+            from src.odds.load_snapshots import load_fanduel_snapshot
+
+            n = load_fanduel_snapshot(
+                [row.to_dict() for row in picks],
+                league="tennis",
+                scraped_at=datetime.now(timezone.utc),
+            )
+            report.mark_db(ok=True, rows=n)
+        except Exception as exc:
+            report.mark_db(ok=False, rows=0)
+            logger.error("FanDuel tennis ingest failed (snapshot kept): %s", exc)
         logger.info(
             "Wrote FanDuel tennis snapshots: picks=%s lines=%s props=%s team=%s",
             len(picks),

@@ -332,7 +332,16 @@ _IDENTITY = {
 }
 
 _COLUMNS = {
-    "prizepicks": ("player_name", "stat_type", "line_score", "odds_type", "scraped_at"),
+    "prizepicks": (
+        "player_name",
+        "stat_type",
+        "line_score",
+        "odds_type",
+        "scraped_at",
+        "start_time",
+        "home_team",
+        "away_team",
+    ),
     "underdog": (
         "player_name",
         "stat_name",
@@ -341,6 +350,9 @@ _COLUMNS = {
         "american_price",
         "payout_multiplier",
         "scraped_at",
+        "start_time",
+        "home_team",
+        "away_team",
     ),
     "book_prop": (
         "player_name",
@@ -349,6 +361,9 @@ _COLUMNS = {
         "line_score",
         "american_price",
         "scraped_at",
+        "start_time",
+        "home_team",
+        "away_team",
     ),
     "parlay": (
         "sportsbook",
@@ -368,6 +383,9 @@ _COLUMNS = {
         "stake",
         "scraped_at",
         "is_main",
+        "start_time",
+        "home_team",
+        "away_team",
     ),
     "pinnacle_team": (
         "away_team",

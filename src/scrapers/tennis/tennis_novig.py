@@ -289,7 +289,18 @@ def run() -> int:
         logger.error(report.error)
         return report.log_and_exit_code()
     report.mark_json(ok=True, rows=n_props + n_team)
-    report.mark_db(ok=True, rows=0)
+    try:
+        from datetime import datetime, timezone
+
+        from src.odds.load_snapshots import load_novig_props_snapshot, load_novig_team_snapshot
+
+        when = datetime.now(timezone.utc)
+        n = load_novig_props_snapshot(props_games, league="tennis", scraped_at=when)
+        load_novig_team_snapshot(team_games, league="tennis", scraped_at=when)
+        report.mark_db(ok=True, rows=n)
+    except Exception as exc:
+        report.mark_db(ok=False, rows=0)
+        logger.error("Novig tennis ingest failed (snapshot kept): %s", exc)
     logger.info(
         "Wrote Novig snapshots: props_games=%s team_games=%s props=%s team=%s",
         len(props_games),

@@ -427,7 +427,21 @@ def run() -> int:
     n_props = sum(len(game.get("props") or []) for game in props_games)
     n_team = sum(len(game.get("team_markets") or {}) for game in team_games)
     report.mark_json(ok=True, rows=n_props + n_team)
-    report.mark_db(ok=True, rows=0)
+    try:
+        from datetime import datetime, timezone
+
+        from src.odds.load_snapshots import (
+            load_prophetx_props_snapshot,
+            load_prophetx_team_snapshot,
+        )
+
+        when = datetime.now(timezone.utc)
+        n = load_prophetx_props_snapshot(props_games, league="tennis", scraped_at=when)
+        load_prophetx_team_snapshot(team_games, league="tennis", scraped_at=when)
+        report.mark_db(ok=True, rows=n)
+    except Exception as exc:
+        report.mark_db(ok=False, rows=0)
+        logger.error("ProphetX tennis ingest failed (snapshot kept): %s", exc)
     logger.info(
         "Wrote ProphetX snapshots: props_games=%s team_games=%s props=%s team=%s",
         len(props_games),

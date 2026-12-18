@@ -164,12 +164,12 @@ DEFAULT_SNAPSHOT_MINUTES = 30
 
 
 _ODDS_WRITE_OFF_LOGGED = False
-_FILE_ONLY_LEAGUES = frozenset({"nba", "nfl"})
+_FILE_ONLY_LEAGUES = frozenset({"nba", "nfl", "tennis"})
 _FILE_ONLY_LOGGED: set[str] = set()
 
 
 def _file_only_league(league: str) -> bool:
-    """NBA and NFL snapshots stay on disk. They are not upserted."""
+    """NBA, NFL, and tennis snapshots stay on disk. They are not upserted."""
     lg = (league or "").strip().lower()
     if lg not in _FILE_ONLY_LEAGUES:
         return False

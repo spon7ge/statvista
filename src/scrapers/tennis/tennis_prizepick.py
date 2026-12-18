@@ -1,9 +1,8 @@
 """PrizePicks tennis scraper — player props and full-match lines.
 
 Props come from league id 5. Game lines come from the public sport page when
-PrizePicks publishes one. Set-by-set props are dropped. Snapshots land in
-``data/props/prizepicks/tennis``. The odds database does not accept a tennis
-league yet, so the files are the deliverable.
+PrizePicks publishes one. Set-by-set props are dropped. Snapshots land in ``data/props/prizepicks/tennis``. The same rows are
+published to the tennis odds board when ingest is enabled.
 """
 
 from __future__ import annotations
@@ -131,7 +130,20 @@ def run() -> int:
         return report.log_and_exit_code()
 
     report.mark_json(ok=True, rows=len(projections) + len(team_lines))
-    report.mark_db(ok=True, rows=0)
+    try:
+        from datetime import timezone
+
+        from src.odds.load_snapshots import load_prizepicks_snapshot
+
+        n = load_prizepicks_snapshot(
+            [row.to_dict() for row in projections],
+            league="tennis",
+            scraped_at=datetime.now(timezone.utc),
+        )
+        report.mark_db(ok=True, rows=n)
+    except Exception as exc:
+        report.mark_db(ok=False, rows=0)
+        logger.error("PrizePicks tennis ingest failed (snapshot kept): %s", exc)
     logger.info(
         "Wrote PrizePicks snapshots: projections=%s team_lines=%s props=%s team=%s",
         len(projections),

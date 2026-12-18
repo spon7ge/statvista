@@ -10,6 +10,7 @@ data/credentials/
 
 # --- Local datasets, caches, scraper dumps (keep on disk; do not commit) ---
 /data/
+/tml-data/
 
 # --- Virtualenvs ---
 .venv/

@@ -27,14 +27,18 @@ _ALIASES: dict[str, str] = {
     "total_aces": "aces",
     "player_total_games_won": "games_won",
     "player_games_won": "games_won",
+    "total_games": "games_played",
     "total_games_won": "games_won",
     "breakpoints": "break_points",
     "break_point": "break_points",
+    "break_points_won": "break_points",
+    "breakpoints_won": "break_points",
     "total_break_points": "break_points",
     "tiebreaks": "tie_breaks",
     "tie_break": "tie_breaks",
     "tiebreak": "tie_breaks",
     "total_tie_breaks": "tie_breaks",
+    "tie_breakers_played": "tie_breaks",
     "total_sets_won": "sets_won",
     "total_games_played": "games_played",
 }
@@ -53,7 +57,8 @@ def _norm(stat: str) -> str:
 def canonical_tennis_stat_key(stat: str) -> str | None:
     """Map a book label onto one full-match tennis stat.
 
-    Set-by-set markets and match lines (moneyline, total games) return None.
+    Set-by-set markets and match lines (moneyline, fantasy score) return None.
+    PrizePicks "Total Games" is the match game count, which is games played.
     """
     key = _norm(stat)
     if not key or _PERIOD.search(key):

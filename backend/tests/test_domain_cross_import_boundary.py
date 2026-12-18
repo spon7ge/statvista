@@ -35,6 +35,7 @@ _ALLOWED: Counter[str] = Counter(
         "nfl/prop_board.py imports app.domains.nba": 3,
         "nfl/routes.py imports app.domains.nba": 1,
         "tennis/prop_board.py imports app.domains.betting": 3,
+        "tennis/prop_board_form.py imports app.domains.betting": 1,
         "tennis/prop_board.py imports app.domains.nba": 3,
         "tennis/routes.py imports app.domains.nba": 1,
         "wnba/game_detail.py imports app.domains.betting": 1,

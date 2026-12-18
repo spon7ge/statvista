@@ -172,6 +172,25 @@ def test_load_prizepicks_nfl_stays_on_disk(mock_upsert):
     mock_upsert.assert_not_called()
 
 
+def test_load_prizepicks_tennis_publishes_without_a_legacy_table(monkeypatch, mock_upsert):
+    monkeypatch.setenv("ODDS_INGEST_ENABLED", "1")
+    seen = []
+
+    def capture(league, book, quotes, **kwargs):
+        seen.append((league, book, len(list(quotes)), kwargs.get("kinds")))
+        return None
+
+    monkeypatch.setattr("src.odds.ingest.publish", capture)
+    count = load_snapshots.load_prizepicks_snapshot(
+        [{"player": "A", "stat_type": "Aces", "line_score": 6.5, "odds_type": "standard"}],
+        league="tennis",
+        scraped_at=SCRAPED,
+    )
+    assert count == 0
+    assert seen == [("tennis", "prizepicks", 1, ("prop",))]
+    mock_upsert.assert_not_called()
+
+
 def test_load_prizepicks_snapshot_empty_returns_zero(mock_upsert):
     count = load_snapshots.load_prizepicks_snapshot([], league="wnba", scraped_at=SCRAPED)
     assert count == 0
