@@ -11,6 +11,7 @@ pyarrow>=18.0.0
 numpy>=2.0.0
 httpx>=0.28.0
 nba-api>=1.11.0
+nflreadpy>=0.1.5
 beautifulsoup4>=4.15.0
 requests>=2.34.0
 # IANA tz database; required on Windows for zoneinfo.ZoneInfo("America/...")

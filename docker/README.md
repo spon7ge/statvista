@@ -1,6 +1,6 @@
 # Docker
 
-Containerized **statvista** live stack: **web** (React), **api** (FastAPI), **odds-api** (quote reads), **odds** (HTTP scrapers), **redis**, and optional **Postgres**.
+Containerized **statvista** live stack: **web** (React), **api** (FastAPI), **odds-api** (quote reads), **odds** (HTTP scrapers), **stats** (nightly NBA/WNBA season logs), **redis**, and optional **Postgres**.
 
 PrizePicks scrapers are **not** in Docker — they need a real browser (Brave CDP) on the host.
 
@@ -12,6 +12,7 @@ Browser
   → 127.0.0.1:8000  (FastAPI docs and health; the site does not use this port)
   → 127.0.0.1:8100  (odds-api: Redis first, Postgres if Redis is empty or down)
   → odds            (loop: Novig, ProphetX, Pinnacle, Underdog → Postgres and Redis)
+  → stats           (nightly NBA/WNBA season logs → data/cache/season_logs)
   → redis           (board projection; Postgres stays authoritative)
   → postgres        (local-db profile)
 ```
@@ -23,6 +24,7 @@ Published ports bind to `127.0.0.1` only. Put a TLS proxy on the host (Caddy, or
 | `web` | `docker/Dockerfile.web` | 127.0.0.1:8080 | React SPA; proxies `/api` to `api` |
 | `api` | `docker/Dockerfile.api` | 127.0.0.1:8000 | Live FastAPI (`/api/mlb/*`, `/api/wnba/*`, health, `/docs`) |
 | `odds` | `docker/Dockerfile.odds` | — | HTTP odds scrapers every `ODDS_INTERVAL_SECONDS` |
+| `stats` | `docker/Dockerfile.api` | — | NBA/WNBA season logs, once a night |
 | `odds-api` | `docker/Dockerfile.api` | 127.0.0.1:8100 | Read-only `/v1` quotes. Health is `/v1/health`. |
 | `redis` | `redis:7.4.12-alpine` | 127.0.0.1:6380 | Current-board projection |
 | `postgres` | `postgres:15.19-alpine` | 127.0.0.1:5433 | Local DB; first boot applies `src/odds/store/schema.sql` |
@@ -88,6 +90,33 @@ One-shot (no loop):
 docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick
 ```
 
+## Season logs
+
+`stats` rewrites `data/cache/season_logs/{nba,wnba}.json` every night and writes last season to `{league}_prev.json` only when that file is missing or its season label changed. The API reads both files and does not call stats.nba.com during a page request. The current file still carries `player_base_prev` for a night when the prev pull fails. The API image's healthcheck is turned off for this service: the process does not listen on a port.
+
+stats.nba.com often blocks cloud and datacenter IPs. Run the pull on your own machine, or in Docker on that machine. A blocked pull keeps the last good file.
+
+| Variable | Default | Meaning |
+|----------|---------|---------|
+| `SEASON_LOGS_RUN_AT` | `03:00` | Local time of the nightly pull, `HH:MM` |
+| `SEASON_LOGS_TZ` | `America/Los_Angeles` | IANA timezone for `SEASON_LOGS_RUN_AT` |
+| `SEASON_LOGS_LEAGUES` | `all` | `nba`, `wnba`, or `all` |
+| `SEASON_LOGS_NFL_WEEKDAY` | `tue` | Weekday for the NFL pull, at `SEASON_LOGS_RUN_AT` |
+
+On start, the container runs the NBA/WNBA pull if `nba.json` is missing or older than 24 hours, and the NFL pull if `nfl.json` is missing or older than 7 days. It then sleeps until the next `SEASON_LOGS_RUN_AT`. NBA and WNBA run every night. NFL runs on `SEASON_LOGS_NFL_WEEKDAY`. A failed run logs and waits for the next scheduled time.
+
+```bash
+PYTHONPATH=backend:. python -m app.jobs.refresh_nfl_logs
+```
+
+One shot, from the repo root, without Docker:
+
+```bash
+PYTHONPATH=backend:. python -m app.jobs.refresh_season_logs --league all
+```
+
+Add `--force-prev` to re-pull last season even when `{league}_prev.json` already matches.
+
 ## Compose profiles
 
 | Profile | Extra services | Use case |
@@ -101,10 +130,10 @@ docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --
 |-------|---------|---------|
 | `pgdata` | postgres | Persistent local database |
 | `./src/odds/store` | postgres | `schema.sql` on first boot |
-| `./data/cache` | api | ESPN / outbound HTTP cache |
+| `./data/cache` | api, stats | ESPN / outbound HTTP cache, and `season_logs/` |
 | `./data/props` | odds | Scraper JSON output |
 
-`api` and `odds` run as uid 1000. Those two directories have to be writable by that user. If a container exits saying the mount is not writable:
+`api`, `odds`, and `stats` run as uid 1000. Those two directories have to be writable by that user. If a container exits saying the mount is not writable:
 
 ```bash
 mkdir -p data/cache data/props

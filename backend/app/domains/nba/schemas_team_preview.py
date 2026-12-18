@@ -52,10 +52,6 @@ class NbaTeamRosterRow(BaseModel):
     def_rtg: str | None = None
     net_rtg: str | None = None
     pie: str | None = None
-    sh_eff: str | None = None
-    sc_eff: str | None = None
-    ppep: str | None = None
-    rtg: str | None = None
     plus_minus: str | None = None
     headshot_url: str | None = None
 

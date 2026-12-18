@@ -105,7 +105,7 @@ describe("WnbaGameLeaders", () => {
     });
   });
 
-  it("shows value, rank, last name, team logo, and headshot on each card", () => {
+  it("shows value, rank, last name, and headshot on each card", () => {
     render(
       <WnbaGameLeaders
         detail={{ ...scheduled, gameLeaders: gameLeadersPayload }}
@@ -121,7 +121,7 @@ describe("WnbaGameLeaders", () => {
     expect(ppgCard).toHaveTextContent("Wilson");
     expect(
       ppgCard.querySelector('img[src="https://example.com/lva.svg"]'),
-    ).toBeTruthy();
+    ).toBeNull();
     expect(screen.getByTestId("wnba-game-leader-headshot-ppg")).toHaveAttribute(
       "src",
       gameLeadersPayload.leaders[0].headshotUrl,

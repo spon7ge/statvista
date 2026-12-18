@@ -15,9 +15,10 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 COPY --chown=app:app backend/ backend/
 COPY --chown=app:app src/ src/
 COPY docker/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
+COPY --chown=app:app docker/stats-entrypoint.sh /usr/local/bin/stats-entrypoint.sh
 # The cache is a runtime volume. Create it so a run without the mount is still
 # writable by the unprivileged user.
-RUN chmod 755 /usr/local/bin/api-entrypoint.sh \
+RUN chmod 755 /usr/local/bin/api-entrypoint.sh /usr/local/bin/stats-entrypoint.sh \
     && mkdir -p /app/data/cache \
     && chown -R app:app /app/data
 

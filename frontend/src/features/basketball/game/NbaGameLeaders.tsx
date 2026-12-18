@@ -38,7 +38,6 @@ export function NbaGameLeaders({ detail }: { detail: GameDetail }) {
       <div className="mt-3 grid grid-cols-3 gap-2">
         {payload.leaders.map((card) => {
           const team = card.side === "away" ? detail.away : detail.home;
-          const logo = team.logoUrl;
           return (
             <div
               key={card.key}
@@ -60,14 +59,9 @@ export function NbaGameLeaders({ detail }: { detail: GameDetail }) {
                   #{card.rank}
                 </span>
               ) : null}
-              <div className="mt-2 flex items-center gap-1">
-                {logo ? (
-                  <img src={logo} alt="" className="size-4 object-contain" />
-                ) : null}
-                <span className="text-[14px] font-semibold uppercase text-c3">
-                  {card.lastName}
-                </span>
-              </div>
+              <span className="mt-2 text-[14px] font-semibold uppercase text-c3">
+                {card.lastName}
+              </span>
               <GameLeaderHeadshot card={card} />
             </div>
           );

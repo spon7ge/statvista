@@ -37,10 +37,6 @@ const fixture: ApiNbaTeamPreviewResponse = {
       def_rtg: "108.0",
       net_rtg: "12.0",
       pie: "18.5",
-      sh_eff: null,
-      sc_eff: null,
-      ppep: null,
-      rtg: null,
       plus_minus: null,
       headshot_url: null,
     },
@@ -58,12 +54,13 @@ describe("NbaTeamPreview", () => {
     const efg = text.indexOf("EFG%");
     const ts = text.indexOf("TS%");
     const pie = text.indexOf("PIE");
-    const rtg = text.indexOf("RTG");
+    const plusMinus = text.indexOf("+/-");
     expect(ft).toBeLessThan(usg);
     expect(usg).toBeLessThan(efg);
     expect(efg).toBeLessThan(ts);
     expect(ts).toBeLessThan(pie);
-    expect(pie).toBeLessThan(rtg);
+    expect(pie).toBeLessThan(plusMinus);
+    expect(screen.queryByText("RTG")).not.toBeInTheDocument();
     expect(screen.queryByText("SH-EFF")).not.toBeInTheDocument();
     expect(screen.queryByText("SC-EFF")).not.toBeInTheDocument();
     expect(screen.queryByText("PPEP")).not.toBeInTheDocument();

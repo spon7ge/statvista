@@ -1,13 +1,21 @@
-"""Assemble Away/Home team-preview payload for a WNBA game."""
+"""Assemble Away/Home team-preview payload for a WNBA game.
+
+The roster (name, jersey, position, headshot, ESPN id) comes from ESPN.
+Season averages and leader cards come from the nightly ranks file, joined
+by player name. A missing ranks file leaves the stats blank.
+"""
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 from typing import Literal
 
-from app.domains.betting.basketball_advanced_stats import load_player_advanced
-from app.domains.betting.player_match_keys import match_player_key
+from app.domains.betting.season_ranks import (
+    load_player_ranks,
+    player_entry,
+    preview_leader_rows,
+    roster_stat_fields,
+)
 from app.domains.wnba.game_detail import get_game_detail, is_valid_espn_event_id
 from app.domains.wnba.schemas_game_detail import GameDetailTeam
 from app.domains.wnba.schemas_team_preview import (
@@ -16,12 +24,8 @@ from app.domains.wnba.schemas_team_preview import (
     WnbaTeamPreviewTeam,
     WnbaTeamRosterRow,
 )
-from app.providers.espn.wnba_team_player_stats import (
-    build_team_leaders,
-    fetch_league_player_stat_map,
-    fetch_team_roster_athletes,
-    merge_roster_rows,
-)
+from app.providers.espn.wnba_roster import fetch_espn_roster
+from app.providers.espn.wnba_team_player_stats import parse_roster_athletes
 
 logger = logging.getLogger(__name__)
 
@@ -35,19 +39,11 @@ def _preview_team(team: GameDetailTeam) -> WnbaTeamPreviewTeam:
     )
 
 
-def _with_cached_advanced(roster: list[WnbaTeamRosterRow]) -> list[WnbaTeamRosterRow]:
-    index = load_player_advanced("wnba")
-    if not index:
-        return roster
-    attached: list[WnbaTeamRosterRow] = []
-    for row in roster:
-        stats = index.get(match_player_key(row.name))
-        attached.append(row.model_copy(update=dict(stats)) if stats else row)
-    return attached
-
-
-def _season_year() -> int:
-    return datetime.now(timezone.utc).year
+def _pts_order(row: WnbaTeamRosterRow) -> tuple[int, float, str]:
+    try:
+        return (0, -float(row.pts or ""), row.name)
+    except (TypeError, ValueError):
+        return (1, 0.0, row.name)
 
 
 async def get_wnba_team_preview(
@@ -59,36 +55,52 @@ async def get_wnba_team_preview(
 
     detail = await get_game_detail(espn_event_id)
     team = detail.away if side == "away" else detail.home
-    preview_team = _preview_team(team)
-
-    leaders: list[WnbaTeamLeaderCard] = []
-    roster: list[WnbaTeamRosterRow] = []
-
     athletes = []
     try:
-        athletes = await fetch_team_roster_athletes(team.id)
+        payload = await fetch_espn_roster(team.id)
+        athletes = parse_roster_athletes(payload if isinstance(payload, dict) else {})
     except Exception as exc:
         logger.warning("WNBA team roster failed for %s: %s", team.id, exc)
 
-    stats_by_id = {}
     try:
-        stats_by_id = await fetch_league_player_stat_map(_season_year())
+        players = load_player_ranks("wnba")
     except Exception as exc:
-        logger.warning("WNBA league player stats failed: %s", exc)
+        logger.warning("WNBA season ranks unavailable: %s", exc)
+        players = {}
 
-    if athletes:
-        roster = merge_roster_rows(athletes, stats_by_id)
-        roster = _with_cached_advanced(roster)
-        if stats_by_id:
-            try:
-                leaders = build_team_leaders(roster, stats_by_id)
-            except Exception as exc:
-                logger.warning("WNBA team leaders failed for %s: %s", team.id, exc)
-                leaders = []
+    roster = [
+        WnbaTeamRosterRow(
+            player_id=athlete.player_id,
+            name=athlete.name,
+            jersey=athlete.jersey,
+            position=athlete.position,
+            headshot_url=athlete.headshot_url,
+            **roster_stat_fields(player_entry(players, athlete.name)),
+        )
+        for athlete in athletes
+    ]
+    roster.sort(key=_pts_order)
+    by_name = {athlete.name: athlete for athlete in athletes}
+    leaders: list[WnbaTeamLeaderCard] = []
+    for row in preview_leader_rows(players, [athlete.name for athlete in athletes]):
+        athlete = by_name.get(str(row["name"]))
+        if athlete is None:
+            continue
+        leaders.append(
+            WnbaTeamLeaderCard(
+                key=row["key"],
+                label=str(row["label"]),
+                rank=row["rank"],
+                value=str(row["value"]),
+                player_id=athlete.player_id,
+                last_name=athlete.last_name,
+                headshot_url=athlete.headshot_url,
+            )
+        )
 
     return WnbaTeamPreviewResponse(
         side=side,
-        team=preview_team,
+        team=_preview_team(team),
         leaders=leaders,
         roster=roster,
     )

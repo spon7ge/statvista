@@ -129,11 +129,8 @@ def test_merge_roster_includes_efficiency_fields():
     stats = parse_byathlete_stat_map(_byathlete_fixture())
     rows = merge_roster_rows(athletes, stats)
     gray = next(r for r in rows if r.player_id == "3058901")
-    assert gray.sh_eff == "1.12"
-    assert gray.sc_eff == "1.05"
-    assert gray.ppep == "0.98"
-    assert gray.rtg == "112.3"
     assert gray.plus_minus == "+3.2"
+    assert {"sh_eff", "sc_eff", "ppep", "rtg"}.isdisjoint(gray.model_dump())
 
 
 def _preview() -> WnbaTeamPreviewResponse:
@@ -228,12 +225,12 @@ async def test_get_wnba_team_preview_soft_fails_stats():
             new=AsyncMock(return_value=_scheduled_detail()),
         ),
         patch(
-            "app.domains.wnba.team_preview.fetch_team_roster_athletes",
-            new=AsyncMock(return_value=athletes),
+            "app.domains.wnba.team_preview.fetch_espn_roster",
+            new=AsyncMock(return_value=_roster_fixture()),
         ),
         patch(
-            "app.domains.wnba.team_preview.fetch_league_player_stat_map",
-            new=AsyncMock(side_effect=RuntimeError("stats down")),
+            "app.domains.wnba.team_preview.load_player_ranks",
+            return_value={},
         ),
     ):
         result = await get_wnba_team_preview("401734891", "away")
@@ -252,12 +249,8 @@ async def test_get_wnba_team_preview_soft_fails_roster():
             new=AsyncMock(return_value=_scheduled_detail()),
         ),
         patch(
-            "app.domains.wnba.team_preview.fetch_team_roster_athletes",
+            "app.domains.wnba.team_preview.fetch_espn_roster",
             new=AsyncMock(side_effect=RuntimeError("roster down")),
-        ),
-        patch(
-            "app.domains.wnba.team_preview.fetch_league_player_stat_map",
-            new=AsyncMock(return_value=parse_byathlete_stat_map(_byathlete_fixture())),
         ),
     ):
         result = await get_wnba_team_preview("401734891", "away")
@@ -314,23 +307,25 @@ async def test_fetch_league_player_stat_map_sends_mozilla_user_agent(monkeypatch
 
 @pytest.mark.asyncio
 async def test_team_preview_adds_cached_advanced_stats():
-    athletes = parse_roster_athletes(_roster_fixture())
     with (
         patch(
             "app.domains.wnba.team_preview.get_game_detail",
             new=AsyncMock(return_value=_scheduled_detail()),
         ),
         patch(
-            "app.domains.wnba.team_preview.fetch_team_roster_athletes",
-            new=AsyncMock(return_value=athletes),
+            "app.domains.wnba.team_preview.fetch_espn_roster",
+            new=AsyncMock(return_value=_roster_fixture()),
         ),
         patch(
-            "app.domains.wnba.team_preview.fetch_league_player_stat_map",
-            new=AsyncMock(return_value={}),
-        ),
-        patch(
-            "app.domains.wnba.team_preview.load_player_advanced",
-            return_value={"allisha gray": {"usg_pct": "24.1", "efg_pct": "52.0", "ts_pct": "56.4"}},
+            "app.domains.wnba.team_preview.load_player_ranks",
+            return_value={
+                "allisha gray": {
+                    "name": "Allisha Gray",
+                    "usg_pct": "24.1",
+                    "efg_pct": "52.0",
+                    "ts_pct": "56.4",
+                }
+            },
         ),
     ):
         result = await get_wnba_team_preview("401734891", "away")

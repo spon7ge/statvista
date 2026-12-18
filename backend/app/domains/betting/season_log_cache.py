@@ -1,23 +1,24 @@
-"""Season-wide NBA/WNBA game logs, refreshed at most once a day.
+"""Season-wide NBA/WNBA game logs stored by the nightly job.
 
-L5/L10/L15 read the current season's ``player_base``. H2H reads regular-season
-games only from ``player_base`` and ``player_base_prev``.
-The other three current-season datasets (player advanced, team base, team
-advanced) are stored beside them from the same daily pull. Preseason rows
-fill L5/L10/L15 only when that player has no regular-season or playoff games
-yet, and they are left out of H2H.
+Pages read these files and do not call stats.nba.com. L5/L10/L15 use the
+current season's ``player_base``. H2H uses regular-season games from
+``player_base`` and ``player_base_prev``. Preseason rows fill L5/L10/L15 only
+when that player has no regular-season or playoff games yet, and they are
+left out of H2H.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
+import os
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from app.domains.betting.player_match_keys import match_player_key
+from app.domains.betting.season_log_fetch import DATASETS as _DATASETS
+from app.domains.betting.season_log_index import cached_player_index
 from app.domains.nba.prop_board_logs import current_nba_season
 from app.domains.wnba.leaders import current_wnba_season_year
 
@@ -25,17 +26,24 @@ logger = logging.getLogger(__name__)
 
 CACHE_DIR = Path("data/cache/season_logs")
 CACHE_VERSION = 2
-TTL_SECONDS = 24 * 60 * 60
-_SEASON_TYPES = ("Regular Season", "Playoffs", "Pre Season")
-_DATASETS = (
-    ("player", "Base", "player_base"),
-    ("player", "Advanced", "player_adv"),
-    ("team", "Base", "team_base"),
-    ("team", "Advanced", "team_adv"),
-)
+# A missed night should be visible before two full days have passed.
+STALE_AFTER_SECONDS = 36 * 60 * 60
+STALE_WARNING_INTERVAL_SECONDS = 60 * 60
+_LEAGUES = ("nba", "wnba")
+_LOG_KEYS = tuple(key for _kind, _measure, key in _DATASETS) + ("player_base_prev",)
 
-_memory: dict[str, tuple[float, dict[str, list[dict[str, Any]]]]] = {}
-_locks: dict[str, asyncio.Lock] = {}
+# (current mtime, prev mtime) so a nightly replace is picked up without a TTL.
+_memory: dict[
+    str,
+    tuple[tuple[int, int], dict[str, list[dict[str, Any]]], float | None],
+] = {}
+_stale_warned_at: dict[str, float] = {}
+
+
+class SeasonLogsStatus(TypedDict):
+    fetched_at: float | None
+    age_hours: float | None
+    rows: dict[str, int]
 
 
 def season_label(league: str) -> str:
@@ -62,13 +70,9 @@ def player_base_splits(
     key = match_player_key(player_name)
     if not key:
         return []
-    matched = [
-        row
-        for row in logs.get("player_base") or []
-        if match_player_key(str(row.get("PLAYER_NAME") or "")) == key
-    ]
+    matched = _indexed(logs, "player_base").get(key) or []
     competitive = [row for row in matched if row.get("SEASON_TYPE") != "Pre Season"]
-    return competitive or matched
+    return competitive or list(matched)
 
 
 def h2h_splits(
@@ -80,162 +84,139 @@ def h2h_splits(
         return []
     rows: list[dict[str, Any]] = []
     for bucket in ("player_base", "player_base_prev"):
-        for row in logs.get(bucket) or []:
-            if match_player_key(str(row.get("PLAYER_NAME") or "")) != key:
-                continue
+        for row in _indexed(logs, bucket).get(key) or []:
             if row.get("SEASON_TYPE") != "Regular Season":
                 continue
             rows.append(row)
     return rows
 
 
-def fetch_logs_frame(
-    kind: str,
-    measure: str,
-    season: str,
-    season_type: str,
-    league_id: str | None,
-) -> list[dict[str, Any]]:
-    """One season-wide PlayerGameLogs or TeamGameLogs call."""
-    kwargs: dict[str, str] = {
-        "season_nullable": season,
-        "season_type_nullable": season_type,
-        "measure_type_player_game_logs_nullable": measure,
-    }
-    if league_id is not None:
-        kwargs["league_id_nullable"] = league_id
-    if kind == "player":
-        from nba_api.stats.endpoints import playergamelogs
-
-        endpoint = playergamelogs.PlayerGameLogs
-    elif kind == "team":
-        from nba_api.stats.endpoints import teamgamelogs
-
-        endpoint = teamgamelogs.TeamGameLogs
-    else:
-        raise ValueError(kind)
-    frame = endpoint(**kwargs).get_data_frames()[0]
-    return _frame_records(frame)
+def _indexed(
+    logs: dict[str, list[dict[str, Any]]], bucket: str
+) -> dict[str, list[dict[str, Any]]]:
+    rows = logs.get(bucket)
+    if not isinstance(rows, list):
+        rows = []
+    # The logs dict does not carry fetched_at. The list identity is the stamp
+    # until a caller that has the file timestamp indexes the bucket itself.
+    return cached_player_index(rows, league="", bucket=bucket)
 
 
 async def load_season_logs(league: str) -> dict[str, list[dict[str, Any]]]:
-    now = time.time()
-    fresh = _fresh(league, now)
-    if fresh is not None:
-        return fresh
-    async with _lock(league):
-        fresh = _fresh(league, time.time())
-        if fresh is not None:
-            return fresh
-        cached = _read(league)
-        try:
-            logs, player_ok = await asyncio.to_thread(_fetch_all, league)
-        except Exception as exc:
-            logger.warning("season log refresh failed league=%s: %s", league, exc)
-            return cached["logs"] if cached else _empty()
-        if not player_ok:
-            logger.warning("season log player base unavailable league=%s", league)
-            return cached["logs"] if cached else _empty()
-        _write(league, logs, time.time())
-        return logs
-
-
-def _fetch_all(league: str) -> tuple[dict[str, list[dict[str, Any]]], bool]:
-    season = season_label(league)
-    league_id = None if league == "nba" else "10"
-    logs = _empty()
-    player_ok = False
-    for season_type in _SEASON_TYPES:
-        for kind, measure, key in _DATASETS:
-            try:
-                rows = fetch_logs_frame(kind, measure, season, season_type, league_id)
-            except Exception as exc:
-                logger.warning(
-                    "season log fetch failed league=%s %s %s %s: %s",
-                    league,
-                    kind,
-                    measure,
-                    season_type,
-                    exc,
-                )
-                continue
-            stamped = []
-            for row in rows or []:
-                stamped.append({**row, "SEASON_TYPE": season_type})
-            if kind == "player" and measure == "Base" and stamped:
-                player_ok = True
-            logs[key].extend(stamped)
-    previous = previous_season_label(league)
-    for season_type in ("Regular Season", "Playoffs"):
-        try:
-            rows = fetch_logs_frame("player", "Base", previous, season_type, league_id)
-        except Exception as exc:
-            logger.warning(
-                "season log fetch failed league=%s player Base %s %s: %s",
-                league,
-                previous,
-                season_type,
-                exc,
-            )
-            continue
-        for row in rows or []:
-            logs["player_base_prev"].append({**row, "SEASON_TYPE": season_type})
-    return logs, player_ok
-
-
-def _empty() -> dict[str, list[dict[str, Any]]]:
-    logs = {key: [] for _kind, _measure, key in _DATASETS}
-    logs["player_base_prev"] = []
-    return logs
+    """Return the nightly files. This does not call stats.nba.com."""
+    return _logs(league)
 
 
 def read_cached_logs(league: str) -> dict[str, list[dict[str, Any]]]:
-    """Return the on-disk season logs without starting a refresh.
+    """Return the on-disk season logs without calling stats.nba.com.
 
-    Game preview reads this file in place. A stats.nba.com pull belongs to the
-    daily prop-board refresh, not to a page view. A missing file is empty.
+    Game preview and the prop board both read this cache. A missing file is
+    empty. ``player_base_prev`` comes from ``{league}_prev.json`` when that
+    file has rows, and otherwise from the copy stored in ``{league}.json``.
     """
-    cached = _read(league)
-    if cached is None or cached.get("version") != CACHE_VERSION:
-        return _empty()
-    logs = cached.get("logs")
-    if not isinstance(logs, dict):
-        return _empty()
+    return _logs(league)
+
+
+def season_logs_status(league: str) -> SeasonLogsStatus:
+    """Age and row counts for the current-season file. Last season is not aged."""
+    logs = _logs(league)
+    fetched_at = _memory[_memory_key(league)][2]
+    age_hours = None if fetched_at is None else (time.time() - fetched_at) / 3600
+    return {
+        "fetched_at": fetched_at,
+        "age_hours": age_hours,
+        "rows": {key: len(logs[key]) for key in _LOG_KEYS},
+    }
+
+
+def _logs(league: str) -> dict[str, list[dict[str, Any]]]:
+    _require_league(league)
+    current_path = _path(league)
+    prev_path = _prev_path(league)
+    mtimes = (_mtime_ns(current_path), _mtime_ns(prev_path))
+    key = _memory_key(league)
+    remembered = _memory.get(key)
+    if remembered is not None and remembered[0] == mtimes:
+        logs, fetched_at = remembered[1], remembered[2]
+    else:
+        logs, fetched_at = _read_merged(current_path, prev_path)
+        _memory[key] = (mtimes, logs, fetched_at)
+    _warn_if_stale(key, league, fetched_at)
     return logs
+
+
+def _require_league(league: str) -> None:
+    if league not in _LEAGUES:
+        raise ValueError(f"league must be nba or wnba, got: {league}")
+
+
+def _read_merged(
+    current_path: Path, prev_path: Path
+) -> tuple[dict[str, list[dict[str, Any]]], float | None]:
+    current = _read_payload(current_path)
+    logs = _empty()
+    fetched_at = None
+    if current is not None:
+        fetched_at = _clock(current.get("fetched_at"))
+        _copy_lists(logs, current.get("logs"))
+    # An empty or missing prev file must not wipe rows the current file
+    # already carries. The dedicated file wins only when it has rows.
+    prev = _read_payload(prev_path)
+    if prev is not None:
+        raw = prev.get("logs")
+        prev_rows = raw.get("player_base_prev") if isinstance(raw, dict) else None
+        if isinstance(prev_rows, list) and prev_rows:
+            logs["player_base_prev"] = prev_rows
+    return logs, fetched_at
+
+
+def _copy_lists(logs: dict[str, list[dict[str, Any]]], raw: Any) -> None:
+    if not isinstance(raw, dict):
+        return
+    for key in _LOG_KEYS:
+        rows = raw.get(key)
+        if isinstance(rows, list):
+            logs[key] = rows
+
+
+def _empty() -> dict[str, list[dict[str, Any]]]:
+    return {key: [] for key in _LOG_KEYS}
+
+
+def _warn_if_stale(key: str, league: str, fetched_at: float | None) -> None:
+    if fetched_at is None:
+        return
+    now = time.time()
+    age = now - fetched_at
+    if age <= STALE_AFTER_SECONDS:
+        return
+    last = _stale_warned_at.get(key)
+    if last is not None and now - last < STALE_WARNING_INTERVAL_SECONDS:
+        return
+    _stale_warned_at[key] = now
+    logger.warning("season logs stale league=%s age_hours=%.1f", league, age / 3600)
 
 
 def _memory_key(league: str) -> str:
     return f"{CACHE_DIR}:{league}"
 
 
-def _lock(league: str) -> asyncio.Lock:
-    lock = _locks.get(league)
-    if lock is None:
-        lock = asyncio.Lock()
-        _locks[league] = lock
-    return lock
-
-
-def _fresh(league: str, now: float) -> dict[str, list[dict[str, Any]]] | None:
-    remembered = _memory.get(_memory_key(league))
-    if remembered is not None and now - remembered[0] < TTL_SECONDS:
-        return remembered[1]
-    cached = _read(league)
-    if cached is None or cached.get("version") != CACHE_VERSION:
-        return None
-    if now - float(cached["fetched_at"]) >= TTL_SECONDS:
-        return None
-    logs = cached["logs"]
-    _memory[_memory_key(league)] = (float(cached["fetched_at"]), logs)
-    return logs
-
-
 def _path(league: str) -> Path:
     return CACHE_DIR / f"{league}.json"
 
 
-def _read(league: str) -> dict[str, Any] | None:
-    path = _path(league)
+def _prev_path(league: str) -> Path:
+    return CACHE_DIR / f"{league}_prev.json"
+
+
+def _mtime_ns(path: Path) -> int:
+    try:
+        return path.stat().st_mtime_ns
+    except OSError:
+        return -1
+
+
+def _read_payload(path: Path) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
@@ -243,23 +224,31 @@ def _read(league: str) -> dict[str, Any] | None:
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning("season log cache read failed %s: %s", path, exc)
         return None
-    logs = payload.get("logs")
-    if not isinstance(logs, dict) or "fetched_at" not in payload:
+    if not isinstance(payload, dict) or payload.get("version") != CACHE_VERSION:
+        return None
+    if not isinstance(payload.get("logs"), dict) or _clock(payload.get("fetched_at")) is None:
         return None
     return payload
 
 
-def _write(league: str, logs: dict[str, list[dict[str, Any]]], fetched_at: float) -> None:
-    path = _path(league)
+def _clock(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
+    """Replace ``path`` by renaming a finished temp file.
+
+    A reader that opens the destination never sees a half-written document.
+    The temp name includes the process id because the host command and the
+    stats container can write the same file at once. Each process unlinks
+    only its own temp, including when the replace fails.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
-    payload = {"version": CACHE_VERSION, "fetched_at": fetched_at, "logs": logs}
-    temporary = path.with_suffix(".json.tmp")
-    temporary.write_text(json.dumps(payload))
-    temporary.replace(path)
-    _memory[_memory_key(league)] = (fetched_at, logs)
-
-
-def _frame_records(frame: Any) -> list[dict[str, Any]]:
-    if frame is None or getattr(frame, "empty", True):
-        return []
-    return json.loads(frame.to_json(orient="records", date_format="iso"))
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    try:
+        temporary.write_text(json.dumps(payload))
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)

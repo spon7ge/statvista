@@ -1,13 +1,21 @@
-"""Assemble Away/Home team-preview payload for an NBA game."""
+"""Assemble Away/Home team-preview payload for an NBA game.
+
+The roster (name, jersey, position, headshot, ESPN id) comes from ESPN.
+Season averages and leader cards come from the nightly ranks file, joined
+by player name. A missing ranks file leaves the stats blank.
+"""
 
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 from typing import Literal
 
-from app.domains.betting.basketball_advanced_stats import load_player_advanced
-from app.domains.betting.player_match_keys import match_player_key
+from app.domains.betting.season_ranks import (
+    load_player_ranks,
+    player_entry,
+    preview_leader_rows,
+    roster_stat_fields,
+)
 from app.domains.nba.game_detail import get_game_detail, is_valid_espn_event_id
 from app.domains.nba.schemas_game_detail import GameDetailTeam
 from app.domains.nba.schemas_team_preview import (
@@ -16,12 +24,8 @@ from app.domains.nba.schemas_team_preview import (
     NbaTeamPreviewTeam,
     NbaTeamRosterRow,
 )
-from app.providers.espn.nba_team_player_stats import (
-    build_team_leaders,
-    fetch_league_player_stat_map,
-    fetch_team_roster_athletes,
-    merge_roster_rows,
-)
+from app.providers.espn.nba_roster import fetch_espn_roster
+from app.providers.espn.nba_team_player_stats import parse_roster_athletes
 
 logger = logging.getLogger(__name__)
 
@@ -35,20 +39,11 @@ def _preview_team(team: GameDetailTeam) -> NbaTeamPreviewTeam:
     )
 
 
-def _with_cached_advanced(roster: list[NbaTeamRosterRow]) -> list[NbaTeamRosterRow]:
-    index = load_player_advanced("nba")
-    if not index:
-        return roster
-    attached: list[NbaTeamRosterRow] = []
-    for row in roster:
-        stats = index.get(match_player_key(row.name))
-        attached.append(row.model_copy(update=dict(stats)) if stats else row)
-    return attached
-
-
-def _season_year(now: datetime | None = None) -> int:
-    current = now or datetime.now(timezone.utc)
-    return current.year + 1 if current.month >= 10 else current.year
+def _pts_order(row: NbaTeamRosterRow) -> tuple[int, float, str]:
+    try:
+        return (0, -float(row.pts or ""), row.name)
+    except (TypeError, ValueError):
+        return (1, 0.0, row.name)
 
 
 async def get_nba_team_preview(
@@ -60,29 +55,48 @@ async def get_nba_team_preview(
 
     detail = await get_game_detail(espn_event_id)
     team = detail.away if side == "away" else detail.home
-    leaders: list[NbaTeamLeaderCard] = []
-    roster: list[NbaTeamRosterRow] = []
-
     athletes = []
     try:
-        athletes = await fetch_team_roster_athletes(team.id)
+        payload = await fetch_espn_roster(team.id)
+        athletes = parse_roster_athletes(payload if isinstance(payload, dict) else {})
     except Exception as exc:
         logger.warning("NBA team roster failed for %s: %s", team.id, exc)
 
-    stats_by_id = {}
     try:
-        stats_by_id = await fetch_league_player_stat_map(_season_year())
+        players = load_player_ranks("nba")
     except Exception as exc:
-        logger.warning("NBA league player stats failed: %s", exc)
+        logger.warning("NBA season ranks unavailable: %s", exc)
+        players = {}
 
-    if athletes:
-        roster = merge_roster_rows(athletes, stats_by_id)
-        roster = _with_cached_advanced(roster)
-        if stats_by_id:
-            try:
-                leaders = build_team_leaders(roster, stats_by_id)
-            except Exception as exc:
-                logger.warning("NBA team leaders failed for %s: %s", team.id, exc)
+    roster = [
+        NbaTeamRosterRow(
+            player_id=athlete.player_id,
+            name=athlete.name,
+            jersey=athlete.jersey,
+            position=athlete.position,
+            headshot_url=athlete.headshot_url,
+            **roster_stat_fields(player_entry(players, athlete.name)),
+        )
+        for athlete in athletes
+    ]
+    roster.sort(key=_pts_order)
+    by_name = {athlete.name: athlete for athlete in athletes}
+    leaders: list[NbaTeamLeaderCard] = []
+    for row in preview_leader_rows(players, [athlete.name for athlete in athletes]):
+        athlete = by_name.get(str(row["name"]))
+        if athlete is None:
+            continue
+        leaders.append(
+            NbaTeamLeaderCard(
+                key=row["key"],
+                label=str(row["label"]),
+                rank=row["rank"],
+                value=str(row["value"]),
+                player_id=athlete.player_id,
+                last_name=athlete.last_name,
+                headshot_url=athlete.headshot_url,
+            )
+        )
 
     return NbaTeamPreviewResponse(
         side=side,

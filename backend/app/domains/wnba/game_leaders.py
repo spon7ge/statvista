@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, cast
 
+from app.domains.betting.season_ranks import leader_stat
 from app.domains.wnba.schemas_game_detail import (
     GameDetailTeam,
     WnbaGameLeaderCard,
@@ -53,6 +54,7 @@ def _candidate_for_team(
     team_abbrev: str,
     side: Literal["away", "home"],
     key: GameLeaderKey,
+    ranks: dict | None = None,
 ) -> WnbaGameLeaderCard | None:
     espn_names = {name for name, k in _ESPN_STAT_TO_KEY.items() if k == key}
     for block in blocks:
@@ -74,6 +76,12 @@ def _candidate_for_team(
                 rank = int(rank_raw) if rank_raw is not None else None
             except (TypeError, ValueError):
                 rank = None
+            if ranks:
+                our_value, our_rank = leader_stat(ranks, name, key)
+                if our_value:
+                    value = our_value
+                if our_rank is not None:
+                    rank = our_rank
             return WnbaGameLeaderCard(
                 key=key,
                 label=_LABEL[key],
@@ -108,10 +116,39 @@ def _pick_better(
     return away_card if away_val >= home_val else home_card
 
 
+def cards_from_rank_picks(
+    picks: list[dict],
+    identities: dict[str, dict[str, str | None]],
+) -> WnbaGameLeaders | None:
+    """Turn ranks-file picks into cards. Identity comes from the summary index."""
+    if not picks:
+        return None
+    cards: list[WnbaGameLeaderCard] = []
+    for pick in picks:
+        identity = identities.get(str(pick.get("player_key") or "")) or {}
+        player_id = str(identity.get("player_id") or "")
+        headshot = identity.get("headshot_url")
+        cards.append(
+            WnbaGameLeaderCard(
+                key=pick["key"],
+                label=str(pick["label"]),
+                rank=pick.get("rank"),
+                value=str(pick["value"]),
+                player_id=player_id,
+                last_name=last_name_from_full(str(pick.get("name") or "")),
+                team_abbrev=str(pick["team_abbrev"]),
+                side=pick["side"],
+                headshot_url=headshot if isinstance(headshot, str) else None,
+            )
+        )
+    return WnbaGameLeaders(leaders=cards)
+
+
 def build_game_leaders_from_summary(
     payload: dict,
     away: GameDetailTeam,
     home: GameDetailTeam,
+    ranks: dict | None = None,
 ) -> WnbaGameLeaders | None:
     """Pick the better of away vs home season leaders for PPG / RPG / APG."""
     blocks = payload.get("leaders")
@@ -126,6 +163,7 @@ def build_game_leaders_from_summary(
             team_abbrev=away.abbrev,
             side="away",
             key=key,
+            ranks=ranks,
         )
         home_card = _candidate_for_team(
             blocks,
@@ -133,6 +171,7 @@ def build_game_leaders_from_summary(
             team_abbrev=home.abbrev,
             side="home",
             key=key,
+            ranks=ranks,
         )
         winner = _pick_better(away_card, home_card)
         if winner is not None:

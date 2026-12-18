@@ -43,7 +43,6 @@ type RosterSeasonRow = {
   defRtg: string | null;
   netRtg: string | null;
   pie: string | null;
-  rtg: string | null;
   plusMinus: string | null;
 };
 
@@ -66,7 +65,6 @@ const ROSTER_COLS = [
   "3P%",
   "FT%",
   ...ROSTER_ADVANCED_COLUMNS.map((column) => column.label),
-  "RTG",
   "+/-",
 ] as const;
 
@@ -116,7 +114,6 @@ function mapWnbaTeamPreview(data: ApiWnbaTeamPreviewResponse): TeamPreviewView {
       defRtg: row.def_rtg,
       netRtg: row.net_rtg,
       pie: row.pie,
-      rtg: row.rtg,
       plusMinus: row.plus_minus,
     })),
   };
@@ -141,16 +138,12 @@ function rosterValues(row: RosterSeasonRow): Array<string | number> {
     cell(row.fg3Pct),
     cell(row.ftPct),
     ...ROSTER_ADVANCED_COLUMNS.map((column) => cell(row[column.key])),
-    cell(row.rtg),
     cell(row.plusMinus),
   ];
 }
 
 function colWidth(col: string): string {
-  if (
-    col === "RTG" ||
-    ROSTER_ADVANCED_COLUMNS.some((column) => column.label === col)
-  ) {
+  if (ROSTER_ADVANCED_COLUMNS.some((column) => column.label === col)) {
     return "w-16 shrink-0";
   }
   if (

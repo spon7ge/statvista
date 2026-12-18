@@ -90,10 +90,6 @@ const fixture: ApiWnbaTeamPreviewResponse = {
       def_rtg: "104.2",
       net_rtg: "11.8",
       pie: "16.4",
-      sh_eff: "1.12",
-      sc_eff: "1.24",
-      ppep: "1.08",
-      rtg: "118.4",
       plus_minus: "+6.2",
       headshot_url: null,
     },
@@ -119,7 +115,7 @@ describe("WnbaTeamPreview", () => {
     expect(screen.queryByText("SH-EFF")).not.toBeInTheDocument();
     expect(screen.queryByText("SC-EFF")).not.toBeInTheDocument();
     expect(screen.queryByText("PPEP")).not.toBeInTheDocument();
-    expect(screen.getByText("RTG")).toBeInTheDocument();
+    expect(screen.queryByText("RTG")).not.toBeInTheDocument();
     expect(screen.getByText("+/-")).toBeInTheDocument();
     const leadersGrid = screen.getByTestId("wnba-team-leader-card-ppg").parentElement;
     expect(leadersGrid).toHaveClass("grid-cols-5");
@@ -152,7 +148,6 @@ describe("WnbaTeamPreview", () => {
       "DEF",
       "NET",
       "PIE",
-      "RTG",
       "+/-",
     ]) {
       expect(rosterTable).toHaveTextContent(col);

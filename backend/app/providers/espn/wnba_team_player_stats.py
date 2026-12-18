@@ -296,10 +296,6 @@ def merge_roster_rows(
                 fg_pct=stats.fg_pct,
                 fg3_pct=stats.fg3_pct,
                 ft_pct=stats.ft_pct,
-                sh_eff=stats.sh_eff,
-                sc_eff=stats.sc_eff,
-                ppep=stats.ppep,
-                rtg=stats.rtg,
                 plus_minus=stats.plus_minus,
                 headshot_url=athlete.headshot_url,
             )

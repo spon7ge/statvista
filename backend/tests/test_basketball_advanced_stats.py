@@ -1,7 +1,5 @@
 """Season-log advanced averages for NBA and WNBA preview surfaces."""
 
-from unittest.mock import AsyncMock, patch
-
 import pytest
 
 from app.domains.betting.basketball_advanced_stats import (
@@ -179,7 +177,7 @@ def test_read_cached_logs_does_not_refresh(monkeypatch):
         raise AssertionError("preview must not refresh season logs")
 
     monkeypatch.setattr(
-        "app.domains.betting.season_log_cache.fetch_logs_frame",
+        "app.domains.betting.season_log_fetch.fetch_logs_frame",
         boom,
     )
     logs = read_cached_logs("nba")
@@ -217,37 +215,44 @@ def _nba_detail():
 
 
 @pytest.mark.asyncio
-async def test_nba_preview_keeps_ft_and_adds_cached_advanced_stats():
+async def test_nba_preview_reads_team_lines_from_ranks(monkeypatch, tmp_path):
+    import json
+
+    from app.domains.betting import season_log_cache as cache
+    from app.domains.betting.season_ranks import clear_season_ranks_cache
     from app.domains.nba.game_detail import _attach_season_team_stats
-    from app.domains.nba.schemas_game_detail import (
-        NbaSeasonTeamStatLine,
-        NbaSeasonTeamStatsPair,
+
+    monkeypatch.setattr(cache, "CACHE_DIR", tmp_path)
+    clear_season_ranks_cache()
+    (tmp_path / "nba_ranks.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "teams": {
+                    "GSW": {
+                        "ft_pct": "81.2",
+                        "ft_pct_rank": 4,
+                        "efg_pct": "54.0",
+                        "efg_pct_rank": 8,
+                        "ts_pct": "58.1",
+                        "def_rtg": "110.4",
+                        "pace": "99.2",
+                    },
+                    "NYK": {"efg_pct": "51.0", "ts_pct": "55.0", "ft_pct": "77.0"},
+                },
+                "players": {},
+            }
+        )
     )
 
-    pair = NbaSeasonTeamStatsPair(
-        away=NbaSeasonTeamStatLine(ft_pct="81.2", ft_pct_rank=4),
-        home=NbaSeasonTeamStatLine(ft_pct="77.0"),
+    async def _espn(*_args, **_kwargs):
+        raise AssertionError("ESPN byteam should not be called")
+
+    monkeypatch.setattr(
+        "app.domains.nba.team_season_stats.fetch_season_team_stats_pair",
+        _espn,
     )
-    with (
-        patch(
-            "app.domains.nba.game_detail.fetch_season_team_stats_pair",
-            new=AsyncMock(return_value=pair),
-        ),
-        patch(
-            "app.domains.nba.game_detail.load_team_advanced",
-            return_value={
-                "GSW": {
-                    "efg_pct": "54.0",
-                    "efg_pct_rank": 8,
-                    "ts_pct": "58.1",
-                    "def_rtg": "110.4",
-                    "pace": "99.2",
-                },
-                "NYK": {"efg_pct": "51.0", "ts_pct": "55.0"},
-            },
-        ),
-    ):
-        detail = await _attach_season_team_stats(_nba_detail())
+    detail = await _attach_season_team_stats(_nba_detail())
 
     stats = detail.season_team_stats
     assert stats is not None
@@ -261,14 +266,13 @@ async def test_nba_preview_keeps_ft_and_adds_cached_advanced_stats():
 
 
 @pytest.mark.asyncio
-async def test_wnba_preview_maps_phx_to_cached_advanced_stats():
+async def test_wnba_preview_maps_phx_to_ranks_file(monkeypatch, tmp_path):
+    import json
+
+    from app.domains.betting import season_log_cache as cache
+    from app.domains.betting.season_ranks import clear_season_ranks_cache
     from app.domains.wnba.game_detail import _attach_season_team_stats
-    from app.domains.wnba.schemas_game_detail import (
-        GameDetailTeam,
-        WnbaGameDetail,
-        WnbaSeasonTeamStatLine,
-        WnbaSeasonTeamStatsPair,
-    )
+    from app.domains.wnba.schemas_game_detail import GameDetailTeam, WnbaGameDetail
 
     detail = WnbaGameDetail(
         espn_event_id="401857099",
@@ -294,24 +298,26 @@ async def test_wnba_preview_maps_phx_to_cached_advanced_stats():
         box_score=None,
         fetched_at="2026-10-19T12:00:00+00:00",
     )
-    pair = WnbaSeasonTeamStatsPair(
-        away=WnbaSeasonTeamStatLine(ft_pct=".820"),
-        home=WnbaSeasonTeamStatLine(ft_pct=".790"),
+    monkeypatch.setattr(cache, "CACHE_DIR", tmp_path)
+    clear_season_ranks_cache()
+    (tmp_path / "wnba_ranks.json").write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "teams": {
+                    "PHO": {
+                        "ft_pct": ".820",
+                        "efg_pct": "52.4",
+                        "ts_pct": "56.0",
+                        "pie": "51.2",
+                    },
+                    "NYL": {"ft_pct": ".790", "efg_pct": "54.1", "ts_pct": "57.8"},
+                },
+                "players": {},
+            }
+        )
     )
-    with (
-        patch(
-            "app.domains.wnba.game_detail.fetch_season_team_stats_pair",
-            new=AsyncMock(return_value=pair),
-        ),
-        patch(
-            "app.domains.wnba.game_detail.load_team_advanced",
-            return_value={
-                "PHO": {"efg_pct": "52.4", "ts_pct": "56.0", "pie": "51.2"},
-                "NYL": {"efg_pct": "54.1", "ts_pct": "57.8"},
-            },
-        ),
-    ):
-        enriched = await _attach_season_team_stats(detail)
+    enriched = await _attach_season_team_stats(detail)
 
     stats = enriched.season_team_stats
     assert stats is not None

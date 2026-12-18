@@ -10,6 +10,8 @@ sqlalchemy>=2.0.51,<2.1
 redis>=5.2
 pandas>=3.0.0
 pyarrow>=18.0.0
+# Weekly NFL cache (python -m app.jobs.refresh_nfl_logs). The API image pins this in backend/requirements.txt.
+nflreadpy>=0.1.5
 numpy>=2.5.0
 requests>=2.34.0
 beautifulsoup4>=4.15.0

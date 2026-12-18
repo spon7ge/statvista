@@ -170,9 +170,9 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     text = (ROOT / "docker-compose.yml").read_text()
     local = (ROOT / "docker-compose.local-db.yml").read_text()
     assert "x-logging: &logging" in text
-    assert text.count("logging: *logging") == 5
+    assert text.count("logging: *logging") == 6
     assert 'max-size: "10m"' in local
-    assert text.count("mem_limit: 512m") == 4
+    assert text.count("mem_limit: 512m") == 5
     assert local.count("mem_limit: 512m") == 1
     assert "http://localhost:8000" not in text
     assert "http://127.0.0.1:8000/api/health" in text
@@ -236,6 +236,40 @@ def test_compose_odds_exclude_matches_image_default() -> None:
     assert image_default is not None
     assert compose_default == image_default
     assert "nfl_prizepick" in (image_default or "")
+
+
+def _service_block(text: str, name: str) -> str:
+    lines = text.splitlines()
+    start = None
+    for index, line in enumerate(lines):
+        if line == f"  {name}:":
+            start = index
+            break
+    if start is None:
+        raise AssertionError(f"compose has no {name} service")
+    end = len(lines)
+    for index in range(start + 1, len(lines)):
+        if re.match(r"  [a-z0-9-]+:$", lines[index]):
+            end = index
+            break
+    return "\n".join(lines[start:end])
+
+
+def test_stats_service_publishes_nothing_and_uses_the_logging_anchor() -> None:
+    """The nightly season-log job has no port. It still rotates logs and stays non-root."""
+    text = (ROOT / "docker-compose.yml").read_text()
+    block = _service_block(text, "stats")
+    assert "ports:" not in block
+    assert "logging: *logging" in block
+    assert "mem_limit: 512m" in block
+    assert "restart: unless-stopped" in block
+    assert "stats-entrypoint.sh" in block
+    assert "./data/cache:/app/data/cache" in block
+    assert "uvicorn" not in block
+    api = (ROOT / "docker" / "Dockerfile.api").read_text()
+    assert "COPY --chown=app:app docker/stats-entrypoint.sh" in api
+    users = [match.group("user") for match in _USER_RE.finditer(api)]
+    assert users[-1].split(":", 1)[0] == "app"
 
 
 def test_env_file_is_gitignored() -> None:

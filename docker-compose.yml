@@ -6,6 +6,7 @@
 #   web       nginx static site, loopback only. Put Caddy or another TLS
 #             proxy on the host in front of 127.0.0.1:8080.
 #   odds      HTTP scrapers on a loop (PrizePicks stays on the host)
+#   stats     Nightly NBA/WNBA season logs into data/cache/season_logs
 #   redis     Board projection. Postgres stays authoritative.
 #
 # Containers read POSTGRES_* from .env. Local Postgres also needs
@@ -154,4 +155,25 @@ services:
         condition: service_healthy
     volumes:
       - ./data/props:/app/data/props
+    restart: unless-stopped
+
+  stats:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.api
+    logging: *logging
+    mem_limit: 512m
+    # Replace the API image command. This process is the refresh loop.
+    entrypoint: ["stats-entrypoint.sh"]
+    command: ["run"]
+    environment:
+      SEASON_LOGS_RUN_AT: ${SEASON_LOGS_RUN_AT:-03:00}
+      SEASON_LOGS_TZ: ${SEASON_LOGS_TZ:-America/Los_Angeles}
+      SEASON_LOGS_LEAGUES: ${SEASON_LOGS_LEAGUES:-all}
+      SEASON_LOGS_NFL_WEEKDAY: ${SEASON_LOGS_NFL_WEEKDAY:-tue}
+    volumes:
+      - ./data/cache:/app/data/cache
+    # The API image healthcheck curls port 8000. Nothing here listens.
+    healthcheck:
+      disable: true
     restart: unless-stopped

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -13,7 +12,7 @@ from app.domains.nba.schemas_team_preview import (
     NbaTeamPreviewResponse,
     NbaTeamPreviewTeam,
 )
-from app.domains.nba.team_preview import _season_year, get_nba_team_preview
+from app.domains.nba.team_preview import get_nba_team_preview
 from app.main import app
 from app.providers.espn.nba_team_player_stats import (
     build_team_leaders,
@@ -207,21 +206,18 @@ def _scheduled_detail() -> NbaGameDetail:
 
 
 @pytest.mark.asyncio
-async def test_get_nba_team_preview_soft_fails_stats():
-    athletes = parse_roster_athletes(_roster_payload())
-    with (
-        patch(
-            "app.domains.nba.team_preview.get_game_detail",
-            new=AsyncMock(return_value=_scheduled_detail()),
-        ),
-        patch(
-            "app.domains.nba.team_preview.fetch_team_roster_athletes",
-            new=AsyncMock(return_value=athletes),
-        ),
-        patch(
-            "app.domains.nba.team_preview.fetch_league_player_stat_map",
-            new=AsyncMock(side_effect=RuntimeError("stats down")),
-        ),
+async def test_get_nba_team_preview_soft_fails_stats(monkeypatch, tmp_path):
+    from app.domains.betting import season_log_cache as cache
+    from app.domains.betting.season_ranks import clear_season_ranks_cache
+
+    monkeypatch.setattr(cache, "CACHE_DIR", tmp_path)
+    clear_season_ranks_cache()
+    with patch(
+        "app.domains.nba.team_preview.get_game_detail",
+        new=AsyncMock(return_value=_scheduled_detail()),
+    ), patch(
+        "app.domains.nba.team_preview.fetch_espn_roster",
+        new=AsyncMock(return_value=_roster_payload()),
     ):
         result = await get_nba_team_preview("401810001", "away")
 
@@ -293,42 +289,22 @@ async def test_fetch_league_player_stat_map_includes_players_from_all_pages(
     assert set(stats) == {"1", "2"}
 
 
-@pytest.mark.parametrize(
-    ("now", "expected"),
-    [
-        (datetime(2025, 9, 30, tzinfo=timezone.utc), 2025),
-        (datetime(2025, 10, 1, tzinfo=timezone.utc), 2026),
-        (datetime(2025, 12, 31, tzinfo=timezone.utc), 2026),
-        (datetime(2026, 1, 1, tzinfo=timezone.utc), 2026),
-    ],
-)
-def test_nba_season_year_uses_espn_season_label(
-    now: datetime,
-    expected: int,
-):
-    assert _season_year(now) == expected
-
-
 @pytest.mark.asyncio
-async def test_team_preview_adds_cached_advanced_stats_after_traditional_line():
-    athletes = parse_roster_athletes(_roster_payload())
+async def test_team_preview_reads_advanced_stats_from_ranks():
     with (
         patch(
             "app.domains.nba.team_preview.get_game_detail",
             new=AsyncMock(return_value=_scheduled_detail()),
         ),
         patch(
-            "app.domains.nba.team_preview.fetch_team_roster_athletes",
-            new=AsyncMock(return_value=athletes),
+            "app.domains.nba.team_preview.fetch_espn_roster",
+            new=AsyncMock(return_value=_roster_payload()),
         ),
         patch(
-            "app.domains.nba.team_preview.fetch_league_player_stat_map",
-            new=AsyncMock(return_value={}),
-        ),
-        patch(
-            "app.domains.nba.team_preview.load_player_advanced",
+            "app.domains.nba.team_preview.load_player_ranks",
             return_value={
                 "alpha guard": {
+                    "name": "Alpha Guard",
                     "usg_pct": "26.0",
                     "efg_pct": "44.0",
                     "ts_pct": "54.0",
@@ -347,3 +323,4 @@ async def test_team_preview_adds_cached_advanced_stats_after_traditional_line():
     assert guard.ast_pct == "16.0"
     assert guard.pie == "18.0"
     assert guard.pts is None
+    assert {"sh_eff", "sc_eff", "ppep", "rtg"}.isdisjoint(guard.model_dump())
