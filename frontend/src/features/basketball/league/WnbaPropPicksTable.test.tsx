@@ -69,7 +69,7 @@ describe("WnbaPropPicksTable", () => {
     expect(lineCell).toHaveTextContent("18.5");
     expect(lineCell).toHaveTextContent("-137");
     expect(
-      lineCell.querySelector('svg[aria-label="PrizePicks"]'),
+      lineCell.querySelector('svg[aria-label="PRIZEPICKS"]'),
     ).toBeTruthy();
     const odds = screen.getByTestId("odds-cell");
     expect(within(odds).queryByText("18.5")).not.toBeInTheDocument();
@@ -134,7 +134,7 @@ describe("WnbaPropPicksTable", () => {
     expect(lineCell).toHaveTextContent("18.5");
     expect(lineCell).toHaveTextContent("-137");
     expect(
-      lineCell.querySelector('svg[aria-label="PrizePicks"]'),
+      lineCell.querySelector('svg[aria-label="PRIZEPICKS"]'),
     ).toBeTruthy();
     expect(screen.getByTestId("ip-cell")).toHaveTextContent("53%");
     expect(screen.queryByTestId("dfs-cell")).not.toBeInTheDocument();
@@ -161,7 +161,7 @@ describe("WnbaPropPicksTable", () => {
     expect(lineCell).toHaveTextContent("18.5");
     expect(lineCell).toHaveTextContent("-137");
     expect(
-      lineCell.querySelector('svg[aria-label="PrizePicks"]'),
+      lineCell.querySelector('svg[aria-label="PRIZEPICKS"]'),
     ).toBeTruthy();
     expect(lineCell).not.toHaveTextContent("(54%)");
     expect(screen.queryByTestId("dfs-cell")).not.toBeInTheDocument();
@@ -226,5 +226,21 @@ describe("WnbaPropPicksTable", () => {
       "src",
       "https://a.espncdn.com/i/teamlogos/wnba/500/ind.png",
     );
+  });
+
+  it("shows the Kalshi mark in the odds column", () => {
+    render(
+      <WnbaPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [{ book: "kalshi", american: -110, url: null, line: 18.5 }],
+          }),
+        ]}
+      />,
+    );
+    const odds = screen.getByTestId("odds-cell");
+    expect(odds.querySelector('svg[aria-label="KALSHI"]')).toBeTruthy();
+    expect(within(odds).queryByText("KAL")).not.toBeInTheDocument();
+    expect(within(odds).getByText("-110")).toBeInTheDocument();
   });
 });

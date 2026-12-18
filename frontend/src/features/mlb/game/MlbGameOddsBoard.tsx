@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
 import {
   formatAmericanOdds,
   type MlbOddsBoardTile,
@@ -31,6 +32,7 @@ const SPORTSBOOK_LABELS: Record<string, string> = {
   fanduel: "FanDuel",
   novig: "Novig",
   pinnacle: "Pinnacle",
+  prizepicks: "PrizePicks",
   prophetx: "ProphetX",
 };
 
@@ -137,19 +139,15 @@ function BookOddsBlock({
 
   return (
     <div className="space-y-2">
+      {bookmaker ? (
+        <OddsBookmakerLabel
+          sportsbook={board.sportsbook}
+          label={bookmaker}
+          testId={`mlb-odds-book-${board.sportsbook}`}
+        />
+      ) : null}
       <TeamOddsRow team={detail.away} row={awayRow} />
       <TeamOddsRow team={detail.home} row={homeRow} />
-      {bookmaker ? (
-        <div className={ODDS_ROW_GRID}>
-          <div />
-          <p
-            data-testid={`mlb-odds-book-${board.sportsbook}`}
-            className="text-left text-[12px] text-c3"
-          >
-            {bookmaker}
-          </p>
-        </div>
-      ) : null}
     </div>
   );
 }

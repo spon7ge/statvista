@@ -46,22 +46,39 @@ describe("WnbaGameOddsBoard", () => {
     expect(screen.queryByText("Odds unavailable")).not.toBeInTheDocument();
   });
 
-  it("labels Money Total Spread and shows bookmaker under each pair", () => {
+  it("labels Money Total Spread and shows a bold bookmaker at the top left of each pair", () => {
     render(
-      <WnbaGameOddsBoard detail={detail} boards={[makeBoard("pinnacle")]} />,
+      <WnbaGameOddsBoard detail={detail} boards={[makeBoard("caesars")]} />,
     );
 
     expect(screen.getByText("Money")).toBeInTheDocument();
     expect(screen.getByText("Total")).toBeInTheDocument();
     expect(screen.getByText("Spread")).toBeInTheDocument();
-    expect(screen.getByTestId("wnba-odds-book-pinnacle")).toHaveTextContent(
-      "Pinnacle",
-    );
+    const book = screen.getByTestId("wnba-odds-book-caesars");
+    expect(book).toHaveTextContent("Caesars");
+    expect(book).toHaveClass("font-bold", "justify-start");
+    expect(book.querySelector("svg")).toBeNull();
+    expect(
+      book.compareDocumentPosition(screen.getByText("MIN")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.getByText("+165")).toBeInTheDocument();
     expect(screen.getByText("-195")).toBeInTheDocument();
   });
 
-  it("stacks multiple books with a subtle book label under each pair", () => {
+  it("shows the FanDuel mark beside the bold top-left FanDuel label", () => {
+    render(
+      <WnbaGameOddsBoard detail={detail} boards={[makeBoard("fanduel")]} />,
+    );
+
+    const book = screen.getByTestId("wnba-odds-book-fanduel");
+    expect(book).toHaveTextContent("FanDuel");
+    expect(book).toHaveClass("font-bold", "justify-start");
+    expect(book.querySelector("svg")).toHaveAttribute("viewBox", "0 0 14 12");
+    expect(book.querySelector("svg path")).toHaveAttribute("fill", "#1493FF");
+  });
+
+  it("stacks multiple books with a bold book label above each pair", () => {
     render(
       <WnbaGameOddsBoard
         detail={detail}

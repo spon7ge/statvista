@@ -4,13 +4,14 @@ import { IconChevron } from "@/shared/ui/Icons";
 import type { ApiMlbPropBoardRow } from "@/shared/lib/api";
 import betMgmIcon from "@/assets/betmgm-icon.svg?raw";
 import caesarsIcon from "@/assets/caesars-icon.svg?raw";
-import draftKingsIcon from "@/assets/draftkings-icon.svg?raw";
-import fanDuelIcon from "@/assets/fanduel-icon.svg?raw";
+import draftKingsIcon from "@/assets/draftkings-odds-icon.svg?raw";
+import fanDuelIcon from "@/assets/fanduel-odds-icon.svg?raw";
 import fliffIcon from "@/assets/fliff-icon.svg?raw";
-import novigIcon from "@/assets/novig-icon.svg?raw";
-import prizePicksIcon from "@/assets/prizepicks-icon.svg?raw";
-import prophetXIcon from "@/assets/prophetx-icon.svg?raw";
-import underdogIcon from "@/assets/underdog-icon.svg?raw";
+import kalshiIcon from "@/assets/kalshi-odds-icon.svg?raw";
+import novigIcon from "@/assets/novig-odds-icon.svg?raw";
+import prizePicksIcon from "@/assets/prizepicks-odds-icon.svg?raw";
+import prophetXIcon from "@/assets/prophetx-odds-icon.svg?raw";
+import underdogIcon from "@/assets/underdog-odds-icon.svg?raw";
 import { bookDisplayName } from "@/features/mlb/lib/mlbBookLabels";
 import { formatAmericanOdds } from "@/features/mlb/lib/mlbOddsBoard";
 import { mlbTeamLogoUrl } from "./mlbTeamLogos";
@@ -32,6 +33,7 @@ const BOOK_SVGS: Record<string, string> = {
   draftkings: draftKingsIcon,
   fanduel: fanDuelIcon,
   fliff: fliffIcon,
+  kalshi: kalshiIcon,
   novig: novigIcon,
   prizepicks: prizePicksIcon,
   prophetx: prophetXIcon,

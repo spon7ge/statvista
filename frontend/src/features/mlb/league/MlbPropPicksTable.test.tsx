@@ -72,7 +72,7 @@ describe("MlbPropPicksTable", () => {
     expect(lineCell).toHaveTextContent("1.5");
     expect(lineCell).toHaveTextContent("-137");
     expect(
-      lineCell.querySelector('svg[aria-label="PrizePicks"]'),
+      lineCell.querySelector('svg[aria-label="PRIZEPICKS"]'),
     ).toBeTruthy();
     const odds = screen.getByTestId("odds-cell");
     expect(within(odds).queryByText("1.5")).not.toBeInTheDocument();
@@ -322,7 +322,7 @@ describe("MlbPropPicksTable", () => {
     expect(within(odds).getByText("-105")).toBeInTheDocument();
     expect(within(odds).queryByText("-120")).not.toBeInTheDocument();
     expect(within(odds).getByText("+2")).toBeInTheDocument();
-    expect(odds.querySelector('svg[aria-label="PrizePicks"]')).toBeNull();
+    expect(odds.querySelector('svg[aria-label="PRIZEPICKS"]')).toBeNull();
     expect(screen.queryByTestId("dfs-cell")).not.toBeInTheDocument();
   });
 
@@ -410,14 +410,14 @@ describe("MlbPropPicksTable", () => {
       />,
     );
     const cells = screen.getAllByTestId("odds-cell");
-    expect(cells[0].querySelector('svg[aria-label="ProphetX"]')).toBeTruthy();
-    expect(cells[0].querySelector('svg[aria-label="Novig"]')).toBeTruthy();
+    expect(cells[0].querySelector('svg[aria-label="PROPHETX"]')).toBeTruthy();
+    expect(cells[0].querySelector('svg[aria-label="NOVIG"]')).toBeTruthy();
     expect(cells[0].querySelector('svg[aria-label="DraftKings"]')).toBeTruthy();
     expect(cells[0].querySelector('svg[aria-label="FanDuel"]')).toBeNull();
     expect(cells[1].querySelector('svg[aria-label="Fliff"]')).toBeTruthy();
     expect(cells[1].querySelector('svg[aria-label="BetMGM"]')).toBeTruthy();
     expect(cells[1].querySelector('svg[aria-label="Caesars"]')).toBeTruthy();
-    expect(cells[1].querySelector('svg[aria-label="Underdog"]')).toBeNull();
+    expect(cells[1].querySelector('svg[aria-label="UNDERDOG"]')).toBeNull();
     expect(screen.queryByTestId("dfs-cell")).not.toBeInTheDocument();
     expect(cells[0].querySelector(".bg-c2\\/10")).toBeNull();
     expect(cells[0].querySelector(".rounded")).toBeNull();
@@ -471,11 +471,11 @@ describe("MlbPropPicksTable", () => {
     expect(lineCell).toHaveTextContent("1.5");
     expect(lineCell).toHaveTextContent("-137");
     expect(
-      lineCell.querySelector('svg[aria-label="PrizePicks"]'),
+      lineCell.querySelector('svg[aria-label="PRIZEPICKS"]'),
     ).toBeTruthy();
     expect(lineCell).not.toHaveTextContent("(54%)");
     const odds = screen.getByTestId("odds-cell");
-    expect(odds.querySelector('svg[aria-label="PrizePicks"]')).toBeNull();
+    expect(odds.querySelector('svg[aria-label="PRIZEPICKS"]')).toBeNull();
     expect(odds).toHaveTextContent("-122");
     expect(odds).not.toHaveTextContent("(55%)");
   });
@@ -566,7 +566,7 @@ describe("MlbPropPicksTable", () => {
       />,
     );
     const odds = screen.getByTestId("odds-cell");
-    expect(odds.querySelector('svg[aria-label="Underdog"]')).toBeTruthy();
+    expect(odds.querySelector('svg[aria-label="UNDERDOG"]')).toBeTruthy();
     expect(within(odds).getByText("-105")).toBeInTheDocument();
   });
 
@@ -585,10 +585,10 @@ describe("MlbPropPicksTable", () => {
       />,
     );
     const odds = screen.getByTestId("odds-cell");
-    expect(odds.querySelector('svg[aria-label="ProphetX"]')).toBeTruthy();
+    expect(odds.querySelector('svg[aria-label="PROPHETX"]')).toBeTruthy();
     expect(within(odds).getByText("-115")).toBeInTheDocument();
     expect(odds.querySelector('svg[aria-label="FanDuel"]')).toBeNull();
-    expect(odds.querySelector('svg[aria-label="Novig"]')).toBeNull();
+    expect(odds.querySelector('svg[aria-label="NOVIG"]')).toBeNull();
     expect(screen.queryByTestId("dfs-cell")).not.toBeInTheDocument();
   });
 
@@ -655,6 +655,22 @@ describe("MlbPropPicksTable", () => {
       />,
     );
     expect(screen.getByTestId("hit-h2h-cell")).toHaveTextContent("67%");
+  });
+
+  it("shows the Kalshi mark in the odds column", () => {
+    render(
+      <MlbPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [{ book: "kalshi", american: -110, url: null }],
+          }),
+        ]}
+      />,
+    );
+    const odds = screen.getByTestId("odds-cell");
+    expect(odds.querySelector('svg[aria-label="KALSHI"]')).toBeTruthy();
+    expect(within(odds).queryByText("KAL")).not.toBeInTheDocument();
+    expect(within(odds).getByText("-110")).toBeInTheDocument();
   });
 
 });
