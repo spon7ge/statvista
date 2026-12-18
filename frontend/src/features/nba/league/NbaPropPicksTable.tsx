@@ -7,6 +7,7 @@ import caesarsIcon from "@/assets/caesars-icon.svg?raw";
 import draftKingsIcon from "@/assets/draftkings-icon.svg?raw";
 import fanDuelIcon from "@/assets/fanduel-icon.svg?raw";
 import fliffIcon from "@/assets/fliff-icon.svg?raw";
+import kalshiIcon from "@/assets/kalshi-icon.svg?raw";
 import novigIcon from "@/assets/novig-icon.svg?raw";
 import prizePicksIcon from "@/assets/prizepicks-icon.svg?raw";
 import prophetXIcon from "@/assets/prophetx-icon.svg?raw";
@@ -32,6 +33,7 @@ const BOOK_SVGS: Record<string, string> = {
   draftkings: draftKingsIcon,
   fanduel: fanDuelIcon,
   fliff: fliffIcon,
+  kalshi: kalshiIcon,
   novig: novigIcon,
   prizepicks: prizePicksIcon,
   prophetx: prophetXIcon,
