@@ -6,7 +6,7 @@ import { NbaPlayFeed } from "./NbaPlayFeed";
 import { NbaQuarterScoreCard } from "./NbaQuarterScoreCard";
 import { NbaTeamStatsCard } from "./NbaTeamStatsCard";
 import { ShotChart } from "./ShotChart";
-import { useClosingLines } from "../hooks/useClosingLines";
+import { TopPerformers } from "./GameTopPerformers";
 import { GameTabs, useGameTab } from "./stats/GameTabs";
 import { PlayersTab } from "./stats/PlayersTab";
 import { PropsTab } from "./stats/PropsTab";
@@ -23,7 +23,9 @@ export function NbaInGameCenter({
     away: detail.away.name,
     home: detail.home.name,
   });
-  const closing = useClosingLines(detail.gameDate, detail.league === "nba");
+  const showcaseFinal = detail.status === "final";
+  const showTopPerformers =
+    detail.status === "live" || detail.status === "halftime";
   return (
     <div data-testid={testId} className="space-y-4">
       <NbaBroadcastHeader detail={detail} />
@@ -31,14 +33,21 @@ export function NbaInGameCenter({
         {(tab) =>
           tab === "summary" ? (
             <div className="grid items-start gap-4 text-[16px] lg:grid-cols-2">
+              {showcaseFinal ? (
+                <div className="space-y-4 lg:col-span-2">
+                  <TopPerformers detail={detail} />
+                  <WinProbabilityPanel detail={detail} />
+                </div>
+              ) : null}
               <div className="space-y-4">
+                {showTopPerformers ? <TopPerformers detail={detail} /> : null}
                 <ShotChart detail={detail} />
                 <NbaPlayFeed detail={detail} />
               </div>
               <div className="space-y-4">
                 <NbaQuarterScoreCard detail={detail} />
                 <NbaTeamStatsCard detail={detail} />
-                <WinProbabilityPanel detail={detail} />
+                {showcaseFinal ? null : <WinProbabilityPanel detail={detail} />}
                 <NbaGameInfo detail={detail} />
               </div>
             </div>
@@ -57,7 +66,7 @@ export function NbaInGameCenter({
               columns={detail.boxScore?.columns ?? []}
             />
           ) : (
-            <BoxScore detail={detail} closes={closing.data} />
+            <BoxScore detail={detail} />
           )
         }
       </GameTabs>

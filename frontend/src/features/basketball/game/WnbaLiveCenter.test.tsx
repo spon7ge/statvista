@@ -12,6 +12,7 @@ describe("WnbaLiveCenter", () => {
     expect(screen.getByTestId("wnba-broadcast-header")).toBeInTheDocument();
     expect(screen.getByTestId("wnba-play-feed")).toBeInTheDocument();
     expect(screen.getByText("Shot chart")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Top Performers" })).not.toBeInTheDocument();
   });
 
   it("uses a two-column summary grid and hides summary on Boxscore tab", async () => {
@@ -36,6 +37,8 @@ describe("WnbaLiveCenter", () => {
 
     const summary = screen.getByRole("tabpanel", { name: /summary/i });
     expect(summary).toHaveClass("lg:grid-cols-2");
+    expect(within(summary).getByRole("heading", { name: "Top Performers" })).toBeInTheDocument();
+    expect(within(summary).getByTestId("wnba-top-performer-card-pts")).toHaveTextContent("6");
     expect(within(summary).getByTestId("wnba-play-feed")).toBeInTheDocument();
     expect(screen.queryByTestId("mlb-pitch-zone")).not.toBeInTheDocument();
 

@@ -62,13 +62,14 @@ describe("GameTabs", () => {
     expect(screen.queryByRole("tab", { name: "Players" })).not.toBeInTheDocument();
   });
 
-  it("opens Box first for a final game", () => {
+  it("opens Summary first for a final game", () => {
     renderAt("/nba/games/1", buildGameDetailFixture({ league: "nba", status: "final" }));
-    expect(screen.getByRole("tab", { name: "Box" })).toHaveAttribute(
+    expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    expect(screen.getByTestId("active-tab")).toHaveTextContent("box");
+    expect(screen.getByRole("tab", { name: "Box" })).toBeInTheDocument();
+    expect(screen.getByTestId("active-tab")).toHaveTextContent("summary");
   });
 
   it("reads and writes the tab query", async () => {

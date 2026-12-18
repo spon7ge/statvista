@@ -17,8 +17,8 @@ export function tabsForGame(status: GameStatus, _teams: TabTeams): GameTab[] {
   }
   if (status === "final") {
     return [
-      { id: "box", label: "Box" },
       { id: "summary", label: "Summary" },
+      { id: "box", label: "Box" },
       { id: "props", label: "Props" },
       { id: "players", label: "Players" },
     ];

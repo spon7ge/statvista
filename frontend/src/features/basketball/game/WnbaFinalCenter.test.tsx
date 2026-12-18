@@ -51,13 +51,23 @@ describe("WnbaFinalCenter", () => {
     const summary = screen.getByRole("tabpanel", { name: /summary/i });
     expect(summary).toHaveClass("lg:grid-cols-2");
 
+    const performers = within(summary).getByRole("heading", { name: "Top Performers" });
+    const winProb = within(summary).getByTestId("wnba-game-flow");
     const shotChart = within(summary).getByTestId("wnba-shot-chart");
     const playFeed = within(summary).getByTestId("wnba-play-feed");
     const quarter = within(summary).getByTestId("wnba-quarter-score-card");
     const teamStats = within(summary).getByTestId("wnba-team-stats-card");
-    const winProb = within(summary).getByTestId("wnba-game-flow");
     const gameInfo = within(summary).getByTestId("wnba-game-info");
 
+    expect(within(winProb).getByTestId("wp-live-status")).toHaveTextContent("Final");
+    expect(
+      performers.compareDocumentPosition(winProb) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      winProb.compareDocumentPosition(shotChart) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(
       shotChart.compareDocumentPosition(playFeed) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -71,11 +81,7 @@ describe("WnbaFinalCenter", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      teamStats.compareDocumentPosition(winProb) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      winProb.compareDocumentPosition(gameInfo) &
+      teamStats.compareDocumentPosition(gameInfo) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
