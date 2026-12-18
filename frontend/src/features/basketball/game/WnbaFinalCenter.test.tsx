@@ -51,39 +51,35 @@ describe("WnbaFinalCenter", () => {
     const summary = screen.getByRole("tabpanel", { name: /summary/i });
     expect(summary).toHaveClass("lg:grid-cols-2");
 
-    const performers = within(summary).getByRole("heading", { name: "Top Performers" });
-    const winProb = within(summary).getByTestId("wnba-game-flow");
-    const shotChart = within(summary).getByTestId("wnba-shot-chart");
-    const playFeed = within(summary).getByTestId("wnba-play-feed");
-    const quarter = within(summary).getByTestId("wnba-quarter-score-card");
-    const teamStats = within(summary).getByTestId("wnba-team-stats-card");
-    const gameInfo = within(summary).getByTestId("wnba-game-info");
+    const main = within(summary).getByTestId("wnba-summary-main");
+    const side = within(summary).getByTestId("wnba-summary-side");
+    expect(
+      main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    const shotChart = within(main).getByTestId("wnba-shot-chart");
+    const playFeed = within(main).getByTestId("wnba-play-feed");
+    const quarter = within(side).getByTestId("wnba-quarter-score-card");
+    const winProb = within(side).getByTestId("wnba-game-flow");
+    const performers = within(side).getByRole("heading", { name: "Top Performers" });
+    const teamStats = within(side).getByTestId("wnba-team-stats-card");
+    const gameInfo = within(side).getByTestId("wnba-game-info");
 
     expect(within(winProb).getByTestId("wp-live-status")).toHaveTextContent("Final");
-    expect(
-      performers.compareDocumentPosition(winProb) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      winProb.compareDocumentPosition(shotChart) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      shotChart.compareDocumentPosition(playFeed) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      playFeed.compareDocumentPosition(quarter) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      quarter.compareDocumentPosition(teamStats) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      teamStats.compareDocumentPosition(gameInfo) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(within(side).getByTestId("wnba-top-performer-card-pts")).toHaveTextContent(
+      "Thomas",
+    );
+    for (const [earlier, later] of [
+      [shotChart, playFeed],
+      [quarter, winProb],
+      [winProb, performers],
+      [performers, teamStats],
+      [teamStats, gameInfo],
+    ] as const) {
+      expect(
+        earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
 
     expect(screen.queryByText("Kayla Thornton")).not.toBeInTheDocument();
     expect(screen.queryByTestId("mlb-player-of-the-game")).not.toBeInTheDocument();

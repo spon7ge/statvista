@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { buildGameDetailFixture } from "../lib/testFixtures";
@@ -77,47 +77,71 @@ describe("NbaLiveCenter", () => {
     expect(screen.queryByRole("heading", { name: "Top Performers" })).not.toBeInTheDocument();
   });
 
-  it("leads the final summary with top performers and the win probability chart", () => {
-    const detail = buildGameDetailFixture({
-      league: "nba",
-      status: "final",
-      statusLabel: "Final",
-      boxScore: {
-        columns: ["PTS", "AST", "REB"],
-        away: [
-          {
-            name: "Stephen Curry",
-            didNotPlay: false,
-            values: ["30", "8", "5"],
-          },
-        ],
-        home: [],
-      },
-    });
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={["/?tab=summary"]}>
-          <NbaFinalCenter detail={detail} />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+  it.each(["live", "final"] as const)(
+    "puts the chart and play-by-play on the left and the game rail on the right when %s",
+    (status) => {
+      const detail = buildGameDetailFixture({
+        league: "nba",
+        status,
+        statusLabel: status === "final" ? "Final" : "Q3 5:12",
+        boxScore: {
+          columns: ["PTS", "AST", "REB"],
+          away: [
+            {
+              name: "Stephen Curry",
+              didNotPlay: false,
+              values: ["30", "8", "5"],
+            },
+          ],
+          home: [],
+        },
+      });
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const Center = status === "final" ? NbaFinalCenter : NbaLiveCenter;
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={["/?tab=summary"]}>
+            <Center detail={detail} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
 
-    const summary = screen.getByRole("tabpanel", { name: "Summary" });
-    const performers = screen.getByRole("heading", { name: "Top Performers" });
-    const winProb = screen.getByTestId("wp-live-status");
-    const shotChart = screen.getByText("Shot chart");
-    expect(summary).toContainElement(performers);
-    expect(screen.getByTestId("nba-top-performer-card-pts")).toHaveTextContent("Curry");
-    expect(screen.getByTestId("nba-top-performer-card-pts")).toHaveTextContent("30");
-    expect(winProb).toHaveTextContent("Final");
-    expect(
-      performers.compareDocumentPosition(winProb) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      winProb.compareDocumentPosition(shotChart) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
+      const summary = screen.getByRole("tabpanel", { name: "Summary" });
+      const main = within(summary).getByTestId("nba-summary-main");
+      const side = within(summary).getByTestId("nba-summary-side");
+      expect(
+        main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+
+      const shotChart = within(main).getByTestId("wnba-shot-chart");
+      const playFeed = within(main).getByTestId("nba-play-feed");
+      expect(
+        shotChart.compareDocumentPosition(playFeed) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(within(main).queryByTestId("nba-quarter-score-card")).not.toBeInTheDocument();
+
+      const quarter = within(side).getByTestId("nba-quarter-score-card");
+      const winProb = within(side).getByTestId("wnba-game-flow");
+      const performers = within(side).getByRole("heading", { name: "Top Performers" });
+      const teamStats = within(side).getByTestId("nba-team-stats-card");
+      const gameInfo = within(side).getByTestId("nba-game-info");
+      expect(within(side).getByTestId("nba-top-performer-card-pts")).toHaveTextContent(
+        "Curry",
+      );
+      expect(within(side).getByTestId("nba-top-performer-card-pts")).toHaveTextContent(
+        "30",
+      );
+      for (const [earlier, later] of [
+        [quarter, winProb],
+        [winProb, performers],
+        [performers, teamStats],
+        [teamStats, gameInfo],
+      ] as const) {
+        expect(
+          earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
+    },
+  );
 });

@@ -23,9 +23,6 @@ export function NbaInGameCenter({
     away: detail.away.name,
     home: detail.home.name,
   });
-  const showcaseFinal = detail.status === "final";
-  const showTopPerformers =
-    detail.status === "live" || detail.status === "halftime";
   return (
     <div data-testid={testId} className="space-y-4">
       <NbaBroadcastHeader detail={detail} />
@@ -33,21 +30,15 @@ export function NbaInGameCenter({
         {(tab) =>
           tab === "summary" ? (
             <div className="grid items-start gap-4 text-[16px] lg:grid-cols-2">
-              {showcaseFinal ? (
-                <div className="space-y-4 lg:col-span-2">
-                  <TopPerformers detail={detail} />
-                  <WinProbabilityPanel detail={detail} />
-                </div>
-              ) : null}
-              <div className="space-y-4">
-                {showTopPerformers ? <TopPerformers detail={detail} /> : null}
+              <div data-testid="nba-summary-main" className="space-y-4">
                 <ShotChart detail={detail} />
                 <NbaPlayFeed detail={detail} />
               </div>
-              <div className="space-y-4">
+              <div data-testid="nba-summary-side" className="space-y-4">
                 <NbaQuarterScoreCard detail={detail} />
+                <WinProbabilityPanel detail={detail} />
+                <TopPerformers detail={detail} />
                 <NbaTeamStatsCard detail={detail} />
-                {showcaseFinal ? null : <WinProbabilityPanel detail={detail} />}
                 <NbaGameInfo detail={detail} />
               </div>
             </div>

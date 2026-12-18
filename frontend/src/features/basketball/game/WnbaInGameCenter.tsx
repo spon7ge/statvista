@@ -22,9 +22,6 @@ export function WnbaInGameCenter({
   testId: "wnba-live-center" | "wnba-final-center";
 }) {
   const [activeTab, setActiveTab] = useState<WnbaGameTab>("summary");
-  const showcaseFinal = detail.status === "final";
-  const showTopPerformers =
-    detail.status === "live" || detail.status === "halftime";
 
   return (
     <div data-testid={testId} className="space-y-4">
@@ -40,21 +37,15 @@ export function WnbaInGameCenter({
           aria-labelledby="wnba-summary-tab"
           className="grid items-start gap-4 text-[16px] lg:grid-cols-2"
         >
-          {showcaseFinal ? (
-            <div className="space-y-4 lg:col-span-2">
-              <TopPerformers detail={detail} />
-              <WinProbabilityPanel detail={detail} />
-            </div>
-          ) : null}
-          <div className="space-y-4">
-            {showTopPerformers ? <TopPerformers detail={detail} /> : null}
+          <div data-testid="wnba-summary-main" className="space-y-4">
             <ShotChart detail={detail} />
             <WnbaPlayFeed detail={detail} />
           </div>
-          <div className="space-y-4">
+          <div data-testid="wnba-summary-side" className="space-y-4">
             <WnbaQuarterScoreCard detail={detail} />
+            <WinProbabilityPanel detail={detail} />
+            <TopPerformers detail={detail} />
             <WnbaTeamStatsCard detail={detail} />
-            {showcaseFinal ? null : <WinProbabilityPanel detail={detail} />}
             <WnbaGameInfo detail={detail} />
           </div>
         </div>

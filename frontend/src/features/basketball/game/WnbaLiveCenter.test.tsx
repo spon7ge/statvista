@@ -37,9 +37,16 @@ describe("WnbaLiveCenter", () => {
 
     const summary = screen.getByRole("tabpanel", { name: /summary/i });
     expect(summary).toHaveClass("lg:grid-cols-2");
-    expect(within(summary).getByRole("heading", { name: "Top Performers" })).toBeInTheDocument();
-    expect(within(summary).getByTestId("wnba-top-performer-card-pts")).toHaveTextContent("6");
-    expect(within(summary).getByTestId("wnba-play-feed")).toBeInTheDocument();
+    const main = within(summary).getByTestId("wnba-summary-main");
+    const side = within(summary).getByTestId("wnba-summary-side");
+    expect(within(main).getByTestId("wnba-shot-chart")).toBeInTheDocument();
+    expect(within(main).getByTestId("wnba-play-feed")).toBeInTheDocument();
+    expect(within(side).getByRole("heading", { name: "Top Performers" })).toBeInTheDocument();
+    expect(within(side).getByTestId("wnba-top-performer-card-pts")).toHaveTextContent("6");
+    expect(within(side).getByTestId("wnba-quarter-score-card")).toBeInTheDocument();
+    expect(within(side).getByTestId("wnba-game-flow")).toBeInTheDocument();
+    expect(within(side).getByTestId("wnba-team-stats-card")).toBeInTheDocument();
+    expect(within(side).getByTestId("wnba-game-info")).toBeInTheDocument();
     expect(screen.queryByTestId("mlb-pitch-zone")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("tab", { name: /boxscore/i }));
