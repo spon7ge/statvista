@@ -5,11 +5,14 @@ import logging
 import re
 import time
 from datetime import date, datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from app.domains.betting.player_match_keys import match_player_key
+from app.domains.betting.season_log_aggregates import team_form
+from app.domains.betting.season_log_cache import read_cached_logs
 from app.domains.betting.season_ranks import (
     game_leader_picks,
     summary_athlete_index,
@@ -202,7 +205,17 @@ async def get_game_detail(espn_event_id: str) -> NbaGameDetail:
     if detail.status == "scheduled":
         # Pregame header only; skip standings round-trip for live/final.
         try:
-            detail = attach_record_last10(detail, await standings_record_last10_map())
+            detail = attach_record_last10(
+                detail,
+                records_from_team_logs(
+                    [
+                        (detail.away.id, detail.away.abbrev),
+                        (detail.home.id, detail.home.abbrev),
+                    ],
+                    list(read_cached_logs("nba").get("team_base") or []),
+                    before=_tip_date(detail.game_date),
+                ),
+            )
         except Exception as exc:
             logger.warning(
                 "NBA standings record/last10 unavailable for game %s: %s",
@@ -233,9 +246,26 @@ async def get_game_detail(espn_event_id: str) -> NbaGameDetail:
     return detail
 
 
-async def standings_record_last10_map() -> dict[str, tuple[str | None, str | None]]:
-    """Return no standings enrichment until the NBA standings adapter lands."""
-    return {}
+def _tip_date(game_date: str | None) -> date:
+    text = (game_date or "")[:10]
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return datetime.now(ET).date()
+
+
+def records_from_team_logs(
+    teams: list[tuple[str, str]],
+    rows: list[dict[str, Any]],
+    *,
+    before: date,
+) -> dict[str, tuple[str | None, str | None]]:
+    """Map an ESPN team id to its record and last 10 from the nightly logs."""
+    mapping: dict[str, tuple[str | None, str | None]] = {}
+    for team_id, abbrev in teams:
+        form = team_form(rows, abbrev, before=before)
+        mapping[team_id] = (form["record"], form["last_10"])
+    return mapping
 
 
 def attach_record_last10(
