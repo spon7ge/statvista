@@ -763,7 +763,7 @@ describe("AppRouter", () => {
 
     expect(await screen.findByText("Shot chart")).toBeInTheDocument();
     expect(await screen.findByText("Scoring Plays")).toBeInTheDocument();
-    expect(await screen.findByText("Game flow")).toBeInTheDocument();
+    expect(await screen.findByText("Win probability")).toBeInTheDocument();
     expect(screen.getByText("Field goal %")).toBeInTheDocument();
   });
 });

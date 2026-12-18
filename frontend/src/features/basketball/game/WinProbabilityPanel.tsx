@@ -9,6 +9,7 @@ import {
   shouldNeonGameFlow,
 } from "@/shared/ui/GameFlowNeon";
 import type { GameDetail } from "../lib/types";
+import { LiveWinProbability } from "./LiveWinProbability";
 import {
   buildSplitSeriesPaths,
   CHART_GEOMETRY,
@@ -48,6 +49,15 @@ export function WinProbabilityPanel({ detail }: { detail: GameDetail }) {
         </p>
       </GameSection>
     );
+  }
+
+  if (
+    points.length > 0 &&
+    (detail.status === "live" ||
+      detail.status === "halftime" ||
+      detail.status === "final")
+  ) {
+    return <LiveWinProbability detail={detail} />;
   }
 
   const scrub = Math.min(
