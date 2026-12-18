@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { GamePlayer, StatLine } from "./gamePlayers";
 import { PlayerNameButton } from "./openPlayer";
-import { ADVANCED_COLUMNS, AVERAGE_COLUMNS, FORM_COLUMNS, formMark } from "./statColumns";
+import { ADVANCED_COLUMNS, AVERAGE_COLUMNS } from "./statColumns";
 
 const ADVANCED_FIELD: Record<(typeof ADVANCED_COLUMNS)[number]["key"], string> = {
   usgPct: "usg_pct",
@@ -46,84 +46,97 @@ function seasonValue(player: GamePlayer, key: string): string {
   return line && stat ? show(line[stat]) : "—";
 }
 
-function formCell(player: GamePlayer, key: (typeof FORM_COLUMNS)[number]["key"]) {
-  const field = key === "fg3m" ? "fg3m" : key;
-  const recent = player.l10?.[field] ?? null;
-  const season = player.season?.[field] ?? null;
-  const mark = formMark(recent, season);
-  return (
-    <span className="tabular-nums">
-      {show(recent)}
-      {mark === "up" ? " ▲" : mark === "down" ? " ▼" : ""}
-    </span>
-  );
+function advancedValue(player: GamePlayer, key: (typeof ADVANCED_COLUMNS)[number]["key"]): string {
+  return show(player.advanced?.[ADVANCED_FIELD[key]] ?? null);
+}
+
+function sortNumber(player: GamePlayer, key: string, mode: "basic" | "advanced"): number {
+  if (mode === "advanced") {
+    const raw = advancedValue(player, key as (typeof ADVANCED_COLUMNS)[number]["key"]);
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : -1;
+  }
+  const field = SEASON_FIELD[key];
+  return field ? Number(player.season?.[field] ?? -1) : -1;
 }
 
 export function PlayerStatTable({ players }: { players: GamePlayer[] }) {
+  const [mode, setMode] = useState<"basic" | "advanced">("basic");
   const [sortKey, setSortKey] = useState("pts");
+  const columns = mode === "basic" ? AVERAGE_COLUMNS : ADVANCED_COLUMNS;
   const sorted = [...players].sort((a, b) => {
     if (sortKey === "name") return a.name.localeCompare(b.name);
-    const field = SEASON_FIELD[sortKey];
-    const left = field ? Number(a.season?.[field] ?? -1) : -1;
-    const right = field ? Number(b.season?.[field] ?? -1) : -1;
-    return right - left;
+    return sortNumber(b, sortKey, mode) - sortNumber(a, sortKey, mode);
   });
 
+  function selectMode(next: "basic" | "advanced") {
+    setMode(next);
+    setSortKey(next === "basic" ? "pts" : "usgPct");
+  }
+
   return (
-    <div className="overflow-x-auto" data-testid="player-stat-table">
-      <table className="w-full border-collapse text-left text-[14px]">
-        <thead className="text-c3">
-          <tr>
-            <th className="sticky left-0 bg-c2 px-2 py-1" scope="col">
-              <button type="button" onClick={() => setSortKey("name")}>
-                Player
+    <div data-testid="player-stat-table" className="space-y-3">
+      <div className="flex justify-center">
+        <div role="group" aria-label="Stat view" className="flex rounded-full bg-c2 p-1">
+          {(["basic", "advanced"] as const).map((id) => {
+            const selected = mode === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={selected}
+                className={`rounded-full px-4 py-1.5 text-[14px] font-semibold transition-colors ${
+                  selected ? "bg-[var(--white)] text-c1" : "text-c3 hover:text-c4"
+                }`}
+                onClick={() => selectMode(id)}
+              >
+                {id === "basic" ? "Basic" : "Advanced"}
               </button>
-            </th>
-            {AVERAGE_COLUMNS.map((column) => (
-              <th key={column.key} className="px-2 py-1 text-right" scope="col">
-                <button type="button" onClick={() => setSortKey(column.key)}>
-                  {column.label}
+            );
+          })}
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-[14px]">
+          <thead className="text-c3">
+            <tr>
+              <th className="sticky left-0 bg-c2 px-2 py-1" scope="col">
+                <button type="button" onClick={() => setSortKey("name")}>
+                  Player
                 </button>
               </th>
-            ))}
-            {FORM_COLUMNS.map((column) => (
-              <th key={`l10-${column.key}`} className="px-2 py-1 text-right" scope="col">
-                L10 {column.label}
-              </th>
-            ))}
-            {ADVANCED_COLUMNS.map((column) => (
-              <th key={column.key} className="px-2 py-1 text-right" scope="col">
-                {column.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {sorted.map((player) => (
-            <tr key={player.player_key} className="border-t border-line">
-              <th className="sticky left-0 bg-c2 px-2 py-1 font-medium text-c3" scope="row">
-                <PlayerNameButton name={player.name} />
-              </th>
-              {AVERAGE_COLUMNS.map((column) => (
-                <td key={column.key} className="px-2 py-1 text-right tabular-nums text-c3">
-                  {seasonValue(player, column.key)}
-                </td>
-              ))}
-              {FORM_COLUMNS.map((column) => (
-                <td key={`l10-${column.key}`} className="px-2 py-1 text-right text-c3">
-                  {formCell(player, column.key)}
-                </td>
-              ))}
-              {ADVANCED_COLUMNS.map((column) => (
-                <td key={column.key} className="px-2 py-1 text-right tabular-nums text-c3">
-                  {show(player.advanced?.[ADVANCED_FIELD[column.key]] ?? null)}
-                </td>
+              {columns.map((column) => (
+                <th key={column.key} className="px-2 py-1 text-right" scope="col">
+                  <button type="button" onClick={() => setSortKey(column.key)}>
+                    {column.label}
+                  </button>
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="sr-only">Sorted by {sortKey}</p>
+          </thead>
+          <tbody>
+            {sorted.map((player) => (
+              <tr key={player.player_key} className="border-t border-line">
+                <th className="sticky left-0 bg-c2 px-2 py-1 font-medium text-c3" scope="row">
+                  <PlayerNameButton name={player.name} />
+                </th>
+                {mode === "basic"
+                  ? AVERAGE_COLUMNS.map((column) => (
+                      <td key={column.key} className="px-2 py-1 text-right tabular-nums text-c3">
+                        {seasonValue(player, column.key)}
+                      </td>
+                    ))
+                  : ADVANCED_COLUMNS.map((column) => (
+                      <td key={column.key} className="px-2 py-1 text-right tabular-nums text-c3">
+                        {advancedValue(player, column.key)}
+                      </td>
+                    ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="sr-only">Sorted by {sortKey}</p>
+      </div>
     </div>
   );
 }

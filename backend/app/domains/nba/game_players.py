@@ -17,6 +17,7 @@ from app.domains.betting.season_log_aggregates import (
     allowed_table,
     average_line,
     opponent_of,
+    played_before,
     side_of,
     team_form,
     window,
@@ -139,7 +140,7 @@ async def _side(
                 position=athlete.position,
                 headshot_url=athlete.headshot_url,
                 injury_status=injuries.get(key),
-                season=_season_line(entry),
+                season=_season_with_threes(entry, rows, before=as_of),
                 l5=_line(window(rows, before=as_of, limit=5)),
                 l10=_line(window(rows, before=as_of, limit=10)),
                 advanced=_advanced(entry),
@@ -211,6 +212,21 @@ def _season_line(entry: dict[str, Any]) -> StatLine | None:
     if all(value is None for value in values.values()):
         return None
     return StatLine(**values)
+
+
+def _season_with_threes(
+    entry: dict[str, Any],
+    rows: list[dict[str, Any]],
+    *,
+    before: date,
+) -> StatLine | None:
+    """Ranks store 3P% but not makes per game. Those come from the base logs."""
+    line = _season_line(entry)
+    if line is None:
+        return None
+    averaged = average_line(played_before(rows, before))
+    fg3m = None if averaged is None else averaged.get("fg3m")
+    return line.model_copy(update={"fg3m": fg3m})
 
 
 def _advanced(entry: dict[str, Any]) -> PlayerAdvanced | None:

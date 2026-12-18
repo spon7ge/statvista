@@ -153,7 +153,7 @@ async def test_players_include_log_windows_and_cache_header(tmp_path):
     luka = body["away"]["players"][0]
     assert luka["player_key"] == "luka doncic"
     assert luka["season"]["pts"] == 32.5
-    assert luka["season"]["fg3m"] is None
+    assert luka["season"]["fg3m"] == 4.0
     assert luka["l5"]["pts"] == 30.0
     assert luka["l5"]["pra"] == 47.0
     assert luka["last_game"]["opp"] == "LAL"

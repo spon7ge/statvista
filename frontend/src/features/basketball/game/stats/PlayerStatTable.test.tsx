@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { GamePlayer } from "./gamePlayers";
 import { PlayerStatTable } from "./PlayerStatTable";
@@ -47,12 +48,41 @@ const luka: GamePlayer = {
 };
 
 describe("PlayerStatTable", () => {
-  it("shows average, form, and advanced groups with a sticky name", () => {
+  it("shows basic season stats and hides L10 and advanced columns", () => {
     render(<PlayerStatTable players={[luka]} />);
+
     expect(screen.getByRole("columnheader", { name: "PTS" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "L10 PRA" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "USG%" })).toBeInTheDocument();
-    expect(screen.getByText("36 ▲")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "FG%" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "FT%" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /L10/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "USG%" })).not.toBeInTheDocument();
+    expect(screen.queryByText("36 ▲")).not.toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "Luka Doncic" })).toHaveClass("sticky");
+    expect(screen.getByText("30")).toBeInTheDocument();
+  });
+
+  it("switches to advanced stats from the same pill control", async () => {
+    const user = userEvent.setup();
+    render(<PlayerStatTable players={[luka]} />);
+
+    const group = screen.getByRole("group", { name: "Stat view" });
+    expect(group).toHaveClass("rounded-full", "bg-c2", "p-1");
+    const basic = screen.getByRole("button", { name: "Basic" });
+    const advanced = screen.getByRole("button", { name: "Advanced" });
+    expect(basic).toHaveAttribute("aria-pressed", "true");
+    expect(basic).toHaveClass("rounded-full", "bg-[var(--white)]", "text-c1");
+    expect(advanced).toHaveClass("rounded-full", "text-c3");
+
+    await user.click(advanced);
+
+    expect(advanced).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("columnheader", { name: "USG%" })).toBeInTheDocument();
+    expect(screen.getByText("35.0")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "PTS" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /L10/ })).not.toBeInTheDocument();
+
+    await user.click(basic);
+    expect(screen.getByRole("columnheader", { name: "PTS" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "USG%" })).not.toBeInTheDocument();
   });
 });

@@ -33,6 +33,16 @@ export type GamePlayer = {
   } | null;
 };
 
+export type GameTeamLeader = {
+  key: string;
+  label: string;
+  value: string;
+  last_name: string;
+  rank?: number | null;
+  player_id?: string;
+  headshot_url?: string | null;
+};
+
 export type GamePlayersSide = {
   side: "away" | "home";
   team: {
@@ -41,7 +51,7 @@ export type GamePlayersSide = {
     form: { record: string | null; last_10: string | null; home: string | null; away: string | null };
     allowed: { pts: number | null; pts_rank: number | null };
   };
-  leaders: { key: string; label: string; value: string; last_name: string }[];
+  leaders: GameTeamLeader[];
   players: GamePlayer[];
 };
 
