@@ -15,6 +15,8 @@ import {
   type NbaPropBoardSide,
 } from "@/features/nba/league/filterNbaPropBoard";
 import { BOOK_CHIP_ORDER } from "@/features/nba/league/sortNbaPropBoard";
+import { OpenPlayerProvider } from "@/features/basketball/game/stats/openPlayer";
+import { PlayerDrawer } from "@/features/basketball/game/stats/PlayerDrawer";
 import { collectBoardBookCountOptions } from "@/features/props/boardBookCount";
 
 const BOOK_OPTIONS = BOOK_CHIP_ORDER.map((value) => ({
@@ -91,6 +93,7 @@ export function NbaPropPicksPage() {
   const showBoardFilters = !isLoading && !showBoardError;
 
   return (
+    <OpenPlayerProvider>
     <div className="space-y-0 pb-8">
       <section
         className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`}
@@ -138,5 +141,7 @@ export function NbaPropPicksPage() {
         />
       </section>
     </div>
+    <PlayerDrawer />
+    </OpenPlayerProvider>
   );
 }

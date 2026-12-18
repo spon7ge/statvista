@@ -39,11 +39,18 @@ REQUIRED_NBA_PATHS = (
     "/api/nba/scoreboard",
     "/api/nba/games/{espn_event_id}",
     "/api/nba/games/{espn_event_id}/team-preview",
+    "/api/nba/games/{espn_event_id}/players",
+    "/api/nba/players/{player_slug}/logs",
     "/api/nba/odds/today",
     "/api/nba/props/board",
+    "/api/nba/quotes/closing",
 )
 
-REQUIRED_FRONTEND_PATHS = REQUIRED_WNBA_PATHS + REQUIRED_MLB_PATHS + REQUIRED_NBA_PATHS
+REQUIRED_NFL_PATHS = ("/api/nfl/props/board",)
+
+REQUIRED_FRONTEND_PATHS = (
+    REQUIRED_WNBA_PATHS + REQUIRED_MLB_PATHS + REQUIRED_NBA_PATHS + REQUIRED_NFL_PATHS
+)
 
 
 def export_openapi(path: Path | None = None) -> Path:

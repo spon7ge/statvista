@@ -9,17 +9,20 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from app.domains.betting.basketball_advanced_stats import (
-    canonical_nba_abbrev,
-    load_team_advanced,
+from app.domains.betting.player_match_keys import match_player_key
+from app.domains.betting.season_ranks import (
+    game_leader_picks,
+    summary_athlete_index,
+    team_lines_for_game,
 )
-from app.domains.nba.game_leaders import build_game_leaders_from_summary
+from app.domains.nba.game_leaders import cards_from_rank_picks
 from app.domains.nba.schemas_game_detail import (
     GameDetailBoxScore,
     GameDetailBoxScorePlayer,
     GameDetailInjuries,
     GameDetailInjury,
     GameDetailLatestPlay,
+    GameDetailLineScore,
     GameDetailMatchupPrediction,
     GameDetailOfficial,
     GameDetailPlay,
@@ -39,7 +42,6 @@ from app.domains.nba.schemas_game_detail import (
 )
 from app.domains.nba.schemas_scoreboard import GameStatus
 from app.domains.nba.team_colors import team_color as palette_team_color
-from app.domains.nba.team_season_stats import fetch_season_team_stats_pair
 from app.providers.espn.nba_roster import (
     RosterStarter,
     enrich_starters,
@@ -259,43 +261,29 @@ def attach_season_team_stats(
     detail: NbaGameDetail,
     pair: NbaSeasonTeamStatsPair | None,
 ) -> NbaGameDetail:
-    """Attach ESPN season team stats onto a game detail payload."""
+    """Attach season team stats from the ranks file onto a game detail payload."""
     if pair is None:
         return detail
     return detail.model_copy(update={"season_team_stats": pair})
 
 
-def _with_cached_team_advanced(
-    pair: NbaSeasonTeamStatsPair | None,
-    detail: NbaGameDetail,
-) -> NbaSeasonTeamStatsPair | None:
-    index = load_team_advanced("nba", canonicalize=canonical_nba_abbrev)
-    away = dict(index.get(canonical_nba_abbrev(detail.away.abbrev), {}))
-    home = dict(index.get(canonical_nba_abbrev(detail.home.abbrev), {}))
-    if not away and not home:
-        return pair
-    if pair is None:
-        return NbaSeasonTeamStatsPair(
-            away=NbaSeasonTeamStatLine(**away),
-            home=NbaSeasonTeamStatLine(**home),
-        )
-    return pair.model_copy(
-        update={
-            "away": pair.away.model_copy(update=away),
-            "home": pair.home.model_copy(update=home),
-        }
-    )
-
-
 async def _attach_season_team_stats(detail: NbaGameDetail) -> NbaGameDetail:
-    """Soft-fetch league team season stats for scheduled games only."""
+    """Fill the scheduled-game team block from the ranks file. No ESPN byteam."""
     if detail.status != "scheduled":
         return detail
-    pair = await fetch_season_team_stats_pair(detail.away.id, detail.home.id)
     try:
-        pair = _with_cached_team_advanced(pair, detail)
+        away_fields, home_fields = team_lines_for_game(
+            "nba", detail.away.abbrev, detail.home.abbrev
+        )
     except Exception as exc:
-        logger.warning("NBA cached team advanced stats failed: %s", exc)
+        logger.warning("NBA season ranks unavailable: %s", exc)
+        return detail
+    if not away_fields and not home_fields:
+        return detail
+    pair = NbaSeasonTeamStatsPair(
+        away=NbaSeasonTeamStatLine(**away_fields),
+        home=NbaSeasonTeamStatLine(**home_fields),
+    )
     return attach_season_team_stats(detail, pair)
 
 
@@ -310,10 +298,16 @@ def attach_game_leaders(
 
 
 def _attach_game_leaders(detail: NbaGameDetail, payload: dict) -> NbaGameDetail:
-    """Soft-build game leaders from ESPN summary for scheduled games only."""
+    """Leaders from the ranks file. The summary only supplies id and headshot."""
     if detail.status != "scheduled":
         return detail
-    leaders = build_game_leaders_from_summary(payload, detail.away, detail.home)
+    try:
+        picks = game_leader_picks("nba", detail.away.abbrev, detail.home.abbrev)
+        identities = summary_athlete_index(payload if isinstance(payload, dict) else {})
+        leaders = cards_from_rank_picks(picks, identities)
+    except Exception as exc:
+        logger.warning("NBA game leaders unavailable: %s", exc)
+        return detail
     return attach_game_leaders(detail, leaders)
 
 
@@ -794,10 +788,25 @@ _BOX_SCORE_COLUMNS = [
 ]
 
 
-def _players_from_boxscore_block(block: dict) -> list[GameDetailBoxScorePlayer]:
+def _column_values(
+    raw: list, label_index: dict[str, int], *, blank: bool
+) -> list[str]:
+    values: list[str] = []
+    for column in _BOX_SCORE_COLUMNS:
+        index = label_index.get(column)
+        if blank or index is None or index >= len(raw):
+            values.append("")
+        else:
+            values.append(str(raw[index]))
+    return values
+
+
+def _players_from_boxscore_block(
+    block: dict,
+) -> tuple[list[GameDetailBoxScorePlayer], list[str] | None]:
     stats_groups = block.get("statistics") or []
     if not stats_groups:
-        return []
+        return [], None
     group = stats_groups[0] if isinstance(stats_groups[0], dict) else {}
     labels = [str(label) for label in (group.get("labels") or group.get("names") or [])]
     label_index = {label: index for index, label in enumerate(labels)}
@@ -811,22 +820,30 @@ def _players_from_boxscore_block(block: dict) -> list[GameDetailBoxScorePlayer]:
         if not name:
             continue
         did_not_play = bool(row.get("didNotPlay"))
-        raw_stats = row.get("stats") or []
-        values: list[str] = []
-        for column in _BOX_SCORE_COLUMNS:
-            index = label_index.get(column)
-            if did_not_play or index is None or index >= len(raw_stats):
-                values.append("")
-            else:
-                values.append(str(raw_stats[index]))
+        reason = str(row.get("reason") or "").strip() or None
+        athlete_id = str(athlete.get("id") or "").strip() or None
         players.append(
             GameDetailBoxScorePlayer(
                 name=name,
                 did_not_play=did_not_play,
-                values=values,
+                values=_column_values(
+                    list(row.get("stats") or []),
+                    label_index,
+                    blank=did_not_play,
+                ),
+                espn_athlete_id=athlete_id,
+                starter=bool(row.get("starter")),
+                dnp_reason=reason if did_not_play else None,
+                player_key=match_player_key(name),
             )
         )
-    return players
+    totals_raw = group.get("totals")
+    totals = (
+        _column_values(list(totals_raw), label_index, blank=False)
+        if isinstance(totals_raw, list) and totals_raw
+        else None
+    )
+    return players, totals
 
 
 def _normalize_box_score(
@@ -836,19 +853,19 @@ def _normalize_box_score(
     if not isinstance(blocks, list) or not blocks:
         return None
 
-    by_team: dict[str, list[GameDetailBoxScorePlayer]] = {}
+    by_team: dict[str, tuple[list[GameDetailBoxScorePlayer], list[str] | None]] = {}
     for block in blocks:
         if not isinstance(block, dict):
             continue
         team_id = str((block.get("team") or {}).get("id") or "")
         if not team_id:
             continue
-        players = _players_from_boxscore_block(block)
+        players, totals = _players_from_boxscore_block(block)
         if players:
-            by_team[team_id] = players
+            by_team[team_id] = (players, totals)
 
-    away = by_team.get(away_id) or []
-    home = by_team.get(home_id) or []
+    away, away_totals = by_team.get(away_id, ([], None))
+    home, home_totals = by_team.get(home_id, ([], None))
     if not away and not home:
         return None
 
@@ -856,6 +873,57 @@ def _normalize_box_score(
         columns=list(_BOX_SCORE_COLUMNS),
         away=away,
         home=home,
+        away_totals=away_totals,
+        home_totals=home_totals,
+    )
+
+
+def _period_label(period: int) -> str:
+    if period <= 4:
+        return str(period)
+    overtime = period - 4
+    return "OT" if overtime == 1 else f"{overtime}OT"
+
+
+def _line_value(entry: object) -> int | None:
+    if not isinstance(entry, dict):
+        return None
+    raw = entry.get("value")
+    if raw is None or raw == "":
+        raw = entry.get("displayValue")
+    if raw is None or raw == "":
+        return None
+    try:
+        return int(float(raw))
+    except (TypeError, ValueError):
+        return None
+
+
+def _normalize_line_score(comp: dict) -> GameDetailLineScore | None:
+    competitors = comp.get("competitors") or []
+    if not isinstance(competitors, list):
+        return None
+    sides: dict[str, list[int | None]] = {}
+    for competitor in competitors:
+        if not isinstance(competitor, dict):
+            continue
+        side = str(competitor.get("homeAway") or "")
+        raw_scores = competitor.get("linescores")
+        if side not in ("away", "home") or not isinstance(raw_scores, list) or not raw_scores:
+            continue
+        sides[side] = [_line_value(item) for item in raw_scores]
+    if "away" not in sides and "home" not in sides:
+        return None
+    length = max(len(sides.get("away") or []), len(sides.get("home") or []))
+
+    def padded(side: str) -> list[int | None]:
+        values = list(sides.get(side) or [])
+        return values + [None] * (length - len(values))
+
+    return GameDetailLineScore(
+        periods=[_period_label(period) for period in range(1, length + 1)],
+        away=padded("away"),
+        home=padded("home"),
     )
 
 
@@ -1083,6 +1151,7 @@ def normalize_espn_summary(
             prior_game_summaries=prior_game_summaries,
         )
     box_score = _normalize_box_score(payload, away_id=away_id, home_id=home_id)
+    line_score = _normalize_line_score(comp if isinstance(comp, dict) else {})
 
     return NbaGameDetail(
         espn_event_id=espn_event_id,
@@ -1106,6 +1175,7 @@ def normalize_espn_summary(
         projected_starters=resolved_projected_starters,
         season_leaders=season_leaders,
         injuries=injuries,
+        line_score=line_score,
         box_score=box_score,
         fetched_at=fetched_at,
     )

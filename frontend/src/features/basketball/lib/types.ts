@@ -177,16 +177,28 @@ export type GameDetailInjuries = {
   home: GameDetailInjury[];
 };
 
+export type GameDetailLineScore = {
+  periods: string[];
+  away: (number | null)[];
+  home: (number | null)[];
+};
+
 export type GameDetailBoxScorePlayer = {
   name: string;
   didNotPlay: boolean;
   values: string[];
+  espnAthleteId?: string | null;
+  starter?: boolean;
+  dnpReason?: string | null;
+  playerKey?: string;
 };
 
 export type GameDetailBoxScore = {
   columns: string[];
   away: GameDetailBoxScorePlayer[];
   home: GameDetailBoxScorePlayer[];
+  awayTotals?: string[] | null;
+  homeTotals?: string[] | null;
 };
 
 export type GameDetailOfficial = {
@@ -217,6 +229,7 @@ export type GameDetail = {
   projectedStarters: GameDetailProjectedStarters | null;
   seasonLeaders: GameDetailSeasonLeaders | null;
   injuries: GameDetailInjuries | null;
+  lineScore: GameDetailLineScore | null;
   boxScore: GameDetailBoxScore | null;
   seasonTeamStats: GameDetailSeasonTeamStats | null;
   gameLeaders: GameDetailGameLeaders | null;

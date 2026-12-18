@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import hmac
-from datetime import datetime, timezone
+import logging
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -11,7 +12,9 @@ from pydantic import ValidationError
 
 from src.odds.normalize.schema import BOOKS, LEAGUES
 from src.odds_api.read import load_league, visible_quotes
-from src.odds_api.schemas import dump_boards, dump_health, dump_quotes
+from src.odds_api.schemas import dump_boards, dump_closing, dump_health, dump_quotes
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/v1")
 
@@ -160,6 +163,75 @@ def quotes(
                 "degraded": loaded.degraded,
                 "boards": board_rows,
                 "quotes": visible,
+            },
+        )
+    )
+
+
+def _date(raw: str | None) -> str:
+    if raw is None or raw.strip() == "":
+        raise ApiError(400, "bad_param", "date is required")
+    try:
+        date.fromisoformat(raw.strip())
+    except ValueError as exc:
+        raise ApiError(400, "bad_param", "date must be YYYY-MM-DD") from exc
+    return raw.strip()
+
+
+def _tip(raw: str | None, event_id: str | None) -> datetime | None:
+    if raw is None or raw.strip() == "":
+        return None
+    if not event_id:
+        raise ApiError(400, "bad_param", "tip is only valid with event_id")
+    try:
+        parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ApiError(400, "bad_param", "tip must be ISO8601") from exc
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
+@router.get("/quotes/closing")
+def quotes_closing(
+    request: Request,
+    league: str | None = None,
+    date: str | None = None,
+    kind: str | None = None,
+    books: str | None = None,
+    event_id: str | None = None,
+    tip: str | None = None,
+) -> JSONResponse:
+    """Closing lines from Postgres history. This does not read Redis."""
+    _authorized(request)
+    league_name = _league(league)
+    slate = _date(date)
+    kind_name = _kind(kind or "prop")
+    book_filter = _books(books)
+    event = event_id.strip() if event_id else None
+    tip_at = _tip(tip, event)
+    book_csv = ",".join(sorted(book_filter)) if book_filter else None
+    try:
+        outcomes = request.app.state.pg_store.closing(
+            league=league_name,
+            kind=kind_name,
+            slate=slate,
+            now=_now(request),
+            event_id=event,
+            tip=tip_at,
+            books=book_csv,
+        )
+    except Exception as exc:
+        logger.exception("closing quotes unavailable")
+        raise ApiError(503, "store_unavailable", "Postgres is unavailable") from exc
+    return JSONResponse(
+        content=_dump(
+            dump_closing,
+            {
+                "league": league_name,
+                "kind": kind_name,
+                "date": slate,
+                "outcomes": outcomes,
             },
         )
     )

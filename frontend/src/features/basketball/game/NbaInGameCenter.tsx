@@ -1,15 +1,15 @@
-import { useState } from "react";
 import type { GameDetail } from "../lib/types";
 import { BoxScore } from "./BoxScore";
-import {
-  NbaBroadcastHeader,
-  type NbaGameTab,
-} from "./NbaBroadcastHeader";
+import { NbaBroadcastHeader } from "./NbaBroadcastHeader";
 import { NbaGameInfo } from "./NbaGameInfo";
 import { NbaPlayFeed } from "./NbaPlayFeed";
 import { NbaQuarterScoreCard } from "./NbaQuarterScoreCard";
 import { NbaTeamStatsCard } from "./NbaTeamStatsCard";
 import { ShotChart } from "./ShotChart";
+import { useClosingLines } from "../hooks/useClosingLines";
+import { GameTabs, useGameTab } from "./stats/GameTabs";
+import { PlayersTab } from "./stats/PlayersTab";
+import { PropsTab } from "./stats/PropsTab";
 import { WinProbabilityPanel } from "./WinProbabilityPanel";
 
 export function NbaInGameCenter({
@@ -19,41 +19,48 @@ export function NbaInGameCenter({
   detail: GameDetail;
   testId: "nba-live-center" | "nba-final-center";
 }) {
-  const [activeTab, setActiveTab] = useState<NbaGameTab>("summary");
+  const { tabs, active, select } = useGameTab(detail.status, {
+    away: detail.away.name,
+    home: detail.home.name,
+  });
+  const closing = useClosingLines(detail.gameDate, detail.league === "nba");
   return (
     <div data-testid={testId} className="space-y-4">
-      <NbaBroadcastHeader
-        detail={detail}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-      />
-      {activeTab === "summary" ? (
-        <div
-          id="nba-summary-panel"
-          role="tabpanel"
-          aria-labelledby="nba-summary-tab"
-          className="grid items-start gap-4 text-[16px] lg:grid-cols-2"
-        >
-          <div className="space-y-4">
-            <ShotChart detail={detail} />
-            <NbaPlayFeed detail={detail} />
-          </div>
-          <div className="space-y-4">
-            <NbaQuarterScoreCard detail={detail} />
-            <NbaTeamStatsCard detail={detail} />
-            <WinProbabilityPanel detail={detail} />
-            <NbaGameInfo detail={detail} />
-          </div>
-        </div>
-      ) : (
-        <div
-          id="nba-box-panel"
-          role="tabpanel"
-          aria-labelledby="nba-box-tab"
-        >
-          <BoxScore detail={detail} />
-        </div>
-      )}
+      <NbaBroadcastHeader detail={detail} />
+      <GameTabs tabs={tabs} active={active} onSelect={select} idPrefix="nba-">
+        {(tab) =>
+          tab === "summary" ? (
+            <div className="grid items-start gap-4 text-[16px] lg:grid-cols-2">
+              <div className="space-y-4">
+                <ShotChart detail={detail} />
+                <NbaPlayFeed detail={detail} />
+              </div>
+              <div className="space-y-4">
+                <NbaQuarterScoreCard detail={detail} />
+                <NbaTeamStatsCard detail={detail} />
+                <WinProbabilityPanel detail={detail} />
+                <NbaGameInfo detail={detail} />
+              </div>
+            </div>
+          ) : tab === "players" ? (
+            <PlayersTab espnEventId={detail.espnEventId} />
+          ) : tab === "props" ? (
+            <PropsTab
+              espnEventId={detail.espnEventId}
+              status={detail.status}
+              gameDate={detail.gameDate}
+              injuries={[
+                ...(detail.injuries?.away ?? []),
+                ...(detail.injuries?.home ?? []),
+              ]}
+              players={[...(detail.boxScore?.away ?? []), ...(detail.boxScore?.home ?? [])]}
+              columns={detail.boxScore?.columns ?? []}
+            />
+          ) : (
+            <BoxScore detail={detail} closes={closing.data} />
+          )
+        }
+      </GameTabs>
     </div>
   );
 }

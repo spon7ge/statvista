@@ -9,9 +9,12 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
-from app.core.wnba_abbrevs import canonical_abbrev
-from app.domains.betting.basketball_advanced_stats import load_team_advanced
-from app.domains.wnba.game_leaders import build_game_leaders_from_summary
+from app.domains.betting.season_ranks import (
+    game_leader_picks,
+    summary_athlete_index,
+    team_lines_for_game,
+)
+from app.domains.wnba.game_leaders import cards_from_rank_picks
 from app.domains.wnba.schemas_game_detail import (
     GameDetailBoxScore,
     GameDetailBoxScorePlayer,
@@ -38,7 +41,6 @@ from app.domains.wnba.schemas_game_detail import (
 from app.domains.wnba.schemas_scoreboard import GameStatus
 from app.domains.wnba.standings import get_wnba_standings
 from app.domains.wnba.team_colors import team_color as palette_team_color
-from app.domains.wnba.team_season_stats import fetch_season_team_stats_pair
 from app.providers.espn.wnba_roster import (
     RosterStarter,
     enrich_starters,
@@ -263,43 +265,29 @@ def attach_season_team_stats(
     detail: WnbaGameDetail,
     pair: WnbaSeasonTeamStatsPair | None,
 ) -> WnbaGameDetail:
-    """Attach ESPN season team stats onto a game detail payload."""
+    """Attach season team stats from the ranks file onto a game detail payload."""
     if pair is None:
         return detail
     return detail.model_copy(update={"season_team_stats": pair})
 
 
-def _with_cached_team_advanced(
-    pair: WnbaSeasonTeamStatsPair | None,
-    detail: WnbaGameDetail,
-) -> WnbaSeasonTeamStatsPair | None:
-    index = load_team_advanced("wnba", canonicalize=canonical_abbrev)
-    away = dict(index.get(canonical_abbrev(detail.away.abbrev), {}))
-    home = dict(index.get(canonical_abbrev(detail.home.abbrev), {}))
-    if not away and not home:
-        return pair
-    if pair is None:
-        return WnbaSeasonTeamStatsPair(
-            away=WnbaSeasonTeamStatLine(**away),
-            home=WnbaSeasonTeamStatLine(**home),
-        )
-    return pair.model_copy(
-        update={
-            "away": pair.away.model_copy(update=away),
-            "home": pair.home.model_copy(update=home),
-        }
-    )
-
-
 async def _attach_season_team_stats(detail: WnbaGameDetail) -> WnbaGameDetail:
-    """Soft-fetch league team season stats for scheduled games only."""
+    """Fill the scheduled-game team block from the ranks file. No ESPN byteam."""
     if detail.status != "scheduled":
         return detail
-    pair = await fetch_season_team_stats_pair(detail.away.id, detail.home.id)
     try:
-        pair = _with_cached_team_advanced(pair, detail)
+        away_fields, home_fields = team_lines_for_game(
+            "wnba", detail.away.abbrev, detail.home.abbrev
+        )
     except Exception as exc:
-        logger.warning("WNBA cached team advanced stats failed: %s", exc)
+        logger.warning("WNBA season ranks unavailable: %s", exc)
+        return detail
+    if not away_fields and not home_fields:
+        return detail
+    pair = WnbaSeasonTeamStatsPair(
+        away=WnbaSeasonTeamStatLine(**away_fields),
+        home=WnbaSeasonTeamStatLine(**home_fields),
+    )
     return attach_season_team_stats(detail, pair)
 
 
@@ -314,10 +302,16 @@ def attach_game_leaders(
 
 
 def _attach_game_leaders(detail: WnbaGameDetail, payload: dict) -> WnbaGameDetail:
-    """Soft-build game leaders from ESPN summary for scheduled games only."""
+    """Leaders from the ranks file. The summary only supplies id and headshot."""
     if detail.status != "scheduled":
         return detail
-    leaders = build_game_leaders_from_summary(payload, detail.away, detail.home)
+    try:
+        picks = game_leader_picks("wnba", detail.away.abbrev, detail.home.abbrev)
+        identities = summary_athlete_index(payload if isinstance(payload, dict) else {})
+        leaders = cards_from_rank_picks(picks, identities)
+    except Exception as exc:
+        logger.warning("WNBA game leaders unavailable: %s", exc)
+        return detail
     return attach_game_leaders(detail, leaders)
 
 

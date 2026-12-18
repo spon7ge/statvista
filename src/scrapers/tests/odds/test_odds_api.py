@@ -374,3 +374,205 @@ def test_redis_down_is_degraded_and_both_down_is_503(
     assert health.json()["postgres"] == "down"
     assert quotes.status_code == 503
     assert quotes.json()["error"]["code"] == "store_unavailable"
+
+
+def _seed_closing(engine) -> None:
+    run = "11111111-1111-1111-1111-111111111111"
+    tipped = datetime(2026, 12, 17, 0, 30, tzinfo=timezone.utc)
+    later = datetime(2026, 12, 17, 2, 0, tzinfo=timezone.utc)
+
+    def add(conn, **kw):
+        quote_id = conn.execute(
+            text(
+                """
+                INSERT INTO odds.quote_current (
+                    quote_key, league, kind, book, book_event_id, start_time,
+                    home_team, away_team, market_raw, subject_name, side, line,
+                    is_main, pricing, price_american, scraped_at, first_seen_at, changed_at
+                ) VALUES (
+                    :key, 'nba', 'prop', 'prizepicks', :event, :start,
+                    'BOS', 'NYK', 'player_points', :subject, :side, :line,
+                    :main, 'american', 999, :start, :start, :start
+                )
+                RETURNING quote_id
+                """
+            ),
+            kw,
+        ).scalar_one()
+        return quote_id
+
+    def hist(conn, quote_id, when, change, line, main, price):
+        conn.execute(
+            text(
+                """
+                INSERT INTO odds.quote_history (
+                    quote_id, scraped_at, change_type, line, is_main,
+                    price_american, run_id
+                ) VALUES (
+                    :quote_id, :when, :change, :line, :main, :price, :run
+                )
+                """
+            ),
+            {
+                "quote_id": quote_id,
+                "when": when,
+                "change": change,
+                "line": line,
+                "main": main,
+                "price": price,
+                "run": run,
+            },
+        )
+
+    with engine.begin() as conn:
+        early = add(
+            conn,
+            key="early",
+            event="event-a",
+            start=tipped,
+            subject="Jayson Tatum",
+            side="over",
+            line=26.5,
+            main=False,
+        )
+        hist(conn, early, tipped - timedelta(hours=9), "open", 26.5, False, -130)
+        hist(conn, early, tipped - timedelta(hours=6), "remove", 26.5, False, -130)
+        main = add(
+            conn,
+            key="main",
+            event="event-a",
+            start=tipped,
+            subject="Jayson Tatum",
+            side="over",
+            line=25.5,
+            main=True,
+        )
+        hist(conn, main, tipped - timedelta(hours=5), "open", 25.5, True, -115)
+        alt = add(
+            conn,
+            key="alt",
+            event="event-a",
+            start=tipped,
+            subject="Jayson Tatum",
+            side="over",
+            line=24.5,
+            main=False,
+        )
+        hist(conn, alt, tipped - timedelta(hours=4), "open", 24.5, False, -110)
+        balanced_over = add(
+            conn,
+            key="bal-over",
+            event="event-a",
+            start=tipped,
+            subject="Jaylen Brown",
+            side="over",
+            line=20.5,
+            main=False,
+        )
+        hist(conn, balanced_over, tipped - timedelta(hours=3), "open", 20.5, False, -110)
+        balanced_under = add(
+            conn,
+            key="bal-under",
+            event="event-a",
+            start=tipped,
+            subject="Jaylen Brown",
+            side="under",
+            line=20.5,
+            main=False,
+        )
+        hist(conn, balanced_under, tipped - timedelta(hours=3), "open", 20.5, False, -110)
+        wide_over = add(
+            conn,
+            key="wide-over",
+            event="event-a",
+            start=tipped,
+            subject="Jaylen Brown",
+            side="over",
+            line=22.5,
+            main=False,
+        )
+        hist(conn, wide_over, tipped - timedelta(hours=2), "open", 22.5, False, -150)
+        wide_under = add(
+            conn,
+            key="wide-under",
+            event="event-a",
+            start=tipped,
+            subject="Jaylen Brown",
+            side="under",
+            line=22.5,
+            main=False,
+        )
+        hist(conn, wide_under, tipped - timedelta(hours=2), "open", 22.5, False, -150)
+        pending = add(
+            conn,
+            key="pending",
+            event="event-b",
+            start=later,
+            subject="Later Player",
+            side="over",
+            line=10.5,
+            main=True,
+        )
+        hist(conn, pending, later - timedelta(hours=2), "open", 10.5, True, -110)
+
+
+def test_closing_line_prefers_the_main_still_live_at_tip(api_db) -> None:
+    _seed_closing(api_db)
+    app = _app(lambda: datetime(2026, 12, 17, 1, 0, tzinfo=timezone.utc))
+    response = _get(
+        app,
+        "/v1/quotes/closing",
+        params={"league": "nba", "date": "2026-12-16"},
+        headers={"Authorization": f"Bearer {_TOKEN}"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["date"] == "2026-12-16"
+    tatum = next(
+        row
+        for row in body["outcomes"]
+        if row["subject_name"] == "Jayson Tatum" and row["side"] == "over"
+    )
+    assert tatum["open"]["line"] == 26.5
+    assert tatum["closing"]["line"] == 25.5
+    assert tatum["closing"]["quote_key"] == "main"
+    assert tatum["closing"]["price_american"] == -115
+    assert tatum["moves"] == 2
+    brown = next(
+        row
+        for row in body["outcomes"]
+        if row["subject_name"] == "Jaylen Brown" and row["side"] == "over"
+    )
+    assert brown["closing"]["line"] == 20.5
+    assert all(row["subject_name"] != "Later Player" for row in body["outcomes"])
+    listed = _get(
+        app,
+        "/v1/quotes",
+        params={"league": "nba", "kind": "prop"},
+        headers={"Authorization": f"Bearer {_TOKEN}"},
+    )
+    assert listed.status_code == 200
+
+
+def test_closing_auth_and_params(api_db) -> None:
+    app = _app(lambda: datetime(2026, 12, 17, 1, 0, tzinfo=timezone.utc))
+    headers = {"Authorization": f"Bearer {_TOKEN}"}
+    denied = _get(app, "/v1/quotes/closing", params={"league": "nba", "date": "2026-12-16"})
+    assert denied.status_code == 401
+    missing = _get(app, "/v1/quotes/closing", params={"league": "nba"}, headers=headers)
+    assert missing.status_code == 400
+    bad_league = _get(
+        app,
+        "/v1/quotes/closing",
+        params={"league": "nope", "date": "2026-12-16"},
+        headers=headers,
+    )
+    assert bad_league.status_code == 400
+    tip = _get(
+        app,
+        "/v1/quotes/closing",
+        params={"league": "nba", "date": "2026-12-16", "tip": "2026-12-17T00:00:00Z"},
+        headers=headers,
+    )
+    assert tip.status_code == 400
+    assert tip.json()["error"]["message"] == "tip is only valid with event_id"

@@ -6,6 +6,8 @@ import { NbaPregameCenter } from "@/features/basketball/game/NbaPregameCenter";
 import { useNbaGameDetail } from "@/features/basketball/hooks/useNbaGameDetail";
 import { mapGameDetail } from "@/features/basketball/lib/mapGameDetail";
 import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
+import { OpenPlayerProvider } from "@/features/basketball/game/stats/openPlayer";
+import { PlayerDrawer } from "@/features/basketball/game/stats/PlayerDrawer";
 
 const PAGE_SHELL = `max-w-6xl space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`;
 const PAGE_EMPTY = `max-w-6xl space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`;
@@ -64,9 +66,12 @@ export function NbaGameDetailPage() {
     );
 
   return (
-    <div className={PAGE_SHELL}>
-      <BackLink />
-      {center}
-    </div>
+    <OpenPlayerProvider>
+      <div className={PAGE_SHELL}>
+        <BackLink />
+        {center}
+      </div>
+      <PlayerDrawer />
+    </OpenPlayerProvider>
   );
 }

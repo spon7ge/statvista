@@ -211,6 +211,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nba/games/{espn_event_id}/players": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nba Game Players */
+        get: operations["nba_game_players_api_nba_games__espn_event_id__players_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nba/games/{espn_event_id}/team-preview": {
         parameters: {
             query?: never;
@@ -245,6 +262,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nba/players/{player_slug}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nba Player Logs */
+        get: operations["nba_player_logs_api_nba_players__player_slug__logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nba/props/board": {
         parameters: {
             query?: never;
@@ -254,6 +288,23 @@ export interface paths {
         };
         /** Nba Props Board */
         get: operations["nba_props_board_api_nba_props_board_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nba/quotes/closing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nba Quotes Closing */
+        get: operations["nba_quotes_closing_api_nba_quotes_closing_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -288,6 +339,23 @@ export interface paths {
         };
         /** Nba Scoreboard Today */
         get: operations["nba_scoreboard_today_api_nba_scoreboard_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nfl/props/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nfl Props Board */
+        get: operations["nfl_props_board_api_nfl_props_board_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -436,21 +504,85 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ClosingOutcome */
+        ClosingOutcome: {
+            /** Away Team */
+            away_team: string | null;
+            /** Book */
+            book: string;
+            /** Book Event Id */
+            book_event_id: string | null;
+            closing: components["schemas"]["ClosingPrice"] | null;
+            /** Home Team */
+            home_team: string | null;
+            /** Market Raw */
+            market_raw: string;
+            /**
+             * Moves
+             * @default 0
+             */
+            moves: number;
+            open: components["schemas"]["ClosingPrice"] | null;
+            /** Side */
+            side: string;
+            /** Subject Name */
+            subject_name: string | null;
+        };
+        /** ClosingPrice */
+        ClosingPrice: {
+            /** Is Main */
+            is_main: boolean | null;
+            /** Line */
+            line: number | null;
+            /** Price American */
+            price_american: number | null;
+            /** Quote Key */
+            quote_key: string;
+            /** Scraped At */
+            scraped_at: string;
+        };
+        /** ClosingResponse */
+        ClosingResponse: {
+            /** Date */
+            date: string;
+            /** League */
+            league: string;
+            /** Outcomes */
+            outcomes: components["schemas"]["ClosingOutcome"][];
+        };
         /** GameDetailBoxScore */
         GameDetailBoxScore: {
             /** Away */
             away: components["schemas"]["GameDetailBoxScorePlayer"][];
+            /** Away Totals */
+            away_totals?: string[] | null;
             /** Columns */
             columns: string[];
             /** Home */
             home: components["schemas"]["GameDetailBoxScorePlayer"][];
+            /** Home Totals */
+            home_totals?: string[] | null;
         };
         /** GameDetailBoxScorePlayer */
         GameDetailBoxScorePlayer: {
             /** Did Not Play */
             did_not_play: boolean;
+            /** Dnp Reason */
+            dnp_reason?: string | null;
+            /** Espn Athlete Id */
+            espn_athlete_id?: string | null;
             /** Name */
             name: string;
+            /**
+             * Player Key
+             * @default
+             */
+            player_key: string;
+            /**
+             * Starter
+             * @default false
+             */
+            starter: boolean;
             /** Values */
             values: string[];
         };
@@ -484,6 +616,15 @@ export interface components {
             team_id: string | null;
             /** Text */
             text: string;
+        };
+        /** GameDetailLineScore */
+        GameDetailLineScore: {
+            /** Away */
+            away: (number | null)[];
+            /** Home */
+            home: (number | null)[];
+            /** Periods */
+            periods: string[];
         };
         /** GameDetailMatchupPrediction */
         GameDetailMatchupPrediction: {
@@ -643,10 +784,116 @@ export interface components {
             /** Team Id */
             team_id: string | null;
         };
+        /** GamePlayerRow */
+        GamePlayerRow: {
+            advanced: components["schemas"]["PlayerAdvanced"] | null;
+            /** Espn Athlete Id */
+            espn_athlete_id: string;
+            /** Headshot Url */
+            headshot_url: string | null;
+            /** Injury Status */
+            injury_status: string | null;
+            /** Jersey */
+            jersey: string | null;
+            l10: components["schemas"]["StatLine"] | null;
+            l5: components["schemas"]["StatLine"] | null;
+            last_game: components["schemas"]["LastGame"] | null;
+            /** Name */
+            name: string;
+            /** Player Key */
+            player_key: string;
+            /** Position */
+            position: string | null;
+            season: components["schemas"]["StatLine"] | null;
+        };
+        /** GamePlayersResponse */
+        GamePlayersResponse: {
+            /** As Of Date */
+            as_of_date: string;
+            away: components["schemas"]["GameTeamPlayers"];
+            /** Espn Event Id */
+            espn_event_id: string;
+            home: components["schemas"]["GameTeamPlayers"];
+            stats_as_of: components["schemas"]["StatsAsOf"];
+            /** Warnings */
+            warnings: string[];
+        };
+        /** GamePlayersTeam */
+        GamePlayersTeam: {
+            /** Abbrev */
+            abbrev: string;
+            allowed: components["schemas"]["TeamAllowed"];
+            form: components["schemas"]["TeamForm"];
+            /** Id */
+            id: string;
+            /** Logo Url */
+            logo_url: string | null;
+            /** Name */
+            name: string;
+        };
+        /** GameTeamPlayers */
+        GameTeamPlayers: {
+            /** Leaders */
+            leaders: components["schemas"]["NbaTeamLeaderCard"][];
+            /** Players */
+            players: components["schemas"]["GamePlayerRow"][];
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "away" | "home";
+            team: components["schemas"]["GamePlayersTeam"];
+        };
+        /** GameValue */
+        GameValue: {
+            /** Date */
+            date: string;
+            /** Home Away */
+            home_away: ("away" | "home") | null;
+            /**
+             * Low Min
+             * @default false
+             */
+            low_min: boolean;
+            /** Min */
+            min: number | null;
+            /** Opp */
+            opp: string | null;
+            /** Value */
+            value: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HitCount */
+        HitCount: {
+            /** Hits */
+            hits: number;
+            /** N */
+            n: number;
+        };
+        /** LastGame */
+        LastGame: {
+            /** Ast */
+            ast: number | null;
+            /** Date */
+            date: string;
+            /** Fg3M */
+            fg3m: number | null;
+            /** Home Away */
+            home_away: ("away" | "home") | null;
+            /** Min */
+            min: number | null;
+            /** Opp */
+            opp: string | null;
+            /** Pra */
+            pra: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Reb */
+            reb: number | null;
         };
         /** MlbBatterRow */
         MlbBatterRow: {
@@ -1889,6 +2136,7 @@ export interface components {
              * @constant
              */
             league: "nba";
+            line_score?: components["schemas"]["GameDetailLineScore"] | null;
             matchup_prediction: components["schemas"]["GameDetailMatchupPrediction"] | null;
             /** Officials */
             officials?: components["schemas"]["GameDetailOfficial"][] | null;
@@ -1994,10 +2242,20 @@ export interface components {
             hit_l15: number | null;
             /** Hit L5 */
             hit_l5: number | null;
+            hits_h2h: components["schemas"]["HitCount"] | null;
+            hits_l10: components["schemas"]["HitCount"] | null;
             /** Home Away */
             home_away: ("away" | "home") | null;
             /** Ip Pct */
             ip_pct: number | null;
+            /** L10 Avg */
+            l10_avg: number | null;
+            /** L10 Missed */
+            l10_missed: number | null;
+            /** L10 Span Days */
+            l10_span_days: number | null;
+            /** Last10 */
+            last10: components["schemas"]["GameValue"][];
             /** Line */
             line: number;
             /** Market Label */
@@ -2012,8 +2270,12 @@ export interface components {
             opp_pace_rank: number | null;
             /** Opponent Abbrev */
             opponent_abbrev: string | null;
+            /** Player Key */
+            player_key: string | null;
             /** Player Name */
             player_name: string;
+            /** Season Avg */
+            season_avg: number | null;
             /**
              * Side
              * @enum {string}
@@ -2235,20 +2497,12 @@ export interface components {
             plus_minus: string | null;
             /** Position */
             position: string | null;
-            /** Ppep */
-            ppep: string | null;
             /** Pts */
             pts: string | null;
             /** Reb */
             reb: string | null;
             /** Reb Pct */
             reb_pct: string | null;
-            /** Rtg */
-            rtg: string | null;
-            /** Sc Eff */
-            sc_eff: string | null;
-            /** Sh Eff */
-            sh_eff: string | null;
             /** Stl */
             stl: string | null;
             /** To */
@@ -2259,6 +2513,160 @@ export interface components {
             ts_pct: string | null;
             /** Usg Pct */
             usg_pct: string | null;
+        };
+        /** PlayerAdvanced */
+        PlayerAdvanced: {
+            /** Ast Pct */
+            ast_pct: string | null;
+            /** Ast To */
+            ast_to: string | null;
+            /** Def Rtg */
+            def_rtg: string | null;
+            /** Dreb Pct */
+            dreb_pct: string | null;
+            /** Efg Pct */
+            efg_pct: string | null;
+            /** Net Rtg */
+            net_rtg: string | null;
+            /** Off Rtg */
+            off_rtg: string | null;
+            /** Oreb Pct */
+            oreb_pct: string | null;
+            /** Pie */
+            pie: string | null;
+            /** Reb Pct */
+            reb_pct: string | null;
+            /** Tov Pct */
+            tov_pct: string | null;
+            /** Ts Pct */
+            ts_pct: string | null;
+            /** Usg Pct */
+            usg_pct: string | null;
+        };
+        /** PlayerLogGame */
+        PlayerLogGame: {
+            /** Ast */
+            ast: number | null;
+            /** Blk */
+            blk: number | null;
+            /** Date */
+            date: string;
+            /** Fg3A */
+            fg3a: number | null;
+            /** Fg3M */
+            fg3m: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Fta */
+            fta: number | null;
+            /** Ftm */
+            ftm: number | null;
+            /** Game Id */
+            game_id: string;
+            /** Home Away */
+            home_away: ("away" | "home") | null;
+            /** Min */
+            min: number | null;
+            /** Opp */
+            opp: string | null;
+            /** Plus Minus */
+            plus_minus: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Reb */
+            reb: number | null;
+            /** Season Type */
+            season_type: string | null;
+            /** Stl */
+            stl: number | null;
+            /** Tov */
+            tov: number | null;
+            /** Wl */
+            wl: string | null;
+        };
+        /** PlayerLogsResponse */
+        PlayerLogsResponse: {
+            /** Games */
+            games: components["schemas"]["PlayerLogGame"][];
+            /** Name */
+            name: string;
+            /** Player Key */
+            player_key: string;
+            stats_as_of: components["schemas"]["StatsAsOf"];
+            /** Team Abbrev */
+            team_abbrev: string | null;
+        };
+        /** StatLine */
+        StatLine: {
+            /** Ast */
+            ast: number | null;
+            /** Blk */
+            blk: number | null;
+            /** Fg3 Pct */
+            fg3_pct: number | null;
+            /** Fg3M */
+            fg3m: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Ft Pct */
+            ft_pct: number | null;
+            /** Gp */
+            gp: number | null;
+            /** Min */
+            min: number | null;
+            /** Pra */
+            pra: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Reb */
+            reb: number | null;
+            /** Stl */
+            stl: number | null;
+            /** Tov */
+            tov: number | null;
+        };
+        /** StatsAsOf */
+        StatsAsOf: {
+            /** Age Hours */
+            age_hours: number | null;
+            /** Fetched At */
+            fetched_at: string | null;
+            /** Stale */
+            stale: boolean;
+            /** Through Date */
+            through_date: string | null;
+        };
+        /** TeamAllowed */
+        TeamAllowed: {
+            /** Ast */
+            ast: number | null;
+            /** Ast Rank */
+            ast_rank: number | null;
+            /** Fg3M */
+            fg3m: number | null;
+            /** Fg3M Rank */
+            fg3m_rank: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Pts Rank */
+            pts_rank: number | null;
+            /** Reb */
+            reb: number | null;
+            /** Reb Rank */
+            reb_rank: number | null;
+        };
+        /** TeamForm */
+        TeamForm: {
+            /** Away */
+            away: string | null;
+            /** Home */
+            home: string | null;
+            /** Last 10 */
+            last_10: string | null;
+            /** Record */
+            record: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2911,20 +3319,12 @@ export interface components {
             plus_minus: string | null;
             /** Position */
             position: string | null;
-            /** Ppep */
-            ppep: string | null;
             /** Pts */
             pts: string | null;
             /** Reb */
             reb: string | null;
             /** Reb Pct */
             reb_pct: string | null;
-            /** Rtg */
-            rtg: string | null;
-            /** Sc Eff */
-            sc_eff: string | null;
-            /** Sh Eff */
-            sh_eff: string | null;
             /** Stl */
             stl: string | null;
             /** To */
@@ -3294,6 +3694,37 @@ export interface operations {
             };
         };
     };
+    nba_game_players_api_nba_games__espn_event_id__players_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                espn_event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GamePlayersResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     nba_team_preview_api_nba_games__espn_event_id__team_preview_get: {
         parameters: {
             query: {
@@ -3347,10 +3778,44 @@ export interface operations {
             };
         };
     };
+    nba_player_logs_api_nba_players__player_slug__logs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                player_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerLogsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     nba_props_board_api_nba_props_board_get: {
         parameters: {
             query?: {
                 book?: string | null;
+                game_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -3365,6 +3830,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NbaPropBoardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nba_quotes_closing_api_nba_quotes_closing_get: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClosingResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3425,6 +3921,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NbaScoreboardResponse"];
+                };
+            };
+        };
+    };
+    nfl_props_board_api_nfl_props_board_get: {
+        parameters: {
+            query?: {
+                book?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NbaPropBoardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -1,17 +1,25 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import ValidationError
 
-from app.domains.nba.game_detail import get_game_detail
+from app.core.odds_api import get_closing_quotes
+from app.domains.nba.game_detail import get_game_detail, is_valid_espn_event_id
+from app.domains.nba.game_players import get_nba_game_players
+from app.domains.nba.player_logs import get_player_logs
 from app.domains.nba.odds import NbaOddsResponse, get_today_odds
 from app.domains.nba.prop_board import (
     UnknownBoardBookError,
     get_nba_prop_board,
 )
+from app.domains.nba.schemas_closing import ClosingOutcome, ClosingResponse
 from app.domains.nba.schemas_game_detail import NbaGameDetail
+from app.domains.nba.schemas_game_players import GamePlayersResponse
+from app.domains.nba.schemas_player_logs import PlayerLogsResponse
 from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
 from app.domains.nba.schemas_scoreboard import NbaScoreboardResponse
 from app.domains.nba.schemas_team_preview import NbaTeamPreviewResponse
@@ -35,16 +43,39 @@ async def nba_odds_today(response: Response) -> NbaOddsResponse:
 async def nba_props_board(
     response: Response,
     book: str | None = Query(default=None),
+    game_id: str | None = Query(default=None),
 ) -> NbaPropBoardResponse:
     response.headers["Cache-Control"] = "no-store"
+    if game_id is not None and not is_valid_espn_event_id(game_id):
+        raise HTTPException(
+            status_code=422,
+            detail="invalid game_id",
+            headers=_NO_STORE,
+        )
     try:
-        return await get_nba_prop_board(book)
+        return await get_nba_prop_board(book, game_id=game_id)
     except UnknownBoardBookError as exc:
         raise HTTPException(
             status_code=422,
             detail=f"unknown book: {exc}",
             headers=_NO_STORE,
         ) from exc
+
+
+@router.get("/nba/quotes/closing", response_model=ClosingResponse)
+async def nba_quotes_closing(
+    response: Response,
+    date: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
+) -> ClosingResponse:
+    response.headers["Cache-Control"] = "private, max-age=600"
+    raw = await asyncio.to_thread(get_closing_quotes, "nba", date)
+    outcomes = []
+    for row in raw:
+        try:
+            outcomes.append(ClosingOutcome.model_validate(row))
+        except ValidationError:
+            logger.warning("skipping an unreadable closing outcome")
+    return ClosingResponse(league="nba", date=date, outcomes=outcomes)
 
 
 @router.get("/nba/scoreboard", response_model=NbaScoreboardResponse)
@@ -102,6 +133,48 @@ async def nba_game_detail(
         raise HTTPException(
             status_code=502,
             detail="NBA game detail is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get("/nba/players/{player_slug}/logs", response_model=PlayerLogsResponse)
+async def nba_player_logs(
+    player_slug: str,
+    response: Response,
+    limit: int = Query(default=20, ge=1, le=82),
+) -> PlayerLogsResponse:
+    response.headers["Cache-Control"] = "private, max-age=300"
+    try:
+        return get_player_logs(player_slug, limit)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Player not found",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get(
+    "/nba/games/{espn_event_id}/players",
+    response_model=GamePlayersResponse,
+)
+async def nba_game_players(
+    espn_event_id: str, response: Response
+) -> GamePlayersResponse:
+    response.headers["Cache-Control"] = "private, max-age=300"
+    try:
+        return await get_nba_game_players(espn_event_id)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found",
+            headers=_NO_STORE,
+        ) from exc
+    except Exception as exc:
+        logger.warning("NBA game players unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="NBA game players are temporarily unavailable",
             headers=_NO_STORE,
         ) from exc
 

@@ -1,4 +1,4 @@
-from app.domains.nba.prop_board_form import h2h_rate, hit_rates
+from app.domains.nba.prop_board_form import h2h_count, h2h_rate, hit_rates, l10_form
 
 
 def test_hit_rates_over_points_l5():
@@ -54,3 +54,60 @@ def test_h2h_rate_matches_espn_slate_abbreviations_to_stats_matchups():
     assert h2h_rate("points", "over", 20.5, splits, "UTAH") == 0
     assert h2h_rate("points", "over", 20.5, splits, "NO") == 100
     assert h2h_rate("points", "over", 20.5, splits, "GS") == 100
+
+
+def test_l10_form_excludes_the_tip_date_and_counts_a_missed_game():
+    splits = [
+        {
+            "GAME_DATE": day,
+            "MIN": 10 if day == "2026-12-12" else 32,
+            "PTS": 30 if index % 2 == 0 else 10,
+            "MATCHUP": "DAL vs. LAL" if index % 2 == 0 else "DAL @ BOS",
+        }
+        for index, day in enumerate(
+            (
+                "2026-12-17",
+                "2026-12-16",
+                "2026-12-14",
+                "2026-12-12",
+                "2026-12-10",
+                "2026-12-08",
+                "2026-12-06",
+                "2026-12-04",
+                "2026-12-02",
+                "2026-11-30",
+                "2026-11-25",
+                "2026-11-01",
+            )
+        )
+    ]
+
+    form = l10_form(
+        "points",
+        "over",
+        20.5,
+        splits,
+        season_min=30,
+        team_dates=["2026-12-13", "2026-12-16", "2026-11-25"],
+        before="2026-12-17",
+    )
+
+    assert [game["date"] for game in form["games"]][0] == "2026-12-16"
+    assert "2026-12-17" not in [game["date"] for game in form["games"]]
+    assert form["hits"] == {"hits": 5, "n": 10}
+    assert hit_rates("points", "over", 20.5, splits)[1] == 50
+    low = next(game for game in form["games"] if game["date"] == "2026-12-12")
+    assert low["low_min"] is True
+    assert low["home_away"] == "away"
+    assert form["span_days"] == 21
+    assert form["missed"] == 1
+    assert form["avg"] == 20.0
+
+
+def test_h2h_count_is_hits_over_games():
+    splits = [
+        {"GAME_DATE": "2026-10-02", "MIN": 30, "PTS": 20, "MATCHUP": "BOS vs. NYK"},
+        {"GAME_DATE": "2026-10-01", "MIN": 30, "PTS": 30, "MATCHUP": "BOS @ LAL"},
+    ]
+
+    assert h2h_count("points", "under", 25.5, splits, "nyk") == {"hits": 1, "n": 1}

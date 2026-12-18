@@ -14,6 +14,7 @@ __all__ = [
     "GameDetailInjuries",
     "GameDetailInjury",
     "GameDetailLatestPlay",
+    "GameDetailLineScore",
     "GameDetailMatchupPrediction",
     "GameDetailOfficial",
     "GameDetailPlay",
@@ -229,16 +230,30 @@ class GameDetailOfficial(BaseModel):
     order: int
 
 
+class GameDetailLineScore(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    periods: list[str]
+    away: list[int | None]
+    home: list[int | None]
+
+
 class GameDetailBoxScorePlayer(BaseModel):
     name: str
     did_not_play: bool
     values: list[str]
+    espn_athlete_id: str | None = None
+    starter: bool = False
+    dnp_reason: str | None = None
+    player_key: str = ""
 
 
 class GameDetailBoxScore(BaseModel):
     columns: list[str]
     away: list[GameDetailBoxScorePlayer]
     home: list[GameDetailBoxScorePlayer]
+    away_totals: list[str] | None = None
+    home_totals: list[str] | None = None
 
 
 class NbaGameDetail(BaseModel):
@@ -266,5 +281,6 @@ class NbaGameDetail(BaseModel):
     season_team_stats: NbaSeasonTeamStatsPair | None = None
     game_leaders: NbaGameLeaders | None = None
     injuries: GameDetailInjuries | None
+    line_score: GameDetailLineScore | None = None
     box_score: GameDetailBoxScore | None
     fetched_at: str

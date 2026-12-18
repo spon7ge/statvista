@@ -26,9 +26,28 @@ class NbaPropBoardBookChip(BaseModel):
     under_american: int | None = None
 
 
+class HitCount(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    hits: int
+    n: int
+
+
+class GameValue(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    date: str
+    opp: str | None = None
+    home_away: HomeAway | None = None
+    value: float | None = None
+    min: float | None = None
+    low_min: bool = False
+
+
 class NbaPropBoardRow(BaseModel):
     model_config = _RESPONSE_CONFIG
 
+    player_key: str | None = None
     player_name: str
     headshot_url: str | None = None
     team_abbrev: str | None = None
@@ -52,6 +71,13 @@ class NbaPropBoardRow(BaseModel):
     hit_l10: int | None = None
     hit_l15: int | None = None
     hit_h2h: int | None = None
+    hits_l10: HitCount | None = None
+    hits_h2h: HitCount | None = None
+    last10: list[GameValue] = Field(default_factory=list)
+    season_avg: float | None = None
+    l10_avg: float | None = None
+    l10_span_days: int | None = None
+    l10_missed: int | None = None
 
 
 class NbaPropBoardResponse(BaseModel):

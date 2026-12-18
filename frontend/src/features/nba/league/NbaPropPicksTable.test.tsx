@@ -37,6 +37,14 @@ function fixtureRow(
     hit_l10: 70,
     hit_l15: 60,
     hit_h2h: 50,
+    player_key: null,
+    hits_l10: null,
+    hits_h2h: null,
+    last10: [],
+    season_avg: null,
+    l10_avg: null,
+    l10_span_days: null,
+    l10_missed: null,
     ...over,
   };
 }
@@ -47,9 +55,11 @@ describe("NbaPropPicksTable", () => {
     const lineCell = screen.getByTestId("line-cell");
     expect(lineCell).toHaveTextContent("27.5");
     expect(lineCell).toHaveTextContent("-137");
-    expect(
-      lineCell.querySelector('svg[aria-label="PrizePicks"]'),
-    ).toBeTruthy();
+    const prizePicks = lineCell.querySelector('svg[aria-label="PRIZEPICKS"]');
+    expect(prizePicks).toBeTruthy();
+    expect(prizePicks).toHaveAttribute("width", "20");
+    expect(prizePicks?.querySelector("path")).toHaveAttribute("fill", "#7514F5");
+    expect(prizePicks?.parentElement).toHaveClass("size-3.5");
     const odds = screen.getByTestId("odds-cell");
     expect(within(odds).getByText("-110")).toBeInTheDocument();
     expect(within(odds).queryByText("27.5")).not.toBeInTheDocument();
@@ -76,9 +86,10 @@ describe("NbaPropPicksTable", () => {
     const lineCell = screen.getByTestId("line-cell");
     expect(lineCell).toHaveTextContent("27.5");
     expect(lineCell).toHaveTextContent("—");
-    expect(
-      lineCell.querySelector('svg[aria-label="DraftKings"]'),
-    ).toBeTruthy();
+    const draftKings = lineCell.querySelector('svg[aria-label="DraftKings"]');
+    expect(draftKings).toBeTruthy();
+    expect(draftKings?.querySelector("path")).toHaveAttribute("fill", "#75B338");
+    expect(draftKings?.parentElement).toHaveClass("size-3.5");
     expect(lineCell).not.toHaveTextContent("-137");
   });
 
@@ -92,5 +103,34 @@ describe("NbaPropPicksTable", () => {
     );
     expect(screen.queryByTestId("board-row-matchup")).not.toBeInTheDocument();
     expect(screen.queryByText("BOS @ NYK")).not.toBeInTheDocument();
+  });
+
+  it("shows the Kalshi mark in the odds column", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [
+              { book: "kalshi", american: -110, url: null, line: 27.5 },
+              { book: "fanduel", american: -108, url: null, line: 27.5 },
+              { book: "underdog", american: -105, url: null, line: 27.5 },
+            ],
+          }),
+        ]}
+      />,
+    );
+    const odds = screen.getByTestId("odds-cell");
+    const kalshi = odds.querySelector('svg[aria-label="KALSHI"]');
+    expect(kalshi?.querySelector("path")).toHaveAttribute("fill", "#5FCF9A");
+    expect(kalshi?.parentElement).toHaveClass("size-3.5");
+    expect(odds.querySelector('svg[aria-label="FanDuel"] path')).toHaveAttribute(
+      "fill",
+      "#1493FF",
+    );
+    expect(
+      odds.querySelector('svg[aria-label="UNDERDOG"] path'),
+    ).toHaveAttribute("fill", "#FEFC00");
+    expect(within(odds).queryByText("KAL")).not.toBeInTheDocument();
+    expect(within(odds).getByText("-110")).toBeInTheDocument();
   });
 });

@@ -35,3 +35,6 @@ def test_nba_game_detail_league_literal():
         fetched_at="2026-10-15T00:00:00Z",
     )
     assert detail.league == "nba"
+    assert detail.line_score is None
+    dumped = detail.model_dump()
+    assert dumped["line_score"] is None

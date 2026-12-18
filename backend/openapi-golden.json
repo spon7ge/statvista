@@ -7368,17 +7368,6 @@
             ],
             "title": "Position"
           },
-          "ppep": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ppep"
-          },
           "pts": {
             "anyOf": [
               {
@@ -7411,39 +7400,6 @@
               }
             ],
             "title": "Reb Pct"
-          },
-          "rtg": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rtg"
-          },
-          "sc_eff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sc Eff"
-          },
-          "sh_eff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sh Eff"
           },
           "stl": {
             "anyOf": [
@@ -7530,10 +7486,6 @@
           "def_rtg",
           "net_rtg",
           "pie",
-          "sh_eff",
-          "sc_eff",
-          "ppep",
-          "rtg",
           "plus_minus",
           "headshot_url"
         ],
@@ -10365,17 +10317,6 @@
             ],
             "title": "Position"
           },
-          "ppep": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ppep"
-          },
           "pts": {
             "anyOf": [
               {
@@ -10408,39 +10349,6 @@
               }
             ],
             "title": "Reb Pct"
-          },
-          "rtg": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rtg"
-          },
-          "sc_eff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sc Eff"
-          },
-          "sh_eff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sh Eff"
           },
           "stl": {
             "anyOf": [
@@ -10527,10 +10435,6 @@
           "def_rtg",
           "net_rtg",
           "pie",
-          "sh_eff",
-          "sc_eff",
-          "ppep",
-          "rtg",
           "plus_minus",
           "headshot_url"
         ],
@@ -10540,7 +10444,7 @@
     }
   },
   "info": {
-    "description": "statvista basketball and baseball data backend. Live pages read ESPN, stats.wnba.com, the MLB Stats API, RotoWire, ParlayAPI, SharpAPI game odds, and Supabase odds snapshots. Scoreboard, game detail, odds, and prop-board routes are the public surface.",
+    "description": "statvista basketball and baseball data backend. Live pages read ESPN, stats.wnba.com, the MLB Stats API, RotoWire and Supabase odds snapshots. Scoreboard, game detail, odds, and prop-board routes are the public surface.",
     "title": "statvista API",
     "version": "0.3.0"
   },

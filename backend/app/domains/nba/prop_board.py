@@ -5,8 +5,10 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
-from datetime import datetime, timezone
+import time
+from datetime import date, datetime, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.core.odds_snapshots import (
     fetch_latest_bovada,
@@ -20,11 +22,15 @@ from app.core.odds_snapshots import (
     fetch_latest_underdog,
 )
 from app.domains.betting.player_match_keys import match_player_key
+from app.domains.betting.basketball_advanced_stats import canonical_nba_abbrev
+from app.domains.betting.season_log_aggregates import allowed_table
 from app.domains.betting.season_log_cache import (
     h2h_splits,
     load_season_logs,
     player_base_splits,
+    read_cached_logs,
 )
+from app.domains.betting.season_ranks import load_season_ranks, player_entry
 from app.domains.betting.pregame_props import (
     load_prop_slate,
     player_on_slate,
@@ -45,8 +51,10 @@ from app.domains.nba.prop_board_cluster import (
     round_line,
 )
 from app.domains.nba.prop_board_form import (
+    h2h_count,
     h2h_rate,
     hit_rates,
+    l10_form,
     opponent_abbrev_from_split,
 )
 from app.domains.nba.prop_board_mains import (
@@ -56,6 +64,8 @@ from app.domains.nba.prop_board_mains import (
     _parse_american,
 )
 from app.domains.nba.schemas_prop_board import (
+    GameValue,
+    HitCount,
     NbaPropBoardBookChip,
     NbaPropBoardResponse,
     NbaPropBoardRow,
@@ -73,8 +83,29 @@ class UnknownBoardBookError(ValueError):
 
 PRIZEPICKS_AMERICAN = -137
 _VALID_SIDES: tuple[str, ...] = ("over", "under")
+_QUOTE_TTL_SECONDS = 30.0
+_ET = ZoneInfo("America/New_York")
 PlayerCtx = dict[str, Any]
 Enrichment = tuple[dict[str, PlayerCtx], list[str], set[str]]
+_quote_cache: dict[str, tuple[float, list[Cluster]]] = {}
+
+
+def clear_board_quote_cache() -> None:
+    _quote_cache.clear()
+
+
+def _cached_clusters(anchor_book: str) -> list[Cluster]:
+    now = time.monotonic()
+    remembered = _quote_cache.get(anchor_book)
+    if remembered is not None and now - remembered[0] < _QUOTE_TTL_SECONDS:
+        return remembered[1]
+    clusters = [
+        cluster
+        for cluster in cluster_quotes(collect_board_quotes())
+        if any(quote.book == anchor_book for quote in cluster.quotes)
+    ]
+    _quote_cache[anchor_book] = (now, clusters)
+    return clusters
 
 
 def collect_board_quotes() -> list[BoardQuote]:
@@ -171,13 +202,20 @@ def resolve_board_book(book: str | None) -> str:
     return book
 
 
-async def get_nba_prop_board(book: str | None = None) -> NbaPropBoardResponse:
+async def get_nba_prop_board(
+    book: str | None = None,
+    game_id: str | None = None,
+) -> NbaPropBoardResponse:
     anchor_book = resolve_board_book(book)
-    clusters = [
-        cluster
-        for cluster in cluster_quotes(await asyncio.to_thread(collect_board_quotes))
-        if any(quote.book == anchor_book for quote in cluster.quotes)
-    ]
+    try:
+        clusters = await asyncio.to_thread(_cached_clusters, anchor_book)
+    except Exception as exc:
+        logger.warning("NBA board quotes unavailable: %s", exc)
+        return NbaPropBoardResponse(
+            as_of=datetime.now(timezone.utc),
+            warnings=["odds_unavailable"],
+            rows=[],
+        )
     loaded = load_enrichment(clusters)
     if inspect.isawaitable(loaded):
         loaded = await loaded
@@ -185,6 +223,15 @@ async def get_nba_prop_board(book: str | None = None) -> NbaPropBoardResponse:
 
     now = datetime.now(timezone.utc)
     known_slate = slate_loaded(player_ctx.values())
+    ranks = load_season_ranks("nba")
+    rank_players = ranks.get("players") if isinstance(ranks.get("players"), dict) else {}
+    rank_teams = ranks.get("teams") if isinstance(ranks.get("teams"), dict) else {}
+    try:
+        team_rows = list(read_cached_logs("nba").get("team_base") or [])
+    except Exception as exc:
+        logger.warning("NBA board team logs unavailable: %s", exc)
+        team_rows = []
+    allowed_by_date: dict[str, dict[str, dict[str, Any]]] = {}
     rows: list[NbaPropBoardRow] = []
     for cluster in clusters:
         ctx = player_ctx.get(cluster.player_key) or {}
@@ -214,8 +261,40 @@ async def get_nba_prop_board(book: str | None = None) -> NbaPropBoardResponse:
             anchor, book_chips = _anchor_and_matches(cluster, side, anchor_book)
             if anchor is None:
                 continue
+            tip = _tip_date(ctx.get("game_start_at"))
+            form = (
+                {}
+                if skip_hits
+                else l10_form(
+                    cluster.stat,
+                    side,
+                    cluster.line,
+                    splits,
+                    season_min=_minutes(player_entry(rank_players, cluster.player_name)),
+                    team_dates=_team_dates(team_rows, ctx.get("team_abbrev")),
+                    before=tip,
+                )
+            )
+            hits_l10 = form.get("hits")
+            hits_h2h = (
+                None
+                if skip_hits
+                else h2h_count(
+                    cluster.stat,
+                    side,
+                    cluster.line,
+                    _h2h_games(ctx, splits, splits_prev),
+                    opponent,
+                )
+            )
+            def_rank, def_label, pace_rank, pace_label = _opponent_ranks(
+                opponent,
+                rank_teams,
+                _allowed_on(team_rows, tip, allowed_by_date),
+            )
             rows.append(
                 NbaPropBoardRow(
+                    player_key=cluster.player_key,
                     player_name=cluster.player_name,
                     headshot_url=ctx.get("headshot_url"),
                     team_abbrev=ctx.get("team_abbrev"),
@@ -232,13 +311,28 @@ async def get_nba_prop_board(book: str | None = None) -> NbaPropBoardResponse:
                     ip_pct=consensus_ip_pct(
                         [anchor.american, *[chip.american for chip in book_chips]]
                     ),
+                    opp_def_rank=def_rank,
+                    opp_def_label=def_label,
+                    opp_pace_rank=pace_rank,
+                    opp_pace_label=pace_label,
                     hit_l5=l5,
                     hit_l10=l10,
                     hit_l15=l15,
                     hit_h2h=h2h,
+                    hits_l10=HitCount(**hits_l10) if isinstance(hits_l10, dict) else None,
+                    hits_h2h=HitCount(**hits_h2h) if isinstance(hits_h2h, dict) else None,
+                    last10=[GameValue(**game) for game in form.get("games") or []],
+                    season_avg=_season_avg(
+                        cluster.stat, player_entry(rank_players, cluster.player_name)
+                    ),
+                    l10_avg=form.get("avg"),
+                    l10_span_days=form.get("span_days"),
+                    l10_missed=form.get("missed"),
                 )
             )
 
+    if game_id is not None:
+        rows = [row for row in rows if row.game_id == game_id]
     rows.sort(key=_row_sort_key)
     return NbaPropBoardResponse(
         as_of=datetime.now(timezone.utc),
@@ -249,6 +343,110 @@ async def get_nba_prop_board(book: str | None = None) -> NbaPropBoardResponse:
 
 def _market_label(side: str, line: float, stat: str) -> str:
     return f"{side.title()} {line} {display_stat_label(stat)}"
+
+
+def _tip_date(start: Any) -> str | None:
+    if not isinstance(start, datetime):
+        return None
+    aware = start if start.tzinfo is not None else start.replace(tzinfo=timezone.utc)
+    return aware.astimezone(_ET).date().isoformat()
+
+
+def _minutes(entry: Any) -> float | None:
+    if not isinstance(entry, dict):
+        return None
+    return _float(entry.get("min"))
+
+
+def _float(raw: Any) -> float | None:
+    if raw is None or isinstance(raw, bool) or raw == "":
+        return None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if value == value else None
+
+
+def _team_dates(rows: list[dict[str, Any]], abbrev: Any) -> list[str]:
+    if not isinstance(abbrev, str) or not abbrev:
+        return []
+    key = canonical_nba_abbrev(abbrev)
+    dates: list[str] = []
+    for row in rows:
+        if canonical_nba_abbrev(str(row.get("TEAM_ABBREVIATION") or "")) != key:
+            continue
+        text = str(row.get("GAME_DATE") or "")[:10]
+        if text:
+            dates.append(text)
+    return dates
+
+
+def _allowed_on(
+    rows: list[dict[str, Any]],
+    tip: str | None,
+    cache: dict[str, dict[str, dict[str, Any]]],
+) -> dict[str, dict[str, Any]]:
+    key = tip or "9999-12-31"
+    remembered = cache.get(key)
+    if remembered is not None:
+        return remembered
+    try:
+        before = date.fromisoformat(key)
+    except ValueError:
+        before = date.max
+    built = allowed_table(rows, before=before)
+    cache[key] = built
+    return built
+
+
+def _opponent_ranks(
+    opponent: Any,
+    teams: Any,
+    allowed: dict[str, dict[str, Any]],
+) -> tuple[int | None, str | None, int | None, str | None]:
+    if not isinstance(opponent, str) or not opponent:
+        return None, None, None, None
+    key = canonical_nba_abbrev(opponent)
+    defense = allowed.get(key) or {}
+    def_rank = defense.get("pts_rank")
+    team = teams.get(key) if isinstance(teams, dict) else None
+    pace_rank = team.get("pace_rank") if isinstance(team, dict) else None
+    def_rank = def_rank if isinstance(def_rank, int) and not isinstance(def_rank, bool) else None
+    pace_rank = pace_rank if isinstance(pace_rank, int) and not isinstance(pace_rank, bool) else None
+    def_label = f"{_ordinal(def_rank)} {key}" if def_rank is not None else None
+    pace_label = f"{_ordinal(pace_rank)} {key}" if pace_rank is not None else None
+    return def_rank, def_label, pace_rank, pace_label
+
+
+def _ordinal(n: int) -> str:
+    if 10 <= n % 100 <= 20:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def _season_avg(stat: str, entry: Any) -> float | None:
+    if not isinstance(entry, dict):
+        return None
+    direct = {"points": "pts", "rebounds": "reb", "assists": "ast", "threes": "fg3m"}
+    combos = {
+        "pts_rebs": ("pts", "reb"),
+        "pts_asts": ("pts", "ast"),
+        "rebs_asts": ("reb", "ast"),
+        "pts_rebs_asts": ("pts", "reb", "ast"),
+    }
+    field = direct.get(stat)
+    if field is not None:
+        return _float(entry.get(field))
+    parts = combos.get(stat)
+    if parts is None:
+        return None
+    numbers = [_float(entry.get(part)) for part in parts]
+    if any(number is None for number in numbers):
+        return None
+    return round(sum(number for number in numbers if number is not None), 1)
 
 
 def _remember_names(names: dict[str, str], rows: list[dict[str, Any]]) -> None:

@@ -1,6 +1,185 @@
 {
   "components": {
     "schemas": {
+      "ClosingOutcome": {
+        "properties": {
+          "away_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Team"
+          },
+          "book": {
+            "title": "Book",
+            "type": "string"
+          },
+          "book_event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Book Event Id"
+          },
+          "closing": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClosingPrice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "home_team": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Team"
+          },
+          "market_raw": {
+            "title": "Market Raw",
+            "type": "string"
+          },
+          "moves": {
+            "default": 0,
+            "title": "Moves",
+            "type": "integer"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClosingPrice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "side": {
+            "title": "Side",
+            "type": "string"
+          },
+          "subject_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Name"
+          }
+        },
+        "required": [
+          "book",
+          "book_event_id",
+          "market_raw",
+          "subject_name",
+          "side",
+          "home_team",
+          "away_team",
+          "open",
+          "closing",
+          "moves"
+        ],
+        "title": "ClosingOutcome",
+        "type": "object"
+      },
+      "ClosingPrice": {
+        "properties": {
+          "is_main": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Main"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          },
+          "price_american": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price American"
+          },
+          "quote_key": {
+            "title": "Quote Key",
+            "type": "string"
+          },
+          "scraped_at": {
+            "title": "Scraped At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quote_key",
+          "line",
+          "price_american",
+          "is_main",
+          "scraped_at"
+        ],
+        "title": "ClosingPrice",
+        "type": "object"
+      },
+      "ClosingResponse": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "league": {
+            "title": "League",
+            "type": "string"
+          },
+          "outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/ClosingOutcome"
+            },
+            "title": "Outcomes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "league",
+          "date",
+          "outcomes"
+        ],
+        "title": "ClosingResponse",
+        "type": "object"
+      },
       "GameDetailBoxScore": {
         "properties": {
           "away": {
@@ -9,6 +188,20 @@
             },
             "title": "Away",
             "type": "array"
+          },
+          "away_totals": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Totals"
           },
           "columns": {
             "items": {
@@ -23,6 +216,20 @@
             },
             "title": "Home",
             "type": "array"
+          },
+          "home_totals": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Totals"
           }
         },
         "required": [
@@ -39,9 +246,41 @@
             "title": "Did Not Play",
             "type": "boolean"
           },
+          "dnp_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dnp Reason"
+          },
+          "espn_athlete_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espn Athlete Id"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "player_key": {
+            "default": "",
+            "title": "Player Key",
+            "type": "string"
+          },
+          "starter": {
+            "default": false,
+            "title": "Starter",
+            "type": "boolean"
           },
           "values": {
             "items": {
@@ -163,6 +402,52 @@
           "team_id"
         ],
         "title": "GameDetailLatestPlay",
+        "type": "object"
+      },
+      "GameDetailLineScore": {
+        "properties": {
+          "away": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Away",
+            "type": "array"
+          },
+          "home": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Home",
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Periods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods",
+          "away",
+          "home"
+        ],
+        "title": "GameDetailLineScore",
         "type": "object"
       },
       "GameDetailMatchupPrediction": {
@@ -637,6 +922,321 @@
         "title": "GameDetailWinProbabilityPoint",
         "type": "object"
       },
+      "GamePlayerRow": {
+        "properties": {
+          "advanced": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerAdvanced"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "espn_athlete_id": {
+            "title": "Espn Athlete Id",
+            "type": "string"
+          },
+          "headshot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headshot Url"
+          },
+          "injury_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Injury Status"
+          },
+          "jersey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Jersey"
+          },
+          "l10": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "l5": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastGame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player_key": {
+            "title": "Player Key",
+            "type": "string"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatLine"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "player_key",
+          "espn_athlete_id",
+          "name",
+          "jersey",
+          "position",
+          "headshot_url",
+          "injury_status",
+          "season",
+          "l5",
+          "l10",
+          "advanced",
+          "last_game"
+        ],
+        "title": "GamePlayerRow",
+        "type": "object"
+      },
+      "GamePlayersResponse": {
+        "properties": {
+          "as_of_date": {
+            "title": "As Of Date",
+            "type": "string"
+          },
+          "away": {
+            "$ref": "#/components/schemas/GameTeamPlayers"
+          },
+          "espn_event_id": {
+            "title": "Espn Event Id",
+            "type": "string"
+          },
+          "home": {
+            "$ref": "#/components/schemas/GameTeamPlayers"
+          },
+          "stats_as_of": {
+            "$ref": "#/components/schemas/StatsAsOf"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "espn_event_id",
+          "as_of_date",
+          "stats_as_of",
+          "away",
+          "home",
+          "warnings"
+        ],
+        "title": "GamePlayersResponse",
+        "type": "object"
+      },
+      "GamePlayersTeam": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "allowed": {
+            "$ref": "#/components/schemas/TeamAllowed"
+          },
+          "form": {
+            "$ref": "#/components/schemas/TeamForm"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "abbrev",
+          "name",
+          "logo_url",
+          "form",
+          "allowed"
+        ],
+        "title": "GamePlayersTeam",
+        "type": "object"
+      },
+      "GameTeamPlayers": {
+        "properties": {
+          "leaders": {
+            "items": {
+              "$ref": "#/components/schemas/NbaTeamLeaderCard"
+            },
+            "title": "Leaders",
+            "type": "array"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/GamePlayerRow"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "side": {
+            "enum": [
+              "away",
+              "home"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/components/schemas/GamePlayersTeam"
+          }
+        },
+        "required": [
+          "side",
+          "team",
+          "leaders",
+          "players"
+        ],
+        "title": "GameTeamPlayers",
+        "type": "object"
+      },
+      "GameValue": {
+        "properties": {
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "home_away": {
+            "anyOf": [
+              {
+                "enum": [
+                  "away",
+                  "home"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Away"
+          },
+          "low_min": {
+            "default": false,
+            "title": "Low Min",
+            "type": "boolean"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "opp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opp"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "date",
+          "opp",
+          "home_away",
+          "value",
+          "min",
+          "low_min"
+        ],
+        "title": "GameValue",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -648,6 +1248,137 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HitCount": {
+        "properties": {
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hits",
+          "n"
+        ],
+        "title": "HitCount",
+        "type": "object"
+      },
+      "LastGame": {
+        "properties": {
+          "ast": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "fg3m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3M"
+          },
+          "home_away": {
+            "anyOf": [
+              {
+                "enum": [
+                  "away",
+                  "home"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Away"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "opp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opp"
+          },
+          "pra": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pra"
+          },
+          "pts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pts"
+          },
+          "reb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reb"
+          }
+        },
+        "required": [
+          "date",
+          "opp",
+          "home_away",
+          "min",
+          "pts",
+          "reb",
+          "ast",
+          "fg3m",
+          "pra"
+        ],
+        "title": "LastGame",
         "type": "object"
       },
       "MlbBatterRow": {
@@ -5779,6 +6510,16 @@
             "title": "League",
             "type": "string"
           },
+          "line_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GameDetailLineScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "matchup_prediction": {
             "anyOf": [
               {
@@ -6225,6 +6966,26 @@
             ],
             "title": "Hit L5"
           },
+          "hits_h2h": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HitCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hits_l10": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HitCount"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "home_away": {
             "anyOf": [
               {
@@ -6250,6 +7011,46 @@
               }
             ],
             "title": "Ip Pct"
+          },
+          "l10_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "L10 Avg"
+          },
+          "l10_missed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "L10 Missed"
+          },
+          "l10_span_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "L10 Span Days"
+          },
+          "last10": {
+            "items": {
+              "$ref": "#/components/schemas/GameValue"
+            },
+            "title": "Last10",
+            "type": "array"
           },
           "line": {
             "title": "Line",
@@ -6314,9 +7115,31 @@
             ],
             "title": "Opponent Abbrev"
           },
+          "player_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Key"
+          },
           "player_name": {
             "title": "Player Name",
             "type": "string"
+          },
+          "season_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Avg"
           },
           "side": {
             "enum": [
@@ -6343,6 +7166,7 @@
           }
         },
         "required": [
+          "player_key",
           "player_name",
           "headshot_url",
           "team_abbrev",
@@ -6364,7 +7188,14 @@
           "hit_l5",
           "hit_l10",
           "hit_l15",
-          "hit_h2h"
+          "hit_h2h",
+          "hits_l10",
+          "hits_h2h",
+          "last10",
+          "season_avg",
+          "l10_avg",
+          "l10_span_days",
+          "l10_missed"
         ],
         "title": "NbaPropBoardRow",
         "type": "object"
@@ -7368,17 +8199,6 @@
             ],
             "title": "Position"
           },
-          "ppep": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ppep"
-          },
           "pts": {
             "anyOf": [
               {
@@ -7411,39 +8231,6 @@
               }
             ],
             "title": "Reb Pct"
-          },
-          "rtg": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rtg"
-          },
-          "sc_eff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sc Eff"
-          },
-          "sh_eff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sh Eff"
           },
           "stl": {
             "anyOf": [
@@ -7530,14 +8317,827 @@
           "def_rtg",
           "net_rtg",
           "pie",
-          "sh_eff",
-          "sc_eff",
-          "ppep",
-          "rtg",
           "plus_minus",
           "headshot_url"
         ],
         "title": "NbaTeamRosterRow",
+        "type": "object"
+      },
+      "PlayerAdvanced": {
+        "properties": {
+          "ast_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast Pct"
+          },
+          "ast_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast To"
+          },
+          "def_rtg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Def Rtg"
+          },
+          "dreb_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dreb Pct"
+          },
+          "efg_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efg Pct"
+          },
+          "net_rtg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Rtg"
+          },
+          "off_rtg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off Rtg"
+          },
+          "oreb_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oreb Pct"
+          },
+          "pie": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pie"
+          },
+          "reb_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reb Pct"
+          },
+          "tov_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tov Pct"
+          },
+          "ts_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts Pct"
+          },
+          "usg_pct": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usg Pct"
+          }
+        },
+        "required": [
+          "usg_pct",
+          "efg_pct",
+          "ts_pct",
+          "ast_pct",
+          "ast_to",
+          "oreb_pct",
+          "dreb_pct",
+          "reb_pct",
+          "tov_pct",
+          "off_rtg",
+          "def_rtg",
+          "net_rtg",
+          "pie"
+        ],
+        "title": "PlayerAdvanced",
+        "type": "object"
+      },
+      "PlayerLogGame": {
+        "properties": {
+          "ast": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast"
+          },
+          "blk": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blk"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "fg3a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3A"
+          },
+          "fg3m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3M"
+          },
+          "fga": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fga"
+          },
+          "fgm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fgm"
+          },
+          "fta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fta"
+          },
+          "ftm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ftm"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "home_away": {
+            "anyOf": [
+              {
+                "enum": [
+                  "away",
+                  "home"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Away"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "opp": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opp"
+          },
+          "plus_minus": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plus Minus"
+          },
+          "pts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pts"
+          },
+          "reb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reb"
+          },
+          "season_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Season Type"
+          },
+          "stl": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stl"
+          },
+          "tov": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tov"
+          },
+          "wl": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wl"
+          }
+        },
+        "required": [
+          "date",
+          "game_id",
+          "opp",
+          "home_away",
+          "wl",
+          "season_type",
+          "min",
+          "pts",
+          "reb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "fgm",
+          "fga",
+          "fg3m",
+          "fg3a",
+          "ftm",
+          "fta",
+          "plus_minus"
+        ],
+        "title": "PlayerLogGame",
+        "type": "object"
+      },
+      "PlayerLogsResponse": {
+        "properties": {
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerLogGame"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player_key": {
+            "title": "Player Key",
+            "type": "string"
+          },
+          "stats_as_of": {
+            "$ref": "#/components/schemas/StatsAsOf"
+          },
+          "team_abbrev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Abbrev"
+          }
+        },
+        "required": [
+          "player_key",
+          "name",
+          "team_abbrev",
+          "games",
+          "stats_as_of"
+        ],
+        "title": "PlayerLogsResponse",
+        "type": "object"
+      },
+      "StatLine": {
+        "properties": {
+          "ast": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast"
+          },
+          "blk": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blk"
+          },
+          "fg3_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3 Pct"
+          },
+          "fg3m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3M"
+          },
+          "fg_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg Pct"
+          },
+          "ft_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ft Pct"
+          },
+          "gp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gp"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "pra": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pra"
+          },
+          "pts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pts"
+          },
+          "reb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reb"
+          },
+          "stl": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stl"
+          },
+          "tov": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tov"
+          }
+        },
+        "required": [
+          "gp",
+          "min",
+          "pts",
+          "reb",
+          "ast",
+          "stl",
+          "blk",
+          "tov",
+          "fg_pct",
+          "fg3m",
+          "fg3_pct",
+          "ft_pct",
+          "pra"
+        ],
+        "title": "StatLine",
+        "type": "object"
+      },
+      "StatsAsOf": {
+        "properties": {
+          "age_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age Hours"
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "stale": {
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "through_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Through Date"
+          }
+        },
+        "required": [
+          "fetched_at",
+          "through_date",
+          "age_hours",
+          "stale"
+        ],
+        "title": "StatsAsOf",
+        "type": "object"
+      },
+      "TeamAllowed": {
+        "properties": {
+          "ast": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast"
+          },
+          "ast_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast Rank"
+          },
+          "fg3m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3M"
+          },
+          "fg3m_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3M Rank"
+          },
+          "pts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pts"
+          },
+          "pts_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pts Rank"
+          },
+          "reb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reb"
+          },
+          "reb_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reb Rank"
+          }
+        },
+        "required": [
+          "pts",
+          "pts_rank",
+          "reb",
+          "reb_rank",
+          "ast",
+          "ast_rank",
+          "fg3m",
+          "fg3m_rank"
+        ],
+        "title": "TeamAllowed",
+        "type": "object"
+      },
+      "TeamForm": {
+        "properties": {
+          "away": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away"
+          },
+          "home": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home"
+          },
+          "last_10": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last 10"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record"
+          }
+        },
+        "required": [
+          "record",
+          "last_10",
+          "home",
+          "away"
+        ],
+        "title": "TeamForm",
         "type": "object"
       },
       "ValidationError": {
@@ -10365,17 +11965,6 @@
             ],
             "title": "Position"
           },
-          "ppep": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ppep"
-          },
           "pts": {
             "anyOf": [
               {
@@ -10408,39 +11997,6 @@
               }
             ],
             "title": "Reb Pct"
-          },
-          "rtg": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Rtg"
-          },
-          "sc_eff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sc Eff"
-          },
-          "sh_eff": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Sh Eff"
           },
           "stl": {
             "anyOf": [
@@ -10527,10 +12083,6 @@
           "def_rtg",
           "net_rtg",
           "pie",
-          "sh_eff",
-          "sc_eff",
-          "ppep",
-          "rtg",
           "plus_minus",
           "headshot_url"
         ],
@@ -10540,7 +12092,7 @@
     }
   },
   "info": {
-    "description": "statvista basketball and baseball data backend. Live pages read ESPN, stats.wnba.com, the MLB Stats API, RotoWire, ParlayAPI, SharpAPI game odds, and Supabase odds snapshots. Scoreboard, game detail, odds, and prop-board routes are the public surface.",
+    "description": "statvista basketball and baseball data backend. Live pages read ESPN, stats.wnba.com, the MLB Stats API, RotoWire, and Postgres odds snapshots. Scoreboard, game detail, odds, and prop-board routes are the public surface.",
     "title": "statvista API",
     "version": "0.3.0"
   },
@@ -11073,6 +12625,48 @@
         ]
       }
     },
+    "/api/nba/games/{espn_event_id}/players": {
+      "get": {
+        "operationId": "nba_game_players_api_nba_games__espn_event_id__players_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "espn_event_id",
+            "required": true,
+            "schema": {
+              "title": "Espn Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamePlayersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Game Players",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
     "/api/nba/games/{espn_event_id}/team-preview": {
       "get": {
         "operationId": "nba_team_preview_api_nba_games__espn_event_id__team_preview_get",
@@ -11149,6 +12743,60 @@
         ]
       }
     },
+    "/api/nba/players/{player_slug}/logs": {
+      "get": {
+        "operationId": "nba_player_logs_api_nba_players__player_slug__logs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "player_slug",
+            "required": true,
+            "schema": {
+              "title": "Player Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 82,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerLogsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Player Logs",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
     "/api/nba/props/board": {
       "get": {
         "operationId": "nba_props_board_api_nba_props_board_get",
@@ -11167,6 +12815,22 @@
                 }
               ],
               "title": "Book"
+            }
+          },
+          {
+            "in": "query",
+            "name": "game_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Game Id"
             }
           }
         ],
@@ -11193,6 +12857,49 @@
           }
         },
         "summary": "Nba Props Board",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
+    "/api/nba/quotes/closing": {
+      "get": {
+        "operationId": "nba_quotes_closing_api_nba_quotes_closing_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "title": "Date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClosingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Quotes Closing",
         "tags": [
           "nba"
         ]
@@ -11259,6 +12966,55 @@
         "summary": "Nba Scoreboard Today",
         "tags": [
           "nba"
+        ]
+      }
+    },
+    "/api/nfl/props/board": {
+      "get": {
+        "operationId": "nfl_props_board_api_nfl_props_board_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "book",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Book"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NbaPropBoardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nfl Props Board",
+        "tags": [
+          "nfl"
         ]
       }
     },

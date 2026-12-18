@@ -9,6 +9,20 @@ import type {
 
 type ApiBasketballGameDetail = ApiWnbaGameDetail | ApiNbaGameDetail;
 
+function mapBoxPlayer(
+  player: NonNullable<ApiBasketballGameDetail["box_score"]>["away"][number],
+) {
+  return {
+    name: player.name,
+    didNotPlay: player.did_not_play,
+    values: player.values,
+    espnAthleteId: player.espn_athlete_id ?? null,
+    starter: player.starter ?? false,
+    dnpReason: player.dnp_reason ?? null,
+    playerKey: player.player_key ?? "",
+  };
+}
+
 function mapTeam(
   team: ApiBasketballGameDetail["away"],
   league: ApiBasketballGameDetail["league"],
@@ -225,19 +239,21 @@ export function mapGameDetail(detail: ApiBasketballGameDetail): GameDetail {
           })),
         }
       : null,
+    lineScore:
+      detail.league === "nba" && detail.line_score
+        ? {
+            periods: detail.line_score.periods,
+            away: detail.line_score.away,
+            home: detail.line_score.home,
+          }
+        : null,
     boxScore: detail.box_score
       ? {
           columns: detail.box_score.columns,
-          away: detail.box_score.away.map((player) => ({
-            name: player.name,
-            didNotPlay: player.did_not_play,
-            values: player.values,
-          })),
-          home: detail.box_score.home.map((player) => ({
-            name: player.name,
-            didNotPlay: player.did_not_play,
-            values: player.values,
-          })),
+          away: detail.box_score.away.map(mapBoxPlayer),
+          home: detail.box_score.home.map(mapBoxPlayer),
+          awayTotals: detail.box_score.away_totals ?? null,
+          homeTotals: detail.box_score.home_totals ?? null,
         }
       : null,
     seasonTeamStats: detail.season_team_stats

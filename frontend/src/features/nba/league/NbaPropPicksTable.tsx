@@ -4,16 +4,20 @@ import { IconChevron } from "@/shared/ui/Icons";
 import type { ApiNbaPropBoardRow } from "@/shared/lib/api";
 import betMgmIcon from "@/assets/betmgm-icon.svg?raw";
 import caesarsIcon from "@/assets/caesars-icon.svg?raw";
-import draftKingsIcon from "@/assets/draftkings-icon.svg?raw";
-import fanDuelIcon from "@/assets/fanduel-icon.svg?raw";
+import draftKingsIcon from "@/assets/draftkings-odds-icon.svg?raw";
+import fanDuelIcon from "@/assets/fanduel-odds-icon.svg?raw";
 import fliffIcon from "@/assets/fliff-icon.svg?raw";
-import novigIcon from "@/assets/novig-icon.svg?raw";
-import prizePicksIcon from "@/assets/prizepicks-icon.svg?raw";
-import prophetXIcon from "@/assets/prophetx-icon.svg?raw";
-import underdogIcon from "@/assets/underdog-icon.svg?raw";
+import kalshiIcon from "@/assets/kalshi-odds-icon.svg?raw";
+import novigIcon from "@/assets/novig-odds-icon.svg?raw";
+import prizePicksIcon from "@/assets/prizepicks-odds-icon.svg?raw";
+import prophetXIcon from "@/assets/prophetx-odds-icon.svg?raw";
+import underdogIcon from "@/assets/underdog-odds-icon.svg?raw";
 import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
 import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
 import { nbaTeamLogoUrl } from "./nbaTeamLogos";
+import { PlayerNameButton } from "@/features/basketball/game/stats/openPlayer";
+import { FormBars } from "@/features/basketball/game/stats/FormBars";
+import { HitCountCell } from "@/features/basketball/game/stats/HitCountCell";
 import {
   orderedNbaBoardBooks,
   sortNbaPropBoardRows,
@@ -32,6 +36,7 @@ const BOOK_SVGS: Record<string, string> = {
   draftkings: draftKingsIcon,
   fanduel: fanDuelIcon,
   fliff: fliffIcon,
+  kalshi: kalshiIcon,
   novig: novigIcon,
   prizepicks: prizePicksIcon,
   prophetx: prophetXIcon,
@@ -302,12 +307,16 @@ function CompositeCell({ row }: { row: ApiNbaPropBoardRow }) {
           data-testid="board-row-headline"
           className="flex min-w-0 items-center gap-1.5"
         >
-          <span
-            data-testid="board-row-name"
-            className="min-w-0 truncate font-bold text-c3"
-          >
-            {row.player_name}
-          </span>
+          <PlayerNameButton
+            testId="board-row-name"
+            name={row.player_name}
+            extra={{
+              stat: row.stat,
+              line: row.line,
+              opponent: row.opponent_abbrev ?? undefined,
+              side: row.home_away ?? undefined,
+            }}
+          />
         </div>
         <p
           data-testid="board-row-market"
@@ -324,10 +333,18 @@ function HitCell({
   testId,
   value,
   isLast = false,
+  count,
+  games,
+  line,
+  side,
 }: {
   testId: string;
   value: number | null;
   isLast?: boolean;
+  count?: { hits: number; n: number } | null;
+  games?: { value: number | null; low_min?: boolean }[];
+  line?: number;
+  side?: "over" | "under";
 }) {
   return (
     <td
@@ -339,6 +356,14 @@ function HitCell({
       <span className="text-[13px] font-semibold">
         {value == null ? "—" : `${value}%`}
       </span>
+      {count ? (
+        <div className="text-[12px]">
+          <HitCountCell count={count} />
+        </div>
+      ) : null}
+      {games && games.length > 0 && line != null ? (
+        <FormBars games={games} line={line} side={side} />
+      ) : null}
     </td>
   );
 }
@@ -500,7 +525,14 @@ export function NbaPropPicksTable({
                     {row.ip_pct == null ? "—" : `${row.ip_pct}%`}
                   </td>
                   <HitCell testId="hit-l5-cell" value={row.hit_l5} />
-                  <HitCell testId="hit-l10-cell" value={row.hit_l10} />
+                  <HitCell
+                    testId="hit-l10-cell"
+                    value={row.hit_l10}
+                    count={row.hits_l10}
+                    games={row.last10}
+                    line={row.line}
+                    side={row.side}
+                  />
                   <HitCell testId="hit-l15-cell" value={row.hit_l15} />
                   <HitCell testId="hit-h2h-cell" value={row.hit_h2h} isLast />
                 </tr>

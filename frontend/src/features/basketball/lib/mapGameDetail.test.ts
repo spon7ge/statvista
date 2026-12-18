@@ -184,6 +184,7 @@ describe("mapGameDetail", () => {
       projectedStarters: null,
       seasonLeaders: null,
       injuries: null,
+      lineScore: null,
       boxScore: null,
       seasonTeamStats: null,
       gameLeaders: null,

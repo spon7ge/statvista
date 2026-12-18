@@ -26,3 +26,162 @@ def test_normalize_espn_nba_summary_sets_league_and_teams() -> None:
     assert detail.espn_event_id == "401810001"
     assert detail.away.abbrev == "NYK"
     assert detail.home.abbrev == "BOS"
+    assert detail.line_score is None
+
+
+def _summary(
+    *,
+    status_name: str,
+    state: str,
+    away_lines: list | None,
+    home_lines: list | None,
+    box: bool,
+) -> dict:
+    def competitor(side: str, team_id: str, abbrev: str, lines: list | None) -> dict:
+        row: dict = {
+            "homeAway": side,
+            "score": "0",
+            "team": {"id": team_id, "abbreviation": abbrev, "displayName": abbrev},
+        }
+        if lines is not None:
+            row["linescores"] = lines
+        return row
+
+    payload: dict = {
+        "header": {
+            "competitions": [
+                {
+                    "status": {"type": {"name": status_name, "state": state}},
+                    "competitors": [
+                        competitor("away", "18", "NYK", away_lines),
+                        competitor("home", "2", "BOS", home_lines),
+                    ],
+                }
+            ]
+        }
+    }
+    if not box:
+        return payload
+    labels = [
+        "MIN",
+        "PTS",
+        "FG",
+        "3PT",
+        "FT",
+        "REB",
+        "AST",
+        "TO",
+        "STL",
+        "BLK",
+        "OREB",
+        "DREB",
+        "PF",
+        "+/-",
+    ]
+    stats = ["32", "28", "10-18", "3-7", "5-6", "8", "4", "2", "1", "0", "2", "6", "3", "+8"]
+    payload["boxscore"] = {
+        "players": [
+            {
+                "team": {"id": "18"},
+                "statistics": [
+                    {
+                        "labels": labels,
+                        "totals": ["240", "110"] + [""] * 12,
+                        "athletes": [
+                            {
+                                "starter": True,
+                                "didNotPlay": False,
+                                "athlete": {"id": "4065648", "displayName": "Jalen Brunson"},
+                                "stats": stats,
+                            },
+                            {
+                                "starter": False,
+                                "didNotPlay": True,
+                                "reason": "Coach's Decision",
+                                "athlete": {"id": "4278073", "displayName": "Miles McBride"},
+                                "stats": [],
+                            },
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+    return payload
+
+
+def test_line_score_box_and_dnp_from_a_final_summary() -> None:
+    detail = normalize_espn_summary(
+        _summary(
+            status_name="STATUS_FINAL",
+            state="post",
+            away_lines=[
+                {"value": 28},
+                {"value": 30},
+                {"value": 22},
+                {"value": 26},
+                {"displayValue": "8"},
+            ],
+            home_lines=[{"value": 24}, {"value": 27}, {"value": 31}, {"value": 25}],
+            box=True,
+        ),
+        espn_event_id="401810001",
+        fetched_at="2026-12-17T23:00:00Z",
+    )
+
+    assert detail.line_score is not None
+    assert detail.line_score.periods == ["1", "2", "3", "4", "OT"]
+    assert detail.line_score.away == [28, 30, 22, 26, 8]
+    assert detail.line_score.home == [24, 27, 31, 25, None]
+    assert detail.box_score is not None
+    starter = detail.box_score.away[0]
+    assert starter.starter is True
+    assert starter.espn_athlete_id == "4065648"
+    assert starter.player_key == "jalen brunson"
+    assert starter.values[1] == "28"
+    dnp = detail.box_score.away[1]
+    assert dnp.did_not_play is True
+    assert dnp.dnp_reason == "Coach's Decision"
+    assert dnp.player_key == "miles mcbride"
+    assert detail.box_score.away_totals is not None
+    assert detail.box_score.away_totals[0] == "240"
+    assert detail.box_score.away_totals[1] == "110"
+    assert detail.box_score.home_totals is None
+
+
+def test_halftime_line_score_keeps_only_played_periods() -> None:
+    detail = normalize_espn_summary(
+        _summary(
+            status_name="STATUS_HALFTIME",
+            state="in",
+            away_lines=[{"value": 32}, {"displayValue": ""}],
+            home_lines=[{"value": 29}, {"value": 27}],
+            box=False,
+        ),
+        espn_event_id="401810002",
+        fetched_at="2026-12-17T20:00:00Z",
+    )
+
+    assert detail.status == "halftime"
+    assert detail.line_score is not None
+    assert detail.line_score.periods == ["1", "2"]
+    assert detail.line_score.away == [32, None]
+    assert detail.line_score.home == [29, 27]
+    assert detail.box_score is None
+
+
+def test_postponed_game_has_no_line_score() -> None:
+    detail = normalize_espn_summary(
+        _summary(
+            status_name="STATUS_POSTPONED",
+            state="pre",
+            away_lines=None,
+            home_lines=[],
+            box=False,
+        ),
+        espn_event_id="401810003",
+        fetched_at="2026-12-17T18:00:00Z",
+    )
+
+    assert detail.status_label == "Postponed"
+    assert detail.line_score is None

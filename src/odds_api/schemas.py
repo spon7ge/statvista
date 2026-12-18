@@ -187,3 +187,39 @@ def dump_boards(body: dict[str, Any]) -> dict[str, Any]:
 
 def dump_health(body: dict[str, Any]) -> dict[str, Any]:
     return HealthOut.model_validate(body).model_dump()
+
+
+class ClosingPriceOut(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    quote_key: str
+    line: float | None = None
+    price_american: int | None = None
+    is_main: bool | None = None
+    scraped_at: str
+
+
+class ClosingOutcomeOut(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    book: str
+    book_event_id: str | None = None
+    market_raw: str
+    subject_name: str | None = None
+    side: str
+    home_team: str | None = None
+    away_team: str | None = None
+    open: ClosingPriceOut | None = None
+    closing: ClosingPriceOut | None = None
+    moves: int
+
+
+class ClosingOut(BaseModel):
+    league: str
+    kind: str
+    date: str
+    outcomes: list[ClosingOutcomeOut]
+
+
+def dump_closing(body: dict[str, Any]) -> dict[str, Any]:
+    return ClosingOut.model_validate(body).model_dump()

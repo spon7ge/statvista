@@ -233,12 +233,18 @@ class GameDetailBoxScorePlayer(BaseModel):
     name: str
     did_not_play: bool
     values: list[str]
+    espn_athlete_id: str | None = None
+    starter: bool = False
+    dnp_reason: str | None = None
+    player_key: str = ""
 
 
 class GameDetailBoxScore(BaseModel):
     columns: list[str]
     away: list[GameDetailBoxScorePlayer]
     home: list[GameDetailBoxScorePlayer]
+    away_totals: list[str] | None = None
+    home_totals: list[str] | None = None
 
 
 class WnbaGameDetail(BaseModel):

@@ -1,8 +1,6 @@
 import { useState } from "react";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
 
-export type NbaGameTab = "summary" | "box";
-
 function TeamLogo({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) return null;
@@ -78,15 +76,7 @@ function ScoreSlab({
   );
 }
 
-export function NbaBroadcastHeader({
-  detail,
-  activeTab,
-  onTabChange,
-}: {
-  detail: GameDetail;
-  activeTab: NbaGameTab;
-  onTabChange: (tab: NbaGameTab) => void;
-}) {
+export function NbaBroadcastHeader({ detail }: { detail: GameDetail }) {
   const winningSide = winner(detail.away, detail.home);
   const inProgress =
     detail.status === "live" || detail.status === "halftime";
@@ -119,30 +109,6 @@ export function NbaBroadcastHeader({
           side="home"
           isWinner={winningSide === "home"}
         />
-      </div>
-      <div
-        role="tablist"
-        aria-label="Game details"
-        className="flex items-center justify-center gap-1 border-b border-line"
-      >
-        {(["summary", "box"] as const).map((tab) => (
-          <button
-            key={tab}
-            id={`nba-${tab}-tab`}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab}
-            aria-controls={`nba-${tab}-panel`}
-            className={`border-b-2 px-5 py-2 text-sm font-medium capitalize transition-colors ${
-              activeTab === tab
-                ? "border-c4 text-c3"
-                : "border-transparent text-c3 hover:text-c3"
-            }`}
-            onClick={() => onTabChange(tab)}
-          >
-            {tab === "summary" ? "Summary" : "Boxscore"}
-          </button>
-        ))}
       </div>
     </div>
   );

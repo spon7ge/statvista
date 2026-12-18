@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from app.domains.nba.schemas_prop_board import Side
@@ -175,3 +175,136 @@ def h2h_rate(
         if opponent_abbrev_from_split(split) == opponent
     ]
     return _window_pct(stat, side, line, against_opponent)
+
+
+def h2h_count(
+    stat: str,
+    side: Side,
+    line: float,
+    splits: list[dict[str, Any]],
+    opponent_abbrev: str | None,
+) -> dict[str, int] | None:
+    opponent = canonical_abbrev(str(opponent_abbrev or ""))
+    if not opponent:
+        return None
+    against = [
+        split
+        for split in qualifying_splits(splits)
+        if opponent_abbrev_from_split(split) == opponent
+    ]
+    return _hit_count(stat, side, line, against)
+
+
+def l10_form(
+    stat: str,
+    side: Side,
+    line: float,
+    splits: list[dict[str, Any]],
+    *,
+    season_min: float | None = None,
+    team_dates: list[str] | None = None,
+    before: str | None = None,
+) -> dict[str, Any]:
+    """Last 10 played games before the tip date, plus the miss inside that span."""
+    newest = sorted(qualifying_splits(splits), key=_date_key, reverse=True)
+    if before:
+        newest = [row for row in newest if _date_key(row) < before]
+    played = newest[:10]
+    games = [
+        _game_value(stat, row, season_min=season_min) for row in played
+    ]
+    values = [game["value"] for game in games if isinstance(game["value"], (int, float))]
+    dates = [_date_key(row) for row in played]
+    return {
+        "hits": _hit_count(stat, side, line, played),
+        "games": games,
+        "avg": round(sum(values) / len(values), 1) if values else None,
+        "span_days": _span_days(dates),
+        "missed": _missed(dates, team_dates or []),
+    }
+
+
+def _hit_count(
+    stat: str,
+    side: Side,
+    line: float,
+    window: list[dict[str, Any]],
+) -> dict[str, int] | None:
+    if not window:
+        return None
+    hits = 0
+    for split in window:
+        actual = actual_for_stat(stat, split)
+        if actual is None:
+            return None
+        if side == "over" and actual > line:
+            hits += 1
+        elif side == "under" and actual < line:
+            hits += 1
+    return {"hits": hits, "n": len(window)}
+
+
+def _game_value(
+    stat: str,
+    split: dict[str, Any],
+    *,
+    season_min: float | None,
+) -> dict[str, Any]:
+    minutes = _minutes(split)
+    low = (
+        season_min is not None
+        and season_min > 0
+        and minutes is not None
+        and minutes < season_min * 0.6
+    )
+    matchup = str(split.get("MATCHUP") or split.get("matchup") or "")
+    if " vs" in matchup:
+        home_away = "home"
+    elif " @" in matchup:
+        home_away = "away"
+    else:
+        home_away = None
+    return {
+        "date": _date_key(split),
+        "opp": opponent_abbrev_from_split(split),
+        "home_away": home_away,
+        "value": actual_for_stat(stat, split),
+        "min": minutes,
+        "low_min": low,
+    }
+
+
+def _span_days(dates: list[str]) -> int | None:
+    parsed: list[date] = []
+    for text in dates:
+        try:
+            parsed.append(date.fromisoformat(text))
+        except ValueError:
+            continue
+    if not parsed:
+        return None
+    if len(parsed) == 1:
+        return 0
+    return (max(parsed) - min(parsed)).days
+
+
+def _missed(player_dates: list[str], team_dates: list[str]) -> int:
+    played = {text for text in player_dates if text}
+    parsed = []
+    for text in played:
+        try:
+            parsed.append(date.fromisoformat(text))
+        except ValueError:
+            continue
+    if not parsed:
+        return 0
+    start, end = min(parsed), max(parsed)
+    missed = 0
+    for text in team_dates:
+        try:
+            played_on = date.fromisoformat(text[:10])
+        except ValueError:
+            continue
+        if start <= played_on <= end and text[:10] not in played:
+            missed += 1
+    return missed

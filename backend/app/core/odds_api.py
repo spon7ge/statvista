@@ -19,8 +19,11 @@ from src.odds.parlay_main_lines import balance_score
 logger = logging.getLogger(__name__)
 
 _MEMO_SECONDS = 10.0
+_CLOSING_MEMO_SECONDS = 600.0
+_CLOSING_FINAL_SECONDS = 86400.0
 _LOG_EVERY_SECONDS = 30.0
 _memo: dict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = {}
+_closing_memo: dict[tuple[str, str, str, str], tuple[float, list[dict[str, Any]]]] = {}
 _last_unavailable = 0.0
 _http: httpx.Client | None = None
 
@@ -36,6 +39,28 @@ def client() -> httpx.Client:
 
 def clear_memo() -> None:
     _memo.clear()
+    _closing_memo.clear()
+
+
+def get_closing_quotes(
+    league: str,
+    date: str,
+    *,
+    event_id: str | None = None,
+    tip: str | None = None,
+) -> list[dict[str, Any]]:
+    """Closing lines for a slate. Empty when the odds API is down. Failures are not cached."""
+    key = (league.strip().lower(), date, event_id or "", tip or "")
+    now = time.monotonic()
+    cached = _closing_memo.get(key)
+    ttl = _CLOSING_FINAL_SECONDS if _tip_has_passed(tip) else _CLOSING_MEMO_SECONDS
+    if cached is not None and now - cached[0] < ttl:
+        return cached[1]
+    rows = _fetch_closing(key[0], date, event_id=event_id, tip=tip)
+    if rows is None:
+        return []
+    _closing_memo[key] = (now, rows)
+    return rows
 
 
 def get_quotes(league: str, kind: str) -> list[dict[str, Any]]:
@@ -92,6 +117,50 @@ def _fetch(league: str, kind: str) -> list[dict[str, Any]]:
     except Exception:
         _log_unavailable(league, kind)
         return []
+
+
+def _fetch_closing(
+    league: str,
+    date: str,
+    *,
+    event_id: str | None,
+    tip: str | None,
+) -> list[dict[str, Any]] | None:
+    headers = {}
+    if ODDS_API_TOKEN:
+        headers["Authorization"] = f"Bearer {ODDS_API_TOKEN}"
+    params: dict[str, str] = {"league": league, "date": date, "kind": "prop"}
+    if event_id:
+        params["event_id"] = event_id
+    if tip:
+        params["tip"] = tip
+    try:
+        response = client().get(
+            f"{ODDS_API_URL}/v1/quotes/closing",
+            params=params,
+            headers=headers,
+        )
+        response.raise_for_status()
+        body = response.json()
+        outcomes = body.get("outcomes") if isinstance(body, dict) else None
+        if not isinstance(outcomes, list):
+            raise ValueError("odds API response has no outcomes list")
+        return [row for row in outcomes if isinstance(row, dict)]
+    except Exception:
+        _log_unavailable(league, "closing")
+        return None
+
+
+def _tip_has_passed(tip: str | None) -> bool:
+    if not tip:
+        return False
+    try:
+        parsed = datetime.fromisoformat(tip.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed <= datetime.now(timezone.utc)
 
 
 def _log_unavailable(league: str, kind: str) -> None:

@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { BoxScore } from "./BoxScore";
 import { buildGameDetailFixture } from "../lib/testFixtures";
@@ -114,8 +115,8 @@ describe("BoxScore", () => {
     const home = screen.getByTestId("wnba-box-team-home");
     expect(away.tagName.toLowerCase()).toBe("section");
     expect(home.tagName.toLowerCase()).toBe("section");
-    expect(away).toHaveClass("rounded", "bg-c2", "!p-3");
-    expect(home).toHaveClass("rounded", "bg-c2", "!p-3");
+    expect(away).toHaveClass("game-section", "bg-c2", "!p-3");
+    expect(home).toHaveClass("game-section", "bg-c2", "!p-3");
     expect(away).not.toBe(home);
     expect(
       away.compareDocumentPosition(home) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -169,7 +170,92 @@ describe("BoxScore", () => {
       />,
     );
     const section = screen.getByTestId("wnba-box-team-away");
-    expect(section).toHaveClass("rounded", "bg-c2", "!p-3");
-    expect(section).toHaveClass("border-line");
+    expect(section).toHaveClass("game-section", "bg-c2", "!p-3");
+  });
+
+  it("groups NBA starters, a collapsed DNP line, and totals", async () => {
+    const user = userEvent.setup();
+    render(
+      <BoxScore
+        detail={buildGameDetailFixture({
+          league: "nba",
+          boxScore: {
+            columns: ["MIN", "PTS"],
+            awayTotals: ["240", "110"],
+            homeTotals: ["240", "108"],
+            away: [
+              {
+                name: "Jalen Brunson",
+                didNotPlay: false,
+                starter: true,
+                values: ["32", "28"],
+              },
+              {
+                name: "Miles McBride",
+                didNotPlay: true,
+                starter: false,
+                dnpReason: "Coach's Decision",
+                values: ["", ""],
+              },
+            ],
+            home: [
+              {
+                name: "Jayson Tatum",
+                didNotPlay: false,
+                starter: false,
+                values: ["36", "31"],
+              },
+            ],
+          },
+        })}
+      />,
+    );
+
+    const away = screen.getByTestId("nba-box-team-away");
+    expect(within(away).getByText("Starters")).toBeInTheDocument();
+    expect(within(away).getByText("Jalen Brunson")).toBeInTheDocument();
+    expect(within(away).getByText("110")).toBeInTheDocument();
+    const dnp = within(away).getByTestId("nba-box-dnp-away");
+    expect(dnp).not.toHaveAttribute("open");
+    expect(dnp).toHaveTextContent("Miles McBride (Coach's Decision)");
+
+    expect(screen.getByTestId("nba-box-team-home")).toHaveClass("hidden");
+    await user.click(screen.getByRole("button", { name: "HOM" }));
+    expect(screen.getByTestId("nba-box-team-away")).toHaveClass("hidden");
+    expect(screen.getByTestId("nba-box-team-home")).not.toHaveClass("hidden");
+  });
+
+  it("shows a final points close on the NBA box", () => {
+    render(
+      <BoxScore
+        detail={buildGameDetailFixture({
+          league: "nba",
+          status: "final",
+          boxScore: {
+            columns: ["MIN", "PTS", "FG", "3PT", "FT", "REB", "AST", "TO", "STL", "BLK", "OREB", "DREB", "PF", "+/-"],
+            away: [
+              {
+                name: "Jayson Tatum",
+                didNotPlay: false,
+                starter: true,
+                values: ["36", "31", "10-20", "3-8", "8-8", "8", "5", "2", "1", "0", "1", "7", "2", "+4"],
+              },
+            ],
+            home: [],
+          },
+        })}
+        closes={[
+          {
+            book: "prizepicks",
+            market_raw: "player_points",
+            subject_name: "Jayson Tatum",
+            side: "over",
+            open: { line: 25.5 },
+            closing: { line: 26.5 },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("nba-box-close")).toHaveTextContent("PTS 31 / 26.5 ✓");
   });
 });

@@ -13,8 +13,9 @@ client = TestClient(app)
 def test_nba_props_board_route_returns_200_when_book_is_omitted(monkeypatch):
     seen: dict[str, str | None] = {}
 
-    async def fake(book: str | None = None) -> NbaPropBoardResponse:
+    async def fake(book: str | None = None, game_id: str | None = None) -> NbaPropBoardResponse:
         seen["book"] = book
+        seen["game_id"] = game_id
         return NbaPropBoardResponse(
             as_of=datetime.now(timezone.utc),
             rows=[],
@@ -32,7 +33,7 @@ def test_nba_props_board_route_returns_200_when_book_is_omitted(monkeypatch):
 
 
 def test_nba_props_board_route_rejects_betmgm(monkeypatch):
-    async def fake(book: str | None = None) -> NbaPropBoardResponse:
+    async def fake(book: str | None = None, game_id: str | None = None) -> NbaPropBoardResponse:
         raise UnknownBoardBookError(book or "")
 
     monkeypatch.setattr(routes, "get_nba_prop_board", fake, raising=False)
@@ -42,3 +43,10 @@ def test_nba_props_board_route_rejects_betmgm(monkeypatch):
     assert response.status_code == 422
     assert response.json()["detail"] == "unknown book: betmgm"
     assert response.headers["cache-control"] == "no-store"
+
+
+def test_nba_props_board_rejects_a_malformed_game_id():
+    response = client.get("/api/nba/props/board?game_id=not-a-game")
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "invalid game_id"
