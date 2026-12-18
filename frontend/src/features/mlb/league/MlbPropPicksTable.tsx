@@ -9,6 +9,7 @@ import fanDuelIcon from "@/assets/fanduel-odds-icon.svg?raw";
 import fliffIcon from "@/assets/fliff-icon.svg?raw";
 import kalshiIcon from "@/assets/kalshi-odds-icon.svg?raw";
 import novigIcon from "@/assets/novig-odds-icon.svg?raw";
+import pinnacleIcon from "@/assets/pinnacle-icon.svg?raw";
 import prizePicksIcon from "@/assets/prizepicks-odds-icon.svg?raw";
 import prophetXIcon from "@/assets/prophetx-odds-icon.svg?raw";
 import underdogIcon from "@/assets/underdog-odds-icon.svg?raw";
@@ -35,6 +36,7 @@ const BOOK_SVGS: Record<string, string> = {
   fliff: fliffIcon,
   kalshi: kalshiIcon,
   novig: novigIcon,
+  pinnacle: pinnacleIcon,
   prizepicks: prizePicksIcon,
   prophetx: prophetXIcon,
   underdog: underdogIcon,
@@ -43,7 +45,6 @@ const BOOK_SVGS: Record<string, string> = {
 const BOOK_SHORT: Record<string, string> = {
   prophetx: "PX",
   novig: "NV",
-  pinnacle: "PIN",
   draftkings: "DK",
   fanduel: "FD",
   betmgm: "MGM",
@@ -105,7 +106,7 @@ function BookMark({ book, label }: { book: string; label: string }) {
     );
   }
   const short = BOOK_SHORT[book] ?? label.slice(0, 3).toUpperCase();
-  const boldMark = book === "pinnacle" || book === "bet365";
+  const boldMark = book === "bet365";
   return (
     <span
       className={`text-[12px] tracking-wide text-c3 ${

@@ -366,7 +366,7 @@ describe("MlbPropPicksTable", () => {
     expect(within(panel).queryByText("-115")).not.toBeInTheDocument();
   });
 
-  it("renders PIN and 365 book marks in bold", () => {
+  it("uses the game team-odds Pinnacle logo and keeps 365 bold", () => {
     render(
       <MlbPropPicksTable
         rows={[
@@ -380,7 +380,11 @@ describe("MlbPropPicksTable", () => {
       />,
     );
     const odds = screen.getByTestId("odds-cell");
-    expect(within(odds).getByText("PIN")).toHaveClass("font-bold");
+    const pinnacle = odds.querySelector('svg[aria-label="Pinnacle"]');
+    expect(pinnacle).toBeTruthy();
+    expect(pinnacle?.querySelector("path")).toHaveAttribute("fill", "#E84C00");
+    expect(pinnacle?.parentElement).toHaveClass("size-3.5");
+    expect(within(odds).queryByText("PIN")).not.toBeInTheDocument();
     expect(within(odds).getByText("365")).toHaveClass("font-bold");
   });
 

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ApiNbaPropBoardRow } from "@/shared/lib/api";
 import { NbaPropPicksTable } from "./NbaPropPicksTable";
@@ -93,6 +93,29 @@ describe("NbaPropPicksTable", () => {
     expect(lineCell).not.toHaveTextContent("-137");
   });
 
+  it("shows the headshot and falls back to an initial when it fails", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            player_name: "Jannik Sinner",
+            headshot_url:
+              "https://a.espncdn.com/i/headshots/tennis/players/full/3623.png",
+          }),
+        ]}
+      />,
+    );
+    const icon = screen.getByTestId("board-row-player-icon");
+    const image = icon.querySelector("img");
+    expect(image).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/headshots/tennis/players/full/3623.png",
+    );
+    fireEvent.error(image!);
+    expect(icon).toHaveTextContent("J");
+    expect(icon.querySelector("img[src*='headshots']")).not.toBeInTheDocument();
+  });
+
   it("does not show a matchup next to the player name", () => {
     render(<NbaPropPicksTable rows={[fixtureRow()]} />);
     expect(screen.getByTestId("board-row-name")).toHaveTextContent(
@@ -103,6 +126,25 @@ describe("NbaPropPicksTable", () => {
     );
     expect(screen.queryByTestId("board-row-matchup")).not.toBeInTheDocument();
     expect(screen.queryByText("BOS @ NYK")).not.toBeInTheDocument();
+  });
+
+  it("uses the game team-odds Pinnacle logo instead of PIN", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [{ book: "pinnacle", american: -105, url: null, line: 27.5 }],
+          }),
+        ]}
+      />,
+    );
+    const odds = screen.getByTestId("odds-cell");
+    const pinnacle = odds.querySelector('svg[aria-label="Pinnacle"]');
+    expect(pinnacle).toBeTruthy();
+    expect(pinnacle?.querySelector("path")).toHaveAttribute("fill", "#E84C00");
+    expect(pinnacle?.parentElement).toHaveClass("size-3.5");
+    expect(within(odds).queryByText("PIN")).not.toBeInTheDocument();
+    expect(within(odds).getByText("-105")).toBeInTheDocument();
   });
 
   it("shows the Kalshi mark in the odds column", () => {

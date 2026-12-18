@@ -12,6 +12,41 @@ from app.domains.tennis.prop_board import (
 from app.domains.tennis.prop_board_form import HitContext
 
 
+@pytest.fixture(autouse=True)
+def _no_espn_headshots(monkeypatch):
+    async def empty(_names):
+        return {}
+
+    monkeypatch.setattr("app.domains.tennis.prop_board.headshots_by_player", empty)
+
+
+@pytest.mark.asyncio
+async def test_board_attaches_an_espn_headshot(monkeypatch):
+    quotes = [
+        BoardQuote("Jannik Sinner", "jannik sinner", "aces", 8.5, "prizepicks", None, None),
+    ]
+    monkeypatch.setattr(
+        "app.domains.tennis.prop_board.collect_board_quotes",
+        lambda: (quotes, {}, {}),
+    )
+    monkeypatch.setattr(
+        "app.domains.tennis.prop_board.load_hit_context",
+        lambda: HitContext({}, {}, True),
+    )
+
+    async def shots(names):
+        assert list(names) == ["Jannik Sinner"]
+        return {"jannik sinner": "https://a.espncdn.com/i/headshots/tennis/players/full/3623.png"}
+
+    monkeypatch.setattr("app.domains.tennis.prop_board.headshots_by_player", shots)
+
+    board = await get_tennis_prop_board("prizepicks")
+
+    assert board.rows[0].headshot_url == (
+        "https://a.espncdn.com/i/headshots/tennis/players/full/3623.png"
+    )
+
+
 @pytest.mark.asyncio
 async def test_anchor_book_keeps_only_identical_player_stat_and_line(monkeypatch):
     quotes = [

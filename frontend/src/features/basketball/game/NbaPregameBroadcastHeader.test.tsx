@@ -64,4 +64,40 @@ describe("NbaPregameBroadcastHeader", () => {
       "items-start",
     );
   });
+
+  it("paints slabs with the raw team colors used in the stats below", () => {
+    const spursAtBulls = buildScheduledDetail({
+      league: "nba",
+      away: {
+        id: "sas",
+        abbrev: "SAS",
+        name: "San Antonio Spurs",
+        score: null,
+        record: "12-10",
+        last10: "6-4",
+        color: "#C4CED4",
+        logoUrl: null,
+      },
+      home: {
+        id: "chi",
+        abbrev: "CHI",
+        name: "Chicago Bulls",
+        score: null,
+        record: "11-11",
+        last10: "5-5",
+        color: "#CE1141",
+        logoUrl: null,
+      },
+    });
+    render(<NbaPregameBroadcastHeader detail={spursAtBulls} />);
+
+    const away = screen.getByTestId("nba-pregame-slab-away");
+    const home = screen.getByTestId("nba-pregame-slab-home");
+    expect(away).toHaveStyle({ backgroundColor: "rgb(196, 206, 212)" });
+    expect(home).toHaveStyle({ backgroundColor: "rgb(206, 17, 65)" });
+    expect(away.querySelector("[class*='bg-black']")).toBeNull();
+    expect(home.querySelector("[class*='bg-black']")).toBeNull();
+    expect(within(away).getByText("Spurs")).toHaveClass("text-c1");
+    expect(within(home).getByText("Bulls")).toHaveClass("text-c3");
+  });
 });

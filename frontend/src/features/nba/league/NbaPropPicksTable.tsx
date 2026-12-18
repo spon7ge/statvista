@@ -9,6 +9,7 @@ import fanDuelIcon from "@/assets/fanduel-odds-icon.svg?raw";
 import fliffIcon from "@/assets/fliff-icon.svg?raw";
 import kalshiIcon from "@/assets/kalshi-odds-icon.svg?raw";
 import novigIcon from "@/assets/novig-odds-icon.svg?raw";
+import pinnacleIcon from "@/assets/pinnacle-icon.svg?raw";
 import prizePicksIcon from "@/assets/prizepicks-odds-icon.svg?raw";
 import prophetXIcon from "@/assets/prophetx-odds-icon.svg?raw";
 import underdogIcon from "@/assets/underdog-odds-icon.svg?raw";
@@ -38,6 +39,7 @@ const BOOK_SVGS: Record<string, string> = {
   fliff: fliffIcon,
   kalshi: kalshiIcon,
   novig: novigIcon,
+  pinnacle: pinnacleIcon,
   prizepicks: prizePicksIcon,
   prophetx: prophetXIcon,
   underdog: underdogIcon,
@@ -46,7 +48,6 @@ const BOOK_SVGS: Record<string, string> = {
 const BOOK_SHORT: Record<string, string> = {
   prophetx: "PX",
   novig: "NV",
-  pinnacle: "PIN",
   draftkings: "DK",
   fanduel: "FD",
   betmgm: "MGM",
@@ -110,7 +111,7 @@ function BookMark({ book, label }: { book: string; label: string }) {
     );
   }
   const short = BOOK_SHORT[book] ?? label.slice(0, 3).toUpperCase();
-  const boldMark = book === "pinnacle" || book === "bet365";
+  const boldMark = book === "bet365";
   return (
     <span
       className={`text-[12px] tracking-wide text-c3 ${
@@ -270,19 +271,22 @@ function PlayerIcon({
   row: ApiNbaPropBoardRow;
   teamLogoUrl: (abbrev: string) => string | null;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
   const initial = (row.player_name.trim()[0] ?? "?").toUpperCase();
   const teamLogo = row.team_abbrev ? teamLogoUrl(row.team_abbrev) : null;
+  const showImg = Boolean(row.headshot_url) && !imgFailed;
   return (
     <div
       data-testid="board-row-player-icon"
       className="flex shrink-0 items-end"
     >
       <div className="size-8 shrink-0">
-        {row.headshot_url ? (
+        {showImg ? (
           <img
-            src={row.headshot_url}
+            src={row.headshot_url!}
             alt=""
             className="size-8 rounded-full bg-c2 object-cover"
+            onError={() => setImgFailed(true)}
           />
         ) : (
           <span className="flex size-8 items-center justify-center rounded-full bg-c2 text-xs font-semibold text-c3">

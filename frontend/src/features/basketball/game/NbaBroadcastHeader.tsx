@@ -1,5 +1,10 @@
 import { useState } from "react";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
+import { relativeLuminance } from "./WnbaPlayFeed";
+
+function slabInk(color: string): string {
+  return relativeLuminance(color) > 0.45 ? "text-c1" : "text-c3";
+}
 
 function TeamLogo({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);
@@ -35,6 +40,7 @@ function ScoreSlab({
   isWinner: boolean;
 }) {
   const isAway = side === "away";
+  const ink = slabInk(team.color);
   return (
     <div
       data-testid={`nba-score-slab-${side}`}
@@ -44,10 +50,6 @@ function ScoreSlab({
       } ${isWinner ? "ring-2 ring-inset ring-c4" : ""}`}
       style={{ backgroundColor: team.color }}
     >
-      <div
-        className={`absolute inset-0 ${isWinner ? "bg-black/15" : "bg-black/35"}`}
-        aria-hidden
-      />
       {team.logoUrl ? (
         <div
           className={`pointer-events-none absolute inset-y-0 z-10 flex items-center ${
@@ -63,12 +65,12 @@ function ScoreSlab({
           isAway ? "items-end" : "items-start"
         }`}
       >
-        <span className="text-sm font-bold tracking-wide text-c3">
+        <span className={`text-sm font-bold tracking-wide ${ink}`}>
           {team.abbrev}
         </span>
         <span
-          className={`font-bold tabular-nums text-c3 ${
-            isWinner ? "text-6xl" : "text-5xl text-c3"
+          className={`font-bold tabular-nums ${ink} ${
+            isWinner ? "text-6xl" : "text-5xl"
           }`}
         >
           {team.score ?? "–"}

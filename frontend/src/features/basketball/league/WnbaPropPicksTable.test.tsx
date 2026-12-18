@@ -228,6 +228,25 @@ describe("WnbaPropPicksTable", () => {
     );
   });
 
+  it("uses the game team-odds Pinnacle logo instead of PIN", () => {
+    render(
+      <WnbaPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [{ book: "pinnacle", american: -105, url: null, line: 18.5 }],
+          }),
+        ]}
+      />,
+    );
+    const odds = screen.getByTestId("odds-cell");
+    const pinnacle = odds.querySelector('svg[aria-label="Pinnacle"]');
+    expect(pinnacle).toBeTruthy();
+    expect(pinnacle?.querySelector("path")).toHaveAttribute("fill", "#E84C00");
+    expect(pinnacle?.parentElement).toHaveClass("size-3.5");
+    expect(within(odds).queryByText("PIN")).not.toBeInTheDocument();
+    expect(within(odds).getByText("-105")).toBeInTheDocument();
+  });
+
   it("shows the Kalshi mark in the odds column", () => {
     render(
       <WnbaPropPicksTable

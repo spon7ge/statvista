@@ -2,6 +2,11 @@ import { useState } from "react";
 import { IconShare } from "@/shared/ui/Icons";
 import { nbaTeamName } from "../league/nbaTeamNames";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
+import { relativeLuminance } from "./WnbaPlayFeed";
+
+function slabInk(color: string): string {
+  return relativeLuminance(color) > 0.45 ? "text-c1" : "text-c3";
+}
 
 function TeamLogo({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);
@@ -25,6 +30,7 @@ function TeamSlab({
   side: "away" | "home";
 }) {
   const isAway = side === "away";
+  const ink = slabInk(team.color);
   return (
     <div
       data-testid={`nba-pregame-slab-${side}`}
@@ -33,7 +39,6 @@ function TeamSlab({
       }`}
       style={{ backgroundColor: team.color }}
     >
-      <div className="absolute inset-0 bg-black/35" aria-hidden />
       {team.logoUrl ? (
         <div
           className={`pointer-events-none absolute inset-y-0 z-10 flex items-center ${
@@ -51,13 +56,13 @@ function TeamSlab({
         }`}
       >
         {team.record ? (
-          <span className="text-sm font-medium text-c3">{team.record}</span>
+          <span className={`text-sm font-medium ${ink}`}>{team.record}</span>
         ) : null}
-        <span className="text-lg font-bold text-c3">
+        <span className={`text-lg font-bold ${ink}`}>
           {nbaTeamName(team.abbrev, team.name)}
         </span>
         {team.last10 ? (
-          <span className="text-xs font-medium text-c3">
+          <span className={`text-xs font-medium ${ink}`}>
             {team.last10} in Last 10
           </span>
         ) : null}

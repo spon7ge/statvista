@@ -57,6 +57,7 @@ from app.domains.tennis.prop_board_form import (
     load_hit_context,
 )
 from app.domains.tennis.prop_stat_keys import canonical_tennis_stat_key
+from app.providers.espn.tennis_headshots import headshots_by_player
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +158,7 @@ async def get_tennis_prop_board(book: str | None = None) -> NbaPropBoardResponse
     except Exception as exc:
         logger.warning("tennis match logs unavailable: %s", exc)
         context = HitContext({}, {}, True)
+    headshots = await headshots_by_player(cluster.player_name for cluster in clusters)
     now = datetime.now(timezone.utc)
     rows: list[NbaPropBoardRow] = []
     for cluster in clusters:
@@ -188,6 +190,7 @@ async def get_tennis_prop_board(book: str | None = None) -> NbaPropBoardResponse
                 NbaPropBoardRow(
                     player_key=cluster.player_key,
                     player_name=cluster.player_name,
+                    headshot_url=headshots.get(cluster.player_key),
                     opponent_abbrev=opponent,
                     stat=cluster.stat,
                     market_label=_market_label(side, cluster.line, cluster.stat),
