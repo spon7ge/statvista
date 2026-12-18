@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CHROME_PAGE_RIGHT, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { MatchupsHeader } from "@/features/basketball/league/MatchupsHeader";
 import {
   MatchupsDateNav,
@@ -30,14 +31,14 @@ function MatchupsShell({
   dateNav?: ReactNode;
 }) {
   return (
-    <div className="space-y-0 pb-8">
+    <GamesPageFrame>
       <section
-        className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`}
+        className={`w-full space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`}
       >
         <MatchupsHeader dateNav={dateNav} />
         {children}
       </section>
-    </div>
+    </GamesPageFrame>
   );
 }
 

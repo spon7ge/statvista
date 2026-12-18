@@ -123,5 +123,11 @@ describe("NbaGameDetailPage", () => {
     renderGameDetail("401810001");
 
     expect(await screen.findByTestId("nba-final-center")).toBeInTheDocument();
+    const shell = screen.getByTestId("nba-final-center").parentElement;
+    expect(shell).toHaveClass("md:pr-0");
+    expect(shell).not.toHaveClass("md:pr-32");
+    expect(
+      shell?.parentElement?.parentElement?.querySelector("[data-right-column]"),
+    ).toHaveClass("hidden", "md:block", "w-[300px]", "shrink-0");
   });
 });

@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
-import { CHROME_PAGE_RIGHT, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { useGameDetail } from "@/features/basketball/hooks/useGameDetail";
 import { mapGameDetail } from "@/features/basketball/lib/mapGameDetail";
 import { WnbaFinalCenter } from "@/features/basketball/game/WnbaFinalCenter";
@@ -7,8 +8,8 @@ import { WnbaLiveCenter } from "@/features/basketball/game/WnbaLiveCenter";
 import { WnbaPregameCenter } from "@/features/basketball/game/WnbaPregameCenter";
 import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
 
-const PAGE_SHELL = `max-w-6xl space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`;
-const PAGE_EMPTY = `max-w-6xl space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`;
+const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 
 function GameDetailSkeleton() {
   return (
@@ -63,15 +64,27 @@ export function GameDetailPage() {
   const { data, isLoading, hasNeverLoaded } = useGameDetail(espnEventId);
 
   if (hasNeverLoaded) {
-    return <UnableToLoadGame />;
+    return (
+      <GamesPageFrame>
+        <UnableToLoadGame />
+      </GamesPageFrame>
+    );
   }
 
   if (isLoading && !data) {
-    return <GameDetailSkeleton />;
+    return (
+      <GamesPageFrame>
+        <GameDetailSkeleton />
+      </GamesPageFrame>
+    );
   }
 
   if (!data) {
-    return <UnableToLoadGame />;
+    return (
+      <GamesPageFrame>
+        <UnableToLoadGame />
+      </GamesPageFrame>
+    );
   }
 
   const detail = mapGameDetail(data);
@@ -87,9 +100,11 @@ export function GameDetailPage() {
   }
 
   return (
-    <div className={PAGE_SHELL}>
-      <BackLink />
-      {center}
-    </div>
+    <GamesPageFrame>
+      <div className={PAGE_SHELL}>
+        <BackLink />
+        {center}
+      </div>
+    </GamesPageFrame>
   );
 }

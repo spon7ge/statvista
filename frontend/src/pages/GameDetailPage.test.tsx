@@ -138,9 +138,12 @@ describe("GameDetailPage", () => {
       "href",
       "/wnba/matchups",
     );
+    const shell = screen.getByRole("link", { name: /back/i }).parentElement;
+    expect(shell).toHaveClass("md:pr-0", "sm:pl-2");
+    expect(shell).not.toHaveClass("md:pr-32");
     expect(
-      screen.getByRole("link", { name: /back/i }).closest(".max-w-6xl"),
-    ).toHaveClass("md:pr-32");
+      shell?.parentElement?.parentElement?.querySelector("[data-right-column]"),
+    ).toHaveClass("hidden", "md:block", "w-[300px]", "shrink-0");
     expect(screen.queryByTestId("wnba-live-center")).not.toBeInTheDocument();
   });
 

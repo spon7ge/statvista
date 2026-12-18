@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
-import { CHROME_PAGE_RIGHT, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { useMlbGameDetail } from "@/features/mlb/hooks/useMlbGameDetail";
 import { mapMlbGameDetail } from "@/features/mlb/lib/mapMlbGameDetail";
 import { MlbFinalCenter } from "@/features/mlb/game/MlbFinalCenter";
@@ -8,8 +9,8 @@ import { MlbPregameCenter } from "@/features/mlb/game/MlbPregameCenter";
 import type { MlbGameDetailView } from "@/features/mlb/lib/types";
 import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
 
-const PAGE_SHELL = `max-w-6xl space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`;
-const PAGE_EMPTY = `max-w-6xl space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`;
+const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 
 function MlbGameDetailSkeleton() {
   return (
@@ -68,47 +69,48 @@ export function MlbGameDetailPage() {
   const { data, isLoading, hasNeverLoaded } = useMlbGameDetail(gamePk);
 
   if (hasNeverLoaded) {
-    return <UnableToLoadMlbGame />;
+    return (
+      <GamesPageFrame>
+        <UnableToLoadMlbGame />
+      </GamesPageFrame>
+    );
   }
 
   if (isLoading && !data) {
-    return <MlbGameDetailSkeleton />;
+    return (
+      <GamesPageFrame>
+        <MlbGameDetailSkeleton />
+      </GamesPageFrame>
+    );
   }
 
   if (!data) {
-    return <UnableToLoadMlbGame />;
+    return (
+      <GamesPageFrame>
+        <UnableToLoadMlbGame />
+      </GamesPageFrame>
+    );
   }
 
   const detail = mapMlbGameDetail(data);
 
-  if (detail.status === "scheduled") {
-    return (
-      <div className={PAGE_SHELL}>
-        <MlbPregameCenter detail={detail} />
-      </div>
-    );
-  }
-
-  if (detail.status === "halftime") {
-    return (
-      <div className={PAGE_SHELL}>
+  const body =
+    detail.status === "scheduled" ? (
+      <MlbPregameCenter detail={detail} />
+    ) : detail.status === "halftime" ? (
+      <>
         <CompactMlbHeader detail={detail} />
         <p className="text-sm text-c3">Not live yet</p>
-      </div>
+      </>
+    ) : detail.status === "final" ? (
+      <MlbFinalCenter detail={detail} />
+    ) : (
+      <MlbLiveCenter detail={detail} />
     );
-  }
-
-  if (detail.status === "final") {
-    return (
-      <div className={PAGE_SHELL}>
-        <MlbFinalCenter detail={detail} />
-      </div>
-    );
-  }
 
   return (
-    <div className={PAGE_SHELL}>
-      <MlbLiveCenter detail={detail} />
-    </div>
+    <GamesPageFrame>
+      <div className={PAGE_SHELL}>{body}</div>
+    </GamesPageFrame>
   );
 }

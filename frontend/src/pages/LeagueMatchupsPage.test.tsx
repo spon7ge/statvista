@@ -68,14 +68,18 @@ function renderAt(path: string) {
 }
 
 describe("LeagueMatchupsPage date nav", () => {
-  it("uses the same right inset as MLB Props on desktop", () => {
+  it("reserves a 300px right rail on the Games page", () => {
     renderAt("/mlb/matchups");
+    const section = screen.getByRole("heading", { name: "Games" }).closest("section");
+    expect(section).toHaveClass("sm:pl-2", "md:pr-0");
+    expect(section).not.toHaveClass("mx-auto", "md:pr-32");
+    const rail = section?.parentElement?.parentElement?.querySelector(
+      "[data-right-column]",
+    );
+    expect(rail).toHaveClass("hidden", "md:block", "w-[300px]", "shrink-0");
     expect(
-      screen.getByRole("heading", { name: "Games" }).closest("section"),
-    ).toHaveClass("max-w-6xl", "sm:pl-2", "md:pr-32");
-    expect(
-      screen.getByRole("heading", { name: "Games" }).closest("section"),
-    ).not.toHaveClass("mx-auto");
+      section?.compareDocumentPosition(rail!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("puts the Today control on the same row as league pills", () => {

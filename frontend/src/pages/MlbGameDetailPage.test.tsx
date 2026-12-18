@@ -127,9 +127,12 @@ describe("MlbGameDetailPage", () => {
     expect(screen.getAllByText(/Top 3rd/i)).toHaveLength(1);
     expect(screen.getAllByText(/Fenway Park/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByRole("link", { name: /back/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId("mlb-live-center").closest(".max-w-6xl")).toHaveClass(
-      "md:pr-32",
-    );
+    const liveShell = screen.getByTestId("mlb-live-center").parentElement;
+    expect(liveShell).toHaveClass("md:pr-0");
+    expect(liveShell).not.toHaveClass("md:pr-32");
+    expect(
+      liveShell?.parentElement?.parentElement?.querySelector("[data-right-column]"),
+    ).toHaveClass("w-[300px]", "shrink-0", "hidden", "md:block");
   });
 
   it("shows pregame center for scheduled MLB games", async () => {
@@ -147,9 +150,12 @@ describe("MlbGameDetailPage", () => {
     expect(screen.queryByText("Not live yet")).not.toBeInTheDocument();
     expect(screen.queryByTestId("mlb-live-center")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /back/i })).not.toBeInTheDocument();
-    expect(
-      screen.getByTestId("mlb-pregame-center").closest(".max-w-6xl"),
-    ).toHaveClass("md:pr-32");
+    expect(screen.getByTestId("mlb-pregame-center").parentElement).toHaveClass(
+      "md:pr-0",
+    );
+    expect(screen.getByTestId("mlb-pregame-center").parentElement).not.toHaveClass(
+      "md:pr-32",
+    );
   });
 
   it("shows final center for final MLB games", async () => {

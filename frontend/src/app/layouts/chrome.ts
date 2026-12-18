@@ -8,5 +8,8 @@ export const CHROME_TITLE_TOP = "pt-8";
 /** Horizontal page pad: hug the sidebar; keep a normal right gutter. */
 export const CHROME_PAGE_X = "px-4 sm:pl-2 sm:pr-6";
 
-/** Extra right inset used on Props, Games, and game detail. */
+/** Extra right inset used on Props pages. Games pages use GamesPageFrame instead. */
 export const CHROME_PAGE_RIGHT = "md:pr-32";
+
+/** Cancels the page's right pad once the Games rail is on screen. */
+export const CHROME_GAMES_MAIN = "md:pr-0";

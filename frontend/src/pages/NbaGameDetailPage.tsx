@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router-dom";
-import { CHROME_PAGE_RIGHT, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { NbaFinalCenter } from "@/features/basketball/game/NbaFinalCenter";
 import { NbaLiveCenter } from "@/features/basketball/game/NbaLiveCenter";
 import { NbaPregameCenter } from "@/features/basketball/game/NbaPregameCenter";
@@ -9,8 +10,8 @@ import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
 import { OpenPlayerProvider } from "@/features/basketball/game/stats/openPlayer";
 import { PlayerDrawer } from "@/features/basketball/game/stats/PlayerDrawer";
 
-const PAGE_SHELL = `max-w-6xl space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`;
-const PAGE_EMPTY = `max-w-6xl space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`;
+const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 
 function BackLink() {
   return (
@@ -51,9 +52,27 @@ export function NbaGameDetailPage() {
   const { data, isLoading, hasNeverLoaded } =
     useNbaGameDetail(espnEventId);
 
-  if (hasNeverLoaded) return <UnableToLoad />;
-  if (isLoading && !data) return <Skeleton />;
-  if (!data) return <UnableToLoad />;
+  if (hasNeverLoaded) {
+    return (
+      <GamesPageFrame>
+        <UnableToLoad />
+      </GamesPageFrame>
+    );
+  }
+  if (isLoading && !data) {
+    return (
+      <GamesPageFrame>
+        <Skeleton />
+      </GamesPageFrame>
+    );
+  }
+  if (!data) {
+    return (
+      <GamesPageFrame>
+        <UnableToLoad />
+      </GamesPageFrame>
+    );
+  }
 
   const detail = mapGameDetail(data);
   const center =
@@ -67,10 +86,12 @@ export function NbaGameDetailPage() {
 
   return (
     <OpenPlayerProvider>
-      <div className={PAGE_SHELL}>
-        <BackLink />
-        {center}
-      </div>
+      <GamesPageFrame>
+        <div className={PAGE_SHELL}>
+          <BackLink />
+          {center}
+        </div>
+      </GamesPageFrame>
       <PlayerDrawer />
     </OpenPlayerProvider>
   );
