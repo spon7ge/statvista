@@ -55,9 +55,9 @@ NBA games:
 
 ![NBA Games](assets/screenshots/nba-games.png)
 
-NFL props:
+NBA props:
 
-![NFL Props](assets/screenshots/nfl-props.png)
+![NBA Props](assets/screenshots/nba-props.png)
 
 NBA game:
 
