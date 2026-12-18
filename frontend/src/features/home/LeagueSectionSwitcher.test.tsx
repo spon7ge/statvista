@@ -46,6 +46,19 @@ describe("LeagueSectionSwitcher", () => {
       "href",
       "/nba/prop_picks",
     );
+    expect(within(leagues).getByRole("link", { name: "NFL" })).toHaveAttribute(
+      "href",
+      "/nfl/prop_picks",
+    );
+  });
+
+  it("marks NFL current on the NFL board", () => {
+    renderSwitcher("/nfl/prop_picks", "Props");
+    const leagues = screen.getByRole("navigation", { name: "Leagues" });
+    expect(within(leagues).getByRole("link", { name: "NFL" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("links all three leagues on matchups, including NBA", () => {
@@ -65,6 +78,9 @@ describe("LeagueSectionSwitcher", () => {
     );
     expect(
       within(leagues).queryByRole("button", { name: "NBA" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(leagues).queryByRole("link", { name: "NFL" }),
     ).not.toBeInTheDocument();
   });
 

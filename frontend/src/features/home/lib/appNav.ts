@@ -3,12 +3,16 @@ import wnbaLogo from "@/assets/wnba_logo.png";
 import type { LeagueSlug } from "@/shared/lib/types";
 
 const MLB_LOGO = "https://a.espncdn.com/i/teamlogos/leagues/500/mlb.png";
+const NFL_LOGO = "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png";
+
+/** Leagues with a props board. NFL has props and no matchups slate. */
+export type PropsLeagueSlug = LeagueSlug | "nfl";
 
 /** First screen after joining: MLB matchups (NBA/WNBA via league pills). */
 export const LANDING_HREF = "/mlb/matchups";
 
 export type NavLeague = {
-  id: LeagueSlug;
+  id: PropsLeagueSlug;
   label: string;
   icon: string;
   href: string;
@@ -30,7 +34,20 @@ export function orderedNavLeagues(): NavLeague[] {
   });
 }
 
-export function activeLeagueFromPath(pathname: string): LeagueSlug | null {
+const NFL_PROPS_LEAGUE: NavLeague = {
+  id: "nfl",
+  label: "NFL",
+  icon: NFL_LOGO,
+  href: "/nfl/prop_picks",
+};
+
+/** Props pills: matchup leagues, then NFL. */
+export function orderedPropsLeagues(): NavLeague[] {
+  return [...orderedNavLeagues(), NFL_PROPS_LEAGUE];
+}
+
+export function activeLeagueFromPath(pathname: string): PropsLeagueSlug | null {
+  if (pathname.startsWith("/nfl")) return "nfl";
   if (pathname.startsWith("/nba")) return "nba";
   if (pathname.startsWith("/wnba") || pathname.startsWith("/games/")) {
     return "wnba";
@@ -39,7 +56,11 @@ export function activeLeagueFromPath(pathname: string): LeagueSlug | null {
   return null;
 }
 
-export function sectionHref(league: LeagueSlug, item: string): string | null {
+export function sectionHref(league: PropsLeagueSlug, item: string): string | null {
+  if (league === "nfl") {
+    if (item === "Props") return "/nfl/prop_picks";
+    return null;
+  }
   if (item === "Games") return `/${league}/matchups`;
   if (item === "Props") return `/${league}/prop_picks`;
   return null;
@@ -64,6 +85,6 @@ export function homePropsHref(pathname: string): string {
 /** Sidebar Games shortcut: current league's slate, else MLB. */
 export function homeMatchupsHref(pathname: string): string {
   const league = activeLeagueFromPath(pathname);
-  if (!league) return DEFAULT_MATCHUPS_HREF;
+  if (!league || league === "nfl") return DEFAULT_MATCHUPS_HREF;
   return sectionHref(league, "Games") ?? DEFAULT_MATCHUPS_HREF;
 }

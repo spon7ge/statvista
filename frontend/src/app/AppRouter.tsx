@@ -7,6 +7,7 @@ import { MlbGameDetailPage } from "@/pages/MlbGameDetailPage";
 import { MlbPropPicksPage } from "@/pages/MlbPropPicksPage";
 import { NbaGameDetailPage } from "@/pages/NbaGameDetailPage";
 import { NbaPropPicksPage } from "@/pages/NbaPropPicksPage";
+import { NflPropPicksPage } from "@/pages/NflPropPicksPage";
 import { AboutPage } from "@/pages/AboutPage";
 import { ContactPage } from "@/pages/ContactPage";
 import { BlogPage } from "@/pages/BlogPage";
@@ -37,6 +38,11 @@ export function AppRouter() {
         <Route
           path="/nba/games/:espnEventId"
           element={<NbaGameDetailPage />}
+        />
+        <Route path="/nfl/prop_picks" element={<NflPropPicksPage />} />
+        <Route
+          path="/nfl/prop_picks/player/:playerSlug"
+          element={<Navigate to="/nfl/prop_picks" replace />}
         />
         <Route path="/nba/prop_picks" element={<NbaPropPicksPage />} />
         <Route

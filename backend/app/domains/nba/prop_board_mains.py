@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -127,6 +128,7 @@ def _main_from_snapshot_rows(
     *,
     player_field: str,
     stat_field: str,
+    canonicalize: Callable[[str], str | None] = canonical_stat_key_from_exchange,
 ) -> MainLineIndex:
     """Build main O/U quotes per player and stat, preferring flagged mains."""
     groups: dict[MainLineKey, dict[float, dict[str, Any]]] = {}
@@ -140,7 +142,7 @@ def _main_from_snapshot_rows(
         line_raw = row.get("line_score")
         if not player or not stat_raw or side not in _VALID_SIDES or line_raw is None:
             continue
-        stat_key = canonical_stat_key_from_exchange(stat_raw)
+        stat_key = canonicalize(stat_raw)
         if stat_key is None:
             continue
         american = _parse_american(row.get("american_price"))

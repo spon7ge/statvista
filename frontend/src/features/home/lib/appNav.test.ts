@@ -7,6 +7,7 @@ import {
   homePropsHref,
   isActiveSection,
   orderedNavLeagues,
+  orderedPropsLeagues,
   sectionHref,
 } from "./appNav";
 
@@ -19,6 +20,7 @@ describe("activeLeagueFromPath", () => {
     expect(activeLeagueFromPath("/nba/matchups")).toBe("nba");
     expect(activeLeagueFromPath("/wnba/prop_picks")).toBe("wnba");
     expect(activeLeagueFromPath("/mlb/games/9")).toBe("mlb");
+    expect(activeLeagueFromPath("/nfl/prop_picks")).toBe("nfl");
   });
 
   it("treats /games/:id as WNBA", () => {
@@ -29,6 +31,20 @@ describe("activeLeagueFromPath", () => {
 describe("orderedNavLeagues", () => {
   it("lists MLB, WNBA, then NBA", () => {
     expect(orderedNavLeagues().map((l) => l.id)).toEqual(["mlb", "wnba", "nba"]);
+  });
+});
+
+describe("orderedPropsLeagues", () => {
+  it("adds NFL after the matchup leagues", () => {
+    expect(orderedPropsLeagues().map((l) => l.id)).toEqual([
+      "mlb",
+      "wnba",
+      "nba",
+      "nfl",
+    ]);
+    expect(orderedPropsLeagues().find((l) => l.id === "nfl")?.icon).toBe(
+      "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png",
+    );
   });
 });
 
@@ -66,6 +82,11 @@ describe("sectionHref", () => {
     expect(sectionHref("nba", "Games")).toBe("/nba/matchups");
     expect(sectionHref("nba", "Props")).toBe("/nba/prop_picks");
   });
+
+  it("returns NFL Props and no Games slate", () => {
+    expect(sectionHref("nfl", "Props")).toBe("/nfl/prop_picks");
+    expect(sectionHref("nfl", "Games")).toBeNull();
+  });
 });
 
 describe("homePropsHref", () => {
@@ -74,6 +95,7 @@ describe("homePropsHref", () => {
     expect(homePropsHref("/mlb/matchups")).toBe("/mlb/prop_picks");
     expect(homePropsHref("/wnba/matchups")).toBe("/wnba/prop_picks");
     expect(homePropsHref("/nba/matchups")).toBe("/nba/prop_picks");
+    expect(homePropsHref("/nfl/prop_picks")).toBe("/nfl/prop_picks");
   });
 });
 
@@ -83,6 +105,7 @@ describe("homeMatchupsHref", () => {
     expect(homeMatchupsHref("/mlb/prop_picks")).toBe("/mlb/matchups");
     expect(homeMatchupsHref("/wnba/prop_picks")).toBe("/wnba/matchups");
     expect(homeMatchupsHref("/nba/matchups")).toBe("/nba/matchups");
+    expect(homeMatchupsHref("/nfl/prop_picks")).toBe("/mlb/matchups");
   });
 });
 

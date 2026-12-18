@@ -277,6 +277,70 @@ describe("AppRouter", () => {
     );
   });
 
+  it("renders NFL prop picks at /nfl/prop_picks", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/api/nfl/props/board")) {
+        return {
+          ok: true,
+          json: async () => ({
+            as_of: "now",
+            warnings: [],
+            rows: [],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ date: "2026-10-16", fetched_at: "", games: [] }),
+      };
+    });
+
+    renderWithProviders(["/nfl/prop_picks"]);
+
+    expect(
+      await screen.findByRole("heading", { name: "Props" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("No board yet")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "NFL" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/nfl/props/board?book=prizepicks",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+  });
+
+  it("redirects NFL player prop URLs to the research board", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/api/nfl/props/board")) {
+        return {
+          ok: true,
+          json: async () => ({
+            as_of: "now",
+            warnings: [],
+            rows: [],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ date: "2026-10-16", fetched_at: "", games: [] }),
+      };
+    });
+
+    renderWithProviders(["/nfl/prop_picks/player/patrick-mahomes?book=draftkings"]);
+
+    expect(
+      await screen.findByRole("heading", { name: "Props" }),
+    ).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/nfl/props/board?book=prizepicks",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+  });
+
   it("redirects NBA player prop URLs to the research board", async () => {
     fetchMock.mockImplementation(async (input: RequestInfo) => {
       const url = String(input);

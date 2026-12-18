@@ -1,0 +1,221 @@
+from datetime import datetime, timezone
+
+import pytest
+
+from app.domains.nba.prop_board_cluster import BoardQuote
+from app.domains.nfl.prop_board import (
+    UnknownBoardBookError,
+    collect_board_quotes,
+    get_nfl_prop_board,
+    resolve_board_book,
+)
+from app.domains.nfl.prop_board_form import HitContext, PlayerProfile
+
+
+@pytest.mark.asyncio
+async def test_anchor_book_keeps_only_identical_player_stat_and_line(monkeypatch):
+    quotes = [
+        BoardQuote("Mahomes", "patrick mahomes", "passing_yards", 275.5, "prizepicks", None, None),
+        BoardQuote(
+            "Mahomes", "patrick mahomes", "passing_yards", 275.5, "draftkings", -110, -110
+        ),
+        BoardQuote("Mahomes", "patrick mahomes", "passing_yards", 280.5, "fanduel", -105, -115),
+        BoardQuote(
+            "Mahomes", "patrick mahomes", "rushing_yards", 24.5, "draftkings", -110, -110
+        ),
+    ]
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.collect_board_quotes",
+        lambda: (quotes, {}),
+    )
+
+    board = await get_nfl_prop_board("prizepicks")
+
+    keys = {(row.stat, row.line) for row in board.rows}
+    assert keys == {("passing_yards", 275.5)}
+    row = next(row for row in board.rows if row.side == "over")
+    assert row.player_name == "Mahomes"
+    assert row.market_label == "Over 275.5 Passing Yards"
+    assert row.anchor.book == "prizepicks"
+    assert row.anchor.american == -137
+    assert [book.book for book in row.books] == ["draftkings"]
+    assert row.hit_l5 is None
+    assert row.team_abbrev is None
+
+
+@pytest.mark.asyncio
+async def test_board_omits_props_once_the_listed_start_has_passed(monkeypatch):
+    future = datetime(2099, 1, 1, tzinfo=timezone.utc)
+    past = datetime(2020, 1, 1, tzinfo=timezone.utc)
+    quotes = [
+        BoardQuote("Later", "later player", "passing_yards", 200.5, "prizepicks", None, None),
+        BoardQuote("Started", "started player", "passing_yards", 200.5, "prizepicks", None, None),
+        BoardQuote("Unlisted", "unlisted player", "receptions", 4.5, "prizepicks", None, None),
+    ]
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.collect_board_quotes",
+        lambda: (
+            quotes,
+            {"later player": future, "started player": past},
+        ),
+    )
+
+    board = await get_nfl_prop_board("prizepicks")
+
+    assert {row.player_name for row in board.rows} == {"Later", "Unlisted"}
+
+
+def _nix_games() -> list[dict]:
+    return [
+        {
+            "season": 2026,
+            "week": week,
+            "opponent": "LAC",
+            "date": f"2026-12-{week:02d}",
+            "home_away": "home",
+            "played": True,
+            "stats": {"passing_yards": 300},
+        }
+        for week in range(10, 15)
+    ]
+
+
+@pytest.mark.asyncio
+async def test_board_fills_l5_through_h2h_from_this_season(monkeypatch):
+    quotes = [
+        BoardQuote("Bo Nix", "bo nix", "passing_yards", 249.5, "prizepicks", None, None),
+    ]
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.collect_board_quotes",
+        lambda: (quotes, {}),
+    )
+    games = _nix_games()
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.load_hit_context",
+        lambda: HitContext(
+            current={"bo nix": games},
+            h2h={"bo nix": games},
+            profiles={
+                "bo nix": PlayerProfile("DEN", "LAC", "away", "https://example/nix.png")
+            },
+            unavailable=False,
+        ),
+    )
+
+    board = await get_nfl_prop_board("prizepicks")
+
+    row = next(item for item in board.rows if item.side == "over")
+    assert (row.hit_l5, row.hit_l10, row.hit_l15, row.hit_h2h) == (100, 100, 100, 100)
+    assert row.team_abbrev == "DEN"
+    assert row.opponent_abbrev == "LAC"
+    assert row.headshot_url == "https://example/nix.png"
+    assert row.hits_l10 is not None and row.hits_l10.hits == 5 and row.hits_l10.n == 5
+    assert [game.value for game in row.last10] == [300, 300, 300, 300, 300]
+    assert board.warnings == []
+
+
+@pytest.mark.asyncio
+async def test_missing_logs_leave_hit_rates_empty(monkeypatch):
+    quotes = [
+        BoardQuote("Bo Nix", "bo nix", "passing_yards", 249.5, "prizepicks", None, None),
+    ]
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.collect_board_quotes",
+        lambda: (quotes, {}),
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.load_hit_context",
+        lambda: HitContext({}, {}, {}, True),
+    )
+
+    board = await get_nfl_prop_board("prizepicks")
+
+    row = next(item for item in board.rows if item.side == "over")
+    assert row.hit_l5 is None
+    assert row.hit_h2h is None
+    assert board.warnings == ["gamelogs_unavailable"]
+
+
+def test_betmgm_is_unknown_book():
+    with pytest.raises(UnknownBoardBookError):
+        resolve_board_book("betmgm")
+
+
+def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
+    calls: list[tuple[str, str]] = []
+
+    def rows_for(book: str, stat_field: str):
+        def fetch(league: str, **_kwargs):
+            calls.append((book, league))
+            return [
+                {
+                    "player_name": "Patrick Mahomes",
+                    stat_field: "Passing Yards",
+                    "side": "over",
+                    "line_score": 275.5,
+                    "american_price": -110,
+                    "start_time": "2099-01-01T18:00:00Z",
+                },
+                {
+                    "player_name": "Patrick Mahomes",
+                    stat_field: "Passing Yards",
+                    "side": "under",
+                    "line_score": 275.5,
+                    "american_price": -110,
+                },
+            ]
+
+        return fetch
+
+    for book in ("prophetx", "novig"):
+        monkeypatch.setattr(
+            f"app.domains.nfl.prop_board.fetch_latest_{book}",
+            rows_for(book, "stat_name"),
+        )
+    for book in ("pinnacle", "draftkings", "fanduel", "kalshi", "bovada"):
+        monkeypatch.setattr(
+            f"app.domains.nfl.prop_board.fetch_latest_{book}",
+            rows_for(book, "market_type"),
+        )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.fetch_latest_prizepicks",
+        lambda league: calls.append(("prizepicks", league))
+        or [
+            {
+                "player_name": "Patrick Mahomes",
+                "stat_type": "Pass Yards",
+                "line_score": 275.5,
+                "odds_type": "standard",
+            }
+        ],
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.fetch_latest_underdog",
+        lambda league: calls.append(("underdog", league)) or [],
+    )
+
+    quotes, starts = collect_board_quotes()
+
+    assert calls == [
+        ("prophetx", "nfl"),
+        ("novig", "nfl"),
+        ("pinnacle", "nfl"),
+        ("draftkings", "nfl"),
+        ("fanduel", "nfl"),
+        ("kalshi", "nfl"),
+        ("bovada", "nfl"),
+        ("prizepicks", "nfl"),
+        ("underdog", "nfl"),
+    ]
+    assert {quote.book for quote in quotes} == {
+        "prophetx",
+        "novig",
+        "pinnacle",
+        "draftkings",
+        "fanduel",
+        "kalshi",
+        "bovada",
+        "prizepicks",
+    }
+    assert {quote.stat for quote in quotes} == {"passing_yards"}
+    assert starts["patrick mahomes"] == datetime(2099, 1, 1, 18, 0, tzinfo=timezone.utc)

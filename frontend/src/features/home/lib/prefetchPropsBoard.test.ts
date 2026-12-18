@@ -5,6 +5,7 @@ import { prefetchPropsBoard } from "./prefetchPropsBoard";
 const prefetchMlbPropBoard = vi.fn();
 const prefetchWnbaPropBoard = vi.fn();
 const prefetchNbaPropBoard = vi.fn();
+const prefetchNflPropBoard = vi.fn();
 
 vi.mock("@/features/mlb/hooks/useMlbPropBoard", () => ({
   prefetchMlbPropBoard: (...args: unknown[]) => prefetchMlbPropBoard(...args),
@@ -18,11 +19,16 @@ vi.mock("@/features/nba/hooks/useNbaPropBoard", () => ({
   prefetchNbaPropBoard: (...args: unknown[]) => prefetchNbaPropBoard(...args),
 }));
 
+vi.mock("@/features/nfl/hooks/useNflPropBoard", () => ({
+  prefetchNflPropBoard: (...args: unknown[]) => prefetchNflPropBoard(...args),
+}));
+
 describe("prefetchPropsBoard", () => {
   beforeEach(() => {
     prefetchMlbPropBoard.mockReset();
     prefetchWnbaPropBoard.mockReset();
     prefetchNbaPropBoard.mockReset();
+    prefetchNflPropBoard.mockReset();
   });
 
   it("prefetches the MLB board for /mlb/prop_picks", () => {
@@ -46,6 +52,13 @@ describe("prefetchPropsBoard", () => {
     expect(prefetchNbaPropBoard).toHaveBeenCalledWith(client);
     expect(prefetchMlbPropBoard).not.toHaveBeenCalled();
     expect(prefetchWnbaPropBoard).not.toHaveBeenCalled();
+  });
+
+  it("prefetches the NFL board for /nfl/prop_picks", () => {
+    const client = new QueryClient();
+    prefetchPropsBoard(client, "/nfl/prop_picks");
+    expect(prefetchNflPropBoard).toHaveBeenCalledWith(client);
+    expect(prefetchNbaPropBoard).not.toHaveBeenCalled();
   });
 
   it("does nothing for matchups hrefs", () => {

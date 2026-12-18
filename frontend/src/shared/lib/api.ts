@@ -220,10 +220,26 @@ export async function fetchWnbaPropBoard(
   return res.json();
 }
 
-export async function fetchNbaPropBoard(
+export async function fetchNflPropBoard(
   book = "prizepicks",
 ): Promise<ApiNbaPropBoardResponse> {
   const qs = new URLSearchParams({ book });
+  const res = await fetch(`${API_BASE}/api/nfl/props/board?${qs}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`NFL prop board request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchNbaPropBoard(
+  book = "prizepicks",
+  gameId?: string,
+): Promise<ApiNbaPropBoardResponse> {
+  const qs = new URLSearchParams({ book });
+  if (gameId) qs.set("game_id", gameId);
   const res = await fetch(`${API_BASE}/api/nba/props/board?${qs}`, {
     headers: { Accept: "application/json" },
     cache: "no-store",

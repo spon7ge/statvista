@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   activeLeagueFromPath,
   orderedNavLeagues,
+  orderedPropsLeagues,
   sectionHref,
 } from "@/features/home/lib/appNav";
 import { prefetchPropsBoard } from "@/features/home/lib/prefetchPropsBoard";
@@ -22,7 +23,8 @@ export function LeagueSectionSwitcher({ section }: LeagueSectionSwitcherProps) {
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const activeLeague = activeLeagueFromPath(pathname);
-  const leagues = orderedNavLeagues();
+  const leagues =
+    section === "Props" ? orderedPropsLeagues() : orderedNavLeagues();
 
   return (
     <nav aria-label="Leagues" className="pill-row">
