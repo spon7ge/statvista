@@ -50,7 +50,9 @@ function ScoreSlab({
       />
       {team.logoUrl ? (
         <div
-          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+          className={`pointer-events-none absolute inset-y-0 z-10 flex items-center ${
+            isAway ? "left-0 pl-3" : "right-0 pr-3"
+          }`}
           data-testid={`nba-logo-${side}`}
         >
           <TeamLogo url={team.logoUrl} />
