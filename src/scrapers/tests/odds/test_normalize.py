@@ -378,6 +378,13 @@ def test_whole_number_float_american_price_is_kept() -> None:
     assert quote.price_american == 150
 
 
+def test_finalize_board_accepts_tennis() -> None:
+    quote = _quote(league="tennis", market_raw="aces", side="over")
+    partner = _quote(league="tennis", market_raw="aces", side="under")
+    board = finalize_board([quote, partner])
+    assert {row.league for row in board} == {"tennis"}
+
+
 def test_finalize_board_keeps_an_explicit_main_flag() -> None:
     flagged = _quote(is_main=False, price_american=-110, side="over")
     partner = _quote(is_main=False, price_american=-110, side="under")

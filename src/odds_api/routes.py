@@ -68,7 +68,7 @@ def _flag(name: str, raw: str | None, default: bool) -> bool:
 def _league(raw: str | None) -> str:
     league = (raw or "").strip().lower()
     if league not in LEAGUES:
-        raise ApiError(400, "bad_param", "league must be mlb, nba, wnba, or nfl")
+        raise ApiError(400, "bad_param", "league must be mlb, nba, wnba, nfl, or tennis")
     return league
 
 

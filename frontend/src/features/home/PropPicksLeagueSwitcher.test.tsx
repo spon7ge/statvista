@@ -37,6 +37,10 @@ describe("PropPicksLeagueSwitcher", () => {
       "href",
       "/nfl/prop_picks",
     );
+    expect(within(leagues).getByRole("link", { name: "Tennis" })).toHaveAttribute(
+      "href",
+      "/tennis/prop_picks",
+    );
   });
 
   it("marks WNBA current on the WNBA board", () => {

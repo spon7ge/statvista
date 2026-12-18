@@ -13018,6 +13018,55 @@
         ]
       }
     },
+    "/api/tennis/props/board": {
+      "get": {
+        "operationId": "tennis_props_board_api_tennis_props_board_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "book",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Book"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NbaPropBoardResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tennis Props Board",
+        "tags": [
+          "tennis"
+        ]
+      }
+    },
     "/api/wnba/games/{espn_event_id}": {
       "get": {
         "operationId": "wnba_game_detail_api_wnba_games__espn_event_id__get",
