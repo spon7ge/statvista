@@ -102,14 +102,17 @@ def fetch_team_lines_payload(
 def extract_team_lines(
     payload: dict[str, Any],
     sport_allowlist: frozenset[str] | None,
+    *,
+    markets: dict[str, str] | None = None,
 ) -> list[TeamLine]:
     """Full-game moneyline, spread, and total. One main number per game."""
     games = _games_by_id(payload.get("games") or [])
+    market_map = _CORE_MARKETS if markets is None else markets
     chosen: dict[tuple[Any, ...], tuple[float, list[TeamLine]]] = {}
     for raw in payload.get("over_under_lines") or []:
         if not isinstance(raw, dict):
             continue
-        built = _board(raw, games, sport_allowlist)
+        built = _board(raw, games, sport_allowlist, market_map)
         if built is None:
             continue
         key, score, rows = built
@@ -162,6 +165,7 @@ def _board(
     raw: dict[str, Any],
     games: dict[Any, dict[str, Any]],
     sport_allowlist: frozenset[str] | None,
+    markets: dict[str, str] | None = None,
 ) -> tuple[tuple[Any, ...], float, list[TeamLine]] | None:
     over_under = raw.get("over_under") or {}
     if not isinstance(over_under, dict) or over_under.get("category") != "core":
@@ -169,7 +173,8 @@ def _board(
     appearance_stat = over_under.get("appearance_stat") or {}
     if not isinstance(appearance_stat, dict):
         return None
-    market = _CORE_MARKETS.get(str(appearance_stat.get("stat") or ""))
+    market_map = _CORE_MARKETS if markets is None else markets
+    market = market_map.get(str(appearance_stat.get("stat") or ""))
     if market is None:
         return None
     # Full-game totals share stat "points". Football and basketball say

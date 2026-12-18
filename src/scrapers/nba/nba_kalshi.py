@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import time
+from collections.abc import Collection
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -79,8 +80,12 @@ PROP_SERIES: dict[str, str] = {
     "KXNBAARA": "rebounds_assists",
 }
 
-_SPREAD_TITLE = re.compile(
+_SPREAD_POINTS = re.compile(
     r"^(?P<team>.+?) wins by over \d+(?:\.\d+)? points?\??$",
+    re.IGNORECASE,
+)
+_SPREAD_MARGIN = re.compile(
+    r"^Will (?P<team>.+?) win at least \d+(?:\.\d+)? more (?:games|sets) than .+\??$",
     re.IGNORECASE,
 )
 
@@ -271,7 +276,11 @@ def _team_id(market: dict[str, Any]) -> str | None:
     strike = market.get("custom_strike")
     if not isinstance(strike, dict):
         return None
-    team = strike.get("basketball_team") or strike.get("football_team")
+    team = (
+        strike.get("basketball_team")
+        or strike.get("football_team")
+        or strike.get("tennis_competitor")
+    )
     return str(team) if team else None
 
 
@@ -285,10 +294,11 @@ def _player_name(market: dict[str, Any]) -> str:
 
 def _spread_team(market: dict[str, Any]) -> str:
     title = str(market.get("title") or market.get("yes_sub_title") or "").strip()
-    match = _SPREAD_TITLE.match(title)
-    if not match:
-        return ""
-    return match.group("team").strip()
+    for pattern in (_SPREAD_POINTS, _SPREAD_MARGIN):
+        match = pattern.match(title)
+        if match:
+            return match.group("team").strip()
+    return ""
 
 
 def _line_value(market: dict[str, Any]) -> float | None:
@@ -447,7 +457,7 @@ def build_game_snapshots(
     now: datetime | None = None,
     team_series: dict[str, str] | None = None,
     prop_series: dict[str, str] | None = None,
-    moneyline_series: str = "KXNBAGAME",
+    moneyline_series: str | Collection[str] = "KXNBAGAME",
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Group allowlisted markets into props games and team-line games.
 
@@ -496,8 +506,18 @@ def build_game_snapshots(
         total_rows = _total_rows(grouped.get("team:total", []))
         if total_rows:
             team_markets["total"] = total_rows
+        set_spread_rows = _spread_rows(grouped.get("team:set_spread", []), moneyline)
+        if set_spread_rows:
+            team_markets["set_spread"] = set_spread_rows
+        total_sets_rows = _total_rows(grouped.get("team:total_sets", []))
+        if total_sets_rows:
+            team_markets["total_sets"] = total_sets_rows
         props: list[dict[str, Any]] = []
+        seen_stats: set[str] = set()
         for stat in props_map.values():
+            if stat in seen_stats:
+                continue
+            seen_stats.add(stat)
             props.extend(_prop_rows(grouped.get(f"prop:{stat}", []), stat))
         if team_markets:
             team_games.append({**base, "team_markets": team_markets})
@@ -508,20 +528,27 @@ def build_game_snapshots(
     return props_games, team_games
 
 
+def _moneyline_series_set(moneyline_series: str | Collection[str]) -> frozenset[str]:
+    if isinstance(moneyline_series, str):
+        return frozenset({moneyline_series})
+    return frozenset(moneyline_series)
+
+
 def _game_base(
     game: str,
     markets: list[dict[str, Any]],
     *,
-    moneyline_series: str = "KXNBAGAME",
+    moneyline_series: str | Collection[str] = "KXNBAGAME",
 ) -> dict[str, Any]:
     names: list[str] = []
     ids: list[str | None] = []
     scheduled = None
+    allowed_moneylines = _moneyline_series_set(moneyline_series)
     for market in markets:
         if scheduled is None and market.get("occurrence_datetime"):
             scheduled = market.get("occurrence_datetime")
         series = _series_and_game(str(market.get("event_ticker") or ""))
-        if series is None or series[0] != moneyline_series:
+        if series is None or series[0] not in allowed_moneylines:
             continue
         name = str(market.get("yes_sub_title") or "").strip()
         if name and name not in names:

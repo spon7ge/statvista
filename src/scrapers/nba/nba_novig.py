@@ -622,9 +622,14 @@ def _prop_evenness_score(
     return abs(over_avail - 0.5) + abs(under_avail - 0.5)
 
 
-def extract_props(markets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def extract_props(
+    markets: list[dict[str, Any]],
+    *,
+    prop_types: dict[str, str] | None = None,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     grouped: dict[tuple[Any, str], list[tuple[dict[str, Any], float]]] = {}
+    mapping = PROP_TYPE_TO_STAT if prop_types is None else prop_types
 
     for market in markets:
         if not isinstance(market, dict):
@@ -632,7 +637,7 @@ def extract_props(markets: list[dict[str, Any]]) -> list[dict[str, Any]]:
         player = market.get("player")
         if not isinstance(player, dict):
             continue
-        stat = PROP_TYPE_TO_STAT.get(str(market.get("type") or ""))
+        stat = mapping.get(str(market.get("type") or ""))
         if stat is None:
             continue
         try:

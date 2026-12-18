@@ -51,6 +51,14 @@ def test_resolve_jobs_default_includes_prizepicks():
         "nfl_kalshi",
         "nfl_pinnacle",
         "nfl_prizepick",
+        "tennis_novig",
+        "tennis_prophetx",
+        "tennis_underdog",
+        "tennis_draftking",
+        "tennis_fanduel",
+        "tennis_kalshi",
+        "tennis_pinnacle",
+        "tennis_prizepick",
     ]
     by_name = {j.name: j for j in jobs}
     assert by_name["wnba_prizepick"].module == "src.scrapers.wnba.wnba_prizepick"
@@ -73,6 +81,18 @@ def test_resolve_jobs_default_includes_prizepicks():
     assert by_name["nfl_pinnacle"].module == "src.scrapers.nfl.nfl_pinnacle"
     assert by_name["nfl_prizepick"].module == "src.scrapers.nfl.nfl_prizepick"
     assert by_name["nfl_prizepick"].league == "nfl"
+    assert by_name["tennis_novig"].module == "src.scrapers.tennis.tennis_novig"
+    assert by_name["tennis_novig"].league == "tennis"
+    assert by_name["tennis_kalshi"].module == "src.scrapers.tennis.tennis_kalshi"
+    assert by_name["tennis_prophetx"].league == "tennis"
+    assert by_name["tennis_underdog"].module == "src.scrapers.tennis.tennis_underdog"
+    assert by_name["tennis_draftking"].module == "src.scrapers.tennis.tennis_draftking"
+    assert by_name["tennis_fanduel"].module == "src.scrapers.tennis.tennis_fanduel"
+    assert by_name["tennis_fanduel"].league == "tennis"
+    assert by_name["tennis_prizepick"].module == "src.scrapers.tennis.tennis_prizepick"
+    assert by_name["tennis_prizepick"].league == "tennis"
+    assert by_name["tennis_pinnacle"].module == "src.scrapers.tennis.tennis_pinnacle"
+    assert by_name["tennis_pinnacle"].league == "tennis"
 
 
 def test_resolve_jobs_league_wnba():
@@ -172,6 +192,30 @@ def test_job_output_env_uses_book_league_props_dir():
     assert job_output_env(jobs["nfl_kalshi"]) == {
         "KALSHI_NFL_OUTPUT_DIR": os.path.join("data", "props", "kalshi", "nfl", "props"),
     }
+    assert job_output_env(jobs["tennis_kalshi"]) == {
+        "KALSHI_TENNIS_OUTPUT_DIR": os.path.join("data", "props", "kalshi", "tennis", "props"),
+    }
+    assert job_output_env(jobs["tennis_novig"]) == {
+        "NOVIG_OUTPUT_DIR": os.path.join("data", "props", "novig", "tennis", "props"),
+    }
+    assert job_output_env(jobs["tennis_prophetx"]) == {
+        "PROPHETX_OUTPUT_DIR": os.path.join("data", "props", "prophetx", "tennis", "props"),
+    }
+    assert job_output_env(jobs["tennis_underdog"]) == {
+        "UNDERDOG_OUTPUT_DIR": os.path.join("data", "props", "underdogs", "tennis", "props"),
+    }
+    assert job_output_env(jobs["tennis_draftking"]) == {
+        "DK_OUTPUT_DIR": os.path.join("data", "props", "draftkings", "tennis", "props"),
+    }
+    assert job_output_env(jobs["tennis_fanduel"]) == {
+        "FANDUEL_OUTPUT_DIR": os.path.join("data", "props", "fanduel", "tennis", "props"),
+    }
+    assert job_output_env(jobs["tennis_prizepick"]) == {
+        "PRIZEPICKS_OUTPUT_DIR": os.path.join("data", "props", "prizepicks", "tennis", "props"),
+    }
+    assert job_output_env(jobs["tennis_pinnacle"]) == {
+        "PINNACLE_OUTPUT_DIR": os.path.join("data", "props", "pinnacle", "tennis", "props"),
+    }
 
 
 def test_run_job_sets_props_directory(monkeypatch: pytest.MonkeyPatch):
@@ -219,7 +263,13 @@ def test_resolve_jobs_only_unknown_raises():
 
 def test_resolve_jobs_exclude_prizepicks():
     jobs = resolve_jobs(
-        exclude=["wnba_prizepick", "nba_prizepick", "mlb_prizepick", "nfl_prizepick"]
+        exclude=[
+            "wnba_prizepick",
+            "nba_prizepick",
+            "mlb_prizepick",
+            "nfl_prizepick",
+            "tennis_prizepick",
+        ]
     )
     names = [j.name for j in jobs]
     assert "wnba_prizepick" not in names
@@ -253,6 +303,13 @@ def test_resolve_jobs_exclude_prizepicks():
         "nfl_fanduel",
         "nfl_kalshi",
         "nfl_pinnacle",
+        "tennis_novig",
+        "tennis_prophetx",
+        "tennis_underdog",
+        "tennis_draftking",
+        "tennis_fanduel",
+        "tennis_kalshi",
+        "tennis_pinnacle",
     ]
 
 
