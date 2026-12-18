@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { GameDetail, GameDetailBoxScorePlayer, GameDetailTeam } from "../lib/types";
 import { GameSection } from "@/shared/ui/GameSection";
 import { PlayerNameButton } from "./stats/openPlayer";
-import { boxCloseText, type ClosingOutcome } from "./stats/closingLines";
 
 const STAT_COLS =
   "grid-cols-[minmax(8rem,1.3fr)_repeat(14,minmax(2.25rem,1fr))]";
@@ -74,41 +73,57 @@ function TeamBoxScore({
   );
 }
 
-function PlayerRows({
-  teamId,
-  players,
+function PlayerStatRows({
+  player,
   columns,
-  closes,
-  final,
 }: {
-  teamId: string;
-  players: GameDetailBoxScorePlayer[];
+  player: GameDetailBoxScorePlayer;
   columns: string[];
-  closes?: ClosingOutcome[];
-  final?: boolean;
 }) {
   return (
-    <>
-      {players.map((player) => (
-        <li
-          key={`${teamId}-${player.playerKey || player.name}`}
-          className={`grid ${STAT_COLS} gap-x-1.5 border-b border-line py-1.5 text-[16px]`}
+    <tr className="border-b border-line text-[16px]">
+      <th className="sticky left-0 bg-c2 py-1.5 pr-4 text-left font-medium" scope="row">
+        <PlayerNameButton name={player.name} />
+      </th>
+      {player.values.map((value, index) => (
+        <td
+          key={`${player.name}-${columns[index] ?? index}`}
+          className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-c3"
         >
-          <PlayerNameButton name={player.name} />
-          {player.values.map((value, index) => (
-            <span
-              key={`${player.name}-${columns[index] ?? index}`}
-              className="text-right tabular-nums text-c3"
-            >
-              {value}
-            </span>
-          ))}
-          {closes ? (
-            <p className="col-span-full text-[13px] text-c3" data-testid="nba-box-close">
-              {boxCloseText(player.name, columns, player.values, closes, Boolean(final))}
-            </p>
-          ) : null}
-        </li>
+          {value}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+function StatGroup({
+  label,
+  players,
+  columns,
+}: {
+  label: string;
+  players: GameDetailBoxScorePlayer[];
+  columns: string[];
+}) {
+  if (players.length === 0) return null;
+  return (
+    <>
+      <tr>
+        <th
+          colSpan={columns.length + 1}
+          className="py-1.5 text-left text-[13px] font-medium uppercase tracking-wide text-c3"
+          scope="colgroup"
+        >
+          {label}
+        </th>
+      </tr>
+      {players.map((player) => (
+        <PlayerStatRows
+          key={player.playerKey || player.name}
+          player={player}
+          columns={columns}
+        />
       ))}
     </>
   );
@@ -121,8 +136,6 @@ function NbaTeamBox({
   columns,
   totals,
   visible,
-  closes,
-  final,
 }: {
   side: "away" | "home";
   team: GameDetailTeam;
@@ -130,8 +143,6 @@ function NbaTeamBox({
   columns: string[];
   totals: string[] | null | undefined;
   visible: boolean;
-  closes?: ClosingOutcome[];
-  final?: boolean;
 }) {
   const played = players.filter((player) => !player.didNotPlay);
   const starters = played.filter((player) => player.starter);
@@ -140,87 +151,77 @@ function NbaTeamBox({
   return (
     <GameSection
       data-testid={`nba-box-team-${side}`}
-      className={`!p-3 ${visible ? "block" : "hidden xl:block"}`}
+      className={`!p-3 ${visible ? "" : "hidden"}`}
     >
-      <div className="overflow-x-auto">
-        <div className="mb-2 flex items-center gap-2 text-[16px]">
-          <span className="font-semibold" style={{ color: team.color }}>
-            {team.abbrev}
-          </span>
-          <span className="font-medium text-c3">{team.name}</span>
-        </div>
-        <div
-          className={`grid ${STAT_COLS} gap-x-1.5 border-b border-line pb-1.5 text-[14px] tracking-wide text-c3`}
-        >
-          <span>Player</span>
-          {columns.map((column) => (
-            <span key={column} className="text-right uppercase">
-              {column}
-            </span>
-          ))}
-        </div>
-        {starters.length > 0 ? (
-          <>
-            <p className="py-1.5 text-[13px] font-medium uppercase tracking-wide text-c3">
-              Starters
-            </p>
-            <ul>
-              <PlayerRows teamId={team.id} players={starters} columns={columns} closes={closes} final={final} />
-            </ul>
-          </>
-        ) : null}
-        {bench.length > 0 ? (
-          <>
-            <p className="py-1.5 text-[13px] font-medium uppercase tracking-wide text-c3">
-              Bench
-            </p>
-            <ul>
-              <PlayerRows teamId={team.id} players={bench} columns={columns} closes={closes} final={final} />
-            </ul>
-          </>
-        ) : null}
-        {dnp.length > 0 ? (
-          <details data-testid={`nba-box-dnp-${side}`} className="py-1.5 text-[14px] text-c3">
-            <summary>
-              DNP{" "}
-              {dnp
-                .map((player) =>
-                  player.dnpReason ? `${player.name} (${player.dnpReason})` : player.name,
-                )
-                .join(", ")}
-            </summary>
-          </details>
-        ) : null}
-        {totals ? (
-          <div
-            data-testid={`nba-box-totals-${side}`}
-            className={`grid ${STAT_COLS} gap-x-1.5 border-t border-line py-1.5 text-[16px] font-semibold`}
-          >
-            <span className="text-c3">Total</span>
-            {totals.map((value, index) => (
-              <span
-                key={`${side}-total-${columns[index] ?? index}`}
-                className="text-right tabular-nums text-c3"
-              >
-                {value}
-              </span>
-            ))}
-          </div>
-        ) : null}
+      <div className="mb-2 flex items-center gap-2 text-[16px]">
+        <span className="font-semibold" style={{ color: team.color }}>
+          {team.abbrev}
+        </span>
+        <span className="font-medium text-c3">{team.name}</span>
       </div>
+      <div className="overflow-x-auto">
+        <table className="w-max min-w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-line text-[14px] tracking-wide text-c3">
+              <th className="sticky left-0 bg-c2 py-1.5 pr-4 text-left font-medium" scope="col">
+                Player
+              </th>
+              {columns.map((column) => (
+                <th
+                  key={column}
+                  className="whitespace-nowrap px-1.5 py-1.5 text-right font-medium uppercase"
+                  scope="col"
+                >
+                  {column}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <StatGroup label="Starters" players={starters} columns={columns} />
+            <StatGroup label="Bench" players={bench} columns={columns} />
+            {totals ? (
+              <tr
+                data-testid={`nba-box-totals-${side}`}
+                className="border-t border-line text-[16px] font-semibold"
+              >
+                <th className="sticky left-0 bg-c2 py-1.5 pr-4 text-left text-c3" scope="row">
+                  Total
+                </th>
+                {totals.map((value, index) => (
+                  <td
+                    key={`${side}-total-${columns[index] ?? index}`}
+                    className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-c3"
+                  >
+                    {value}
+                  </td>
+                ))}
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      {dnp.length > 0 ? (
+        <details data-testid={`nba-box-dnp-${side}`} className="py-1.5 text-[14px] text-c3">
+          <summary>
+            DNP{" "}
+            {dnp
+              .map((player) =>
+                player.dnpReason ? `${player.name} (${player.dnpReason})` : player.name,
+              )
+              .join(", ")}
+          </summary>
+        </details>
+      ) : null}
     </GameSection>
   );
 }
 
-export function BoxScore({
-  detail,
-  closes,
-}: {
-  detail: GameDetail;
-  closes?: ClosingOutcome[];
-}) {
+export function BoxScore({ detail }: { detail: GameDetail }) {
   const boxScore = detail.boxScore;
-  const [side, setSide] = useState<"away" | "home">("away");
+  const [side, setSide] = useState<"away" | "home">(
+    (boxScore?.away.length ?? 0) > 0 ? "away" : "home",
+  );
   if (!boxScore) {
     return null;
   }
@@ -231,20 +232,30 @@ export function BoxScore({
   if (detail.league === "nba") {
     return (
       <div data-testid="nba-box-score" className="space-y-3">
-        <div className="flex justify-center gap-2 xl:hidden" role="group" aria-label="Box score team">
-          {(["away", "home"] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={side === id}
-              className={`px-3 py-1 text-sm ${side === id ? "text-c4" : "text-c3"}`}
-              onClick={() => setSide(id)}
-            >
-              {id === "away" ? "AWY" : "HOM"}
-            </button>
-          ))}
+        <div className="flex justify-center">
+          <div role="group" aria-label="Box score team" className="flex rounded-full bg-c2 p-1">
+            {(["away", "home"] as const).map((id) => {
+              const team = id === "away" ? detail.away : detail.home;
+              const players = id === "away" ? boxScore.away : boxScore.home;
+              if (players.length === 0) return null;
+              const selected = side === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={selected}
+                  className={`rounded-full px-4 py-1.5 text-[14px] font-semibold transition-colors ${
+                    selected ? "bg-[var(--white)] text-c1" : "text-c3 hover:text-c4"
+                  }`}
+                  onClick={() => setSide(id)}
+                >
+                  {team.abbrev}
+                </button>
+              );
+            })}
+          </div>
         </div>
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="space-y-4">
           {boxScore.away.length > 0 ? (
             <NbaTeamBox
               side="away"
@@ -253,8 +264,6 @@ export function BoxScore({
               columns={boxScore.columns}
               totals={boxScore.awayTotals}
               visible={side === "away"}
-              closes={closes}
-              final={detail.status === "final"}
             />
           ) : null}
           {boxScore.home.length > 0 ? (
@@ -265,8 +274,6 @@ export function BoxScore({
               columns={boxScore.columns}
               totals={boxScore.homeTotals}
               visible={side === "home"}
-              closes={closes}
-              final={detail.status === "final"}
             />
           ) : null}
         </div>

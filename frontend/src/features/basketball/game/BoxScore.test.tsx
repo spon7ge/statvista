@@ -212,20 +212,34 @@ describe("BoxScore", () => {
     );
 
     const away = screen.getByTestId("nba-box-team-away");
+    expect(away.querySelector("table")).not.toBeNull();
     expect(within(away).getByText("Starters")).toBeInTheDocument();
     expect(within(away).getByText("Jalen Brunson")).toBeInTheDocument();
+    expect(within(away).getByText("28")).toHaveClass("whitespace-nowrap");
     expect(within(away).getByText("110")).toBeInTheDocument();
     const dnp = within(away).getByTestId("nba-box-dnp-away");
     expect(dnp).not.toHaveAttribute("open");
     expect(dnp).toHaveTextContent("Miles McBride (Coach's Decision)");
 
+    const group = screen.getByRole("group", { name: "Box score team" });
+    expect(group).toHaveClass("rounded-full", "bg-c2", "p-1");
+    const awayPill = screen.getByRole("button", { name: "GS" });
+    const homePill = screen.getByRole("button", { name: "PHX" });
+    expect(awayPill).toHaveAttribute("aria-pressed", "true");
+    expect(awayPill).toHaveClass("rounded-full", "bg-[var(--white)]", "text-c1");
+    expect(homePill).toHaveClass("rounded-full", "text-c3");
+    expect(screen.queryByRole("button", { name: "AWY" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "HOM" })).not.toBeInTheDocument();
+
     expect(screen.getByTestId("nba-box-team-home")).toHaveClass("hidden");
-    await user.click(screen.getByRole("button", { name: "HOM" }));
+    expect(screen.getByTestId("nba-box-team-home")).not.toHaveClass("xl:block");
+    await user.click(homePill);
     expect(screen.getByTestId("nba-box-team-away")).toHaveClass("hidden");
     expect(screen.getByTestId("nba-box-team-home")).not.toHaveClass("hidden");
+    expect(homePill).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("shows a final points close on the NBA box", () => {
+  it("does not print a closing-line line under NBA box rows", () => {
     render(
       <BoxScore
         detail={buildGameDetailFixture({
@@ -244,18 +258,11 @@ describe("BoxScore", () => {
             home: [],
           },
         })}
-        closes={[
-          {
-            book: "prizepicks",
-            market_raw: "player_points",
-            subject_name: "Jayson Tatum",
-            side: "over",
-            open: { line: 25.5 },
-            closing: { line: 26.5 },
-          },
-        ]}
       />,
     );
-    expect(screen.getByTestId("nba-box-close")).toHaveTextContent("PTS 31 / 26.5 ✓");
+    expect(screen.queryByTestId("nba-box-close")).not.toBeInTheDocument();
+    expect(screen.queryByText(/PTS 31 \//)).not.toBeInTheDocument();
+    expect(screen.getByText("Jayson Tatum")).toBeInTheDocument();
+    expect(screen.getByText("31")).toBeInTheDocument();
   });
 });
