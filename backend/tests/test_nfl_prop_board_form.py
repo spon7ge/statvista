@@ -87,6 +87,7 @@ def test_load_indexes_the_player_and_the_next_unplayed_opponent(monkeypatch):
             "opponent_team": ["KC", "NYJ"],
             "attempts": [30, 30],
             "passing_yards": [200, 280],
+            "def_tackles_solo": [0, 0],
             "gameday": ["2026-12-06", "2026-12-13"],
         }
     )

@@ -28,6 +28,10 @@ async def test_anchor_book_keeps_only_identical_player_stat_and_line(monkeypatch
         "app.domains.nfl.prop_board.collect_board_quotes",
         lambda: (quotes, {}),
     )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.load_hit_context",
+        lambda: HitContext({}, {}, {}, False),
+    )
 
     board = await get_nfl_prop_board("prizepicks")
 

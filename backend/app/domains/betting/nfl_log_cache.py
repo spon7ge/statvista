@@ -40,6 +40,45 @@ def manifest_path(*, previous: bool) -> Path:
     return CACHE_DIR / name
 
 
+def _read_roots() -> list[Path]:
+    """Cwd cache first, then the repo-root cache and the backend cache.
+
+    The API process is started in ``backend/`` and the weekly job is started
+    at the repo root, so the same relative path points at two directories.
+    A test that points ``CACHE_DIR`` somewhere else stays there.
+    """
+    roots = [CACHE_DIR]
+    if CACHE_DIR != Path("data/cache/season_logs"):
+        return roots
+    here = Path(__file__).resolve()
+    roots.extend(
+        (
+            here.parents[4] / "data" / "cache" / "season_logs",
+            here.parents[3] / "data" / "cache" / "season_logs",
+        )
+    )
+    unique: list[Path] = []
+    seen: set[str] = set()
+    for root in roots:
+        try:
+            key = str(root.resolve())
+        except OSError:
+            key = str(root)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(root)
+    return unique
+
+
+def _readable(relative: str) -> Path | None:
+    for root in _read_roots():
+        path = root / relative
+        if path.is_file():
+            return path
+    return None
+
+
 def nfl_logs_status() -> NflLogsStatus:
     """Age and row counts for the current-season manifest. Last season is not aged."""
     payload = read_manifest(previous=False)
@@ -61,13 +100,16 @@ def load_nfl_table(name: str, *, previous: bool = False):
     import polars as pl
 
     _warn_if_stale(_clock((read_manifest(previous=False) or {}).get("fetched_at")))
-    path = table_dir(previous=previous) / f"{name}.parquet"
+    path = _readable(f"{'nfl_prev' if previous else 'nfl'}/{name}.parquet")
+    if path is None:
+        path = table_dir(previous=previous) / f"{name}.parquet"
     return pl.read_parquet(path)
 
 
 def read_manifest(*, previous: bool) -> dict[str, Any] | None:
-    path = manifest_path(previous=previous)
-    if not path.is_file():
+    name = "nfl_prev.json" if previous else "nfl.json"
+    path = _readable(name)
+    if path is None:
         return None
     try:
         import json
