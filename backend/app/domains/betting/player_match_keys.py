@@ -12,6 +12,14 @@ PLAYER_NAME_ALIASES: dict[str, str] = {
     "bobby witt jr.": "bobby witt",
 }
 
+# Books keep a generation suffix that the stats log drops.
+_GENERATION = re.compile(r" (?:iii|ii|iv|jr\.?|sr\.?|v)$")
+
+# Short given name on a book, full given name in the log (or the reverse).
+_GIVEN_NAME = {
+    "matt": "matthew",
+}
+
 _WS = re.compile(r"\s+")
 
 
@@ -26,4 +34,14 @@ def match_player_key(name: str) -> str:
     key = strong_norm_player_name(name)
     if not key:
         return ""
-    return PLAYER_NAME_ALIASES.get(key, key)
+    key = PLAYER_NAME_ALIASES.get(key, key)
+    key = _GENERATION.sub("", key).strip()
+    return _canonical_given_name(key)
+
+
+def _canonical_given_name(key: str) -> str:
+    first, sep, rest = key.partition(" ")
+    mapped = _GIVEN_NAME.get(first)
+    if mapped is None or not sep:
+        return key
+    return f"{mapped} {rest}"

@@ -37,6 +37,24 @@ def test_match_player_key_alias_bobby_witt_jr():
     assert match_player_key("Bobby Witt") == "bobby witt"
 
 
+def test_match_player_key_drops_a_generation_suffix():
+    assert match_player_key("Aaron Jones Sr.") == match_player_key("Aaron Jones")
+    assert match_player_key("Michael Pittman Jr.") == match_player_key("Michael Pittman")
+    assert match_player_key("James Cook III") == match_player_key("James Cook")
+    assert match_player_key("KC Concepcion Jr.") == match_player_key("KC Concepcion")
+    assert match_player_key("Kyle Pitts Sr.") == "kyle pitts"
+    assert match_player_key("Travis Etienne Jr.") == "travis etienne"
+    assert match_player_key("Anthony Richardson Sr.") == "anthony richardson"
+
+
+def test_match_player_key_canonicalizes_a_short_given_name():
+    assert match_player_key("Matt Hibner") == match_player_key("Matthew Hibner")
+
+
+def test_match_player_key_does_not_strip_a_suffix_in_the_middle():
+    assert match_player_key("Junior Seau") == "junior seau"
+
+
 def test_match_player_key_without_alias_is_strong_norm():
     assert match_player_key("Janelle Salaün") == "janelle salaun"
 
