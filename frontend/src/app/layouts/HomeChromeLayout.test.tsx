@@ -57,6 +57,9 @@ describe("HomeChromeLayout", () => {
       screen.getByRole("navigation", { name: "Primary" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Games" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Simulations" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Home" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^leagues$/i }),
@@ -98,6 +101,9 @@ describe("HomeChromeLayout", () => {
     const drawer = document.getElementById("app-sidebar-drawer");
     expect(drawer).toBeTruthy();
     expect(within(drawer!).getByRole("link", { name: "Games" })).toBeInTheDocument();
+    expect(
+      within(drawer!).getByRole("link", { name: "Simulations" }),
+    ).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
     expect(screen.queryByLabelText("Close menu")).not.toBeInTheDocument();

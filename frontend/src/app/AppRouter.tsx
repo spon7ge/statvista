@@ -10,6 +10,7 @@ import { NbaPropPicksPage } from "@/pages/NbaPropPicksPage";
 import { NflPropPicksPage } from "@/pages/NflPropPicksPage";
 import { TennisPropPicksPage } from "@/pages/TennisPropPicksPage";
 import { AboutPage } from "@/pages/AboutPage";
+import { SimulationsPage } from "@/pages/SimulationsPage";
 import { ContactPage } from "@/pages/ContactPage";
 import { BlogPage } from "@/pages/BlogPage";
 import { BlogPostPage } from "@/pages/BlogPostPage";
@@ -69,6 +70,7 @@ export function AppRouter() {
           element={<Navigate to="/mlb/prop_picks" replace />}
         />
         <Route path="/mlb/games/:gamePk" element={<MlbGameDetailPage />} />
+        <Route path="/simulations" element={<SimulationsPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/blog" element={<BlogPage />} />

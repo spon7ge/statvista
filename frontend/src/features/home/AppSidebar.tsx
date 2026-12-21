@@ -5,6 +5,7 @@ import { CHROME_TITLE_TOP } from "@/app/layouts/chrome";
 import { StatvistaWordmark } from "@/shared/ui/StatvistaWordmark";
 import {
   IconCalendar,
+  IconFlask,
   IconInfo,
   IconList,
   IconMail,
@@ -28,6 +29,7 @@ export function AppSidebar() {
   const propsActive = isActiveSection(pathname, "Props");
   const matchupsHref = homeMatchupsHref(pathname);
   const matchupsActive = isActiveSection(pathname, "Games");
+  const simulationsActive = pathname === "/simulations";
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -59,6 +61,14 @@ export function AppSidebar() {
             >
               <IconCalendar />
               Games
+            </Link>
+            <Link
+              to="/simulations"
+              aria-current={simulationsActive ? "page" : undefined}
+              className={rowClass(simulationsActive)}
+            >
+              <IconFlask />
+              Simulations
             </Link>
           </div>
         </nav>

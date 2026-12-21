@@ -41,7 +41,7 @@ describe("AppSidebar", () => {
     prefetchPropsBoard.mockReset();
   });
 
-  it("lists Props and Games, then Site links", () => {
+  it("lists Props, Games, and Simulations, then Site links", () => {
     renderSidebar("/mlb/matchups");
     expect(
       screen.getByRole("navigation", { name: "Primary" }),
@@ -78,6 +78,10 @@ describe("AppSidebar", () => {
     expect(screen.getByRole("link", { name: "Games" })).toHaveAttribute(
       "aria-current",
       "page",
+    );
+    expect(screen.getByRole("link", { name: "Simulations" })).toHaveAttribute(
+      "href",
+      "/simulations",
     );
 
     const siteNav = screen.getByRole("navigation", { name: "Site" });
@@ -136,6 +140,17 @@ describe("AppSidebar", () => {
     expect(svgMarkup("Contact")).toContain("m22 7-8.991");
   });
 
+  it("marks Simulations current on /simulations", () => {
+    renderSidebar("/simulations");
+    expect(screen.getByRole("link", { name: "Simulations" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Games" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
   it("does not nest Leaders, Standings, Futures, or chatbots", () => {
     renderSidebar("/wnba/matchups");
     expect(screen.queryByRole("link", { name: "Leaders" })).not.toBeInTheDocument();
@@ -174,12 +189,17 @@ describe("AppSidebar", () => {
     );
   });
 
-  it("places Props then Games", () => {
+  it("places Props, Games, then Simulations", () => {
     renderSidebar("/mlb/matchups");
     const props = screen.getByRole("link", { name: "Props" });
     const matchups = screen.getByRole("link", { name: "Games" });
+    const simulations = screen.getByRole("link", { name: "Simulations" });
     expect(
       props.compareDocumentPosition(matchups) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      matchups.compareDocumentPosition(simulations) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 

@@ -83,6 +83,16 @@ describe("AppRouter", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("renders Simulations at /simulations with heading Simulations", () => {
+    renderWithProviders(["/simulations"]);
+    expect(
+      screen.getByRole("heading", { name: /^simulations$/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: /page not found/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("renders Blog at /blog with heading Blog and the listed post", () => {
     renderWithProviders(["/blog"]);
     expect(
