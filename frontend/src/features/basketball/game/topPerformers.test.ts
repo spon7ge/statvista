@@ -39,7 +39,11 @@ describe("selectTopPerformers", () => {
     );
 
     expect(cards.map((card) => card.key)).toEqual(["pts", "reb", "ast"]);
-    expect(cards.map((card) => card.label)).toEqual(["PTS", "REB", "AST"]);
+    expect(cards.map((card) => card.label)).toEqual([
+      "Points",
+      "Rebounds",
+      "Assists",
+    ]);
     expect(cards[0]).toMatchObject({
       value: "31",
       lastName: "Durant",

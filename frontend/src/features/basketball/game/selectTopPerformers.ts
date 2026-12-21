@@ -5,7 +5,7 @@ export type TopPerformerKey = "pts" | "reb" | "ast";
 
 export type TopPerformerCard = {
   key: TopPerformerKey;
-  label: "PTS" | "REB" | "AST";
+  label: "Points" | "Rebounds" | "Assists";
   value: string;
   lastName: string;
   side: "away" | "home";
@@ -13,9 +13,9 @@ export type TopPerformerCard = {
 };
 
 const STATS: { key: TopPerformerKey; label: TopPerformerCard["label"]; column: string }[] = [
-  { key: "pts", label: "PTS", column: "PTS" },
-  { key: "reb", label: "REB", column: "REB" },
-  { key: "ast", label: "AST", column: "AST" },
+  { key: "pts", label: "Points", column: "PTS" },
+  { key: "reb", label: "Rebounds", column: "REB" },
+  { key: "ast", label: "Assists", column: "AST" },
 ];
 
 type SidePlayer = GameDetailBoxScorePlayer & { side: "away" | "home" };

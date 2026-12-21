@@ -35,7 +35,7 @@ describe("TopPerformers", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders Top Performers with PTS, REB, and AST cards", () => {
+  it("renders Top Performers with Points, Rebounds, and Assists cards", () => {
     render(<TopPerformers detail={live} />);
 
     expect(screen.getByTestId("nba-top-performers")).toBeInTheDocument();
@@ -53,21 +53,26 @@ describe("TopPerformers", () => {
     ]);
 
     const points = screen.getByTestId("nba-top-performer-card-pts");
-    expect(points).toHaveTextContent("PTS");
+    expect(points).toHaveTextContent("Points");
     expect(points).toHaveTextContent("31");
     expect(points).toHaveTextContent("Durant");
+    expect(points).toHaveTextContent(live.home.abbrev);
     expect(points).toHaveStyle({ backgroundColor: live.home.color });
     expect(screen.getByTestId("nba-top-performer-headshot-fallback-pts")).toHaveTextContent(
       "D",
     );
 
-    expect(screen.getByTestId("nba-top-performer-card-reb")).toHaveTextContent("REB");
-    expect(screen.getByTestId("nba-top-performer-card-reb")).toHaveTextContent("7");
+    const rebounds = screen.getByTestId("nba-top-performer-card-reb");
+    expect(rebounds).toHaveTextContent("Rebounds");
+    expect(rebounds).toHaveTextContent("7");
+    expect(rebounds).toHaveTextContent("Durant");
+    expect(rebounds).toHaveTextContent(live.home.abbrev);
 
     const assists = screen.getByTestId("nba-top-performer-card-ast");
-    expect(assists).toHaveTextContent("AST");
+    expect(assists).toHaveTextContent("Assists");
     expect(assists).toHaveTextContent("6");
     expect(assists).toHaveTextContent("Curry");
+    expect(assists).toHaveTextContent(live.away.abbrev);
     expect(assists).toHaveStyle({ backgroundColor: live.away.color });
     expect(screen.getByTestId("nba-top-performer-headshot-ast")).toHaveAttribute(
       "src",

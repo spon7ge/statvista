@@ -63,6 +63,12 @@ export function TopPerformers({ detail }: { detail: GameDetail }) {
               <span className="mt-2 text-[14px] font-semibold uppercase text-c3">
                 {card.lastName}
               </span>
+              <span
+                data-testid={`${testIdPrefix}-team-${card.key}`}
+                className="text-[12px] font-semibold uppercase tracking-wide text-c3"
+              >
+                {team.abbrev}
+              </span>
               <PerformerHeadshot card={card} testIdPrefix={testIdPrefix} />
             </div>
           );
