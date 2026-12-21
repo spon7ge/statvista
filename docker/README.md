@@ -60,7 +60,7 @@ That uses `DATABASE_URL` or `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_
 
 ## Odds worker
 
-Default command is a loop. NBA and NFL Kalshi (`nba_kalshi`, `nfl_kalshi`) run with the other HTTP books and write `data/props/kalshi/{league}/props`.
+Default command is a loop. NBA and NFL Kalshi (`nba_kalshi`, `nfl_kalshi`) run with the other HTTP books and write `data/props/kalshi/{league}/props`. NBA, NFL, and tennis Polymarket (`nba_polymarket`, `nfl_polymarket`, `tennis_polymarket`) write `data/props/polymarket/{league}/props` and `.../team`. Those jobs need `POLYMARKET_API_KEY` in the repo-root `.env` and fail closed without it.
 
 ```text
 python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick
@@ -83,6 +83,7 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 | `ODDS_API_PORT` | `8100` | Host port, bound to 127.0.0.1. |
 | `ODDS_API_URL` | `http://127.0.0.1:8100` | Where the backend reads quotes. |
 | `ODDS_API_TIMEOUT_SECONDS` | `3` | Backend timeout for an odds API call. |
+| `POLYMARKET_API_KEY` | required for Polymarket jobs | NBA, NFL, and tennis Polymarket scrapers. Missing key fails those jobs closed. |
 
 One-shot (no loop):
 

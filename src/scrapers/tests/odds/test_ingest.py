@@ -439,6 +439,25 @@ def test_snapshot_writers_publish_their_boards(tmp_path: Path, monkeypatch: pyte
     from src.scrapers.prizepicks_team_lines import write_projections_and_team
 
     write_snapshots([], [], props_path=str(tmp_path / "kalshi.json"), league="nba")
+    from src.scrapers.nba.nba_polymarket import save as save_polymarket
+
+    save_polymarket(
+        [
+            {
+                "game_start_et": "2026-12-21 19:00",
+                "game": "Suns vs Timberwolves",
+                "market_type": "player_prop",
+                "player": "Devin Booker",
+                "stat": "Points",
+                "outcome": "Yes",
+                "line": 29.5,
+                "american_odds": "+120",
+                "ask": 0.45,
+                "implied_prob": 0.45,
+            }
+        ],
+        str(tmp_path / "polymarket"),
+    )
     BovadaScraper(output_dir=str(tmp_path / "bovada")).write_snapshots(
         [],
         {"league": "nba", "fetched_at": "2026-06-01T18:00:00+00:00"},
@@ -451,6 +470,7 @@ def test_snapshot_writers_publish_their_boards(tmp_path: Path, monkeypatch: pyte
     save_picks([], str(tmp_path / "ud.json"), [])
     assert calls == [
         ("kalshi", ("prop", "game")),
+        ("polymarket", ("prop", "game")),
         ("bovada", ("prop", "game")),
         ("prizepicks", ("game",)),
         ("underdog", ("game",)),

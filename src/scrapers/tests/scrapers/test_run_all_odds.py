@@ -34,6 +34,7 @@ def test_resolve_jobs_default_includes_prizepicks():
         "nba_draftking",
         "nba_fanduel",
         "nba_kalshi",
+        "nba_polymarket",
         "nba_pinnacle",
         "nba_prizepick",
         "mlb_novig",
@@ -49,6 +50,7 @@ def test_resolve_jobs_default_includes_prizepicks():
         "nfl_draftking",
         "nfl_fanduel",
         "nfl_kalshi",
+        "nfl_polymarket",
         "nfl_pinnacle",
         "nfl_prizepick",
         "tennis_novig",
@@ -57,6 +59,7 @@ def test_resolve_jobs_default_includes_prizepicks():
         "tennis_draftking",
         "tennis_fanduel",
         "tennis_kalshi",
+        "tennis_polymarket",
         "tennis_pinnacle",
         "tennis_prizepick",
     ]
@@ -69,6 +72,8 @@ def test_resolve_jobs_default_includes_prizepicks():
     assert by_name["nba_fanduel"].module == "src.scrapers.nba.nba_fanduel"
     assert by_name["nba_kalshi"].module == "src.scrapers.nba.nba_kalshi"
     assert by_name["nba_kalshi"].league == "nba"
+    assert by_name["nba_polymarket"].module == "src.scrapers.nba.nba_polymarket"
+    assert by_name["nba_polymarket"].league == "nba"
     assert by_name["nba_prizepick"].module == "src.scrapers.nba.nba_prizepick"
     assert by_name["nba_prizepick"].league == "nba"
     assert by_name["mlb_draftking"].module == "src.scrapers.mlb.mlb_draftking"
@@ -78,12 +83,16 @@ def test_resolve_jobs_default_includes_prizepicks():
     assert by_name["nfl_fanduel"].module == "src.scrapers.nfl.nfl_fanduel"
     assert by_name["nfl_kalshi"].module == "src.scrapers.nfl.nfl_kalshi"
     assert by_name["nfl_kalshi"].league == "nfl"
+    assert by_name["nfl_polymarket"].module == "src.scrapers.nfl.nfl_polymarket"
+    assert by_name["nfl_polymarket"].league == "nfl"
     assert by_name["nfl_pinnacle"].module == "src.scrapers.nfl.nfl_pinnacle"
     assert by_name["nfl_prizepick"].module == "src.scrapers.nfl.nfl_prizepick"
     assert by_name["nfl_prizepick"].league == "nfl"
     assert by_name["tennis_novig"].module == "src.scrapers.tennis.tennis_novig"
     assert by_name["tennis_novig"].league == "tennis"
     assert by_name["tennis_kalshi"].module == "src.scrapers.tennis.tennis_kalshi"
+    assert by_name["tennis_polymarket"].module == "src.scrapers.tennis.tennis_polymarket"
+    assert by_name["tennis_polymarket"].league == "tennis"
     assert by_name["tennis_prophetx"].league == "tennis"
     assert by_name["tennis_underdog"].module == "src.scrapers.tennis.tennis_underdog"
     assert by_name["tennis_draftking"].module == "src.scrapers.tennis.tennis_draftking"
@@ -122,12 +131,14 @@ def test_resolve_jobs_league_nba():
         "nba_draftking",
         "nba_fanduel",
         "nba_kalshi",
+        "nba_polymarket",
         "nba_pinnacle",
         "nba_prizepick",
     ]
     by_name = {j.name: j for j in jobs}
     assert by_name["nba_novig"].module == "src.scrapers.nba.nba_novig"
     assert by_name["nba_kalshi"].module == "src.scrapers.nba.nba_kalshi"
+    assert by_name["nba_polymarket"].module == "src.scrapers.nba.nba_polymarket"
     assert by_name["nba_pinnacle"].module == "src.scrapers.nba.nba_pinnacle"
     assert by_name["nba_draftking"].module == "src.scrapers.nba.nba_draftking"
     assert by_name["nba_fanduel"].module == "src.scrapers.nba.nba_fanduel"
@@ -158,12 +169,14 @@ def test_resolve_jobs_league_nfl():
         "nfl_draftking",
         "nfl_fanduel",
         "nfl_kalshi",
+        "nfl_polymarket",
         "nfl_pinnacle",
         "nfl_prizepick",
     ]
     assert all(j.league == "nfl" for j in jobs)
     by_name = {j.name: j for j in jobs}
     assert by_name["nfl_kalshi"].module == "src.scrapers.nfl.nfl_kalshi"
+    assert by_name["nfl_polymarket"].module == "src.scrapers.nfl.nfl_polymarket"
 
 
 def test_job_output_env_uses_book_league_props_dir():
@@ -189,11 +202,20 @@ def test_job_output_env_uses_book_league_props_dir():
     assert job_output_env(jobs["nba_kalshi"]) == {
         "KALSHI_OUTPUT_DIR": os.path.join("data", "props", "kalshi", "nba", "props"),
     }
+    assert job_output_env(jobs["nba_polymarket"]) == {
+        "POLYMARKET_OUTPUT_DIR": os.path.join("data", "props", "polymarket", "nba", "props"),
+    }
     assert job_output_env(jobs["nfl_kalshi"]) == {
         "KALSHI_NFL_OUTPUT_DIR": os.path.join("data", "props", "kalshi", "nfl", "props"),
     }
+    assert job_output_env(jobs["nfl_polymarket"]) == {
+        "POLYMARKET_OUTPUT_DIR": os.path.join("data", "props", "polymarket", "nfl", "props"),
+    }
     assert job_output_env(jobs["tennis_kalshi"]) == {
         "KALSHI_TENNIS_OUTPUT_DIR": os.path.join("data", "props", "kalshi", "tennis", "props"),
+    }
+    assert job_output_env(jobs["tennis_polymarket"]) == {
+        "POLYMARKET_OUTPUT_DIR": os.path.join("data", "props", "polymarket", "tennis", "props"),
     }
     assert job_output_env(jobs["tennis_novig"]) == {
         "NOVIG_OUTPUT_DIR": os.path.join("data", "props", "novig", "tennis", "props"),
@@ -242,6 +264,13 @@ def test_kalshi_runs_with_http_books():
     assert [j.name for j in late_jobs] == ["nba_pinnacle"]
 
 
+def test_polymarket_runs_with_http_books():
+    jobs = resolve_jobs(only=["nba_polymarket", "nfl_polymarket", "tennis_polymarket", "nba_pinnacle"])
+    http_jobs, late_jobs = partition_jobs(jobs)
+    assert [j.name for j in http_jobs] == ["nba_polymarket", "nfl_polymarket", "tennis_polymarket"]
+    assert [j.name for j in late_jobs] == ["nba_pinnacle"]
+
+
 def test_resolve_jobs_only_subset():
     jobs = resolve_jobs(only=["mlb_underdog", "wnba_novig"])
     assert [j.name for j in jobs] == ["wnba_novig", "mlb_underdog"]
@@ -256,6 +285,9 @@ def test_resolve_jobs_only_unknown_raises():
     assert "wnba_prizepick" in KNOWN_NAMES
     assert "nba_draftking" in KNOWN_NAMES
     assert "nba_fanduel" in KNOWN_NAMES
+    assert "nba_polymarket" in KNOWN_NAMES
+    assert "nfl_polymarket" in KNOWN_NAMES
+    assert "tennis_polymarket" in KNOWN_NAMES
     assert "mlb_draftking" in KNOWN_NAMES
     assert "mlb_fanduel" in KNOWN_NAMES
     assert "mlb_prizepick" in KNOWN_NAMES
@@ -289,6 +321,7 @@ def test_resolve_jobs_exclude_prizepicks():
         "nba_draftking",
         "nba_fanduel",
         "nba_kalshi",
+        "nba_polymarket",
         "nba_pinnacle",
         "mlb_novig",
         "mlb_prophetx",
@@ -302,6 +335,7 @@ def test_resolve_jobs_exclude_prizepicks():
         "nfl_draftking",
         "nfl_fanduel",
         "nfl_kalshi",
+        "nfl_polymarket",
         "nfl_pinnacle",
         "tennis_novig",
         "tennis_prophetx",
@@ -309,6 +343,7 @@ def test_resolve_jobs_exclude_prizepicks():
         "tennis_draftking",
         "tennis_fanduel",
         "tennis_kalshi",
+        "tennis_polymarket",
         "tennis_pinnacle",
     ]
 

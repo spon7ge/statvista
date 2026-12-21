@@ -253,6 +253,7 @@ def kalshi_props_to_quotes(
     *,
     league: str,
     scraped_at: datetime,
+    book: str = "kalshi",
 ) -> list[NormalizedQuote]:
     quotes: list[NormalizedQuote] = []
     for game in games:
@@ -277,7 +278,7 @@ def kalshi_props_to_quotes(
                     _quote(
                         league=league.lower(),
                         kind="prop",
-                        book="kalshi",
+                        book=book,
                         market_raw=market,
                         side=side,
                         pricing="probability",
@@ -297,11 +298,34 @@ def kalshi_props_to_quotes(
     return quotes
 
 
+def polymarket_props_to_quotes(
+    games: list[dict[str, Any]],
+    *,
+    league: str,
+    scraped_at: datetime,
+) -> list[NormalizedQuote]:
+    return kalshi_props_to_quotes(
+        games, league=league, scraped_at=scraped_at, book="polymarket"
+    )
+
+
+def polymarket_team_to_quotes(
+    games: list[dict[str, Any]],
+    *,
+    league: str,
+    scraped_at: datetime,
+) -> list[NormalizedQuote]:
+    return kalshi_team_to_quotes(
+        games, league=league, scraped_at=scraped_at, book="polymarket"
+    )
+
+
 def kalshi_team_to_quotes(
     games: list[dict[str, Any]],
     *,
     league: str,
     scraped_at: datetime,
+    book: str = "kalshi",
 ) -> list[NormalizedQuote]:
     quotes: list[NormalizedQuote] = []
     for game in games:
@@ -328,7 +352,7 @@ def kalshi_team_to_quotes(
                     _quote(
                         league=league.lower(),
                         kind="game",
-                        book="kalshi",
+                        book=book,
                         market_raw=market,
                         side=side,
                         pricing="probability",

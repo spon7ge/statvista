@@ -25,6 +25,7 @@ BOOKS = frozenset(
         "prophetx",
         "novig",
         "kalshi",
+        "polymarket",
         "bovada",
     }
 )

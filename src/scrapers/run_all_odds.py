@@ -40,6 +40,7 @@ _BOOK_OUTPUT_ENV = {
     "fanduel": "FANDUEL_OUTPUT_DIR",
     "pinnacle": "PINNACLE_OUTPUT_DIR",
     "prizepick": "PRIZEPICKS_OUTPUT_DIR",
+    "polymarket": "POLYMARKET_OUTPUT_DIR",
 }
 # NBA and NFL Kalshi scrapers read different directory env vars.
 _KALSHI_OUTPUT_ENV = {
@@ -79,6 +80,7 @@ SCRAPER_JOBS: tuple[ScraperJob, ...] = (
     ScraperJob("nba_draftking", "nba", "src.scrapers.nba.nba_draftking"),
     ScraperJob("nba_fanduel", "nba", "src.scrapers.nba.nba_fanduel"),
     ScraperJob("nba_kalshi", "nba", "src.scrapers.nba.nba_kalshi"),
+    ScraperJob("nba_polymarket", "nba", "src.scrapers.nba.nba_polymarket"),
     ScraperJob("nba_pinnacle", "nba", "src.scrapers.nba.nba_pinnacle"),
     ScraperJob("nba_prizepick", "nba", "src.scrapers.nba.nba_prizepick"),
     ScraperJob("mlb_novig", "mlb", "src.scrapers.mlb.mlb_novig"),
@@ -94,6 +96,7 @@ SCRAPER_JOBS: tuple[ScraperJob, ...] = (
     ScraperJob("nfl_draftking", "nfl", "src.scrapers.nfl.nfl_draftking"),
     ScraperJob("nfl_fanduel", "nfl", "src.scrapers.nfl.nfl_fanduel"),
     ScraperJob("nfl_kalshi", "nfl", "src.scrapers.nfl.nfl_kalshi"),
+    ScraperJob("nfl_polymarket", "nfl", "src.scrapers.nfl.nfl_polymarket"),
     ScraperJob("nfl_pinnacle", "nfl", "src.scrapers.nfl.nfl_pinnacle"),
     ScraperJob("nfl_prizepick", "nfl", "src.scrapers.nfl.nfl_prizepick"),
     ScraperJob("tennis_novig", "tennis", "src.scrapers.tennis.tennis_novig"),
@@ -102,6 +105,7 @@ SCRAPER_JOBS: tuple[ScraperJob, ...] = (
     ScraperJob("tennis_draftking", "tennis", "src.scrapers.tennis.tennis_draftking"),
     ScraperJob("tennis_fanduel", "tennis", "src.scrapers.tennis.tennis_fanduel"),
     ScraperJob("tennis_kalshi", "tennis", "src.scrapers.tennis.tennis_kalshi"),
+    ScraperJob("tennis_polymarket", "tennis", "src.scrapers.tennis.tennis_polymarket"),
     ScraperJob("tennis_pinnacle", "tennis", "src.scrapers.tennis.tennis_pinnacle"),
     ScraperJob("tennis_prizepick", "tennis", "src.scrapers.tennis.tennis_prizepick"),
 )

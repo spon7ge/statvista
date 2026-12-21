@@ -19,6 +19,8 @@ from src.odds.normalize.mappers import (
     exchange_team_rows_to_quotes,
     kalshi_props_to_quotes,
     kalshi_team_to_quotes,
+    polymarket_props_to_quotes,
+    polymarket_team_to_quotes,
     pinnacle_prop_rows_to_quotes,
     pinnacle_team_rows_to_quotes,
     prizepicks_rows_to_quotes,
@@ -225,6 +227,39 @@ def test_kalshi_mapper_stores_the_ask() -> None:
     assert spread.subject_name == "Phoenix"
     assert spread.line == Decimal("-7.5")
     assert spread.price_prob == Decimal("0.48")
+
+
+def test_polymarket_mapper_stores_the_ask() -> None:
+    quotes = polymarket_props_to_quotes(
+        [
+            {
+                "event_id": "suns-wolves",
+                "name": "Suns vs Timberwolves",
+                "scheduled": "2026-12-22T04:00:00+00:00",
+                "competitors": [
+                    {"name": "Suns", "seq": 0},
+                    {"name": "Timberwolves", "seq": 1},
+                ],
+                "props": [
+                    {
+                        "player": "Devin Booker",
+                        "stat": "points",
+                        "line": 29.5,
+                        "over": {"american": 150, "ask": "0.40"},
+                        "under": {"american": -163, "ask": "0.62"},
+                        "is_main": True,
+                    }
+                ],
+            }
+        ],
+        league="nba",
+        scraped_at=_WHEN,
+    )
+    assert quotes[0].book == "polymarket"
+    assert quotes[0].pricing == "probability"
+    assert quotes[0].price_prob == Decimal("0.40")
+    assert quotes[0].price_american == 150
+    assert quotes[0].is_main is True
 
 
 def test_bovada_mapper_reads_snapshot_games() -> None:

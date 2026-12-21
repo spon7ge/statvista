@@ -130,6 +130,25 @@ def publish_kalshi_snapshots(
     )
 
 
+def publish_polymarket_snapshots(
+    props_games: Sequence[dict[str, Any]],
+    team_games: Sequence[dict[str, Any]],
+    *,
+    league: str,
+    fetched_at: datetime | str | None,
+) -> None:
+    """Publish Polymarket prop and game boards from the snapshot writer."""
+    _publish_writer(
+        league,
+        "polymarket",
+        fetched_at,
+        kinds=("prop", "game"),
+        build=lambda when: _polymarket_quotes(
+            props_games, team_games, league=league, scraped_at=when
+        ),
+    )
+
+
 def publish_bovada_snapshots(
     games: Sequence[dict[str, Any]],
     *,
@@ -195,6 +214,27 @@ def _kalshi_quotes(
 
     quotes = kalshi_props_to_quotes(list(props_games), league=league, scraped_at=scraped_at)
     quotes.extend(kalshi_team_to_quotes(list(team_games), league=league, scraped_at=scraped_at))
+    return quotes
+
+
+def _polymarket_quotes(
+    props_games: Sequence[dict[str, Any]],
+    team_games: Sequence[dict[str, Any]],
+    *,
+    league: str,
+    scraped_at: datetime,
+) -> list[NormalizedQuote]:
+    from src.odds.normalize.mappers import (
+        polymarket_props_to_quotes,
+        polymarket_team_to_quotes,
+    )
+
+    quotes = polymarket_props_to_quotes(
+        list(props_games), league=league, scraped_at=scraped_at
+    )
+    quotes.extend(
+        polymarket_team_to_quotes(list(team_games), league=league, scraped_at=scraped_at)
+    )
     return quotes
 
 
