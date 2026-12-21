@@ -237,19 +237,15 @@ describe("BoxScore", () => {
 
     const group = screen.getByRole("group", { name: "Box score team" });
     expect(group).toHaveClass("rounded-full", "bg-c2", "p-1");
-    const awayPill = screen.getByRole("button", { name: "Golden State Valkyries" });
-    const homePill = screen.getByRole("button", { name: "Phoenix Mercury" });
+    const awayPill = screen.getByRole("button", { name: "Warriors" });
+    const homePill = screen.getByRole("button", { name: "Suns" });
     expect(awayPill).toHaveAttribute("aria-pressed", "true");
     expect(awayPill).toHaveClass("rounded-full", "bg-[var(--white)]", "text-c1");
     expect(homePill).toHaveClass("rounded-full", "text-c3");
-    expect(within(awayPill).getByRole("img", { name: "Golden State Valkyries" })).toHaveAttribute(
-      "src",
-      "https://example.com/gs.png",
-    );
-    expect(within(homePill).getByRole("img", { name: "Phoenix Mercury" })).toHaveAttribute(
-      "src",
-      "https://example.com/phx.png",
-    );
+    expect(awayPill).toHaveTextContent("Warriors");
+    expect(homePill).toHaveTextContent("Suns");
+    expect(within(awayPill).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(homePill).queryByRole("img")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "GS" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "PHX" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "AWY" })).not.toBeInTheDocument();

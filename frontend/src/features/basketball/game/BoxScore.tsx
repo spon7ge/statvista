@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GameDetail, GameDetailBoxScorePlayer, GameDetailTeam } from "../lib/types";
 import { GameSection } from "@/shared/ui/GameSection";
+import { nbaTeamName } from "../league/nbaTeamNames";
 import { PlayerNameButton } from "./stats/openPlayer";
 
 function TeamLogo({
@@ -260,18 +261,18 @@ export function BoxScore({ detail }: { detail: GameDetail }) {
               const players = id === "away" ? boxScore.away : boxScore.home;
               if (players.length === 0) return null;
               const selected = side === id;
+              const label = nbaTeamName(team.abbrev, team.name);
               return (
                 <button
                   key={id}
                   type="button"
-                  aria-label={team.name}
                   aria-pressed={selected}
                   className={`rounded-full px-3 py-1.5 text-[14px] font-semibold transition-colors ${
                     selected ? "bg-[var(--white)] text-c1" : "text-c3 hover:text-c4"
                   }`}
                   onClick={() => setSide(id)}
                 >
-                  <TeamLogo team={team} className="size-6 object-contain" fallback />
+                  {label}
                 </button>
               );
             })}
