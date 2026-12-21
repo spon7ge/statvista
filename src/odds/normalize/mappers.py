@@ -347,7 +347,11 @@ def kalshi_team_to_quotes(
                 if built is None:
                     continue
                 side, subject = built
-                market, subject = _total_identity(str(market_name), side, subject or row.get("name"))
+                market, subject = _total_identity(
+                    _set_unit_market(str(market_name), row.get("unit")),
+                    side,
+                    subject or row.get("name"),
+                )
                 quotes.append(
                     _quote(
                         league=league.lower(),
@@ -621,6 +625,18 @@ def _real_team(team: Any) -> str | None:
     return text
 
 
+def _set_unit_market(market: str, unit: Any) -> str:
+    """Tennis set handicaps must not ingest as games spreads or totals."""
+    if str(unit or "").strip().lower() not in {"set", "sets"}:
+        return market
+    key = slug(market)
+    if key == "spread":
+        return "set_spread"
+    if key == "total":
+        return "total_sets"
+    return market
+
+
 def _total_identity(market: str, side: str, team: Any) -> tuple[str, str | None]:
     """Game totals key on the number. Team totals key on the team too.
 
@@ -635,11 +651,24 @@ def _total_identity(market: str, side: str, team: Any) -> tuple[str, str | None]
     return market, _text(team)
 
 
+_VS = (" vs. ", " vs ", " v ")
+
+
 def _split_at(event_name: str | None) -> tuple[str | None, str | None]:
-    if not event_name or " @ " not in event_name:
+    if not event_name:
         return None, None
-    away, home = event_name.split(" @ ", 1)
-    return away.strip() or None, home.strip() or None
+    if " @ " in event_name:
+        away, home = event_name.split(" @ ", 1)
+        return away.strip() or None, home.strip() or None
+    lowered = event_name.casefold()
+    for token in _VS:
+        index = lowered.find(token)
+        if index == -1:
+            continue
+        away = event_name[:index].strip()
+        home = event_name[index + len(token) :].strip()
+        return away or None, home or None
+    return None, None
 
 
 def _listed_teams(game: dict[str, Any]) -> tuple[str | None, str | None]:

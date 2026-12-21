@@ -139,6 +139,14 @@ def run() -> int:
             league="tennis",
             scraped_at=datetime.now(timezone.utc),
         )
+        from src.odds.ingest import publish_team_lines
+
+        publish_team_lines(
+            "tennis",
+            "underdog",
+            [line.to_dict() for line in team_lines],
+            fetched_at=datetime.now(timezone.utc),
+        )
         report.mark_db(ok=True, rows=n)
     except Exception as exc:
         report.mark_db(ok=False, rows=0)
