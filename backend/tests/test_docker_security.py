@@ -358,6 +358,15 @@ def test_odds_healthcheck_watches_the_scrape_loop_stamp() -> None:
     assert ".odds-alive" in entry
 
 
+def test_readme_has_a_vps_deploy_section() -> None:
+    text = (ROOT / "docker" / "README.md").read_text()
+    assert "## Deploy on a VPS" in text
+    assert "example.com { reverse_proxy 127.0.0.1:8080 }" in text
+    assert "ssh -N -L 5433:127.0.0.1:5433 -L 6380:127.0.0.1:6380" in text
+    assert "nba_pinnacle" in text
+    assert "git pull && docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build" in text
+
+
 def test_env_file_is_gitignored() -> None:
     ignored = {
         line.strip()

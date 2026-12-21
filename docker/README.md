@@ -43,6 +43,65 @@ Site: http://localhost:8080
 API docs: http://localhost:8000/docs  
 Health: http://localhost:8000/api/health
 
+## Deploy on a VPS
+
+Target: one Ubuntu VPS, 8 GB RAM, 2–4 vCPU. Firewall allows 22, 80, and 443 only. Caddy on the host terminates TLS and proxies to `127.0.0.1:8080`. Every compose port stays on loopback.
+
+First boot, from the repo root on the VPS:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y docker.io docker-compose-v2 caddy
+sudo ufw allow 22
+sudo ufw allow 80
+sudo ufw allow 443
+sudo ufw enable
+
+test -f .env || cp .env.docker.example .env
+# Edit .env: replace POSTGRES_PASSWORD, REDIS_PASSWORD, and ODDS_API_TOKEN.
+# Add POLYMARKET_API_KEY, KALSHI_API_KEY_ID, and KALSHI_PRIVATE_KEY if those books should fill.
+
+mkdir -p data/cache data/cache/season_logs data/props tml-data
+sudo chown -R 1000:1000 data/cache data/props
+# Tennis L5/L10/H2H need the local archive. From your PC:
+#   rsync -az tml-data/ user@vps:/opt/statvista/tml-data/
+# stats.nba.com often blocks datacenter IPs. Copy a good pull if the VPS cannot fetch:
+#   rsync -az data/cache/season_logs/ user@vps:/opt/statvista/data/cache/season_logs/
+
+docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
+```
+
+Caddyfile:
+
+```
+example.com { reverse_proxy 127.0.0.1:8080 }
+```
+
+PrizePicks and Pinnacle stay on your PC. Open the tunnel, then point the PC `.env` at it:
+
+```bash
+ssh -N -L 5433:127.0.0.1:5433 -L 6380:127.0.0.1:6380 user@vps
+```
+
+```bash
+POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=5433
+ODDS_INGEST_ENABLED=1
+REDIS_URL=redis://:replace-with-the-vps-redis-password@127.0.0.1:6380/0
+```
+
+Percent-encode `@`, `/`, and `#` in the Redis password. Then run the PrizePicks and Pinnacle modules listed above. Redis is required: odds-api lists boards from Redis when that set is non-empty, so a Postgres-only write stays hidden.
+
+Backup, restore, and retention are in **Local Postgres backup**. Dumps live in `/var/backups/statvista`.
+
+Update:
+
+```bash
+git pull && docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
+```
+
+That recreates containers and keeps the `pgdata` volume. Do not pass `-v`.
+
 Props and Legs stay empty until odds snapshots exist. The `odds` worker fills Novig / ProphetX / Underdog / DraftKings / FanDuel. PrizePicks and Pinnacle still run on the host:
 
 ```bash
@@ -204,5 +263,5 @@ Base images are patch-pinned slim or alpine tags. After a rebuild, scan with `do
 | `could not translate host name "host.docker.internal"` | Host scrapers must use `localhost:5433` in `.env` (see `.env.docker.example`). Recreate api/odds after changing compose so containers use the `postgres` hostname. |
 | API `503` / DB host not found | Start with `-f docker-compose.local-db.yml --profile local-db` so containers use host `postgres` and port `5432` |
 | SSL error locally | Host scrapers use `127.0.0.1` and `POSTGRES_PORT` with no SSL |
-| Props/Legs empty | Wait for an `odds` cycle; run PrizePicks on the host |
+| Props/Legs empty | Wait for an `odds` cycle; run PrizePicks and Pinnacle on the host |
 | PrizePicks or Pinnacle in the odds container | Leave `ODDS_EXCLUDE` as-is; run those modules locally |
