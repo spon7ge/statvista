@@ -113,7 +113,11 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
         ("bovada", fetch_latest_bovada),
     )
     for book, fetcher in sportsbook_fetchers:
-        rows = fetcher("nfl")
+        rows = (
+            fetcher("nfl", mains_only=True)
+            if book == "polymarket"
+            else fetcher("nfl")
+        )
         _remember_names(names, rows)
         _remember_starts(starts, rows)
         quotes.extend(

@@ -136,7 +136,11 @@ def collect_board_quotes() -> tuple[list[TennisBoardQuote], dict[str, datetime],
         ("bovada", fetch_latest_bovada),
     )
     for book, fetcher in sportsbook_fetchers:
-        rows = fetcher("tennis")
+        rows = (
+            fetcher("tennis", mains_only=True)
+            if book == "polymarket"
+            else fetcher("tennis")
+        )
         _remember_names(names, rows)
         _remember_starts(starts, rows)
         _remember_opponents(opponents, rows)

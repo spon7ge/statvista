@@ -191,12 +191,20 @@ def fetch_latest_kalshi(league: str = "nba") -> list[dict]:
     )
 
 
-def fetch_latest_polymarket(league: str = "nba") -> list[dict]:
-    """Return Polymarket player props. American prices are stored beside the ask."""
+def fetch_latest_polymarket(league: str = "nba", *, mains_only: bool = False) -> list[dict]:
+    """Return Polymarket player props. American prices are stored beside the ask.
+
+    ``mains_only=True`` keeps rows flagged ``is_main`` so prop boards can show
+    the standard line and leave alternate ladders out.
+    """
     from app.core.odds_api import legacy_rows
 
     return legacy_rows(
-        _normalized_league(league, "nba"), book="polymarket", kind="prop", shape="book_prop"
+        _normalized_league(league, "nba"),
+        book="polymarket",
+        kind="prop",
+        shape="book_prop",
+        mains_only=mains_only,
     )
 
 

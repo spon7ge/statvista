@@ -260,6 +260,26 @@ def test_collect_board_quotes_loads_game_and_games_won_quotes(monkeypatch):
     assert ("polymarket", "tennis", "game") in calls
 
 
+def test_collect_board_quotes_requests_polymarket_main_lines(monkeypatch):
+    seen: dict[str, object] = {}
+
+    def polymarket(league: str = "tennis", **kwargs):
+        seen["league"] = league
+        seen["kwargs"] = kwargs
+        return []
+
+    monkeypatch.setattr(
+        "app.domains.tennis.prop_board.fetch_latest_game",
+        lambda book_name, league="tennis": [],
+    )
+    _stub_empty_prop_fetchers(monkeypatch)
+    monkeypatch.setattr("app.domains.tennis.prop_board.fetch_latest_polymarket", polymarket)
+
+    collect_board_quotes()
+
+    assert seen == {"league": "tennis", "kwargs": {"mains_only": True}}
+
+
 _PROP_FETCHERS = (
     "fetch_latest_prizepicks",
     "fetch_latest_underdog",

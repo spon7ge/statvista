@@ -237,3 +237,27 @@ def test_collect_board_quotes_loads_every_scraped_nba_book(monkeypatch):
         "bovada",
     }
     assert not hasattr(collect_board_quotes, "warnings")
+
+
+def test_collect_board_quotes_requests_polymarket_main_lines(monkeypatch):
+    seen: dict[str, object] = {}
+
+    def empty(league: str, **_kwargs):
+        return []
+
+    def polymarket(league: str, **kwargs):
+        seen["league"] = league
+        seen["kwargs"] = kwargs
+        return []
+
+    for book in ("prophetx", "novig"):
+        monkeypatch.setattr(f"app.domains.nba.prop_board.fetch_latest_{book}", empty)
+    for book in ("pinnacle", "draftkings", "fanduel", "kalshi", "bovada"):
+        monkeypatch.setattr(f"app.domains.nba.prop_board.fetch_latest_{book}", empty)
+    monkeypatch.setattr("app.domains.nba.prop_board.fetch_latest_polymarket", polymarket)
+    monkeypatch.setattr("app.domains.nba.prop_board.fetch_latest_prizepicks", empty)
+    monkeypatch.setattr("app.domains.nba.prop_board.fetch_latest_underdog", empty)
+
+    collect_board_quotes()
+
+    assert seen == {"league": "nba", "kwargs": {"mains_only": True}}

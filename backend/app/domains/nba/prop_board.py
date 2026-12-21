@@ -142,7 +142,11 @@ def collect_board_quotes() -> list[BoardQuote]:
         ("bovada", fetch_latest_bovada),
     )
     for book, fetcher in sportsbook_fetchers:
-        rows = fetcher("nba")
+        rows = (
+            fetcher("nba", mains_only=True)
+            if book == "polymarket"
+            else fetcher("nba")
+        )
         _remember_names(names, rows)
         quotes.extend(
             _quotes_from_mains(

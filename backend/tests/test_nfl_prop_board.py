@@ -281,3 +281,27 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
     }
     assert {quote.stat for quote in quotes} == {"passing_yards"}
     assert starts["patrick mahomes"] == datetime(2099, 1, 1, 18, 0, tzinfo=timezone.utc)
+
+
+def test_collect_board_quotes_requests_polymarket_main_lines(monkeypatch):
+    seen: dict[str, object] = {}
+
+    def empty(league: str, **_kwargs):
+        return []
+
+    def polymarket(league: str, **kwargs):
+        seen["league"] = league
+        seen["kwargs"] = kwargs
+        return []
+
+    for book in ("prophetx", "novig"):
+        monkeypatch.setattr(f"app.domains.nfl.prop_board.fetch_latest_{book}", empty)
+    for book in ("pinnacle", "draftkings", "fanduel", "kalshi", "bovada"):
+        monkeypatch.setattr(f"app.domains.nfl.prop_board.fetch_latest_{book}", empty)
+    monkeypatch.setattr("app.domains.nfl.prop_board.fetch_latest_polymarket", polymarket)
+    monkeypatch.setattr("app.domains.nfl.prop_board.fetch_latest_prizepicks", empty)
+    monkeypatch.setattr("app.domains.nfl.prop_board.fetch_latest_underdog", empty)
+
+    collect_board_quotes()
+
+    assert seen == {"league": "nfl", "kwargs": {"mains_only": True}}

@@ -138,3 +138,40 @@ def test_polymarket_props_use_the_book_columns(monkeypatch):
     assert rows[0]["player_name"] == "Austin Reaves"
     assert rows[0]["american_price"] == -108
     assert rows[0]["market_type"] == "points"
+
+
+def test_polymarket_props_mains_only_drops_alternate_lines(monkeypatch):
+    odds_api.clear_memo()
+    quotes = [
+        _quote(
+            book="polymarket",
+            market_raw="points",
+            line=19.5,
+            price_american=-400,
+            is_main=False,
+        ),
+    ]
+    monkeypatch.setattr(
+        odds_api, "_http", httpx.Client(transport=_transport(quotes, []))
+    )
+    assert fetch_latest_polymarket("nba", mains_only=True) == []
+
+
+def test_polymarket_props_mains_only_keeps_the_main_line(monkeypatch):
+    odds_api.clear_memo()
+    quotes = [
+        _quote(book="polymarket", market_raw="points", line=27.5, is_main=True),
+        _quote(
+            book="polymarket",
+            quote_key="alt",
+            market_raw="points",
+            line=19.5,
+            price_american=-400,
+            is_main=False,
+        ),
+    ]
+    monkeypatch.setattr(
+        odds_api, "_http", httpx.Client(transport=_transport(quotes, []))
+    )
+    rows = fetch_latest_polymarket("nba", mains_only=True)
+    assert [row["line_score"] for row in rows] == [27.5]
