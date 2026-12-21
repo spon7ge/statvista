@@ -79,8 +79,8 @@ export function LiveWinProbability({ detail }: { detail: GameDetail }) {
 
   return (
     <GameSection className="!p-3" data-testid="wnba-game-flow">
-      <h2 className="sr-only">Win probability</h2>
-      <div className="flex items-stretch gap-2">
+      <h2 className="text-center font-semibold text-c3">Win probability</h2>
+      <div className="mt-3 flex items-stretch gap-2">
         <svg
           role="img"
           aria-label="Win probability chart"

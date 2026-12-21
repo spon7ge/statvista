@@ -30,6 +30,9 @@ describe("WinProbabilityPanel", () => {
     expect(
       screen.getByRole("heading", { name: /win probability/i }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /win probability/i }),
+    ).not.toHaveClass("sr-only");
     expect(screen.queryByText("Game flow")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Win probability chart")).toBeInTheDocument();
     expect(screen.getAllByText("100%")).toHaveLength(2);
