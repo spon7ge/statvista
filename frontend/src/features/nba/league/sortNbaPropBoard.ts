@@ -1,4 +1,4 @@
-import type { ApiNbaPropBoardRow } from "@/shared/lib/api";
+import type { ApiPropBoardRow } from "@/shared/lib/api";
 
 export type NbaPropBoardSortKey =
   | "player"
@@ -28,8 +28,8 @@ export const BOOK_CHIP_ORDER = [
 ] as const;
 
 export function orderedNbaBoardBooks(
-  books: ApiNbaPropBoardRow["books"],
-): ApiNbaPropBoardRow["books"] {
+  books: ApiPropBoardRow["books"],
+): ApiPropBoardRow["books"] {
   const rank = new Map<string, number>(
     BOOK_CHIP_ORDER.map((book, index) => [book, index]),
   );
@@ -64,14 +64,14 @@ function compareNullableDate(
   return a.localeCompare(b);
 }
 
-function firstOddsAmerican(row: ApiNbaPropBoardRow): number | null {
+function firstOddsAmerican(row: ApiPropBoardRow): number | null {
   const quote = orderedNbaBoardBooks(row.books).find((book) => book.american != null);
   return quote?.american ?? null;
 }
 
 export function compareNbaPropBoardDefault(
-  a: ApiNbaPropBoardRow,
-  b: ApiNbaPropBoardRow,
+  a: ApiPropBoardRow,
+  b: ApiPropBoardRow,
 ): number {
   const start = compareNullableDate(a.game_start_at, b.game_start_at);
   if (start !== 0) return start;
@@ -79,12 +79,29 @@ export function compareNbaPropBoardDefault(
   if (name !== 0) return name;
   const stat = a.stat.localeCompare(b.stat);
   if (stat !== 0) return stat;
-  if (a.side !== b.side) return a.side === "over" ? -1 : 1;
-  return a.line - b.line;
+  const side = compareBoardSide(a.side, b.side);
+  if (side !== 0) return side;
+  return compareNullableNumber(a.line, b.line, "asc");
+}
+
+const BOARD_SIDE_ORDER: Record<string, number> = {
+  win: 0,
+  cover: 1,
+  over: 2,
+  under: 3,
+};
+
+function compareBoardSide(a: string, b: string): number {
+  const aRank = BOARD_SIDE_ORDER[a];
+  const bRank = BOARD_SIDE_ORDER[b];
+  if (aRank != null && bRank != null && aRank !== bRank) return aRank - bRank;
+  if (aRank != null && bRank == null) return -1;
+  if (aRank == null && bRank != null) return 1;
+  return a.localeCompare(b);
 }
 
 function columnValue(
-  row: ApiNbaPropBoardRow,
+  row: ApiPropBoardRow,
   key: NbaPropBoardSortKey,
 ): number | string | null {
   switch (key) {
@@ -108,9 +125,9 @@ function columnValue(
 }
 
 export function sortNbaPropBoardRows(
-  rows: ApiNbaPropBoardRow[],
+  rows: ApiPropBoardRow[],
   sort: NbaPropBoardSort | null,
-): ApiNbaPropBoardRow[] {
+): ApiPropBoardRow[] {
   return [...rows].sort((a, b) => {
     if (sort) {
       const aValue = columnValue(a, sort.key);

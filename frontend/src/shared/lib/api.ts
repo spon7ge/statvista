@@ -45,6 +45,9 @@ export type ApiWnbaGamePropsResponse = Schemas["WnbaGamePropsResponse"];
 export type ApiNbaPropBoardBookChip = Schemas["NbaPropBoardBookChip"];
 export type ApiNbaPropBoardRow = Schemas["NbaPropBoardRow"];
 export type ApiNbaPropBoardResponse = Schemas["NbaPropBoardResponse"];
+export type ApiTennisPropBoardRow = Schemas["TennisPropBoardRow"];
+export type ApiTennisPropBoardResponse = Schemas["TennisPropBoardResponse"];
+export type ApiPropBoardRow = ApiNbaPropBoardRow | ApiTennisPropBoardRow;
 
 export type ApiWnbaTeamPreviewResponse = Schemas["WnbaTeamPreviewResponse"];
 export type ApiNbaTeamPreviewResponse = Schemas["NbaTeamPreviewResponse"];
@@ -221,8 +224,8 @@ export async function fetchWnbaPropBoard(
 }
 
 export async function fetchTennisPropBoard(
-  book = "prizepicks",
-): Promise<ApiNbaPropBoardResponse> {
+  book = "draftkings",
+): Promise<ApiTennisPropBoardResponse> {
   const qs = new URLSearchParams({ book });
   const res = await fetch(`${API_BASE}/api/tennis/props/board?${qs}`, {
     headers: { Accept: "application/json" },

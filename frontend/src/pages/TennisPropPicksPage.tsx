@@ -12,7 +12,7 @@ import {
   collectNbaBoardPropositionOptions,
   filterNbaPropBoardRows,
   type NbaHitRateWindow,
-  type NbaPropBoardSide,
+  type TennisPropBoardSide,
 } from "@/features/nba/league/filterNbaPropBoard";
 import { BOOK_CHIP_ORDER } from "@/features/nba/league/sortNbaPropBoard";
 import { collectBoardBookCountOptions } from "@/features/props/boardBookCount";
@@ -22,16 +22,27 @@ const BOOK_OPTIONS = BOOK_CHIP_ORDER.map((value) => ({
   label: bookDisplayName(value),
 }));
 
+const TENNIS_SIDE_OPTIONS = [
+  { value: "win", label: "Win" },
+  { value: "cover", label: "Cover" },
+  { value: "over", label: "Over" },
+  { value: "under", label: "Under" },
+];
+
+const TENNIS_SIDES = new Set<string>(
+  TENNIS_SIDE_OPTIONS.map((option) => option.value),
+);
+
 export function TennisPropPicksPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const bookParam = searchParams.get("book");
-  const book = bookParam ?? "prizepicks";
+  const book = bookParam ?? "draftkings";
   const { data, isLoading, isError } = useTennisPropBoard(book);
   const [query, setQuery] = useState("");
   const [selectedMarkets, setSelectedMarkets] = useState<Set<string>>(
     () => new Set(),
   );
-  const [selectedSides, setSelectedSides] = useState<Set<NbaPropBoardSide>>(
+  const [selectedSides, setSelectedSides] = useState<Set<TennisPropBoardSide>>(
     () => new Set(),
   );
   const [selectedGames, setSelectedGames] = useState<Set<string>>(
@@ -72,7 +83,7 @@ export function TennisPropPicksPage() {
   function selectBook(next: Set<string>) {
     const chosen = [...next][0];
     const params = new URLSearchParams(searchParams);
-    if (!chosen || chosen === "prizepicks") params.delete("book");
+    if (!chosen || chosen === "draftkings") params.delete("book");
     else params.set("book", chosen);
     setSearchParams(params, { replace: true });
   }
@@ -109,13 +120,14 @@ export function TennisPropPicksPage() {
               onSidesChange={(next) =>
                 setSelectedSides(
                   new Set(
-                    [...next].filter(
-                      (side): side is NbaPropBoardSide =>
-                        side === "over" || side === "under",
+                    [...next].filter((side): side is TennisPropBoardSide =>
+                      TENNIS_SIDES.has(side),
                     ),
                   ),
                 )
               }
+              sideOptions={TENNIS_SIDE_OPTIONS}
+              defaultBook="draftkings"
               books={BOOK_OPTIONS}
               selectedBooks={new Set([book])}
               onBooksChange={selectBook}

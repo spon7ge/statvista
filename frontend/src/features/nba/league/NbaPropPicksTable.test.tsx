@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { ApiNbaPropBoardRow } from "@/shared/lib/api";
+import type { ApiPropBoardRow } from "@/shared/lib/api";
 import { NbaPropPicksTable } from "./NbaPropPicksTable";
 
 function fixtureRow(
-  over: Partial<ApiNbaPropBoardRow> = {},
-): ApiNbaPropBoardRow {
+  over: Partial<ApiPropBoardRow> = {},
+): ApiPropBoardRow {
   return {
     player_name: "Jayson Tatum",
     headshot_url: null,
@@ -174,6 +174,162 @@ describe("NbaPropPicksTable", () => {
     ).toHaveAttribute("fill", "#FEFC00");
     expect(within(odds).queryByText("KAL")).not.toBeInTheDocument();
     expect(within(odds).getByText("-110")).toBeInTheDocument();
+  });
+
+  it("shows ML in the line cell when the line is null", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            player_name: "Iga Swiatek",
+            stat: "moneyline",
+            market_label: "Moneyline",
+            side: "win",
+            line: null,
+            last10: [
+              {
+                date: "2026-12-01",
+                opp: null,
+                home_away: null,
+                value: 1,
+                min: null,
+                low_min: false,
+              },
+              {
+                date: "2026-11-28",
+                opp: null,
+                home_away: null,
+                value: 0,
+                min: null,
+                low_min: false,
+              },
+            ],
+          }),
+        ]}
+      />,
+    );
+    const lineCell = screen.getByTestId("line-cell");
+    expect(lineCell).toHaveTextContent("ML");
+    expect(lineCell).not.toHaveTextContent("null");
+    const bars = screen.getByTestId("form-bars");
+    const hits = [...bars.querySelectorAll("rect")].map((bar) =>
+      bar.getAttribute("data-hit"),
+    );
+    expect(hits).toEqual(["no", "yes"]);
+  });
+
+  it("shows the handicap and scores cover form bars with handicap-adjusted cover", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            player_name: "Iga Swiatek",
+            stat: "games_spread",
+            market_label: "Games -3.5",
+            side: "cover",
+            line: -3.5,
+            last10: [
+              {
+                date: "2026-12-01",
+                opp: null,
+                home_away: null,
+                value: 4,
+                min: null,
+                low_min: false,
+              },
+              {
+                date: "2026-11-28",
+                opp: null,
+                home_away: null,
+                value: 2,
+                min: null,
+                low_min: false,
+              },
+            ],
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("line-cell")).toHaveTextContent("-3.5");
+    const bars = screen.getByTestId("form-bars");
+    const hits = [...bars.querySelectorAll("rect")].map((bar) =>
+      bar.getAttribute("data-hit"),
+    );
+    // FormBars reverses last10. A -3.5 favorite who wins by 2 misses the cover.
+    expect(hits).toEqual(["no", "yes"]);
+  });
+
+  it("scores a +3.5 cover form bar as a hit when the player loses by 2", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            player_name: "Iga Swiatek",
+            stat: "games_spread",
+            market_label: "Games +3.5",
+            side: "cover",
+            line: 3.5,
+            last10: [
+              {
+                date: "2026-12-01",
+                opp: null,
+                home_away: null,
+                value: -2,
+                min: null,
+                low_min: false,
+              },
+            ],
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByTestId("line-cell")).toHaveTextContent("3.5");
+    const bars = screen.getByTestId("form-bars");
+    const hits = [...bars.querySelectorAll("rect")].map((bar) =>
+      bar.getAttribute("data-hit"),
+    );
+    expect(hits).toEqual(["yes"]);
+  });
+
+  it("paints a non-negative cover form bar for a negative game margin", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            player_name: "Iga Swiatek",
+            stat: "games_spread",
+            market_label: "Games +3.5",
+            side: "cover",
+            line: 3.5,
+            last10: [
+              {
+                date: "2026-12-01",
+                opp: null,
+                home_away: null,
+                value: 4,
+                min: null,
+                low_min: false,
+              },
+              {
+                date: "2026-11-28",
+                opp: null,
+                home_away: null,
+                value: -2,
+                min: null,
+                low_min: false,
+              },
+            ],
+          }),
+        ]}
+      />,
+    );
+    const bars = [...screen.getByTestId("form-bars").querySelectorAll("rect")];
+    const heights = bars.map((bar) => Number(bar.getAttribute("height")));
+    expect(heights.every((height) => Number.isFinite(height) && height >= 0)).toBe(
+      true,
+    );
+    // FormBars reverses last10, so the first rect is the -2 margin.
+    expect(heights[0]).toBeGreaterThan(0);
   });
 
   it("uses the team logo resolver it is given", () => {

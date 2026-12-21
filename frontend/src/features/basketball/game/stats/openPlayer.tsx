@@ -3,7 +3,12 @@ import { useSearchParams } from "react-router-dom";
 
 export type OpenPlayer = (
   name: string,
-  extra?: { stat?: string; line?: number; opponent?: string; side?: string },
+  extra?: {
+    stat?: string;
+    line?: number | null;
+    opponent?: string;
+    side?: string;
+  },
 ) => void;
 
 export const OpenPlayerContext = createContext<OpenPlayer>(() => {});

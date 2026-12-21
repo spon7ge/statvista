@@ -10,14 +10,20 @@ export function FormBars({
   side?: "over" | "under";
 }) {
   const ordered = [...games].reverse();
-  const peak = Math.max(line, ...ordered.map((game) => game.value ?? 0), 1);
+  // Cover margins can be negative. Scale by magnitude so a loss still paints
+  // a non-negative bar; hit/miss stays based on the signed value.
+  const peak = Math.max(
+    Math.abs(line),
+    ...ordered.map((game) => Math.abs(game.value ?? 0)),
+    1,
+  );
   const width = 120;
   const height = 36;
   const gap = 2;
   const barWidth = ordered.length
     ? (width - gap * (ordered.length - 1)) / ordered.length
     : width;
-  const lineY = height - (line / peak) * height;
+  const lineY = height - (Math.abs(line) / peak) * height;
 
   return (
     <svg
@@ -29,7 +35,7 @@ export function FormBars({
     >
       {ordered.map((game, index) => {
         const value = game.value ?? 0;
-        const barHeight = (value / peak) * height;
+        const barHeight = (Math.abs(value) / peak) * height;
         const hit =
           game.value != null &&
           (side === "under" ? game.value < line : game.value > line);

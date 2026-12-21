@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconChevron } from "@/shared/ui/Icons";
-import type { ApiNbaPropBoardRow } from "@/shared/lib/api";
+import type { ApiPropBoardRow } from "@/shared/lib/api";
 import betMgmIcon from "@/assets/betmgm-icon.svg?raw";
 import caesarsIcon from "@/assets/caesars-icon.svg?raw";
 import draftKingsIcon from "@/assets/draftkings-odds-icon.svg?raw";
@@ -61,7 +61,7 @@ const BOOK_SHORT: Record<string, string> = {
 };
 
 type NbaPropPicksTableProps = {
-  rows: ApiNbaPropBoardRow[];
+  rows: ApiPropBoardRow[];
   isLoading?: boolean;
   isError?: boolean;
   /** When set, sort that hit-rate column highest → lowest. */
@@ -85,6 +85,17 @@ const COLUMNS: {
 ];
 
 const HIT_SORT_KEYS = new Set<NbaPropBoardSortKey>(["l5", "l10", "l15", "h2h"]);
+
+function formBarLine(row: ApiPropBoardRow): number | null {
+  if (row.side === "win") return 0.5;
+  // Cover hits when margin + handicap > 0, which is the same as margin > -handicap.
+  if (row.side === "cover") return row.line == null ? null : -row.line;
+  return row.line;
+}
+
+function formBarSide(row: ApiPropBoardRow): "over" | "under" {
+  return row.side === "under" ? "under" : "over";
+}
 
 const ROW_BOX_BG =
   "bg-c2 transition-colors group-hover:bg-c2";
@@ -172,7 +183,7 @@ function postedAmerican(
   return american;
 }
 
-function OddsOverflow({ chips }: { chips: ApiNbaPropBoardRow["books"] }) {
+function OddsOverflow({ chips }: { chips: ApiPropBoardRow["books"] }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLSpanElement>(null);
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -234,7 +245,7 @@ function OddsOverflow({ chips }: { chips: ApiNbaPropBoardRow["books"] }) {
   );
 }
 
-function OddsCell({ row }: { row: ApiNbaPropBoardRow }) {
+function OddsCell({ row }: { row: ApiPropBoardRow }) {
   const books = orderedNbaBoardBooks(row.books).filter(
     (chip) =>
       postedAmerican(chip.book, chip.american) != null &&
@@ -268,12 +279,13 @@ function PlayerIcon({
   row,
   teamLogoUrl,
 }: {
-  row: ApiNbaPropBoardRow;
+  row: ApiPropBoardRow;
   teamLogoUrl: (abbrev: string) => string | null;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const initial = (row.player_name.trim()[0] ?? "?").toUpperCase();
-  const teamLogo = row.team_abbrev ? teamLogoUrl(row.team_abbrev) : null;
+  const teamAbbrev = "team_abbrev" in row ? row.team_abbrev : null;
+  const teamLogo = teamAbbrev ? teamLogoUrl(teamAbbrev) : null;
   const showImg = Boolean(row.headshot_url) && !imgFailed;
   return (
     <div
@@ -298,8 +310,8 @@ function PlayerIcon({
         <div className="-mb-2 -ml-2 size-4 shrink-0">
           <img
             src={teamLogo}
-            alt={row.team_abbrev ?? ""}
-            title={row.team_abbrev ?? undefined}
+            alt={teamAbbrev ?? ""}
+            title={teamAbbrev ?? undefined}
             data-testid="board-row-team-logo"
             className="size-4 rounded-full bg-c2 object-contain"
           />
@@ -313,7 +325,7 @@ function CompositeCell({
   row,
   teamLogoUrl,
 }: {
-  row: ApiNbaPropBoardRow;
+  row: ApiPropBoardRow;
   teamLogoUrl: (abbrev: string) => string | null;
 }) {
   return (
@@ -331,7 +343,7 @@ function CompositeCell({
               stat: row.stat,
               line: row.line,
               opponent: row.opponent_abbrev ?? undefined,
-              side: row.home_away ?? undefined,
+              side: "home_away" in row ? (row.home_away ?? undefined) : undefined,
             }}
           />
         </div>
@@ -360,8 +372,8 @@ function HitCell({
   isLast?: boolean;
   count?: { hits: number; n: number } | null;
   games?: { value: number | null; low_min?: boolean }[];
-  line?: number;
-  side?: "over" | "under";
+  line?: number | null;
+  side?: string;
 }) {
   return (
     <td
@@ -379,7 +391,11 @@ function HitCell({
         </div>
       ) : null}
       {games && games.length > 0 && line != null ? (
-        <FormBars games={games} line={line} side={side} />
+        <FormBars
+          games={games}
+          line={line}
+          side={side === "under" ? "under" : "over"}
+        />
       ) : null}
     </td>
   );
@@ -497,7 +513,7 @@ export function NbaPropPicksTable({
             <tbody>
               {pageRows.map((row) => (
                 <tr
-                  key={`${row.player_name}:${row.stat}:${row.side}:${row.line}:${row.game_id ?? ""}`}
+                  key={`${row.player_name}:${row.stat}:${row.side}:${row.line}:${"game_id" in row ? (row.game_id ?? "") : ""}`}
                   data-testid="board-row"
                   className="group"
                 >
@@ -519,7 +535,7 @@ export function NbaPropPicksTable({
                           : formatAmericanOdds(displayAmerican);
                       return (
                         <div className="flex flex-col gap-0.5">
-                          <span>{row.line}</span>
+                          <span>{row.line == null ? "ML" : row.line}</span>
                           <span className="inline-flex items-center gap-1">
                             <BookMark
                               book={row.anchor.book}
@@ -548,8 +564,8 @@ export function NbaPropPicksTable({
                     value={row.hit_l10}
                     count={row.hits_l10}
                     games={row.last10}
-                    line={row.line}
-                    side={row.side}
+                    line={formBarLine(row)}
+                    side={formBarSide(row)}
                   />
                   <HitCell testId="hit-l15-cell" value={row.hit_l15} />
                   <HitCell testId="hit-h2h-cell" value={row.hit_h2h} isLast />

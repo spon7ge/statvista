@@ -37,7 +37,7 @@ describe("useTennisPropBoard", () => {
     vi.clearAllMocks();
   });
 
-  it("defaults to the prizepicks query key", async () => {
+  it("defaults to the draftkings query key", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -47,20 +47,20 @@ describe("useTennisPropBoard", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    expect(fetchTennisPropBoard).toHaveBeenCalledWith("prizepicks");
+    expect(fetchTennisPropBoard).toHaveBeenCalledWith("draftkings");
     const query = client.getQueryCache().find({
-      queryKey: tennisPropBoardQueryKey("prizepicks"),
+      queryKey: tennisPropBoardQueryKey("draftkings"),
     });
     expect(query?.options.staleTime).toBe(TENNIS_PROP_BOARD_STALE_MS);
   });
 
-  it("prefetches the default PrizePicks board", async () => {
+  it("prefetches the default DraftKings board", async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
 
     await prefetchTennisPropBoard(client);
 
-    expect(fetchTennisPropBoard).toHaveBeenCalledWith("prizepicks");
+    expect(fetchTennisPropBoard).toHaveBeenCalledWith("draftkings");
   });
 });

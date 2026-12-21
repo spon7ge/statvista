@@ -15,14 +15,14 @@ function postedAmerican(book: string, american: number | null): number | null {
   return american;
 }
 
-function chipCounts(chip: BoardBookChip, line: number): boolean {
+function chipCounts(chip: BoardBookChip, line: number | null): boolean {
   if (postedAmerican(chip.book, chip.american) == null) return false;
   return chip.line == null || chip.line === line;
 }
 
 /** Anchor plus every other book the odds column would show for this row. */
 export function boardBookCount(row: {
-  line: number;
+  line: number | null;
   books: readonly BoardBookChip[];
 }): number {
   let others = 0;
@@ -33,7 +33,7 @@ export function boardBookCount(row: {
 }
 
 export function collectBoardBookCountOptions(
-  rows: readonly { line: number; books: readonly BoardBookChip[] }[],
+  rows: readonly { line: number | null; books: readonly BoardBookChip[] }[],
 ): { value: string; label: string }[] {
   let max = 0;
   for (const row of rows) {
@@ -51,7 +51,7 @@ export function collectBoardBookCountOptions(
 }
 
 export function rowMatchesBookCounts(
-  row: { line: number; books: readonly BoardBookChip[] },
+  row: { line: number | null; books: readonly BoardBookChip[] },
   bookCounts: Set<string> | undefined,
 ): boolean {
   if (!bookCounts || bookCounts.size === 0) return true;

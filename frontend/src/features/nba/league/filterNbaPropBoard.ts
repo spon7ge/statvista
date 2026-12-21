@@ -1,13 +1,14 @@
-import type { ApiNbaPropBoardRow } from "@/shared/lib/api";
+import type { ApiPropBoardRow } from "@/shared/lib/api";
 import { rowMatchesBookCounts } from "@/features/props/boardBookCount";
 
 export type NbaPropBoardSide = "over" | "under";
+export type TennisPropBoardSide = "win" | "cover" | "over" | "under";
 export type NbaHitRateWindow = "l5" | "l10" | "l15";
 
 export type NbaPropBoardFilterSelection = {
   query: string;
   markets?: Set<string>;
-  sides?: Set<NbaPropBoardSide>;
+  sides?: Set<string>;
   games?: Set<string>;
   /** Exact book counts ("1", "2", …). Empty means every count. */
   bookCounts?: Set<string>;
@@ -17,14 +18,23 @@ export type NbaPropositionOption = { value: string; label: string };
 
 const LINE_PREFIX = /^(Over|Under)\s+\d+(?:\.\d+)?\s+/i;
 
+const TENNIS_MARKET_LABELS: Record<string, string> = {
+  moneyline: "Moneyline",
+  games_spread: "Games Spread",
+  total_games: "Total Games",
+  games_won: "Games Won",
+};
+
 export function propositionLabelFromMarket(marketLabel: string, stat: string): string {
+  const tennisLabel = TENNIS_MARKET_LABELS[stat];
+  if (tennisLabel) return tennisLabel;
   const stripped = marketLabel.replace(LINE_PREFIX, "").trim();
   if (stripped) return stripped;
   return stat.replaceAll("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
 export function collectNbaBoardPropositionOptions(
-  rows: ApiNbaPropBoardRow[],
+  rows: ApiPropBoardRow[],
 ): NbaPropositionOption[] {
   const byStat = new Map<string, string>();
   for (const row of rows) {
@@ -36,23 +46,26 @@ export function collectNbaBoardPropositionOptions(
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-function formatNbaBoardMatchup(row: ApiNbaPropBoardRow): string | null {
-  if (!row.team_abbrev || !row.opponent_abbrev) return null;
-  return row.home_away === "home"
-    ? `${row.opponent_abbrev} @ ${row.team_abbrev}`
-    : `${row.team_abbrev} @ ${row.opponent_abbrev}`;
+function formatNbaBoardMatchup(row: ApiPropBoardRow): string | null {
+  const teamAbbrev = "team_abbrev" in row ? row.team_abbrev : null;
+  const homeAway = "home_away" in row ? row.home_away : null;
+  if (!teamAbbrev || !row.opponent_abbrev) return null;
+  return homeAway === "home"
+    ? `${row.opponent_abbrev} @ ${teamAbbrev}`
+    : `${teamAbbrev} @ ${row.opponent_abbrev}`;
 }
 
 export function collectNbaBoardGameOptions(
-  rows: ApiNbaPropBoardRow[],
+  rows: ApiPropBoardRow[],
 ): NbaPropositionOption[] {
   const byPk = new Map<
     string,
     { label: string; start: string | null }
   >();
   for (const row of rows) {
-    if (row.game_id == null) continue;
-    const value = String(row.game_id);
+    const gameId = "game_id" in row ? row.game_id : null;
+    if (gameId == null) continue;
+    const value = String(gameId);
     if (byPk.has(value)) continue;
     const label = formatNbaBoardMatchup(row);
     if (!label) continue;
@@ -79,7 +92,7 @@ export function collectNbaBoardGameOptions(
  * matching odds chips.
  */
 export function filterNbaPropBoardRows(
-  rows: ApiNbaPropBoardRow[],
+  rows: ApiPropBoardRow[],
   {
     query,
     markets,
@@ -87,14 +100,15 @@ export function filterNbaPropBoardRows(
     games,
     bookCounts,
   }: NbaPropBoardFilterSelection,
-): ApiNbaPropBoardRow[] {
+): ApiPropBoardRow[] {
   const q = query.trim().toLowerCase();
   const marketFilter = markets ?? new Set<string>();
-  const sideFilter = sides ?? new Set<NbaPropBoardSide>();
+  const sideFilter = sides ?? new Set<string>();
   const gameFilter = games ?? new Set<string>();
   return rows.filter((row) => {
     if (gameFilter.size > 0) {
-      if (row.game_id == null || !gameFilter.has(String(row.game_id))) {
+      const gameId = "game_id" in row ? row.game_id : null;
+      if (gameId == null || !gameFilter.has(String(gameId))) {
         return false;
       }
     }

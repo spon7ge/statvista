@@ -340,7 +340,7 @@ describe("AppRouter", () => {
       screen.getByRole("link", { name: "Tennis" }),
     ).toHaveAttribute("aria-current", "page");
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/tennis/props/board?book=prizepicks",
+      "/api/tennis/props/board?book=draftkings",
       expect.objectContaining({ cache: "no-store" }),
     );
   });
@@ -370,7 +370,7 @@ describe("AppRouter", () => {
       await screen.findByRole("heading", { name: "Props" }),
     ).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/tennis/props/board?book=prizepicks",
+      "/api/tennis/props/board?book=draftkings",
       expect.objectContaining({ cache: "no-store" }),
     );
   });

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { filterNbaPropBoardRows } from "./filterNbaPropBoard";
-import type { ApiNbaPropBoardRow } from "@/shared/lib/api";
+import {
+  collectNbaBoardPropositionOptions,
+  filterNbaPropBoardRows,
+} from "./filterNbaPropBoard";
+import type { ApiPropBoardRow } from "@/shared/lib/api";
 
-const row = (over: Partial<ApiNbaPropBoardRow>): ApiNbaPropBoardRow =>
+const row = (over: Partial<ApiPropBoardRow>): ApiPropBoardRow =>
   ({
     player_name: "Jayson Tatum",
     headshot_url: null,
@@ -27,7 +30,7 @@ const row = (over: Partial<ApiNbaPropBoardRow>): ApiNbaPropBoardRow =>
     hit_l15: 60,
     hit_h2h: 50,
     ...over,
-  }) as ApiNbaPropBoardRow;
+  }) as ApiPropBoardRow;
 
 describe("filterNbaPropBoardRows", () => {
   it("keeps rows whose book count is one of the selected counts", () => {
@@ -41,5 +44,66 @@ describe("filterNbaPropBoardRows", () => {
         bookCounts: new Set(["1"]),
       }).map((r) => r.player_name),
     ).toEqual(["Jaylen Brown"]);
+  });
+
+  it("keeps tennis win and cover rows when those sides are selected", () => {
+    const rows = [
+      row({ player_name: "Iga Swiatek", side: "win" }),
+      row({ player_name: "Aryna Sabalenka", side: "cover" }),
+      row({ player_name: "Coco Gauff", side: "over" }),
+    ];
+    expect(
+      filterNbaPropBoardRows(rows, {
+        query: "",
+        sides: new Set(["win", "cover"]),
+      }).map((r) => r.player_name),
+    ).toEqual(["Iga Swiatek", "Aryna Sabalenka"]);
+  });
+});
+
+describe("collectNbaBoardPropositionOptions", () => {
+  it("strips NBA over/under prefixes from market labels", () => {
+    expect(collectNbaBoardPropositionOptions([row({})])).toEqual([
+      { value: "points", label: "Points" },
+    ]);
+  });
+
+  it("labels tennis markets from the spec, not the first handicap", () => {
+    const rows = [
+      row({
+        player_name: "Iga Swiatek",
+        stat: "games_spread",
+        market_label: "Games -3.5",
+        side: "cover",
+        line: -3.5,
+      }),
+      row({
+        player_name: "Iga Swiatek",
+        stat: "moneyline",
+        market_label: "Moneyline",
+        side: "win",
+        line: null,
+      }),
+      row({
+        player_name: "Iga Swiatek",
+        stat: "total_games",
+        market_label: "Over 22.5 Total Games",
+        side: "over",
+        line: 22.5,
+      }),
+      row({
+        player_name: "Iga Swiatek",
+        stat: "games_won",
+        market_label: "Over 12.5 Games Won",
+        side: "over",
+        line: 12.5,
+      }),
+    ];
+    expect(collectNbaBoardPropositionOptions(rows)).toEqual([
+      { value: "games_spread", label: "Games Spread" },
+      { value: "games_won", label: "Games Won" },
+      { value: "moneyline", label: "Moneyline" },
+      { value: "total_games", label: "Total Games" },
+    ]);
   });
 });

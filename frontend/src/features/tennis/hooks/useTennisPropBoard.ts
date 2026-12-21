@@ -8,7 +8,7 @@ export function tennisPropBoardQueryKey(book: string) {
   return ["tennis", "props", "board", book] as const;
 }
 
-export function tennisPropBoardQueryOptions(book = "prizepicks") {
+export function tennisPropBoardQueryOptions(book = "draftkings") {
   return queryOptions({
     queryKey: tennisPropBoardQueryKey(book),
     queryFn: () => fetchTennisPropBoard(book),
@@ -18,10 +18,10 @@ export function tennisPropBoardQueryOptions(book = "prizepicks") {
   });
 }
 
-export function useTennisPropBoard(book = "prizepicks") {
+export function useTennisPropBoard(book = "draftkings") {
   return useQuery(tennisPropBoardQueryOptions(book));
 }
 
 export function prefetchTennisPropBoard(client: QueryClient) {
-  return client.prefetchQuery(tennisPropBoardQueryOptions("prizepicks"));
+  return client.prefetchQuery(tennisPropBoardQueryOptions("draftkings"));
 }
