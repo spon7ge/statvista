@@ -323,6 +323,14 @@ def test_api_mounts_the_tennis_match_archive_read_only() -> None:
     assert "./tml-data:/app/tml-data:ro" in block
 
 
+def test_entrypoints_tell_the_host_to_chown_bind_mounts() -> None:
+    """uid 1000 cannot write a root-owned bind mount. World-writable is the wrong fix."""
+    for name in ("api-entrypoint.sh", "odds-entrypoint.sh", "stats-entrypoint.sh"):
+        text = (ROOT / "docker" / name).read_text()
+        assert "chown 1000:1000" in text, name
+        assert "chmod a+rwx" not in text, name
+
+
 def test_env_file_is_gitignored() -> None:
     ignored = {
         line.strip()

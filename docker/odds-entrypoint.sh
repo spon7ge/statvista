@@ -22,7 +22,7 @@ exclude="${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepic
 props=/app/data/props
 if [ ! -d "$props" ] || [ ! -w "$props" ]; then
   echo "odds worker: ${props} is not writable by uid $(id -u)." >&2
-  echo "On the host run: mkdir -p data/cache data/props && chmod a+rwx data/cache data/props" >&2
+  echo "On the host run: mkdir -p data/cache data/props && chown 1000:1000 data/cache data/props" >&2
   exit 1
 fi
 

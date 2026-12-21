@@ -141,7 +141,7 @@ Add `--force-prev` to re-pull last season even when `{league}_prev.json` already
 
 ```bash
 mkdir -p data/cache data/props
-chmod a+rwx data/cache data/props
+chown 1000:1000 data/cache data/props
 ```
 
 ## Local Postgres backup
@@ -180,7 +180,7 @@ Base images are patch-pinned slim or alpine tags. After a rebuild, scan with `do
 |-------|-----|
 | Bind for 127.0.0.1:8000 failed: port is already allocated | Another process or container owns 8000. Set `API_PORT=8001` in `.env` and start again with `-f docker-compose.local-db.yml --profile local-db`. The site on 8080 still talks to the API inside Docker. |
 | `set POSTGRES_PASSWORD in .env` | Copy `.env.docker.example` to `.env` and set `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. |
-| `data/cache is not writable` | `mkdir -p data/cache data/props && chmod a+rwx data/cache data/props` |
+| `data/cache is not writable` | `mkdir -p data/cache data/props && chown 1000:1000 data/cache data/props` |
 | `could not translate host name "host.docker.internal"` | Host scrapers must use `localhost:5433` in `.env` (see `.env.docker.example`). Recreate api/odds after changing compose so containers use the `postgres` hostname. |
 | API `503` / DB host not found | Start with `-f docker-compose.local-db.yml --profile local-db` so containers use host `postgres` and port `5432` |
 | SSL error locally | Host scrapers use `127.0.0.1` and `POSTGRES_PORT` with no SSL |

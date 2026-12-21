@@ -41,7 +41,7 @@ fi
 cache=/app/data/cache
 if [ ! -d "$cache" ] || [ ! -w "$cache" ]; then
   echo "stats worker: ${cache} is not writable by uid $(id -u)." >&2
-  echo "On the host run: mkdir -p data/cache data/props && chmod a+rwx data/cache data/props" >&2
+  echo "On the host run: mkdir -p data/cache data/props && chown 1000:1000 data/cache data/props" >&2
   exit 1
 fi
 
