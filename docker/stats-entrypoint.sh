@@ -47,6 +47,12 @@ fi
 
 echo "stats worker: leagues=${leagues} run_at=${run_at} tz=${tz} nfl_weekday=${nfl_weekday}"
 
+# Compose marks the worker unhealthy when this stamp goes stale.
+# nba.json is left untouched when the pull is blocked or the league is idle.
+alive="${cache}/season_logs/.stats-alive"
+mkdir -p "${cache}/season_logs"
+touch "$alive"
+
 # The image CMD is uvicorn. This process is the loop, so those args are ignored.
 run_job() {
   echo "── season logs $(date -u +%Y-%m-%dT%H:%M:%SZ) ──"
@@ -143,4 +149,5 @@ while true; do
   if nfl_due; then
     run_nfl
   fi
+  touch "$alive"
 done

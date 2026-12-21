@@ -108,6 +108,7 @@ def test_entrypoint_delegates_the_next_run_to_the_helper():
     assert "SEASON_LOGS_NFL_WEEKDAY" in script
     assert "python -m app.jobs.refresh_nfl_logs" in script
     assert "python -m app.jobs.season_logs_schedule --is-weekday" in script
+    assert ".stats-alive" in script
 
 
 def test_next_weekly_run_waits_until_the_same_clock_next_week():

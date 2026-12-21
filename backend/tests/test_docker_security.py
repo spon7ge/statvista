@@ -284,7 +284,9 @@ def test_stats_service_publishes_nothing_and_uses_the_logging_anchor() -> None:
     assert "./data/cache:/app/data/cache" in block
     assert "uvicorn" not in block
     assert "disable: true" not in block
-    assert "nba.json" in block
+    # nba.json mtime stays old in the offseason, on a blocked pull, and after
+    # rsync -a. The loop writes .stats-alive when it actually runs.
+    assert ".stats-alive" in block
     api = (ROOT / "docker" / "Dockerfile.api").read_text()
     assert "COPY --chown=app:app docker/stats-entrypoint.sh" in api
     users = [match.group("user") for match in _USER_RE.finditer(api)]
@@ -317,6 +319,9 @@ def test_nginx_sets_cache_gzip_and_security_headers() -> None:
     text = (ROOT / "docker" / "nginx.conf").read_text()
     assert "gzip on;" in text
     assert "gzip_types" in text
+    # Caddy adds Via. nginx gzip_proxied defaults to off, so proxied JS
+    # would otherwise leave the origin uncompressed.
+    assert "gzip_proxied any;" in text
     assert "client_max_body_size 1m;" in text
     assert "proxy_read_timeout 120s;" in text
     assert "X-Content-Type-Options" in text
@@ -348,6 +353,8 @@ def test_readme_documents_postgres_backup_dir_and_retention() -> None:
     assert "/var/backups/statvista" in text
     assert "pg_dump" in text
     assert "-mtime +14" in text
+    # dash, the Ubuntu cron shell, ignores a failed pg_dump in a pipeline.
+    assert "pipefail" in text
 
 
 def test_odds_healthcheck_watches_the_scrape_loop_stamp() -> None:
@@ -358,10 +365,23 @@ def test_odds_healthcheck_watches_the_scrape_loop_stamp() -> None:
     assert ".odds-alive" in entry
 
 
+def test_stats_healthcheck_watches_the_refresh_loop_stamp() -> None:
+    entry = (ROOT / "docker" / "stats-entrypoint.sh").read_text()
+    assert ".stats-alive" in entry
+
+
 def test_readme_has_a_vps_deploy_section() -> None:
     text = (ROOT / "docker" / "README.md").read_text()
     assert "## Deploy on a VPS" in text
-    assert "example.com { reverse_proxy 127.0.0.1:8080 }" in text
+    # Caddy 2 rejects a site block written on one line.
+    assert "example.com { reverse_proxy 127.0.0.1:8080 }" not in text
+    assert "example.com {" in text
+    assert "encode zstd gzip" in text
+    assert "reverse_proxy 127.0.0.1:8080" in text
+    assert "PasswordAuthentication no" in text
+    assert "PermitRootLogin no" in text
+    assert "unattended-upgrades" in text
+    assert "chmod 600 .env" in text
     assert "ssh -N -L 5433:127.0.0.1:5433 -L 6380:127.0.0.1:6380" in text
     assert "nba_pinnacle" in text
     assert "git pull && docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build" in text

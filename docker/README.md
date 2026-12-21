@@ -47,6 +47,33 @@ Health: http://localhost:8000/api/health
 
 Target: one Ubuntu VPS, 8 GB RAM, 2–4 vCPU. Firewall allows 22, 80, and 443 only. Caddy on the host terminates TLS and proxies to `127.0.0.1:8080`. Every compose port stays on loopback.
 
+Create the server with an SSH key. Do not leave password login or root SSH on. Keep the current session open, confirm a second key login works, then lock SSH and turn on automatic security updates:
+
+```bash
+# Skip this block if the provider already gave you a sudo user with your key.
+# If this session is root, make that user first and give it a sudo password.
+sudo adduser --disabled-password --gecos "" deploy
+sudo usermod -aG sudo deploy
+sudo passwd deploy
+sudo mkdir -p /home/deploy/.ssh
+sudo cp /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
+sudo chown -R deploy:deploy /home/deploy/.ssh
+sudo chmod 700 /home/deploy/.ssh
+sudo chmod 600 /home/deploy/.ssh/authorized_keys
+
+sudo tee /etc/ssh/sshd_config.d/00-statvista.conf >/dev/null <<'EOF'
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+EOF
+sudo sshd -t && sudo systemctl reload ssh
+
+sudo apt-get update
+sudo apt-get install -y unattended-upgrades
+sudo dpkg-reconfigure -f noninteractive unattended-upgrades
+```
+
 First boot, from the repo root on the VPS:
 
 ```bash
@@ -60,6 +87,7 @@ sudo ufw enable
 test -f .env || cp .env.docker.example .env
 # Edit .env: replace POSTGRES_PASSWORD, REDIS_PASSWORD, and ODDS_API_TOKEN.
 # Add POLYMARKET_API_KEY, KALSHI_API_KEY_ID, and KALSHI_PRIVATE_KEY if those books should fill.
+chmod 600 .env
 
 mkdir -p data/cache data/cache/season_logs data/props tml-data
 sudo chown -R 1000:1000 data/cache data/props
@@ -71,11 +99,26 @@ sudo chown -R 1000:1000 data/cache data/props
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
 ```
 
-Caddyfile:
+Caddyfile. Replace `example.com` with the real domain, then reload Caddy. A one-line site block does not parse, and HTTPS will not start without this file:
 
 ```
-example.com { reverse_proxy 127.0.0.1:8080 }
+example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}
 ```
+
+```bash
+sudo tee /etc/caddy/Caddyfile >/dev/null <<'EOF'
+example.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+}
+EOF
+sudo systemctl reload caddy
+```
+
+Caddy adds a `Via` header. nginx is set to `gzip_proxied any` so those proxied responses stay compressed. The Caddyfile also enables `encode`.
 
 PrizePicks and Pinnacle stay on your PC. Open the tunnel, then point the PC `.env` at it:
 
@@ -160,7 +203,7 @@ docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --
 
 ## Season logs
 
-`stats` rewrites `data/cache/season_logs/{nba,wnba}.json` every night and writes last season to `{league}_prev.json` only when that file is missing or its season label changed. The API reads both files and does not call stats.nba.com during a page request. The current file still carries `player_base_prev` for a night when the prev pull fails. The API image healthcheck is replaced: this service is healthy when `season_logs/nba.json` is newer than 36 hours.
+`stats` rewrites `data/cache/season_logs/{nba,wnba}.json` every night and writes last season to `{league}_prev.json` only when that file is missing or its season label changed. The API reads both files and does not call stats.nba.com during a page request. The current file still carries `player_base_prev` for a night when the prev pull fails. The API image healthcheck is replaced: this service is healthy when `season_logs/.stats-alive` is newer than 36 hours. A blocked pull or an idle offseason keeps the last good `nba.json`, so that file's timestamp is not the health signal.
 
 stats.nba.com often blocks cloud and datacenter IPs. Run the pull on your own machine, or in Docker on that machine. A blocked pull keeps the last good file.
 
@@ -216,15 +259,21 @@ Dump from the running container into `/var/backups/statvista`, outside the git c
 sudo mkdir -p /var/backups/statvista
 sudo chown "$USER":"$USER" /var/backups/statvista
 set -a && source .env && set +a
-docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres \
-  pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" | gzip > "/var/backups/statvista/pg-$(date -u +%F).sql.gz"
+dump="/var/backups/statvista/pg-$(date -u +%F).sql.gz"
+if ! bash -o pipefail -c 'docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" | gzip > "$0"' "$dump"; then
+  rm -f "$dump"
+  echo "pg_dump failed" >&2
+  exit 1
+fi
 find /var/backups/statvista -name 'pg-*.sql.gz' -mtime +14 -delete
 ```
+
+`pipefail` is required. Without it, a failed `pg_dump` still lets `gzip` write a tiny file, and the 14-day cleanup can leave only those bad dumps. Ubuntu cron runs `sh`, which has no `pipefail`, so the cron line calls `bash`.
 
 Daily cron, from the repo root:
 
 ```cron
-15 4 * * * cd /opt/statvista && set -a && . ./.env && set +a && docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" | gzip > "/var/backups/statvista/pg-$(date -u +\%F).sql.gz" && find /var/backups/statvista -name 'pg-*.sql.gz' -mtime +14 -delete
+15 4 * * * cd /opt/statvista && set -a && . ./.env && set +a && dump="/var/backups/statvista/pg-$(date -u +\%F).sql.gz" && bash -o pipefail -c 'docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" | gzip > "$0"' "$dump" && find /var/backups/statvista -name 'pg-*.sql.gz' -mtime +14 -delete || { rm -f "$dump"; exit 1; }
 ```
 
 Restore into a second database so the check does not touch the live one:
