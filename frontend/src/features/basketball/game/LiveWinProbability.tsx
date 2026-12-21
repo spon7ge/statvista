@@ -21,6 +21,20 @@ function inkOn(hex: string): string {
 }
 
 function TeamPip({ team, color }: { team: GameDetailTeam; color: string }) {
+  const [logoFailed, setLogoFailed] = useState(false);
+  const showLogo = Boolean(team.logoUrl) && !logoFailed;
+
+  if (showLogo && team.logoUrl) {
+    return (
+      <img
+        src={team.logoUrl}
+        alt={team.name}
+        className="size-9 shrink-0 object-contain"
+        onError={() => setLogoFailed(true)}
+      />
+    );
+  }
+
   return (
     <span
       className="flex size-9 items-center justify-center rounded-full text-[10px] font-bold tracking-wide"

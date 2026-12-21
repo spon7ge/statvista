@@ -44,7 +44,48 @@ describe("WinProbabilityPanel", () => {
     expect(screen.getByTestId("wp-live-home-pct")).toHaveTextContent("54%");
     expect(screen.getByText("GS")).toBeInTheDocument();
     expect(screen.getByText("PHX")).toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: /valkyries/i })).not.toBeInTheDocument();
     expect(screen.getByTestId("wp-unplayed")).toBeInTheDocument();
+  });
+
+  it("shows team logos on the live win probability rail when logo urls are set", () => {
+    render(
+      <WinProbabilityPanel
+        detail={buildGameDetailFixture({
+          away: {
+            id: "away1",
+            abbrev: "GS",
+            name: "Golden State Valkyries",
+            score: 10,
+            record: null,
+            last10: null,
+            color: "#37004D",
+            logoUrl: "https://example.com/gs.png",
+          },
+          home: {
+            id: "home1",
+            abbrev: "PHX",
+            name: "Phoenix Mercury",
+            score: 9,
+            record: null,
+            last10: null,
+            color: "#201747",
+            logoUrl: "https://example.com/phx.png",
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByRole("img", { name: "Golden State Valkyries" })).toHaveAttribute(
+      "src",
+      "https://example.com/gs.png",
+    );
+    expect(screen.getByRole("img", { name: "Phoenix Mercury" })).toHaveAttribute(
+      "src",
+      "https://example.com/phx.png",
+    );
+    expect(screen.queryByText("GS")).not.toBeInTheDocument();
+    expect(screen.queryByText("PHX")).not.toBeInTheDocument();
     expect(screen.queryByText("Team stats")).not.toBeInTheDocument();
     expect(screen.queryByText("Field goal %")).not.toBeInTheDocument();
   });
