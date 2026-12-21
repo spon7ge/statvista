@@ -4,7 +4,7 @@ set -euo pipefail
 
 cd /app
 
-interval="${ODDS_INTERVAL_SECONDS:-300}"
+interval="${ODDS_INTERVAL_SECONDS:-600}"
 case "$interval" in
   ''|*[!0-9]*)
     echo "ODDS_INTERVAL_SECONDS must be a positive integer, got: ${interval}" >&2

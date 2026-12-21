@@ -227,6 +227,52 @@ def _compose_default(text: str, name: str) -> str | None:
     return match.group("value") if match else None
 
 
+def test_odds_image_copies_root_requirements_marker() -> None:
+    """Scrapers locate the repo by requirements.txt beside src/.
+
+    The odds image copies backend/requirements.txt for pip, which is not
+    that marker. Without the root file, every HTTP scraper dies at import
+    with "could not find repo root from /app/src/scrapers/...".
+    """
+    text = (ROOT / "docker" / "Dockerfile.odds").read_text()
+    assert re.search(
+        r"^COPY(?: --chown=\S+)? requirements\.txt(?: requirements\.txt)?$",
+        text,
+        re.MULTILINE,
+    )
+
+
+def test_odds_image_installs_scraper_requirements() -> None:
+    """DraftKings imports curl_cffi and Kalshi imports cryptography.
+
+    Those live on the host scraper env, not in backend/requirements.txt.
+    Installing only the API file makes every DraftKings and Kalshi job
+    die at import inside the odds container.
+    """
+    dockerfile = (ROOT / "docker" / "Dockerfile.odds").read_text()
+    assert re.search(
+        r"pip install --no-cache-dir .*-r requirements\.txt",
+        dockerfile,
+    )
+    reqs = (ROOT / "requirements.txt").read_text()
+    assert re.search(r"^curl_cffi\b", reqs, re.MULTILINE)
+    assert re.search(r"^cryptography\b", reqs, re.MULTILINE)
+
+
+def test_odds_interval_defaults_to_ten_minutes() -> None:
+    """Sleep between scrape cycles is 10 minutes unless .env overrides it."""
+    dockerfile = (ROOT / "docker" / "Dockerfile.odds").read_text()
+    compose = (ROOT / "docker-compose.yml").read_text()
+    entry = (ROOT / "docker" / "odds-entrypoint.sh").read_text()
+    example = (ROOT / ".env.docker.example").read_text()
+    readme = (ROOT / "docker" / "README.md").read_text()
+    assert _env_assignment(dockerfile, "ODDS_INTERVAL_SECONDS") == "600"
+    assert _compose_default(compose, "ODDS_INTERVAL_SECONDS") == "600"
+    assert 'interval="${ODDS_INTERVAL_SECONDS:-600}"' in entry
+    assert "ODDS_INTERVAL_SECONDS=600" in example
+    assert "| `ODDS_INTERVAL_SECONDS` | `600` |" in readme
+
+
 def test_compose_odds_exclude_matches_image_default() -> None:
     """The odds container must keep PrizePicks on the host.
 

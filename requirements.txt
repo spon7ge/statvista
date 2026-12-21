@@ -18,5 +18,7 @@ beautifulsoup4>=4.15.0
 playwright>=1.62.0
 # DraftKings imports this at startup; PrizePicks uses it for browser impersonation.
 curl_cffi>=0.17.1
+# Kalshi signs requests with an Ed25519 key at import time.
+cryptography>=51.0.1
 # Pinnacle scrapers drive Chrome through Selenium.
 selenium>=4.55.0
