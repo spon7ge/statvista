@@ -58,6 +58,6 @@ describe("MlbLiveBroadcastHeader", () => {
     );
 
     await user.click(screen.getByRole("tab", { name: /boxscore/i }));
-    expect(onTabChange).toHaveBeenCalledWith("box");
+    expect(onTabChange).toHaveBeenCalledWith("boxscore");
   });
 });

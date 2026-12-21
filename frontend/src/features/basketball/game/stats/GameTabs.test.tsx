@@ -45,8 +45,8 @@ describe("GameTabs", () => {
       "aria-selected",
       "true",
     );
-    expect(screen.getByRole("tab", { name: "Players" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Props" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Players" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Props" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: detail.away.name })).not.toBeInTheDocument();
     expect(screen.getByTestId("active-tab")).toHaveTextContent("preview");
   });
@@ -57,8 +57,8 @@ describe("GameTabs", () => {
       "aria-selected",
       "true",
     );
-    expect(screen.getByRole("tab", { name: "Box" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Props" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Boxscore" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Props" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Players" })).not.toBeInTheDocument();
   });
 
@@ -68,17 +68,17 @@ describe("GameTabs", () => {
       "aria-selected",
       "true",
     );
-    expect(screen.getByRole("tab", { name: "Box" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Boxscore" })).toBeInTheDocument();
     expect(screen.getByTestId("active-tab")).toHaveTextContent("summary");
   });
 
   it("reads and writes the tab query", async () => {
     const user = userEvent.setup();
     renderAt(
-      "/nba/games/1?tab=box",
+      "/nba/games/1?tab=boxscore",
       buildGameDetailFixture({ league: "nba", status: "live" }),
     );
-    expect(screen.getByTestId("active-tab")).toHaveTextContent("box");
+    expect(screen.getByTestId("active-tab")).toHaveTextContent("boxscore");
     await user.click(screen.getByRole("tab", { name: "Summary" }));
     expect(screen.getByTestId("location").textContent).toContain("tab=summary");
     expect(screen.getByTestId("active-tab")).toHaveTextContent("summary");

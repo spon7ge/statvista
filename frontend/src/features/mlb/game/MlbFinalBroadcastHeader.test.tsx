@@ -51,7 +51,7 @@ describe("MlbFinalBroadcastHeader", () => {
     );
 
     await user.click(screen.getByRole("tab", { name: /boxscore/i }));
-    expect(onTabChange).toHaveBeenCalledWith("box");
+    expect(onTabChange).toHaveBeenCalledWith("boxscore");
   });
 
   it("centers larger logos in each team score slab when logo URLs exist", () => {

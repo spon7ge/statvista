@@ -2,7 +2,7 @@ import { useState } from "react";
 import { IconShare } from "@/shared/ui/Icons";
 import type { MlbGameDetailTeam, MlbGameDetailView } from "../lib/types";
 
-export type FinalTab = "summary" | "box";
+export type FinalTab = "summary" | "boxscore";
 
 function TeamLogo({ url, className }: { url: string; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -151,7 +151,7 @@ export function MlbFinalBroadcastHeader({
         aria-label="Final game details"
         className="flex items-center justify-center gap-1 border-b border-line"
       >
-        {(["summary", "box"] as const).map((tab) => (
+        {(["summary", "boxscore"] as const).map((tab) => (
           <button
             key={tab}
             id={`mlb-final-${tab}-tab`}

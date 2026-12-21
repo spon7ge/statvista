@@ -136,7 +136,7 @@ function follows(earlier: HTMLElement, later: HTMLElement): boolean {
 }
 
 describe("NbaPregameCenter", () => {
-  it("shows Preview and Players tabs", () => {
+  it("shows only the Preview tab", () => {
     const detail = buildScheduledDetail({ league: "nba" });
 
     renderWithClient(<NbaPregameCenter detail={detail} />);
@@ -149,8 +149,8 @@ describe("NbaPregameCenter", () => {
       "aria-selected",
       "true",
     );
-    expect(screen.getByRole("tab", { name: "Players" })).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: "Props" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Players" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Props" })).not.toBeInTheDocument();
     expect(
       screen.queryByRole("tab", { name: detail.away.name }),
     ).not.toBeInTheDocument();
@@ -223,16 +223,4 @@ describe("NbaPregameCenter", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens the players table from the Players tab", async () => {
-    const detail = buildScheduledDetail({ league: "nba" });
-    const user = userEvent.setup();
-    renderWithClient(<NbaPregameCenter detail={detail} />);
-
-    await user.click(screen.getByRole("tab", { name: "Players" }));
-
-    expect(await screen.findByTestId("nba-players-tab")).toBeInTheDocument();
-    expect(screen.getByText("Luka Doncic")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "LAL" }));
-    expect(screen.queryByText("Luka Doncic")).not.toBeInTheDocument();
-  });
 });

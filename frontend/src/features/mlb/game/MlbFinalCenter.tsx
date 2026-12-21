@@ -44,9 +44,9 @@ export function MlbFinalCenter({ detail }: { detail: MlbGameDetailView }) {
         </div>
       ) : (
         <div
-          id="mlb-final-box-panel"
+          id="mlb-final-boxscore-panel"
           role="tabpanel"
-          aria-labelledby="mlb-final-box-tab"
+          aria-labelledby="mlb-final-boxscore-tab"
         >
           <MlbBoxScore detail={detail} sideBySide />
         </div>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
 
-export type WnbaGameTab = "summary" | "box";
+export type WnbaGameTab = "summary" | "boxscore";
 
 function TeamLogo({ url, className }: { url: string; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -137,7 +137,7 @@ export function WnbaBroadcastHeader({
           aria-label="Game details"
           className="flex items-center justify-center gap-1 border-b border-line"
         >
-          {(["summary", "box"] as const).map((tab) => (
+          {(["summary", "boxscore"] as const).map((tab) => (
             <button
               key={tab}
               id={`wnba-${tab}-tab`}

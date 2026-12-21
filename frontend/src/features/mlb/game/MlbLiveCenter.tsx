@@ -48,9 +48,9 @@ export function MlbLiveCenter({ detail }: { detail: MlbGameDetailView }) {
         </div>
       ) : (
         <div
-          id="mlb-live-box-panel"
+          id="mlb-live-boxscore-panel"
           role="tabpanel"
-          aria-labelledby="mlb-live-box-tab"
+          aria-labelledby="mlb-live-boxscore-tab"
         >
           <MlbBoxScore detail={detail} sideBySide />
         </div>

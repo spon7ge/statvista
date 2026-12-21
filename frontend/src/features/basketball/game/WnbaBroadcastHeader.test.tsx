@@ -69,7 +69,7 @@ describe("WnbaBroadcastHeader", () => {
     );
 
     await user.click(screen.getByRole("tab", { name: /boxscore/i }));
-    expect(onTabChange).toHaveBeenCalledWith("box");
+    expect(onTabChange).toHaveBeenCalledWith("boxscore");
   });
 
   it("omits Summary|Boxscore tabs when tab props are not provided", () => {

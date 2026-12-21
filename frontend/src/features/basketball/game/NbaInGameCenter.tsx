@@ -8,8 +8,6 @@ import { NbaTeamStatsCard } from "./NbaTeamStatsCard";
 import { ShotChart } from "./ShotChart";
 import { TopPerformers } from "./GameTopPerformers";
 import { GameTabs, useGameTab } from "./stats/GameTabs";
-import { PlayersTab } from "./stats/PlayersTab";
-import { PropsTab } from "./stats/PropsTab";
 import { WinProbabilityPanel } from "./WinProbabilityPanel";
 
 export function NbaInGameCenter({
@@ -42,20 +40,6 @@ export function NbaInGameCenter({
                 <NbaGameInfo detail={detail} />
               </div>
             </div>
-          ) : tab === "players" ? (
-            <PlayersTab espnEventId={detail.espnEventId} />
-          ) : tab === "props" ? (
-            <PropsTab
-              espnEventId={detail.espnEventId}
-              status={detail.status}
-              gameDate={detail.gameDate}
-              injuries={[
-                ...(detail.injuries?.away ?? []),
-                ...(detail.injuries?.home ?? []),
-              ]}
-              players={[...(detail.boxScore?.away ?? []), ...(detail.boxScore?.home ?? [])]}
-              columns={detail.boxScore?.columns ?? []}
-            />
           ) : (
             <BoxScore detail={detail} />
           )

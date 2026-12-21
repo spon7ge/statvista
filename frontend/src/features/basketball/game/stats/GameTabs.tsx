@@ -9,24 +9,17 @@ type TabTeams = { away: string; home: string };
 /** Props stays off until that tab exists. Players replaces the Away/Home preview tabs. */
 export function tabsForGame(status: GameStatus, _teams: TabTeams): GameTab[] {
   if (status === "scheduled") {
-    return [
-      { id: "preview", label: "Preview" },
-      { id: "props", label: "Props" },
-      { id: "players", label: "Players" },
-    ];
+    return [{ id: "preview", label: "Preview" }];
   }
   if (status === "final") {
     return [
       { id: "summary", label: "Summary" },
-      { id: "box", label: "Box" },
-      { id: "props", label: "Props" },
-      { id: "players", label: "Players" },
+      { id: "boxscore", label: "Boxscore" },
     ];
   }
   return [
     { id: "summary", label: "Summary" },
-    { id: "box", label: "Box" },
-    { id: "props", label: "Props" },
+    { id: "boxscore", label: "Boxscore" },
   ];
 }
 

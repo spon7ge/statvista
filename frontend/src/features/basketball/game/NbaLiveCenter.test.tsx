@@ -73,7 +73,7 @@ describe("NbaLiveCenter", () => {
     expect(screen.getByTestId("nba-top-performer-card-reb")).toHaveTextContent("Durant");
     expect(screen.getByTestId("nba-top-performer-card-reb")).toHaveTextContent("7");
 
-    await user.click(screen.getByRole("tab", { name: "Box" }));
+    await user.click(screen.getByRole("tab", { name: "Boxscore" }));
     expect(screen.queryByRole("heading", { name: "Top Performers" })).not.toBeInTheDocument();
   });
 
