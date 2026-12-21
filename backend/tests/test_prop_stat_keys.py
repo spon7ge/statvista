@@ -38,4 +38,6 @@ def test_exchange_aliases_prophetx_combos():
     assert canonical_stat_key_from_exchange("points_rebounds_assists") == "pts_rebs_asts"
     assert canonical_stat_key_from_exchange("player_total_points") == "points"
     assert canonical_stat_key_from_exchange("player_points") == "points"
+    assert canonical_stat_key_from_exchange("3-Pointers Made") == "threes"
+    assert canonical_stat_key_from_exchange("Points") == "points"
     assert canonical_stat_key_from_exchange("nope") is None

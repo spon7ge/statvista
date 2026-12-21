@@ -14,6 +14,7 @@ BOOK_CHIP_ORDER = (
     "draftkings",
     "fanduel",
     "kalshi",
+    "polymarket",
     "bovada",
     "prizepicks",
     "underdog",

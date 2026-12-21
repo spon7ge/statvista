@@ -12,6 +12,7 @@ from app.core.odds_snapshots import (
     fetch_latest_draftkings,
     fetch_latest_fanduel,
     fetch_latest_kalshi,
+    fetch_latest_polymarket,
 )
 
 
@@ -123,3 +124,17 @@ def test_kalshi_and_bovada_props_use_the_book_columns(monkeypatch):
     assert kalshi[0]["american_price"] == -105
     assert bovada[0]["player_name"] == "Jayson Tatum"
     assert bovada[0]["market_type"] == "player_points"
+
+
+def test_polymarket_props_use_the_book_columns(monkeypatch):
+    odds_api.clear_memo()
+    quotes = [
+        _quote(book="polymarket", price_american=-108, market_raw="points"),
+    ]
+    monkeypatch.setattr(
+        odds_api, "_http", httpx.Client(transport=_transport(quotes, []))
+    )
+    rows = fetch_latest_polymarket("nba")
+    assert rows[0]["player_name"] == "Austin Reaves"
+    assert rows[0]["american_price"] == -108
+    assert rows[0]["market_type"] == "points"

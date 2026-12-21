@@ -82,7 +82,7 @@ describe("NbaPropPicksPage", () => {
     }));
   });
 
-  it("defaults to PrizePicks and exposes only the seven NBA books", async () => {
+  it("defaults to PrizePicks and exposes the NBA books including Polymarket", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -101,13 +101,16 @@ describe("NbaPropPicksPage", () => {
     await user.click(
       within(filters).getByRole("button", { name: "Bookmaker (PrizePicks)" }),
     );
-    expect(screen.getAllByRole("option")).toHaveLength(7);
+    expect(screen.getAllByRole("option")).toHaveLength(10);
     for (const book of [
       "ProphetX",
       "Novig",
       "Pinnacle",
       "DraftKings",
       "FanDuel",
+      "Kalshi",
+      "Polymarket",
+      "Bovada",
       "PrizePicks",
       "Underdog",
     ]) {

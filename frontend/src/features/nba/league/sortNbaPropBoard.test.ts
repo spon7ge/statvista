@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiPropBoardRow } from "@/shared/lib/api";
 import {
+  BOOK_CHIP_ORDER,
   compareNbaPropBoardDefault,
   sortNbaPropBoardRows,
 } from "./sortNbaPropBoard";
@@ -37,6 +38,15 @@ function row(over: Partial<ApiPropBoardRow>): ApiPropBoardRow {
     ...over,
   } as ApiPropBoardRow;
 }
+
+describe("BOOK_CHIP_ORDER", () => {
+  it("includes Polymarket so NFL and tennis props can select that book", () => {
+    expect(BOOK_CHIP_ORDER).toContain("polymarket");
+    expect(BOOK_CHIP_ORDER.indexOf("polymarket")).toBeGreaterThan(
+      BOOK_CHIP_ORDER.indexOf("kalshi"),
+    );
+  });
+});
 
 describe("compareNbaPropBoardDefault", () => {
   it("orders tennis sides win, cover, over, under and stays antisymmetric", () => {

@@ -191,6 +191,15 @@ def fetch_latest_kalshi(league: str = "nba") -> list[dict]:
     )
 
 
+def fetch_latest_polymarket(league: str = "nba") -> list[dict]:
+    """Return Polymarket player props. American prices are stored beside the ask."""
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "nba"), book="polymarket", kind="prop", shape="book_prop"
+    )
+
+
 def fetch_latest_bovada(league: str = "nba") -> list[dict]:
     """Return Bovada player props."""
     from app.core.odds_api import legacy_rows

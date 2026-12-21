@@ -6,6 +6,7 @@ export const WNBA_BOOK_LABELS: Record<string, string> = {
   betmgm: "BetMGM",
   caesars: "Caesars",
   kalshi: "Kalshi",
+  polymarket: "Polymarket",
   bovada: "Bovada",
   fliff: "Fliff",
   bet365: "bet365",

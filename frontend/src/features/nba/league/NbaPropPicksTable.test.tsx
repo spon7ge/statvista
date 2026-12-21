@@ -147,6 +147,35 @@ describe("NbaPropPicksTable", () => {
     expect(within(odds).getByText("-105")).toBeInTheDocument();
   });
 
+  it("shows the Polymarket mark in the odds column", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [
+              { book: "polymarket", american: -110, url: null, line: 27.5 },
+              { book: "fanduel", american: -108, url: null, line: 27.5 },
+              { book: "underdog", american: -105, url: null, line: 27.5 },
+            ],
+          }),
+        ]}
+      />,
+    );
+    const odds = screen.getByTestId("odds-cell");
+    const polymarket = odds.querySelector('svg[aria-label="POLYMARKET"]');
+    expect(polymarket?.querySelector("path")?.getAttribute("d")).toContain(
+      "M44.4352 45.5117",
+    );
+    expect(polymarket?.querySelector("path")).toHaveAttribute("fill", "#1493FF");
+    expect(odds.querySelector('svg[aria-label="FanDuel"] path')).toHaveAttribute(
+      "fill",
+      "#1493FF",
+    );
+    expect(polymarket?.parentElement).toHaveClass("size-3.5");
+    expect(within(odds).queryByText("POL")).not.toBeInTheDocument();
+    expect(within(odds).getByText("-110")).toBeInTheDocument();
+  });
+
   it("shows the Kalshi mark in the odds column", () => {
     render(
       <NbaPropPicksTable

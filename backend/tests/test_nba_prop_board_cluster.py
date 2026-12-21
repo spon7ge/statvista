@@ -16,6 +16,7 @@ def test_nba_book_chip_order_is_the_scraped_books():
         "draftkings",
         "fanduel",
         "kalshi",
+        "polymarket",
         "bovada",
         "prizepicks",
         "underdog",

@@ -32,7 +32,7 @@ const moneyline = {
     over_american: null,
     under_american: null,
   },
-  books: [{ book: "draftkings", american: -145, url: null, line: null }],
+  books: [{ book: "polymarket", american: -145, url: null, line: null }],
   ip_pct: 58,
   opp_def_rank: null,
   opp_def_label: null,
@@ -95,6 +95,7 @@ describe("TennisPropPicksPage", () => {
     );
     expect(screen.getByRole("option", { name: "PrizePicks" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "DraftKings" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Polymarket" })).toBeInTheDocument();
 
     await user.keyboard("{Escape}");
     await user.click(within(filters).getByRole("button", { name: "Over/Under" }));
@@ -118,6 +119,15 @@ describe("TennisPropPicksPage", () => {
     expect(screen.getByLabelText("location search")).toHaveTextContent(
       "?book=prizepicks",
     );
+  });
+
+  it("labels the bookmaker control when Polymarket is the selected book", () => {
+    renderPage("/tennis/prop_picks?book=polymarket");
+
+    expect(mockUseTennisPropBoard).toHaveBeenCalledWith("polymarket");
+    expect(
+      screen.getByRole("button", { name: "Bookmaker (Polymarket)" }),
+    ).toBeInTheDocument();
   });
 
   it("clears the book query parameter when DraftKings is chosen", async () => {

@@ -197,6 +197,10 @@ def test_betmgm_is_unknown_book():
         resolve_board_book("betmgm")
 
 
+def test_polymarket_is_a_board_book():
+    assert resolve_board_book("polymarket") == "polymarket"
+
+
 def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
     calls: list[tuple[str, str]] = []
 
@@ -228,7 +232,7 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
             f"app.domains.nfl.prop_board.fetch_latest_{book}",
             rows_for(book, "stat_name"),
         )
-    for book in ("pinnacle", "draftkings", "fanduel", "kalshi", "bovada"):
+    for book in ("pinnacle", "draftkings", "fanduel", "kalshi", "polymarket", "bovada"):
         monkeypatch.setattr(
             f"app.domains.nfl.prop_board.fetch_latest_{book}",
             rows_for(book, "market_type"),
@@ -259,6 +263,7 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
         ("draftkings", "nfl"),
         ("fanduel", "nfl"),
         ("kalshi", "nfl"),
+        ("polymarket", "nfl"),
         ("bovada", "nfl"),
         ("prizepicks", "nfl"),
         ("underdog", "nfl"),
@@ -270,6 +275,7 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
         "draftkings",
         "fanduel",
         "kalshi",
+        "polymarket",
         "bovada",
         "prizepicks",
     }

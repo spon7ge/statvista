@@ -9,6 +9,7 @@ import fanDuelIcon from "@/assets/fanduel-odds-icon.svg?raw";
 import fliffIcon from "@/assets/fliff-icon.svg?raw";
 import kalshiIcon from "@/assets/kalshi-odds-icon.svg?raw";
 import novigIcon from "@/assets/novig-odds-icon.svg?raw";
+import polymarketIcon from "@/assets/polymarket-odds-icon.svg?raw";
 import pinnacleIcon from "@/assets/pinnacle-icon.svg?raw";
 import prizePicksIcon from "@/assets/prizepicks-odds-icon.svg?raw";
 import prophetXIcon from "@/assets/prophetx-odds-icon.svg?raw";
@@ -39,6 +40,7 @@ const BOOK_SVGS: Record<string, string> = {
   fliff: fliffIcon,
   kalshi: kalshiIcon,
   novig: novigIcon,
+  polymarket: polymarketIcon,
   pinnacle: pinnacleIcon,
   prizepicks: prizePicksIcon,
   prophetx: prophetXIcon,
@@ -54,6 +56,7 @@ const BOOK_SHORT: Record<string, string> = {
   caesars: "CZR",
   bet365: "365",
   kalshi: "KAL",
+  polymarket: "POL",
   bovada: "BOV",
   fliff: "FLF",
   prizepicks: "PP",

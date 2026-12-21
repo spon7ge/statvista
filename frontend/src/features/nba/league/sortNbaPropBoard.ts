@@ -22,6 +22,20 @@ export const BOOK_CHIP_ORDER = [
   "draftkings",
   "fanduel",
   "kalshi",
+  "polymarket",
+  "bovada",
+  "prizepicks",
+  "underdog",
+] as const;
+
+export const NBA_BOOK_CHIP_ORDER = [
+  "prophetx",
+  "novig",
+  "pinnacle",
+  "draftkings",
+  "fanduel",
+  "kalshi",
+  "polymarket",
   "bovada",
   "prizepicks",
   "underdog",
@@ -31,11 +45,11 @@ export function orderedNbaBoardBooks(
   books: ApiPropBoardRow["books"],
 ): ApiPropBoardRow["books"] {
   const rank = new Map<string, number>(
-    BOOK_CHIP_ORDER.map((book, index) => [book, index]),
+    NBA_BOOK_CHIP_ORDER.map((book, index) => [book, index]),
   );
   return [...books].sort((a, b) => {
-    const aRank = rank.get(a.book) ?? BOOK_CHIP_ORDER.length;
-    const bRank = rank.get(b.book) ?? BOOK_CHIP_ORDER.length;
+    const aRank = rank.get(a.book) ?? NBA_BOOK_CHIP_ORDER.length;
+    const bRank = rank.get(b.book) ?? NBA_BOOK_CHIP_ORDER.length;
     if (aRank !== bRank) return aRank - bRank;
     return a.book.localeCompare(b.book);
   });

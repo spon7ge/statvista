@@ -246,6 +246,7 @@ def test_collect_board_quotes_loads_game_and_games_won_quotes(monkeypatch):
         "fetch_latest_prophetx",
         "fetch_latest_novig",
         "fetch_latest_bovada",
+        "fetch_latest_polymarket",
     ):
         monkeypatch.setattr(f"app.domains.tennis.prop_board.{name}", lambda league="tennis", **_k: [])
 
@@ -256,6 +257,7 @@ def test_collect_board_quotes_loads_game_and_games_won_quotes(monkeypatch):
     assert opponents["iga swiatek"] == "Opponent"
     assert starts["iga swiatek"] == datetime(2099, 1, 1, 18, 0, tzinfo=timezone.utc)
     assert ("draftkings", "tennis", "game") in calls
+    assert ("polymarket", "tennis", "game") in calls
 
 
 _PROP_FETCHERS = (
@@ -268,6 +270,7 @@ _PROP_FETCHERS = (
     "fetch_latest_prophetx",
     "fetch_latest_novig",
     "fetch_latest_bovada",
+    "fetch_latest_polymarket",
 )
 
 

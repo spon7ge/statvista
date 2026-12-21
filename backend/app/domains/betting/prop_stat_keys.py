@@ -57,6 +57,9 @@ _EXCHANGE_ALIASES: dict[str, str] = {
     "points_rebounds": "pts_rebs",
     "points_assists": "pts_asts",
     "rebounds_assists": "rebs_asts",
+    "3-pointers_made": "threes",
+    "3_pointers_made": "threes",
+    "three_pointers_made": "threes",
 }
 
 _LABELS: dict[str, str] = {
