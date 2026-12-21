@@ -152,12 +152,7 @@ def _window_pct(stat: str, side: str, line: float, window: list[dict[str, Any]])
     return int(round(counted["hits"] / counted["n"] * 100))
 
 
-def _hit_count(
-    stat: str,
-    side: str,
-    line: float,
-    window: list[dict[str, Any]],
-) -> dict[str, int] | None:
+def _hit_count(stat: str, side: str, line: float, window: list[dict[str, Any]]) -> dict[str, int] | None:
     if not window:
         return None
     hits = 0
@@ -165,20 +160,35 @@ def _hit_count(
         actual = _actual(stat, game)
         if actual is None:
             return None
-        if side == "over" and actual > line:
+        if side == "win" and actual > 0:
+            hits += 1
+        elif side == "cover" and actual + line > 0:
+            hits += 1
+        elif side == "over" and actual > line:
             hits += 1
         elif side == "under" and actual < line:
             hits += 1
     return {"hits": hits, "n": len(window)}
 
 
-def _actual(stat: str, game: dict[str, Any]) -> int | None:
+def _actual(stat: str, game: dict[str, Any]) -> float | None:
     stats = game.get("stats") or {}
-    value = stats.get(stat)
+    if stat == "moneyline":
+        value = stats.get("won")
+    elif stat == "games_spread":
+        won = stats.get("games_won")
+        opp = stats.get("opponent_games")
+        if won is None or opp is None:
+            return None
+        return float(won) - float(opp)
+    elif stat == "total_games":
+        value = stats.get("games_played")
+    else:
+        value = stats.get(stat)
     if isinstance(value, bool) or value is None:
         return None
     try:
-        return int(value)
+        return float(value)
     except (TypeError, ValueError):
         return None
 

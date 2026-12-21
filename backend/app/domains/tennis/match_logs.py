@@ -64,6 +64,12 @@ def games_from_row(row: dict[str, Any]) -> list[dict[str, Any]]:
     match_num = _optional_int(row.get("match_num")) or 0
     parsed = parse_score(str(row.get("score") or ""))
     winner_stats, loser_stats = _stats(row, parsed)
+    winner_stats["won"] = 1
+    loser_stats["won"] = 0
+    if parsed is not None:
+        winner_games, loser_games, *_rest = parsed
+        winner_stats["opponent_games"] = loser_games
+        loser_stats["opponent_games"] = winner_games
     shared = {
         "date": _iso_date(date),
         "match_num": match_num,

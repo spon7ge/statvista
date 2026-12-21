@@ -56,6 +56,23 @@ def test_games_from_row_splits_winner_and_loser_stats():
     assert by_name["Jaume Munar"]["stats"]["sets_won"] == 0
 
 
+def test_games_from_row_records_win_and_opponent_games():
+    games = games_from_row(
+        {
+            "tourney_date": "20260102",
+            "match_num": "1",
+            "winner_name": "Sebastian Baez",
+            "loser_name": "Jaume Munar",
+            "score": "6-4 6-4",
+        }
+    )
+    by_name = {game["player"]: game for game in games}
+    assert by_name["Sebastian Baez"]["stats"]["won"] == 1
+    assert by_name["Sebastian Baez"]["stats"]["opponent_games"] == 8
+    assert by_name["Jaume Munar"]["stats"]["won"] == 0
+    assert by_name["Jaume Munar"]["stats"]["opponent_games"] == 12
+
+
 def test_a_blank_ace_cell_is_omitted():
     games = games_from_row(
         {

@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from fastapi.testclient import TestClient
 
-from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
+from app.domains.tennis.schemas_prop_board import TennisPropBoardResponse
 from app.main import app
 
 
@@ -16,14 +16,15 @@ def client():
 
 
 def test_tennis_props_board_200_is_uncached(client):
-    sample = NbaPropBoardResponse(
+    sample = TennisPropBoardResponse(
         as_of=datetime(2026, 12, 17, tzinfo=timezone.utc),
         warnings=[],
         rows=[],
     )
+    mock = AsyncMock(return_value=sample)
     with patch(
         "app.domains.tennis.routes.get_tennis_prop_board",
-        new=AsyncMock(return_value=sample),
+        new=mock,
     ):
         res = client.get("/api/tennis/props/board")
 
@@ -33,6 +34,7 @@ def test_tennis_props_board_200_is_uncached(client):
     assert body["warnings"] == []
     assert "as_of" in body
     assert res.headers["cache-control"] == "no-store"
+    mock.assert_awaited_once_with(None)
 
 
 def test_tennis_props_board_unknown_book_is_422(client):

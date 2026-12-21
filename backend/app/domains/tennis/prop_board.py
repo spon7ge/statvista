@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 
@@ -16,6 +17,7 @@ from app.core.odds_snapshots import (
     fetch_latest_bovada,
     fetch_latest_draftkings,
     fetch_latest_fanduel,
+    fetch_latest_game,
     fetch_latest_kalshi,
     fetch_latest_novig,
     fetch_latest_pinnacle,
@@ -25,12 +27,8 @@ from app.core.odds_snapshots import (
 )
 from app.domains.betting.player_match_keys import match_player_key
 from app.domains.betting.pregame_props import prop_still_upcoming
-from app.domains.betting.prop_stat_keys import display_stat_label
 from app.domains.nba.prop_board_cluster import (
     BOOK_CHIP_ORDER,
-    BoardQuote,
-    Cluster,
-    cluster_quotes,
     consensus_ip_pct,
     round_line,
 )
@@ -40,14 +38,6 @@ from app.domains.nba.prop_board_mains import (
     _main_from_snapshot_rows,
     _parse_american,
 )
-from app.domains.nba.schemas_prop_board import (
-    GameValue,
-    HitCount,
-    NbaPropBoardBookChip,
-    NbaPropBoardResponse,
-    NbaPropBoardRow,
-    Side,
-)
 from app.domains.tennis.prop_board_form import (
     HitContext,
     h2h_count,
@@ -56,33 +46,61 @@ from app.domains.tennis.prop_board_form import (
     l10_snapshot,
     load_hit_context,
 )
-from app.domains.tennis.prop_stat_keys import canonical_tennis_stat_key
+from app.domains.tennis.prop_stat_keys import (
+    canonical_tennis_game_market,
+    canonical_tennis_stat_key,
+)
+from app.domains.tennis.schemas_prop_board import (
+    GameValue,
+    HitCount,
+    TennisBoardQuote,
+    TennisPropBoardBookChip,
+    TennisPropBoardResponse,
+    TennisPropBoardRow,
+)
 from app.providers.espn.tennis_headshots import headshots_by_player
 
 logger = logging.getLogger(__name__)
 
 PRIZEPICKS_AMERICAN = -137
 _VALID_SIDES: tuple[str, ...] = ("over", "under")
+_BOARD_STATS = frozenset({"moneyline", "games_spread", "total_games", "games_won"})
+_DFS_BOOKS = frozenset({"prizepicks", "underdog"})
 
 
 class UnknownBoardBookError(ValueError):
     """Raised when ``book`` is not one of the tennis board's books."""
 
 
+@dataclass(frozen=True)
+class TennisCluster:
+    player_name: str
+    player_key: str
+    stat: str
+    line: float | None
+    side: str
+    quotes: tuple[TennisBoardQuote, ...]
+
+
 def resolve_board_book(book: str | None) -> str:
     if book is None:
-        return "prizepicks"
+        return "draftkings"
     if book not in BOOK_CHIP_ORDER:
         raise UnknownBoardBookError(book)
     return book
 
 
-def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime], dict[str, str]]:
-    """Load main lines from every tennis book the scrapers publish."""
+def collect_board_quotes() -> tuple[list[TennisBoardQuote], dict[str, datetime], dict[str, str]]:
+    """Load match markets and games-won props from every tennis book."""
     names: dict[str, str] = {}
     starts: dict[str, datetime] = {}
     opponents: dict[str, str] = {}
-    quotes: list[BoardQuote] = []
+    quotes: list[TennisBoardQuote] = []
+
+    for book in BOOK_CHIP_ORDER:
+        rows = fetch_latest_game(book, "tennis")
+        _remember_game_rows(names, starts, opponents, rows)
+        quotes.extend(_quotes_from_game_rows(book, rows, names))
 
     exchange_fetchers = (
         ("prophetx", fetch_latest_prophetx),
@@ -103,6 +121,8 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime], dict[
                     canonicalize=canonical_tennis_stat_key,
                 ),
                 names,
+                opponents,
+                starts,
             )
         )
 
@@ -128,6 +148,8 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime], dict[
                     canonicalize=canonical_tennis_stat_key,
                 ),
                 names,
+                opponents,
+                starts,
             )
         )
 
@@ -135,23 +157,24 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime], dict[
     _remember_names(names, prizepicks_rows)
     _remember_starts(starts, prizepicks_rows)
     _remember_opponents(opponents, prizepicks_rows)
-    quotes.extend(_prizepicks_quotes(prizepicks_rows))
+    quotes.extend(_prizepicks_quotes(prizepicks_rows, opponents, starts))
 
     underdog_rows = fetch_latest_underdog("tennis")
     _remember_names(names, underdog_rows)
     _remember_starts(starts, underdog_rows)
     _remember_opponents(opponents, underdog_rows)
-    quotes.extend(_underdog_quotes(underdog_rows))
+    quotes.extend(_underdog_quotes(underdog_rows, opponents, starts))
     return quotes, starts, opponents
 
 
-async def get_tennis_prop_board(book: str | None = None) -> NbaPropBoardResponse:
+async def get_tennis_prop_board(book: str | None = None) -> TennisPropBoardResponse:
     anchor_book = resolve_board_book(book)
     quotes, starts, opponents = await asyncio.to_thread(collect_board_quotes)
     clusters = [
         cluster
-        for cluster in cluster_quotes(quotes)
-        if any(quote.book == anchor_book for quote in cluster.quotes)
+        for cluster in cluster_tennis_quotes(quotes)
+        if cluster.stat in _BOARD_STATS
+        and any(quote.book == anchor_book for quote in cluster.quotes)
     ]
     try:
         context = await asyncio.to_thread(load_hit_context)
@@ -160,7 +183,7 @@ async def get_tennis_prop_board(book: str | None = None) -> NbaPropBoardResponse
         context = HitContext({}, {}, True)
     headshots = await headshots_by_player(cluster.player_name for cluster in clusters)
     now = datetime.now(timezone.utc)
-    rows: list[NbaPropBoardRow] = []
+    rows: list[TennisPropBoardRow] = []
     for cluster in clusters:
         if not prop_still_upcoming(
             start=starts.get(cluster.player_key),
@@ -172,59 +195,130 @@ async def get_tennis_prop_board(book: str | None = None) -> NbaPropBoardResponse
         opponent = opponents.get(cluster.player_key)
         games = context.current.get(cluster.player_key, [])
         history = context.h2h.get(cluster.player_key, [])
-        for side in ("over", "under"):
-            anchor, book_chips = _anchor_and_matches(cluster, side, anchor_book)
-            if anchor is None:
-                continue
-            if context.unavailable:
-                l5 = l10 = l15 = h2h = None
-                snapshot: dict[str, Any] = {"hits": None, "games": []}
-                against = None
-            else:
-                l5, l10, l15 = hit_rates(cluster.stat, side, cluster.line, games)
-                h2h = h2h_rate(cluster.stat, side, cluster.line, history, opponent)
-                snapshot = l10_snapshot(cluster.stat, side, cluster.line, games)
-                against = h2h_count(cluster.stat, side, cluster.line, history, opponent)
-            hits_l10 = snapshot.get("hits")
-            rows.append(
-                NbaPropBoardRow(
-                    player_key=cluster.player_key,
-                    player_name=cluster.player_name,
-                    headshot_url=headshots.get(cluster.player_key),
-                    opponent_abbrev=opponent,
-                    stat=cluster.stat,
-                    market_label=_market_label(side, cluster.line, cluster.stat),
-                    side=side,
-                    line=cluster.line,
-                    game_start_at=starts.get(cluster.player_key),
-                    anchor=anchor,
-                    books=book_chips,
-                    ip_pct=consensus_ip_pct(
-                        [anchor.american, *[chip.american for chip in book_chips]]
-                    ),
-                    hit_l5=l5,
-                    hit_l10=l10,
-                    hit_l15=l15,
-                    hit_h2h=h2h,
-                    hits_l10=HitCount(**hits_l10) if isinstance(hits_l10, dict) else None,
-                    hits_h2h=HitCount(**against) if isinstance(against, dict) else None,
-                    last10=[
-                        GameValue(**game)
-                        for game in snapshot.get("games") or []
-                        if game.get("value") is not None
-                    ],
-                )
+        anchor, book_chips = _anchor_and_matches(cluster, anchor_book)
+        if anchor is None:
+            continue
+        hit_line = 0.0 if cluster.line is None else cluster.line
+        if context.unavailable:
+            l5 = l10 = l15 = h2h = None
+            snapshot: dict[str, Any] = {"hits": None, "games": []}
+            against = None
+        else:
+            l5, l10, l15 = hit_rates(cluster.stat, cluster.side, hit_line, games)
+            h2h = h2h_rate(cluster.stat, cluster.side, hit_line, history, opponent)
+            snapshot = l10_snapshot(cluster.stat, cluster.side, hit_line, games)
+            against = h2h_count(cluster.stat, cluster.side, hit_line, history, opponent)
+        hits_l10 = snapshot.get("hits")
+        rows.append(
+            TennisPropBoardRow(
+                player_key=cluster.player_key,
+                player_name=cluster.player_name,
+                headshot_url=headshots.get(cluster.player_key),
+                opponent_abbrev=opponent,
+                stat=cluster.stat,
+                market_label=_market_label(cluster.side, cluster.line, cluster.stat),
+                side=cluster.side,  # type: ignore[arg-type]
+                line=cluster.line,
+                game_start_at=starts.get(cluster.player_key),
+                anchor=anchor,
+                books=book_chips,
+                ip_pct=consensus_ip_pct(
+                    [anchor.american, *[chip.american for chip in book_chips]]
+                ),
+                hit_l5=l5,
+                hit_l10=l10,
+                hit_l15=l15,
+                hit_h2h=h2h,
+                hits_l10=HitCount(**hits_l10) if isinstance(hits_l10, dict) else None,
+                hits_h2h=HitCount(**against) if isinstance(against, dict) else None,
+                last10=[
+                    GameValue(**game)
+                    for game in snapshot.get("games") or []
+                    if game.get("value") is not None
+                ],
             )
+        )
     rows.sort(key=_row_sort_key)
-    return NbaPropBoardResponse(
+    return TennisPropBoardResponse(
         as_of=datetime.now(timezone.utc),
         warnings=["gamelogs_unavailable"] if context.unavailable else [],
         rows=rows,
     )
 
 
-def _market_label(side: str, line: float, stat: str) -> str:
-    return f"{side.title()} {line} {display_stat_label(stat)}"
+def cluster_tennis_quotes(quotes: list[TennisBoardQuote]) -> list[TennisCluster]:
+    buckets: dict[tuple[str, str, float | None, str], list[TennisBoardQuote]] = {}
+    names: dict[tuple[str, str, float | None, str], str] = {}
+    for quote in quotes:
+        line = None if quote.line is None else round_line(quote.line)
+        key = (quote.player_key, quote.stat, line, quote.side)
+        buckets.setdefault(key, []).append(quote)
+        names.setdefault(key, quote.player_name)
+    clusters: list[TennisCluster] = []
+    for (player_key, stat, line, side), grouped_quotes in buckets.items():
+        clusters.append(
+            TennisCluster(
+                player_name=names[(player_key, stat, line, side)],
+                player_key=player_key,
+                stat=stat,
+                line=line,
+                side=side,
+                quotes=tuple(grouped_quotes),
+            )
+        )
+    return clusters
+
+
+def _market_label(side: str, line: float | None, stat: str) -> str:
+    if stat == "moneyline":
+        return "Moneyline"
+    if stat == "games_spread":
+        signed = f"{line:+g}" if line is not None else ""
+        return f"Games {signed}".strip()
+    prefix = side.title()
+    shown = "" if line is None else f" {line:g}"
+    noun = "Total Games" if stat == "total_games" else "Games Won"
+    return f"{prefix}{shown} {noun}"
+
+
+def _keep_prop(book: str, stat: str | None) -> bool:
+    if stat == "games_won":
+        return True
+    return stat == "total_games" and book in _DFS_BOOKS
+
+
+def _is_set_market(row: dict[str, Any]) -> bool:
+    """Drop set-unit markets even when a book stores them as spread/total."""
+    unit = str(row.get("unit") or "").strip().lower()
+    if unit in {"set", "sets"}:
+        return True
+    period = str(row.get("period") or "").strip().upper()
+    if period in {"S1", "S2", "S3", "S4", "S5"}:
+        return True
+    text = " ".join(
+        str(row.get(field) or "")
+        for field in (
+            "market_type",
+            "market",
+            "sports_market_type",
+            "question",
+            "stat_name",
+        )
+    ).lower()
+    return any(
+        marker in text
+        for marker in (
+            "set_spread",
+            "set spread",
+            "set_handicap",
+            "set handicap",
+            "total_sets",
+            "total sets",
+            "set_totals",
+            "sets_won",
+            "sets won",
+        )
+    )
 
 
 def _remember_names(names: dict[str, str], rows: list[dict[str, Any]]) -> None:
@@ -260,32 +354,195 @@ def _remember_starts(starts: dict[str, datetime], rows: list[dict[str, Any]]) ->
             starts[player_key] = start
 
 
-def _quotes_from_mains(
-    book: str,
-    mains: MainLineIndex,
+def _remember_game_rows(
     names: dict[str, str],
-) -> list[BoardQuote]:
-    quotes: list[BoardQuote] = []
-    for (player_key, stat), main in mains.items():
-        name = names.get(player_key)
-        if not player_key or not stat or not name:
+    starts: dict[str, datetime],
+    opponents: dict[str, str],
+    rows: list[dict[str, Any]],
+) -> None:
+    for row in rows:
+        home = str(row.get("home_team") or "").strip()
+        away = str(row.get("away_team") or "").strip()
+        start = _as_datetime(row.get("start_time"))
+        for player, opponent in ((home, away), (away, home)):
+            if not player:
+                continue
+            player_key = match_player_key(player)
+            if not player_key:
+                continue
+            names.setdefault(player_key, player)
+            if opponent:
+                opponents.setdefault(player_key, opponent)
+            if start is None:
+                continue
+            current = starts.get(player_key)
+            if current is None or start < current:
+                starts[player_key] = start
+
+
+def _quotes_from_game_rows(
+    book: str,
+    rows: list[dict[str, Any]],
+    names: dict[str, str],
+) -> list[TennisBoardQuote]:
+    quotes: list[TennisBoardQuote] = []
+    for row in rows:
+        if _is_set_market(row):
+            continue
+        stat = canonical_tennis_game_market(str(row.get("market_type") or ""))
+        if stat is None:
+            continue
+        start_time = _quote_start(row.get("start_time"))
+        american = _parse_american(row.get("american_price"))
+        if stat in {"moneyline", "games_spread"}:
+            quote = _sided_game_quote(book, stat, row, names, american, start_time)
+            if quote is not None:
+                quotes.append(quote)
+            continue
+        quotes.extend(_total_game_quotes(book, row, names, american, start_time))
+    return quotes
+
+
+def _sided_game_quote(
+    book: str,
+    stat: str,
+    row: dict[str, Any],
+    names: dict[str, str],
+    american: int | None,
+    start_time: str | None,
+) -> TennisBoardQuote | None:
+    player, opponent = _game_player(row)
+    player_key = match_player_key(player)
+    if not player or not player_key:
+        return None
+    line = None if stat == "moneyline" else _parse_line(row.get("points"))
+    if stat == "games_spread" and line is None:
+        return None
+    side = "win" if stat == "moneyline" else "cover"
+    return TennisBoardQuote(
+        player_name=names.get(player_key, player),
+        player_key=player_key,
+        stat=stat,
+        line=None if line is None else round_line(line),
+        book=book,
+        side=side,
+        american=american,
+        opponent=opponent,
+        start_time=start_time,
+    )
+
+
+def _total_game_quotes(
+    book: str,
+    row: dict[str, Any],
+    names: dict[str, str],
+    american: int | None,
+    start_time: str | None,
+) -> list[TennisBoardQuote]:
+    side = str(row.get("side") or "").lower()
+    line = _parse_line(row.get("points"))
+    if side not in _VALID_SIDES or line is None:
+        return []
+    home = str(row.get("home_team") or "").strip()
+    away = str(row.get("away_team") or "").strip()
+    quotes: list[TennisBoardQuote] = []
+    for player, opponent in ((away, home), (home, away)):
+        player_key = match_player_key(player)
+        if not player or not player_key:
             continue
         quotes.append(
-            BoardQuote(
-                player_name=name,
+            TennisBoardQuote(
+                player_name=names.get(player_key, player),
                 player_key=player_key,
-                stat=stat,
-                line=round_line(main.line),
+                stat="total_games",
+                line=round_line(line),
                 book=book,
-                over_american=main.over_american,
-                under_american=main.under_american,
+                side=side,
+                american=american,
+                opponent=opponent or None,
+                start_time=start_time,
             )
         )
     return quotes
 
 
-def _prizepicks_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
-    quotes: list[BoardQuote] = []
+def _game_player(row: dict[str, Any]) -> tuple[str, str | None]:
+    team = str(row.get("team") or "").strip()
+    side = str(row.get("side") or "").lower()
+    home = str(row.get("home_team") or "").strip()
+    away = str(row.get("away_team") or "").strip()
+    if team:
+        player = team
+    elif side == "home":
+        player = home
+    elif side == "away":
+        player = away
+    else:
+        player = ""
+    player_key = match_player_key(player)
+    if player_key and player_key == match_player_key(home):
+        return player, away or None
+    if player_key and player_key == match_player_key(away):
+        return player, home or None
+    if side == "home":
+        return player, away or None
+    if side == "away":
+        return player, home or None
+    return player, None
+
+
+def _quotes_from_mains(
+    book: str,
+    mains: MainLineIndex,
+    names: dict[str, str],
+    opponents: dict[str, str],
+    starts: dict[str, datetime],
+) -> list[TennisBoardQuote]:
+    quotes: list[TennisBoardQuote] = []
+    for (player_key, stat), main in mains.items():
+        name = names.get(player_key)
+        if not player_key or not _keep_prop(book, stat) or not name:
+            continue
+        start_time = _quote_start(starts.get(player_key))
+        opponent = opponents.get(player_key)
+        line = round_line(main.line)
+        if main.over_american is not None:
+            quotes.append(
+                TennisBoardQuote(
+                    player_name=name,
+                    player_key=player_key,
+                    stat=stat,
+                    line=line,
+                    book=book,
+                    side="over",
+                    american=main.over_american,
+                    opponent=opponent,
+                    start_time=start_time,
+                )
+            )
+        if main.under_american is not None:
+            quotes.append(
+                TennisBoardQuote(
+                    player_name=name,
+                    player_key=player_key,
+                    stat=stat,
+                    line=line,
+                    book=book,
+                    side="under",
+                    american=main.under_american,
+                    opponent=opponent,
+                    start_time=start_time,
+                )
+            )
+    return quotes
+
+
+def _prizepicks_quotes(
+    rows: list[dict[str, Any]],
+    opponents: dict[str, str],
+    starts: dict[str, datetime],
+) -> list[TennisBoardQuote]:
+    quotes: list[TennisBoardQuote] = []
     for row in rows:
         if str(row.get("odds_type") or "").lower() != "standard":
             continue
@@ -293,24 +550,34 @@ def _prizepicks_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
         stat = canonical_tennis_stat_key(str(row.get("stat_type") or ""))
         line = _parse_line(row.get("line_score"))
         player_key = match_player_key(player)
-        if not player or stat is None or line is None or not player_key:
+        if not player or not _keep_prop("prizepicks", stat) or line is None or not player_key:
             continue
-        quotes.append(
-            BoardQuote(
-                player_name=player,
-                player_key=player_key,
-                stat=stat,
-                line=round_line(line),
-                book="prizepicks",
-                over_american=None,
-                under_american=None,
+        start_time = _quote_start(row.get("start_time") or starts.get(player_key))
+        opponent = opponents.get(player_key)
+        rounded = round_line(line)
+        for side in _VALID_SIDES:
+            quotes.append(
+                TennisBoardQuote(
+                    player_name=player,
+                    player_key=player_key,
+                    stat=stat,
+                    line=rounded,
+                    book="prizepicks",
+                    side=side,
+                    american=None,
+                    opponent=opponent,
+                    start_time=start_time,
+                )
             )
-        )
     return quotes
 
 
-def _underdog_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
-    merged: dict[tuple[str, str, float], BoardQuote] = {}
+def _underdog_quotes(
+    rows: list[dict[str, Any]],
+    opponents: dict[str, str],
+    starts: dict[str, datetime],
+) -> list[TennisBoardQuote]:
+    quotes: list[TennisBoardQuote] = []
     for row in rows:
         player = str(row.get("player_name") or "").strip()
         stat = canonical_tennis_stat_key(str(row.get("stat_name") or ""))
@@ -319,32 +586,26 @@ def _underdog_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
         player_key = match_player_key(player)
         if (
             not player
-            or stat is None
+            or not _keep_prop("underdog", stat)
             or side not in _VALID_SIDES
             or line is None
             or not player_key
         ):
             continue
-        rounded_line = round_line(line)
-        key = (player_key, stat, rounded_line)
-        existing = merged.get(key)
-        over = existing.over_american if existing else None
-        under = existing.under_american if existing else None
-        american = _parse_american(row.get("american_price"))
-        if side == "over":
-            over = american
-        else:
-            under = american
-        merged[key] = BoardQuote(
-            player_name=existing.player_name if existing else player,
-            player_key=player_key,
-            stat=stat,
-            line=rounded_line,
-            book="underdog",
-            over_american=over,
-            under_american=under,
+        quotes.append(
+            TennisBoardQuote(
+                player_name=player,
+                player_key=player_key,
+                stat=stat,
+                line=round_line(line),
+                book="underdog",
+                side=side,
+                american=_parse_american(row.get("american_price")),
+                opponent=opponents.get(player_key),
+                start_time=_quote_start(row.get("start_time") or starts.get(player_key)),
+            )
         )
-    return list(merged.values())
+    return quotes
 
 
 def _parse_line(raw: Any) -> float | None:
@@ -356,63 +617,70 @@ def _parse_line(raw: Any) -> float | None:
         return None
 
 
-def _side_american(quote: BoardQuote, side: Side) -> int | None:
-    raw = quote.over_american if side == "over" else quote.under_american
-    if raw is None and quote.book == "prizepicks":
+def _quote_start(raw: Any) -> str | None:
+    parsed = _as_datetime(raw)
+    if parsed is None:
+        return None if raw is None else str(raw)
+    return parsed.replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+def _side_american(quote: TennisBoardQuote) -> int | None:
+    if quote.american is None and quote.book == "prizepicks":
         return PRIZEPICKS_AMERICAN
-    return raw
+    return quote.american
 
 
-def _chip_for_quote(quote: BoardQuote, side: Side) -> NbaPropBoardBookChip | None:
-    american = _side_american(quote, side)
+def _chip_for_quote(quote: TennisBoardQuote) -> TennisPropBoardBookChip | None:
+    american = _side_american(quote)
     if american is None:
         return None
-    return NbaPropBoardBookChip(
+    return TennisPropBoardBookChip(
         book=quote.book,
         american=american,
-        url=quote.url,
+        url=None,
         line=quote.line,
-        over_american=_side_american(quote, "over"),
-        under_american=_side_american(quote, "under"),
+        over_american=american if quote.side == "over" else None,
+        under_american=american if quote.side == "under" else None,
         devig_pct=None,
     )
 
 
 def _anchor_and_matches(
-    cluster: Cluster,
-    side: Side,
+    cluster: TennisCluster,
     anchor_book: str,
-) -> tuple[NbaPropBoardBookChip | None, list[NbaPropBoardBookChip]]:
+) -> tuple[TennisPropBoardBookChip | None, list[TennisPropBoardBookChip]]:
     by_book = {quote.book: quote for quote in cluster.quotes}
     anchor_quote = by_book.get(anchor_book)
     if anchor_quote is None:
         return None, []
-    anchor = _chip_for_quote(anchor_quote, side)
+    anchor = _chip_for_quote(anchor_quote)
     if anchor is None:
         return None, []
-    books: list[NbaPropBoardBookChip] = []
+    books: list[TennisPropBoardBookChip] = []
     for book in BOOK_CHIP_ORDER:
         if book == anchor_book:
             continue
         quote = by_book.get(book)
         if quote is None:
             continue
-        chip = _chip_for_quote(quote, side)
+        chip = _chip_for_quote(quote)
         if chip is not None:
             books.append(chip)
     return anchor, books
 
 
-def _row_sort_key(row: NbaPropBoardRow) -> tuple:
+def _row_sort_key(row: TennisPropBoardRow) -> tuple:
     start_key = (
         (1, datetime.max.replace(tzinfo=timezone.utc))
         if row.game_start_at is None
         else (0, row.game_start_at)
     )
+    side_rank = {"win": 0, "cover": 1, "over": 2, "under": 3}.get(row.side, 9)
+    line_rank = float("-inf") if row.line is None else row.line
     return (
         start_key,
         row.player_name.casefold(),
         row.stat,
-        0 if row.side == "over" else 1,
-        row.line,
+        side_rank,
+        line_rank,
     )

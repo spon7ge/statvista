@@ -1,29 +1,29 @@
-from app.domains.tennis.prop_stat_keys import canonical_tennis_stat_key
+from app.domains.tennis.prop_stat_keys import (
+    canonical_tennis_game_market,
+    canonical_tennis_stat_key,
+)
 
 
-def test_book_labels_share_one_key():
-    assert canonical_tennis_stat_key("Aces") == "aces"
-    assert canonical_tennis_stat_key("aces") == "aces"
-    assert canonical_tennis_stat_key("player_total_aces") == "aces"
-    assert canonical_tennis_stat_key("Double Faults") == "double_faults"
+def test_board_keeps_games_won_and_total_games():
     assert canonical_tennis_stat_key("Games Won") == "games_won"
     assert canonical_tennis_stat_key("Total Games Won") == "games_won"
-    assert canonical_tennis_stat_key("Break Points") == "break_points"
-    assert canonical_tennis_stat_key("Break Points Won") == "break_points"
-    assert canonical_tennis_stat_key("breakpoints_won") == "break_points"
-    assert canonical_tennis_stat_key("Total Games") == "games_played"
-    assert canonical_tennis_stat_key("tie_breakers_played") == "tie_breaks"
-    assert canonical_tennis_stat_key("Tie Breaks") == "tie_breaks"
-    assert canonical_tennis_stat_key("tiebreaks") == "tie_breaks"
-    assert canonical_tennis_stat_key("Sets Won") == "sets_won"
-    assert canonical_tennis_stat_key("Games Played") == "games_played"
+    assert canonical_tennis_stat_key("Total Games") == "total_games"
+    assert canonical_tennis_stat_key("games_played") == "total_games"
 
 
-def test_set_by_set_and_match_markets_are_ignored():
-    assert canonical_tennis_stat_key("1st Set Games Won") is None
-    assert canonical_tennis_stat_key("Set 2 Aces") is None
+def test_unused_player_stats_are_ignored():
+    assert canonical_tennis_stat_key("Aces") is None
+    assert canonical_tennis_stat_key("Double Faults") is None
+    assert canonical_tennis_stat_key("Break Points Won") is None
+    assert canonical_tennis_stat_key("Tie Breaks") is None
+    assert canonical_tennis_stat_key("Sets Won") is None
     assert canonical_tennis_stat_key("Fantasy Score") is None
-    assert canonical_tennis_stat_key("Total Sets") is None
-    assert canonical_tennis_stat_key("moneyline") is None
-    assert canonical_tennis_stat_key("points") is None
-    assert canonical_tennis_stat_key("") is None
+    assert canonical_tennis_stat_key("1st Set Games Won") is None
+
+
+def test_game_markets_map_to_board_keys():
+    assert canonical_tennis_game_market("moneyline") == "moneyline"
+    assert canonical_tennis_game_market("spread") == "games_spread"
+    assert canonical_tennis_game_market("total") == "total_games"
+    assert canonical_tennis_game_market("set_spread") is None
+    assert canonical_tennis_game_market("total_sets") is None

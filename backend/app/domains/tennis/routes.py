@@ -2,19 +2,19 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
 from app.domains.tennis.prop_board import UnknownBoardBookError, get_tennis_prop_board
+from app.domains.tennis.schemas_prop_board import TennisPropBoardResponse
 
 router = APIRouter(tags=["tennis"])
 
 _NO_STORE = {"Cache-Control": "no-store"}
 
 
-@router.get("/tennis/props/board", response_model=NbaPropBoardResponse)
+@router.get("/tennis/props/board", response_model=TennisPropBoardResponse)
 async def tennis_props_board(
     response: Response,
     book: str | None = Query(default=None),
-) -> NbaPropBoardResponse:
+) -> TennisPropBoardResponse:
     response.headers["Cache-Control"] = "no-store"
     try:
         return await get_tennis_prop_board(book)
