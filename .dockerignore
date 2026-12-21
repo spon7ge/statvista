@@ -12,9 +12,10 @@
 **/.venv
 
 # Large / generated data (mount at runtime instead)
-data/backtest/
-data/raw/
-data/props/
+data/
+tml-data/
+backend/tests/
+**/tests/
 
 # Dependencies and build output (images install or compile their own)
 node_modules

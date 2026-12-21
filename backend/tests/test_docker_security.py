@@ -115,6 +115,8 @@ def test_dockerignore_keeps_local_files_out_of_the_build() -> None:
     missing = [pattern for pattern in REQUIRED_DOCKERIGNORE_LINES if pattern not in lines]
     assert missing == [], f".dockerignore is missing {missing}"
     assert "!**/.env" not in lines and "!.env" not in lines and "!.env.docker.example" not in lines
+    for pattern in ("data/", "tml-data/", "backend/tests/"):
+        assert pattern in lines, pattern
 
 
 def _published_port(mapping: str) -> tuple[str | None, str] | None:
