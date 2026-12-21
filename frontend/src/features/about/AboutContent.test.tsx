@@ -10,14 +10,28 @@ describe("AboutContent", () => {
       screen.getByRole("heading", { name: /^stats on\.$/i }),
     ).toBeInTheDocument();
 
-    expect(screen.getAllByText(/research site/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/player props/i)).toBeInTheDocument();
-    expect(screen.getByText(/MLB/)).toBeInTheDocument();
-    expect(screen.getByText(/NBA/)).toBeInTheDocument();
-    expect(screen.getByText(/WNBA/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/sports research platform/i),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/player props/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/MLB/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/NBA/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/WNBA/).length).toBeGreaterThan(0);
     expect(screen.getByText(/NFL/)).toBeInTheDocument();
     expect(screen.getByText(/tennis/i)).toBeInTheDocument();
     expect(screen.getByText(/hit rates/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/compare player prop lines across sportsbooks/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/dedicated matchup pages/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/research site for sports stats/i),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/The board puts the line/i),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(/Saint Mary.s College of California/),
     ).toBeInTheDocument();

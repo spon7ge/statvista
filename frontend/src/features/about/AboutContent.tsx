@@ -4,19 +4,26 @@ export function AboutContent() {
       <h1 className="about-banner">stats on.</h1>
       <div className="about-copy">
         <p>
-          statvista is a research site for sports stats, today’s games, and
-          player props.
+          statvista is a sports research platform built to bring game
+          statistics, player props, and sportsbook data together in one place.
         </p>
         <p>
-          The board puts the line, the other books on that same number, implied
-          probability, and recent hit rates in one place, so you can look
-          something up before a bet or just check the numbers.
+          The odds board lets you compare player prop lines across sportsbooks,
+          view implied probabilities, and evaluate recent hit rates without
+          jumping between different platforms. Whether you’re researching a
+          potential bet or simply looking to understand the numbers behind a
+          matchup, statvista makes the process faster and more accessible.
         </p>
         <p>
-          Follow MLB, NBA, WNBA, NFL, and tennis — from the live slate and game
-          pages through L5, L10, L15, and head-to-head. MLB, NBA, and WNBA also
-          have matchup pages with the score, the box, and the props for that
-          game.
+          Covering MLB, NBA, WNBA, NFL, and tennis, statvista provides access to
+          daily game schedules, individual game pages, player statistics, and
+          historical performance across L5, L10, L15, and head-to-head
+          matchups.
+        </p>
+        <p>
+          For MLB, NBA, and WNBA, dedicated matchup pages bring together live
+          scores, box scores, and player props to give users a more complete
+          picture of each game.
         </p>
         <p>
           I started building statvista while attending Saint Mary’s College of

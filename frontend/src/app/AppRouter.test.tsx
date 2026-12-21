@@ -60,7 +60,9 @@ describe("AppRouter", () => {
     expect(
       screen.getByRole("heading", { name: /^stats on\.$/i }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/research site/i).length).toBeGreaterThan(0);
+    expect(
+      screen.getByText(/sports research platform/i),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Alex Gonzalez/)).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: /tech stack/i }),
