@@ -289,6 +289,15 @@ def test_api_reads_quotes_from_odds_api_on_the_compose_network() -> None:
     assert "condition: service_healthy" in block
 
 
+def test_env_docker_example_has_no_usable_database_password() -> None:
+    """Copying the example as-is must not start Postgres with a known password."""
+    text = (ROOT / ".env.docker.example").read_text()
+    assert "POSTGRES_PASSWORD=hoopvista" not in text
+    assert "POSTGRES_PASSWORD=replace-with-" in text
+    assert "REDIS_PASSWORD=replace-with-" in text
+    assert "ODDS_API_TOKEN=replace-with-" in text
+
+
 def test_env_file_is_gitignored() -> None:
     ignored = {
         line.strip()

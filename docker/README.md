@@ -34,6 +34,8 @@ Published ports bind to `127.0.0.1` only. Put a TLS proxy on the host (Caddy, or
 ```bash
 # Only if you do not already have a .env (this overwrites):
 test -f .env || cp .env.docker.example .env
+# Replace POSTGRES_PASSWORD, REDIS_PASSWORD, and ODDS_API_TOKEN before starting.
+# Compose treats the example placeholders as set, and they are public.
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
 ```
 

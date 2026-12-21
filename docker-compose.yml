@@ -14,6 +14,7 @@
 # hostname (port 5432 on the compose network) and refuses to start without
 # a password:
 #   cp .env.docker.example .env
+#   # Replace POSTGRES_PASSWORD, REDIS_PASSWORD, and ODDS_API_TOKEN first.
 #   docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
 #
 # See docker/README.md for full docs.
