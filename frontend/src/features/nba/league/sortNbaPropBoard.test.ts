@@ -88,6 +88,19 @@ describe("compareNbaPropBoardDefault", () => {
 });
 
 describe("sortNbaPropBoardRows", () => {
+  it("sorts by season average and parks a missing average last", () => {
+    const high = row({ player_name: "Zed", season_avg: 30.2 });
+    const low = row({ player_name: "Ann", season_avg: 12.5 });
+    const missing = row({ player_name: "Mia", season_avg: null });
+
+    expect(
+      sortNbaPropBoardRows([low, missing, high], {
+        key: "avg",
+        direction: "desc",
+      }).map((item) => item.player_name),
+    ).toEqual(["Zed", "Ann", "Mia"]);
+  });
+
   it("sorts mixed tennis sides without depending on input order", () => {
     const cover = row({
       side: "cover",

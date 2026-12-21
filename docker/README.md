@@ -181,6 +181,7 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 | `ODDS_WRITE_DB` | off | Set to `1` to upsert snapshots. Leave unset until the database is ready. |
 | `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
 | `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle` | Names skipped each cycle |
+| `ODDS_SCRAPE_ENABLED` | `1` | `0`, `false`, `no`, or `off` leaves the worker idle. Changing it needs a container recreate. |
 | `ODDS_INTERVAL_SECONDS` | `600` | Sleep between cycles |
 | `REDIS_PASSWORD` | required | Redis auth. No default. Encode `@`, `/`, and `#` in `REDIS_URL`. |
 | `REDIS_PORT` | `6380` | Host port, bound to 127.0.0.1. Containers use `redis:6379`. |

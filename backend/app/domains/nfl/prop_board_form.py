@@ -151,6 +151,20 @@ def h2h_count(
     return _hit_count(stat, side, line, against)
 
 
+def season_avg(stat: str, games: list[dict[str, Any]]) -> float | None:
+    """Mean of this season's played games for the prop stat."""
+    newest = _newest(games)
+    if not newest:
+        return None
+    total = 0.0
+    for game in newest:
+        actual = _actual(stat, game)
+        if actual is None:
+            return None
+        total += actual
+    return round(total / len(newest), 1)
+
+
 def l10_snapshot(
     stat: str,
     side: str,

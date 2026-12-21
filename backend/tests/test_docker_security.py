@@ -177,8 +177,9 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     assert text.count("mem_limit: 512m") == 4
     assert local.count("mem_limit: 512m") == 1
     odds = _service_block(text, "odds")
-    # league=all starts one subprocess per HTTP scraper. 512m OOMs that wave.
-    assert "mem_limit: 1536m" in odds
+    # league=all starts one subprocess per HTTP scraper. 1536m OOMs that
+    # wave once DraftKings and Kalshi actually import and run.
+    assert "mem_limit: 3072m" in odds
     assert "http://localhost:8000" not in text
     assert "http://127.0.0.1:8000/api/health" in text
 
@@ -257,6 +258,29 @@ def test_odds_image_installs_scraper_requirements() -> None:
     reqs = (ROOT / "requirements.txt").read_text()
     assert re.search(r"^curl_cffi\b", reqs, re.MULTILINE)
     assert re.search(r"^cryptography\b", reqs, re.MULTILINE)
+
+
+def test_odds_scrape_can_be_switched_off_from_env() -> None:
+    """ODDS_SCRAPE_ENABLED=0 keeps the worker up without starting a cycle.
+
+    The site is often not live. Exiting would restart under
+    unless-stopped, and a stale .odds-alive stamp would mark the idle
+    worker unhealthy.
+    """
+    compose = (ROOT / "docker-compose.yml").read_text()
+    entry = (ROOT / "docker" / "odds-entrypoint.sh").read_text()
+    example = (ROOT / ".env.docker.example").read_text()
+    readme = (ROOT / "docker" / "README.md").read_text()
+    odds = _service_block(compose, "odds")
+    assert _compose_default(compose, "ODDS_SCRAPE_ENABLED") == "1"
+    assert "ODDS_SCRAPE_ENABLED" in odds
+    assert "ODDS_SCRAPE_ENABLED=1" in example
+    assert "| `ODDS_SCRAPE_ENABLED` | `1` |" in readme
+    assert "sleep infinity" in entry
+    loop_at = entry.index("while true; do")
+    idle_at = entry.index("sleep infinity")
+    assert idle_at < loop_at
+    assert "ODDS_SCRAPE_ENABLED" in odds.split("healthcheck:", 1)[1]
 
 
 def test_odds_interval_defaults_to_ten_minutes() -> None:

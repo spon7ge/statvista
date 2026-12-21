@@ -116,6 +116,7 @@ async def test_board_fills_l5_through_h2h_from_this_season(monkeypatch):
     assert row.headshot_url == "https://example/nix.png"
     assert row.hits_l10 is not None and row.hits_l10.hits == 5 and row.hits_l10.n == 5
     assert [game.value for game in row.last10] == [300, 300, 300, 300, 300]
+    assert row.season_avg == 300.0
     assert board.warnings == []
 
 

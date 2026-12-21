@@ -42,7 +42,7 @@ export function NbaGameLeaders({ detail }: { detail: GameDetail }) {
             <div
               key={card.key}
               data-testid={`nba-game-leader-card-${card.key}`}
-              className="flex flex-col items-center rounded p-2 text-center"
+              className="flex min-w-0 flex-col items-center rounded p-2 text-center"
               style={{ backgroundColor: team.color }}
             >
               <span className="text-[14px] font-semibold tracking-wide text-c3">
@@ -59,7 +59,10 @@ export function NbaGameLeaders({ detail }: { detail: GameDetail }) {
                   #{card.rank}
                 </span>
               ) : null}
-              <span className="mt-2 text-[14px] font-semibold uppercase text-c3">
+              <span
+                className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+                title={card.lastName}
+              >
                 {card.lastName}
               </span>
               <span

@@ -18,8 +18,6 @@ import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
 import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
 import { nbaTeamLogoUrl } from "./nbaTeamLogos";
 import { PlayerNameButton } from "@/features/basketball/game/stats/openPlayer";
-import { FormBars } from "@/features/basketball/game/stats/FormBars";
-import { HitCountCell } from "@/features/basketball/game/stats/HitCountCell";
 import {
   orderedNbaBoardBooks,
   sortNbaPropBoardRows,
@@ -81,6 +79,7 @@ const COLUMNS: {
   { key: "line", label: "Line", sortable: true },
   { key: "odds", label: "Odds", sortable: true },
   { key: "ip", label: "IP", sortable: true },
+  { key: "avg", label: "AVG", sortable: true },
   { key: "l5", label: "L5", sortable: true },
   { key: "l10", label: "L10", sortable: true },
   { key: "l15", label: "L15", sortable: true },
@@ -89,15 +88,13 @@ const COLUMNS: {
 
 const HIT_SORT_KEYS = new Set<NbaPropBoardSortKey>(["l5", "l10", "l15", "h2h"]);
 
-function formBarLine(row: ApiPropBoardRow): number | null {
-  if (row.side === "win") return 0.5;
-  // Cover hits when margin + handicap > 0, which is the same as margin > -handicap.
-  if (row.side === "cover") return row.line == null ? null : -row.line;
-  return row.line;
+function formatSeasonAvg(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return "—";
+  return value.toFixed(1);
 }
 
-function formBarSide(row: ApiPropBoardRow): "over" | "under" {
-  return row.side === "under" ? "under" : "over";
+function seasonAverage(row: ApiPropBoardRow): number | null {
+  return "season_avg" in row ? row.season_avg : null;
 }
 
 const ROW_BOX_BG =
@@ -364,18 +361,10 @@ function HitCell({
   testId,
   value,
   isLast = false,
-  count,
-  games,
-  line,
-  side,
 }: {
   testId: string;
   value: number | null;
   isLast?: boolean;
-  count?: { hits: number; n: number } | null;
-  games?: { value: number | null; low_min?: boolean }[];
-  line?: number | null;
-  side?: string;
 }) {
   return (
     <td
@@ -387,18 +376,6 @@ function HitCell({
       <span className="text-[13px] font-semibold">
         {value == null ? "—" : `${value}%`}
       </span>
-      {count ? (
-        <div className="text-[12px]">
-          <HitCountCell count={count} />
-        </div>
-      ) : null}
-      {games && games.length > 0 && line != null ? (
-        <FormBars
-          games={games}
-          line={line}
-          side={side === "under" ? "under" : "over"}
-        />
-      ) : null}
     </td>
   );
 }
@@ -560,15 +537,14 @@ export function NbaPropPicksTable({
                   >
                     {row.ip_pct == null ? "—" : `${row.ip_pct}%`}
                   </td>
+                  <td
+                    className={`px-2 py-2 text-sm tabular-nums text-c3 ${ROW_BOX_MIDDLE}`}
+                    data-testid="avg-cell"
+                  >
+                    {formatSeasonAvg(seasonAverage(row))}
+                  </td>
                   <HitCell testId="hit-l5-cell" value={row.hit_l5} />
-                  <HitCell
-                    testId="hit-l10-cell"
-                    value={row.hit_l10}
-                    count={row.hits_l10}
-                    games={row.last10}
-                    line={formBarLine(row)}
-                    side={formBarSide(row)}
-                  />
+                  <HitCell testId="hit-l10-cell" value={row.hit_l10} />
                   <HitCell testId="hit-l15-cell" value={row.hit_l15} />
                   <HitCell testId="hit-h2h-cell" value={row.hit_h2h} isLast />
                 </tr>

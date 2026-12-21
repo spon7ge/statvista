@@ -45,17 +45,18 @@ describe("NbaSeasonTeamStats", () => {
     const ft = text.indexOf("FT%");
     const efg = text.indexOf("EFG%");
     const ts = text.indexOf("TS%");
-    const rebPct = text.indexOf("REB%");
-    const countingReb = text.indexOf("REB", rebPct + "REB%".length);
+    const countingReb = text.indexOf("REB");
     expect(ft).toBeLessThan(efg);
     expect(efg).toBeLessThan(ts);
-    expect(ts).toBeLessThan(rebPct);
-    expect(rebPct).toBeLessThan(countingReb);
+    expect(ts).toBeLessThan(countingReb);
     expect(text).toContain("54.0");
     expect(text).toContain("58.1");
     expect(screen.getByTestId("nba-season-stat-defRtg-rank-away")).toHaveTextContent(
       "#4",
     );
     expect(text).not.toContain("USG%");
+    for (const hidden of ["AST%", "AST/TO", "OREB%", "DREB%", "REB%", "TOV%"]) {
+      expect(text).not.toContain(hidden);
+    }
   });
 });

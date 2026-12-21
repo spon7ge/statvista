@@ -56,6 +56,7 @@ from app.domains.nfl.prop_board_form import (
     hit_rates,
     l10_snapshot,
     load_hit_context,
+    season_avg,
 )
 from app.domains.nfl.prop_stat_keys import canonical_nfl_stat_key
 
@@ -178,6 +179,7 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
                 continue
             if context.unavailable:
                 l5 = l10 = l15 = h2h = None
+                average = None
                 snapshot: dict[str, Any] = {"hits": None, "games": []}
                 against = None
             else:
@@ -185,6 +187,7 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
                 h2h = h2h_rate(cluster.stat, side, cluster.line, history, opponent)
                 snapshot = l10_snapshot(cluster.stat, side, cluster.line, games)
                 against = h2h_count(cluster.stat, side, cluster.line, history, opponent)
+                average = season_avg(cluster.stat, games)
             hits_l10 = snapshot.get("hits")
             rows.append(
                 NbaPropBoardRow(
@@ -215,6 +218,7 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
                         for game in snapshot.get("games") or []
                         if game.get("value") is not None
                     ],
+                    season_avg=average,
                 )
             )
     rows.sort(key=_row_sort_key)

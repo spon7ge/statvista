@@ -4,6 +4,16 @@ set -euo pipefail
 
 cd /app
 
+# 0 / false / no / off leaves the process idle. Exiting would restart the
+# container under restart: unless-stopped.
+scrape="${ODDS_SCRAPE_ENABLED:-1}"
+case "$(printf '%s' "$scrape" | tr '[:upper:]' '[:lower:]')" in
+  0|false|no|off)
+    echo "odds worker: scraping off (ODDS_SCRAPE_ENABLED=${scrape}). Set it to 1 and recreate the container to resume."
+    exec sleep infinity
+    ;;
+esac
+
 interval="${ODDS_INTERVAL_SECONDS:-600}"
 case "$interval" in
   ''|*[!0-9]*)

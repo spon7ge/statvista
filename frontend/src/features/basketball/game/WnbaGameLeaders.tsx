@@ -45,7 +45,7 @@ export function WnbaGameLeaders({ detail }: { detail: GameDetail }) {
             <div
               key={card.key}
               data-testid={`wnba-game-leader-card-${card.key}`}
-              className="flex flex-col items-center rounded p-2 text-center"
+              className="flex min-w-0 flex-col items-center rounded p-2 text-center"
               style={{ backgroundColor: team.color }}
             >
               <span className="text-[14px] font-semibold tracking-wide text-c3">
@@ -60,7 +60,10 @@ export function WnbaGameLeaders({ detail }: { detail: GameDetail }) {
                   className="text-[14px] text-c3"
                 >{`#${card.rank}`}</span>
               ) : null}
-              <span className="mt-2 text-[14px] font-semibold uppercase text-c3">
+              <span
+                className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+                title={card.lastName}
+              >
                 {card.lastName}
               </span>
               <span

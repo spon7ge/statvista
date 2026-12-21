@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { buildScheduledDetail } from "../lib/testFixtures";
 import type { GameDetailGameLeaders } from "../lib/types";
 import { WnbaGameLeaders } from "./WnbaGameLeaders";
@@ -212,5 +212,29 @@ describe("WnbaGameLeaders", () => {
     expect(
       screen.queryByTestId("wnba-game-leader-headshot-ppg"),
     ).not.toBeInTheDocument();
+  });
+
+  it("keeps a long last name on one line", () => {
+    render(
+      <WnbaGameLeaders
+        detail={{
+          ...scheduled,
+          gameLeaders: {
+            leaders: [
+              {
+                ...gameLeadersPayload.leaders[0]!,
+                lastName: "Gilgeous-Alexander",
+              },
+            ],
+          },
+        }}
+      />,
+    );
+
+    const card = screen.getByTestId("wnba-game-leader-card-ppg");
+    const name = within(card).getByText("Gilgeous-Alexander");
+    expect(card).toHaveClass("min-w-0");
+    expect(name).toHaveClass("truncate", "w-full");
+    expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
 });

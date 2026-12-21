@@ -240,38 +240,22 @@ describe("NbaPropPicksTable", () => {
     const lineCell = screen.getByTestId("line-cell");
     expect(lineCell).toHaveTextContent("ML");
     expect(lineCell).not.toHaveTextContent("null");
-    const bars = screen.getByTestId("form-bars");
-    const hits = [...bars.querySelectorAll("rect")].map((bar) =>
-      bar.getAttribute("data-hit"),
-    );
-    expect(hits).toEqual(["no", "yes"]);
   });
 
-  it("shows the handicap and scores cover form bars with handicap-adjusted cover", () => {
+  it("shows L10 as a percentage and the season average after IP", () => {
     render(
       <NbaPropPicksTable
         rows={[
           fixtureRow({
-            player_name: "Iga Swiatek",
-            stat: "games_spread",
-            market_label: "Games -3.5",
-            side: "cover",
-            line: -3.5,
+            hits_l10: { hits: 7, n: 10 },
+            season_avg: 27.4,
             last10: [
               {
                 date: "2026-12-01",
-                opp: null,
-                home_away: null,
-                value: 4,
-                min: null,
-                low_min: false,
-              },
-              {
-                date: "2026-11-28",
-                opp: null,
-                home_away: null,
-                value: 2,
-                min: null,
+                opp: "NYK",
+                home_away: "away",
+                value: 30,
+                min: 34,
                 low_min: false,
               },
             ],
@@ -279,86 +263,20 @@ describe("NbaPropPicksTable", () => {
         ]}
       />,
     );
-    expect(screen.getByTestId("line-cell")).toHaveTextContent("-3.5");
-    const bars = screen.getByTestId("form-bars");
-    const hits = [...bars.querySelectorAll("rect")].map((bar) =>
-      bar.getAttribute("data-hit"),
-    );
-    // FormBars reverses last10. A -3.5 favorite who wins by 2 misses the cover.
-    expect(hits).toEqual(["no", "yes"]);
+
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers.indexOf("AVG")).toBe(headers.indexOf("IP") + 1);
+    expect(headers.indexOf("L5")).toBe(headers.indexOf("AVG") + 1);
+    const l10 = screen.getByTestId("hit-l10-cell");
+    expect(l10).toHaveTextContent("70%");
+    expect(l10).not.toHaveTextContent("7/10");
+    expect(screen.queryByTestId("form-bars")).not.toBeInTheDocument();
+    expect(screen.getByTestId("avg-cell")).toHaveTextContent("27.4");
   });
 
-  it("scores a +3.5 cover form bar as a hit when the player loses by 2", () => {
-    render(
-      <NbaPropPicksTable
-        rows={[
-          fixtureRow({
-            player_name: "Iga Swiatek",
-            stat: "games_spread",
-            market_label: "Games +3.5",
-            side: "cover",
-            line: 3.5,
-            last10: [
-              {
-                date: "2026-12-01",
-                opp: null,
-                home_away: null,
-                value: -2,
-                min: null,
-                low_min: false,
-              },
-            ],
-          }),
-        ]}
-      />,
-    );
-    expect(screen.getByTestId("line-cell")).toHaveTextContent("3.5");
-    const bars = screen.getByTestId("form-bars");
-    const hits = [...bars.querySelectorAll("rect")].map((bar) =>
-      bar.getAttribute("data-hit"),
-    );
-    expect(hits).toEqual(["yes"]);
-  });
-
-  it("paints a non-negative cover form bar for a negative game margin", () => {
-    render(
-      <NbaPropPicksTable
-        rows={[
-          fixtureRow({
-            player_name: "Iga Swiatek",
-            stat: "games_spread",
-            market_label: "Games +3.5",
-            side: "cover",
-            line: 3.5,
-            last10: [
-              {
-                date: "2026-12-01",
-                opp: null,
-                home_away: null,
-                value: 4,
-                min: null,
-                low_min: false,
-              },
-              {
-                date: "2026-11-28",
-                opp: null,
-                home_away: null,
-                value: -2,
-                min: null,
-                low_min: false,
-              },
-            ],
-          }),
-        ]}
-      />,
-    );
-    const bars = [...screen.getByTestId("form-bars").querySelectorAll("rect")];
-    const heights = bars.map((bar) => Number(bar.getAttribute("height")));
-    expect(heights.every((height) => Number.isFinite(height) && height >= 0)).toBe(
-      true,
-    );
-    // FormBars reverses last10, so the first rect is the -2 margin.
-    expect(heights[0]).toBeGreaterThan(0);
+  it("shows an em dash when the season average is missing", () => {
+    render(<NbaPropPicksTable rows={[fixtureRow()]} />);
+    expect(screen.getByTestId("avg-cell")).toHaveTextContent("—");
   });
 
   it("draws divider lines between L5, L10, L15, and H2H", () => {
