@@ -272,6 +272,19 @@ def test_stats_service_publishes_nothing_and_uses_the_logging_anchor() -> None:
     assert users[-1].split(":", 1)[0] == "app"
 
 
+def test_api_reads_quotes_from_odds_api_on_the_compose_network() -> None:
+    """Inside the api container, 127.0.0.1:8100 is the API itself.
+
+    Prop boards stay empty unless compose points ODDS_API_URL at odds-api
+    and passes the same bearer token the odds-api service requires.
+    """
+    block = _service_block((ROOT / "docker-compose.yml").read_text(), "api")
+    assert "ODDS_API_URL: http://odds-api:8100" in block
+    assert "${ODDS_API_TOKEN:?set ODDS_API_TOKEN in .env}" in block
+    assert "odds-api:" in block
+    assert "condition: service_healthy" in block
+
+
 def test_env_file_is_gitignored() -> None:
     ignored = {
         line.strip()

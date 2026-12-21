@@ -45,6 +45,13 @@ services:
       # the host. Set CORS_ORIGINS in .env to the public site origin when a
       # browser on another host calls the API directly.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      # 127.0.0.1:8100 is the host publish address. Inside this container that
+      # is the API process, so quote reads have to use the odds-api hostname.
+      ODDS_API_URL: http://odds-api:8100
+      ODDS_API_TOKEN: ${ODDS_API_TOKEN:?set ODDS_API_TOKEN in .env}
+    depends_on:
+      odds-api:
+        condition: service_healthy
     volumes:
       - ./data/cache:/app/data/cache
     healthcheck:
