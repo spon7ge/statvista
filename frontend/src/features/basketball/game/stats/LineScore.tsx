@@ -64,7 +64,7 @@ export function LineScore({ detail }: { detail: GameDetail }) {
               </th>
             ))}
             <th className="px-1.5 pb-2 font-semibold text-c3" scope="col">
-              T
+              Total
             </th>
           </tr>
         </thead>

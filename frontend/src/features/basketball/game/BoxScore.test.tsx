@@ -179,6 +179,14 @@ describe("BoxScore", () => {
       <BoxScore
         detail={buildGameDetailFixture({
           league: "nba",
+          away: {
+            ...buildGameDetailFixture().away,
+            logoUrl: "https://example.com/gs.png",
+          },
+          home: {
+            ...buildGameDetailFixture().home,
+            logoUrl: "https://example.com/phx.png",
+          },
           boxScore: {
             columns: ["MIN", "PTS"],
             awayTotals: ["240", "110"],
@@ -217,17 +225,33 @@ describe("BoxScore", () => {
     expect(within(away).getByText("Jalen Brunson")).toBeInTheDocument();
     expect(within(away).getByText("28")).toHaveClass("whitespace-nowrap");
     expect(within(away).getByText("110")).toBeInTheDocument();
+    expect(within(away).getByText("Golden State Valkyries")).toBeInTheDocument();
+    expect(within(away).queryByText("GS")).not.toBeInTheDocument();
+    expect(within(away).getByRole("img", { name: "Golden State Valkyries" })).toHaveAttribute(
+      "src",
+      "https://example.com/gs.png",
+    );
     const dnp = within(away).getByTestId("nba-box-dnp-away");
     expect(dnp).not.toHaveAttribute("open");
     expect(dnp).toHaveTextContent("Miles McBride (Coach's Decision)");
 
     const group = screen.getByRole("group", { name: "Box score team" });
     expect(group).toHaveClass("rounded-full", "bg-c2", "p-1");
-    const awayPill = screen.getByRole("button", { name: "GS" });
-    const homePill = screen.getByRole("button", { name: "PHX" });
+    const awayPill = screen.getByRole("button", { name: "Golden State Valkyries" });
+    const homePill = screen.getByRole("button", { name: "Phoenix Mercury" });
     expect(awayPill).toHaveAttribute("aria-pressed", "true");
     expect(awayPill).toHaveClass("rounded-full", "bg-[var(--white)]", "text-c1");
     expect(homePill).toHaveClass("rounded-full", "text-c3");
+    expect(within(awayPill).getByRole("img", { name: "Golden State Valkyries" })).toHaveAttribute(
+      "src",
+      "https://example.com/gs.png",
+    );
+    expect(within(homePill).getByRole("img", { name: "Phoenix Mercury" })).toHaveAttribute(
+      "src",
+      "https://example.com/phx.png",
+    );
+    expect(screen.queryByRole("button", { name: "GS" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "PHX" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "AWY" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "HOM" })).not.toBeInTheDocument();
 

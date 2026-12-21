@@ -3,6 +3,29 @@ import type { GameDetail, GameDetailBoxScorePlayer, GameDetailTeam } from "../li
 import { GameSection } from "@/shared/ui/GameSection";
 import { PlayerNameButton } from "./stats/openPlayer";
 
+function TeamLogo({
+  team,
+  className,
+  fallback = false,
+}: {
+  team: GameDetailTeam;
+  className: string;
+  fallback?: boolean;
+}) {
+  const [logoFailed, setLogoFailed] = useState(false);
+  if (!team.logoUrl || logoFailed) {
+    return fallback ? <>{team.name}</> : null;
+  }
+  return (
+    <img
+      src={team.logoUrl}
+      alt={team.name}
+      className={className}
+      onError={() => setLogoFailed(true)}
+    />
+  );
+}
+
 const STAT_COLS =
   "grid-cols-[minmax(8rem,1.3fr)_repeat(14,minmax(2.25rem,1fr))]";
 
@@ -154,9 +177,7 @@ function NbaTeamBox({
       className={`!p-3 ${visible ? "" : "hidden"}`}
     >
       <div className="mb-2 flex items-center gap-2 text-[16px]">
-        <span className="font-semibold" style={{ color: team.color }}>
-          {team.abbrev}
-        </span>
+        <TeamLogo team={team} className="size-6 object-contain" />
         <span className="font-medium text-c3">{team.name}</span>
       </div>
       <div className="overflow-x-auto">
@@ -243,13 +264,14 @@ export function BoxScore({ detail }: { detail: GameDetail }) {
                 <button
                   key={id}
                   type="button"
+                  aria-label={team.name}
                   aria-pressed={selected}
-                  className={`rounded-full px-4 py-1.5 text-[14px] font-semibold transition-colors ${
+                  className={`rounded-full px-3 py-1.5 text-[14px] font-semibold transition-colors ${
                     selected ? "bg-[var(--white)] text-c1" : "text-c3 hover:text-c4"
                   }`}
                   onClick={() => setSide(id)}
                 >
-                  {team.abbrev}
+                  <TeamLogo team={team} className="size-6 object-contain" fallback />
                 </button>
               );
             })}

@@ -28,6 +28,8 @@ describe("LineScore", () => {
       />,
     );
     expect(screen.getByRole("columnheader", { name: "OT" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Total" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "T" })).not.toBeInTheDocument();
     expect(screen.getByText("114")).toBeInTheDocument();
     expect(screen.queryByText("5")).not.toBeInTheDocument();
   });
