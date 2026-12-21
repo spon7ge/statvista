@@ -166,6 +166,12 @@ services:
         condition: service_healthy
     volumes:
       - ./data/props:/app/data/props
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os,sys,time; p='/app/data/props/.odds-alive'; sys.exit(0 if os.path.isfile(p) and time.time()-os.path.getmtime(p)<1800 else 1)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
     restart: unless-stopped
 
   stats:
@@ -185,6 +191,11 @@ services:
     volumes:
       - ./data/cache:/app/data/cache
     # The API image healthcheck curls port 8000. Nothing here listens.
+    # nba.json older than 36h means the nightly pull is stuck or blocked.
     healthcheck:
-      disable: true
+      test: ["CMD", "python", "-c", "import os,sys,time; p='/app/data/cache/season_logs/nba.json'; sys.exit(0 if os.path.isfile(p) and time.time()-os.path.getmtime(p)<129600 else 1)"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 600s
     restart: unless-stopped

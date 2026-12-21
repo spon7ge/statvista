@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Loop HTTP odds scrapers. PrizePicks (Brave/CDP) is excluded by default.
+# Loop HTTP odds scrapers. PrizePicks and Pinnacle stay on the host.
 set -euo pipefail
 
 cd /app
@@ -27,6 +27,10 @@ if [ ! -d "$props" ] || [ ! -w "$props" ]; then
 fi
 
 echo "odds worker: league=${league} exclude=${exclude} interval=${interval}s"
+
+# Compose marks the worker unhealthy when this stamp goes stale.
+alive="${props}/.odds-alive"
+touch "$alive"
 
 python -m src.odds.store init
 
@@ -63,5 +67,6 @@ while true; do
   else
     echo "odds scrape exited ${code}; sleeping ${interval}s"
   fi
+  touch "$alive"
   sleep "$interval"
 done

@@ -283,6 +283,8 @@ def test_stats_service_publishes_nothing_and_uses_the_logging_anchor() -> None:
     assert "stats-entrypoint.sh" in block
     assert "./data/cache:/app/data/cache" in block
     assert "uvicorn" not in block
+    assert "disable: true" not in block
+    assert "nba.json" in block
     api = (ROOT / "docker" / "Dockerfile.api").read_text()
     assert "COPY --chown=app:app docker/stats-entrypoint.sh" in api
     users = [match.group("user") for match in _USER_RE.finditer(api)]
@@ -346,6 +348,14 @@ def test_readme_documents_postgres_backup_dir_and_retention() -> None:
     assert "/var/backups/statvista" in text
     assert "pg_dump" in text
     assert "-mtime +14" in text
+
+
+def test_odds_healthcheck_watches_the_scrape_loop_stamp() -> None:
+    block = _service_block((ROOT / "docker-compose.yml").read_text(), "odds")
+    assert "healthcheck:" in block
+    assert ".odds-alive" in block
+    entry = (ROOT / "docker" / "odds-entrypoint.sh").read_text()
+    assert ".odds-alive" in entry
 
 
 def test_env_file_is_gitignored() -> None:

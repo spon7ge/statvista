@@ -101,7 +101,7 @@ docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --
 
 ## Season logs
 
-`stats` rewrites `data/cache/season_logs/{nba,wnba}.json` every night and writes last season to `{league}_prev.json` only when that file is missing or its season label changed. The API reads both files and does not call stats.nba.com during a page request. The current file still carries `player_base_prev` for a night when the prev pull fails. The API image's healthcheck is turned off for this service: the process does not listen on a port.
+`stats` rewrites `data/cache/season_logs/{nba,wnba}.json` every night and writes last season to `{league}_prev.json` only when that file is missing or its season label changed. The API reads both files and does not call stats.nba.com during a page request. The current file still carries `player_base_prev` for a night when the prev pull fails. The API image healthcheck is replaced: this service is healthy when `season_logs/nba.json` is newer than 36 hours.
 
 stats.nba.com often blocks cloud and datacenter IPs. Run the pull on your own machine, or in Docker on that machine. A blocked pull keeps the last good file.
 
