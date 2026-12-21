@@ -1,0 +1,49 @@
+{
+  "events": [
+    {
+      "id": "401772001",
+      "date": "2026-12-20T18:00Z",
+      "competitions": [
+        {
+          "venue": {
+            "fullName": "Highmark Stadium",
+            "address": { "city": "Orchard Park" }
+          },
+          "competitors": [
+            {
+              "homeAway": "home",
+              "score": "17",
+              "records": [{ "type": "total", "summary": "10-4" }],
+              "team": {
+                "abbreviation": "BUF",
+                "displayName": "Buffalo Bills",
+                "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/buf.png"
+              }
+            },
+            {
+              "homeAway": "away",
+              "score": "14",
+              "records": [{ "type": "total", "summary": "9-5" }],
+              "team": {
+                "abbreviation": "CHI",
+                "displayName": "Chicago Bears",
+                "logo": "https://a.espncdn.com/i/teamlogos/nfl/500/chi.png"
+              }
+            }
+          ]
+        }
+      ],
+      "status": {
+        "type": {
+          "state": "in",
+          "completed": false,
+          "name": "STATUS_IN_PROGRESS",
+          "shortDetail": "8:21 - 2nd",
+          "detail": "8:21 - 2nd Quarter"
+        },
+        "period": 2,
+        "displayClock": "8:21"
+      }
+    }
+  ]
+}

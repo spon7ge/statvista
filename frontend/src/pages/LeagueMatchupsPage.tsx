@@ -15,9 +15,17 @@ import {
 } from "@/shared/lib/matchupSlateDate";
 import type { LeagueSlug } from "@/features/basketball/league/types";
 import { mapToMatchupGames } from "@/shared/lib/mapScoreboard";
+import {
+  defaultNflGameDate,
+  formatNflMatchupNavLabel,
+  resolveNflGameDate,
+  shiftNflGameDate,
+} from "@/shared/lib/nflGameDates";
 import { useMlbScoreboard } from "@/features/mlb/hooks/useMlbScoreboard";
 import { useNbaScoreboard } from "@/features/basketball/hooks/useNbaScoreboard";
 import { useWnbaScoreboard } from "@/features/basketball/hooks/useWnbaScoreboard";
+import { useNflGameDates } from "@/features/nfl/hooks/useNflGameDates";
+import { useNflScoreboard } from "@/features/nfl/hooks/useNflScoreboard";
 
 type LeagueMatchupsPageProps = {
   league: LeagueSlug;
@@ -53,6 +61,10 @@ export function LeagueMatchupsPage({ league }: LeagueMatchupsPageProps) {
 
   if (league === "nba") {
     return <NbaMatchupsPage />;
+  }
+
+  if (league === "nfl") {
+    return <NflMatchupsPage />;
   }
 
   return null;
@@ -176,6 +188,56 @@ function MlbMatchupsPage() {
         games={matchupGames}
         isLoading={isLoading}
         isError={hasNeverLoaded}
+      />
+    </MatchupsShell>
+  );
+}
+
+function NflMatchupsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const today = slateEtDate();
+  const raw = searchParams.get("date");
+  const { dates, isLoading: datesLoading, hasNeverLoaded: datesFailed } =
+    useNflGameDates();
+  const selectedDate = datesFailed
+    ? today
+    : resolveNflGameDate(isValidEtDate(raw) ? raw : null, today, dates);
+
+  useEffect(() => {
+    if (datesLoading || datesFailed) return;
+    if (raw !== null && !dates.includes(raw)) {
+      if (selectedDate === today) setSearchParams({}, { replace: true });
+      else setSearchParams({ date: selectedDate }, { replace: true });
+    }
+  }, [raw, dates, datesLoading, datesFailed, selectedDate, today, setSearchParams]);
+
+  const { games, isLoading, hasNeverLoaded } = useNflScoreboard(selectedDate, {
+    enabled: !datesLoading,
+  });
+  const matchupGames = mapToMatchupGames(games);
+
+  const setDate = (next: string) => {
+    if (next === today) setSearchParams({});
+    else setSearchParams({ date: next });
+  };
+
+  return (
+    <MatchupsShell
+      dateNav={
+        <MatchupsDateNav
+          selectedDate={selectedDate}
+          todayDate={today}
+          formatLabel={formatNflMatchupNavLabel}
+          onPrevDay={() => setDate(shiftNflGameDate(selectedDate, dates, -1))}
+          onNextDay={() => setDate(shiftNflGameDate(selectedDate, dates, 1))}
+          onGoToday={() => setDate(defaultNflGameDate(today, dates))}
+        />
+      }
+    >
+      <MatchupsPanel
+        games={matchupGames}
+        isLoading={isLoading || datesLoading}
+        isError={hasNeverLoaded || datesFailed}
       />
     </MatchupsShell>
   );

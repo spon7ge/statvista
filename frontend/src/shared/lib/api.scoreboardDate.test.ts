@@ -42,3 +42,25 @@ describe("fetchWnbaScoreboardByDate", () => {
     );
   });
 });
+
+describe("fetchNflScoreboardByDate", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ date: "2026-12-20", games: [], fetched_at: "" }),
+      }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("calls /api/nfl/scoreboard?date=", async () => {
+    const { fetchNflScoreboardByDate } = await import("./api");
+    await fetchNflScoreboardByDate("2026-12-20");
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining("/api/nfl/scoreboard?date=2026-12-20"),
+      expect.any(Object),
+    );
+  });
+});

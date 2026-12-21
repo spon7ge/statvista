@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LeagueMatchupsPage } from "./LeagueMatchupsPage";
 
@@ -32,6 +32,60 @@ vi.mock("@/features/basketball/hooks/useNbaScoreboard", () => ({
   }),
 }));
 
+const nflScoreboardGames = [
+  {
+    id: "espn-live",
+    espn_event_id: "1",
+    league: "nfl",
+    status: "live",
+    status_label: "Q2 8:21",
+    away: {
+      abbrev: "CHI",
+      name: "Chicago Bears",
+      score: 14,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "BUF",
+      name: "Buffalo Bills",
+      score: 17,
+      logo_url: null,
+    },
+  },
+  {
+    id: "espn-final",
+    espn_event_id: "2",
+    league: "nfl",
+    status: "final",
+    status_label: "Final",
+    away: {
+      abbrev: "SEA",
+      name: "Seattle Seahawks",
+      score: 20,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "PHI",
+      name: "Philadelphia Eagles",
+      score: 23,
+      logo_url: null,
+    },
+  },
+];
+
+const { useNflScoreboard, useNflGameDates } = vi.hoisted(() => ({
+  useNflScoreboard: vi.fn(),
+  useNflGameDates: vi.fn(),
+}));
+
+vi.mock("@/features/nfl/hooks/useNflScoreboard", () => ({
+  useNflScoreboard: (...args: unknown[]) => useNflScoreboard(...args),
+}));
+
+vi.mock("@/features/nfl/hooks/useNflGameDates", () => ({
+  useNflGameDates: () => useNflGameDates(),
+}));
+
 const useWnbaOdds = vi.fn(() => ({ data: undefined }));
 vi.mock("@/features/basketball/hooks/useWnbaOdds", () => ({
   useWnbaOdds: (...args: unknown[]) => useWnbaOdds(...args),
@@ -42,6 +96,10 @@ vi.mock("@/shared/lib/matchupSlateDate", async (importOriginal) => {
     await importOriginal<typeof import("@/shared/lib/matchupSlateDate")>();
   return { ...actual, slateEtDate: () => "2026-08-01" };
 });
+
+function LocationSearch() {
+  return <output aria-label="location search">{useLocation().search}</output>;
+}
 
 function renderAt(path: string) {
   const client = new QueryClient();
@@ -61,13 +119,45 @@ function renderAt(path: string) {
             path="/nba/matchups"
             element={<LeagueMatchupsPage league="nba" />}
           />
+          <Route
+            path="/nfl/matchups"
+            element={<LeagueMatchupsPage league="nfl" />}
+          />
         </Routes>
+        <LocationSearch />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
 describe("LeagueMatchupsPage date nav", () => {
+  beforeEach(() => {
+    useNflGameDates.mockReset();
+    useNflScoreboard.mockReset();
+    useNflGameDates.mockReturnValue({
+      dates: ["2026-07-30", "2026-08-01", "2026-08-02"],
+      isLoading: false,
+      hasNeverLoaded: false,
+    });
+    useNflScoreboard.mockImplementation(
+      (dateEt?: string, options?: { enabled?: boolean }) => {
+        const enabled = options?.enabled ?? true;
+        return {
+          games: enabled ? nflScoreboardGames : [],
+          isLoading: false,
+          hasNeverLoaded: false,
+          data: enabled
+            ? {
+                date: dateEt ?? "2026-08-01",
+                games: nflScoreboardGames,
+                fetched_at: "",
+              }
+            : undefined,
+        };
+      },
+    );
+  });
+
   it("reserves a 300px right rail on the Games page", () => {
     renderAt("/mlb/matchups");
     const section = screen.getByRole("heading", { name: "Games" }).closest("section");
@@ -146,5 +236,56 @@ describe("LeagueMatchupsPage date nav", () => {
         name: "NBA",
       }),
     ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("renders NFL live now and rest of the slate", () => {
+    renderAt("/nfl/matchups");
+    expect(screen.getByRole("heading", { name: "Live now" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Rest of the slate" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Chicago Bears")).toBeInTheDocument();
+    expect(screen.queryByTestId("matchup-card-chevron")).not.toBeInTheDocument();
+  });
+
+  it("moves NFL date nav across game dates only", async () => {
+    const user = userEvent.setup();
+    renderAt("/nfl/matchups");
+    await user.click(screen.getByRole("button", { name: /previous day/i }));
+    expect(screen.getByRole("button", { name: "Thu, Jul 30" })).toBeInTheDocument();
+  });
+
+  it("waits for the NFL date list before loading today's scoreboard", () => {
+    useNflGameDates.mockReturnValue({
+      dates: [],
+      isLoading: true,
+      hasNeverLoaded: false,
+    });
+    renderAt("/nfl/matchups");
+    expect(useNflScoreboard).toHaveBeenCalled();
+    expect(useNflScoreboard.mock.calls.at(-1)?.[1]).toEqual({ enabled: false });
+    expect(screen.queryByText("Chicago Bears")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Loading games")).toBeInTheDocument();
+  });
+
+  it("replaces a no-game NFL ?date= with today when today has games", async () => {
+    renderAt("/nfl/matchups?date=2026-08-03");
+    await waitFor(() => {
+      expect(screen.getByLabelText("location search")).toHaveTextContent("");
+    });
+  });
+
+  it("replaces a no-game NFL ?date= with the default later game date", async () => {
+    useNflGameDates.mockReturnValue({
+      dates: ["2026-07-30", "2026-08-02"],
+      isLoading: false,
+      hasNeverLoaded: false,
+    });
+    renderAt("/nfl/matchups?date=2026-08-03");
+    await waitFor(() => {
+      expect(screen.getByLabelText("location search")).toHaveTextContent(
+        "?date=2026-08-02",
+      );
+    });
   });
 });

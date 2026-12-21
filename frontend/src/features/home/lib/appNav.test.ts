@@ -30,13 +30,18 @@ describe("activeLeagueFromPath", () => {
 });
 
 describe("orderedNavLeagues", () => {
-  it("lists MLB, WNBA, then NBA", () => {
-    expect(orderedNavLeagues().map((l) => l.id)).toEqual(["mlb", "wnba", "nba"]);
+  it("lists MLB, WNBA, NBA, then NFL", () => {
+    expect(orderedNavLeagues().map((l) => l.id)).toEqual([
+      "mlb",
+      "wnba",
+      "nba",
+      "nfl",
+    ]);
   });
 });
 
 describe("orderedPropsLeagues", () => {
-  it("adds NFL and Tennis after the matchup leagues", () => {
+  it("adds Tennis after the matchup leagues", () => {
     expect(orderedPropsLeagues().map((l) => l.id)).toEqual([
       "mlb",
       "wnba",
@@ -54,15 +59,19 @@ describe("orderedPropsLeagues", () => {
 });
 
 describe("NAV_LEAGUES", () => {
-  it("lists NBA, WNBA, MLB with matchups hrefs", () => {
-    expect(NAV_LEAGUES.map((l) => l.id)).toEqual(["nba", "wnba", "mlb"]);
+  it("lists NBA, WNBA, MLB, NFL with matchups hrefs", () => {
+    expect(NAV_LEAGUES.map((l) => l.id)).toEqual(["nba", "wnba", "mlb", "nfl"]);
     expect(NAV_LEAGUES[0]?.href).toBe("/nba/matchups");
     expect(NAV_LEAGUES[1]?.href).toBe("/wnba/matchups");
     expect(NAV_LEAGUES[2]?.href).toBe("/mlb/matchups");
+    expect(NAV_LEAGUES[3]?.href).toBe("/nfl/matchups");
     expect(NAV_LEAGUES[0]?.icon).toMatch(/nba_logo/);
     expect(NAV_LEAGUES[1]?.icon).toMatch(/wnba_logo/);
     expect(NAV_LEAGUES[2]?.icon).toBe(
       "https://a.espncdn.com/i/teamlogos/leagues/500/mlb.png",
+    );
+    expect(NAV_LEAGUES[3]?.icon).toBe(
+      "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png",
     );
   });
 });
@@ -88,9 +97,9 @@ describe("sectionHref", () => {
     expect(sectionHref("nba", "Props")).toBe("/nba/prop_picks");
   });
 
-  it("returns NFL Props and no Games slate", () => {
+  it("returns NFL Props and Games", () => {
     expect(sectionHref("nfl", "Props")).toBe("/nfl/prop_picks");
-    expect(sectionHref("nfl", "Games")).toBeNull();
+    expect(sectionHref("nfl", "Games")).toBe("/nfl/matchups");
   });
 
   it("returns Tennis Props and no Games slate", () => {
@@ -116,7 +125,7 @@ describe("homeMatchupsHref", () => {
     expect(homeMatchupsHref("/mlb/prop_picks")).toBe("/mlb/matchups");
     expect(homeMatchupsHref("/wnba/prop_picks")).toBe("/wnba/matchups");
     expect(homeMatchupsHref("/nba/matchups")).toBe("/nba/matchups");
-    expect(homeMatchupsHref("/nfl/prop_picks")).toBe("/mlb/matchups");
+    expect(homeMatchupsHref("/nfl/prop_picks")).toBe("/nfl/matchups");
     expect(homeMatchupsHref("/tennis/prop_picks")).toBe("/mlb/matchups");
   });
 });

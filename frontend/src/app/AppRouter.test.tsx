@@ -277,6 +277,39 @@ describe("AppRouter", () => {
     );
   });
 
+  it("renders NFL matchups slate at /nfl/matchups", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/api/nfl/scoreboard/dates")) {
+        return {
+          ok: true,
+          json: async () => ({
+            dates: ["2026-12-20"],
+            fetched_at: "",
+          }),
+        };
+      }
+      if (String(url).includes("/api/nfl/scoreboard")) {
+        return {
+          ok: true,
+          json: async () => ({ date: "2026-12-20", fetched_at: "", games: [] }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ date: "2026-07-29", fetched_at: "", games: [] }),
+      };
+    });
+    renderWithProviders(["/nfl/matchups"]);
+    expect(
+      await screen.findByRole("heading", { name: "Games" }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("matchups-header")).getByRole("link", {
+        name: "NFL",
+      }),
+    ).toHaveAttribute("href", "/nfl/matchups");
+  });
+
   it("renders NFL prop picks at /nfl/prop_picks", async () => {
     fetchMock.mockImplementation(async (input: RequestInfo) => {
       const url = String(input);

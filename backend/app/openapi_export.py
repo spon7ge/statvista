@@ -46,7 +46,12 @@ REQUIRED_NBA_PATHS = (
     "/api/nba/quotes/closing",
 )
 
-REQUIRED_NFL_PATHS = ("/api/nfl/props/board",)
+REQUIRED_NFL_PATHS = (
+    "/api/nfl/props/board",
+    "/api/nfl/scoreboard/today",
+    "/api/nfl/scoreboard",
+    "/api/nfl/scoreboard/dates",
+)
 
 REQUIRED_TENNIS_PATHS = ("/api/tennis/props/board",)
 

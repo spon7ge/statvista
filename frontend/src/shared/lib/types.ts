@@ -1,6 +1,6 @@
 /** Cross-league slate / scoreboard vocabulary used by home, league UI, and hooks. */
 
-export type HomeLeague = "nba" | "wnba" | "mlb";
+export type HomeLeague = "nba" | "wnba" | "mlb" | "nfl";
 
 export type LeagueSlug = HomeLeague;
 

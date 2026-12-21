@@ -7,8 +7,8 @@ const NFL_LOGO = "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png";
 const TENNIS_LOGO =
   "https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-tennis.png&w=80&h=80&transparent=true";
 
-/** Leagues with a props board. NFL and tennis have props and no matchups slate. */
-export type PropsLeagueSlug = LeagueSlug | "nfl" | "tennis";
+/** Leagues with a props board. NFL has props and a matchups slate. Tennis has props and no matchups slate. */
+export type PropsLeagueSlug = LeagueSlug | "tennis";
 
 /** First screen after joining: MLB matchups (NBA/WNBA via league pills). */
 export const LANDING_HREF = "/mlb/matchups";
@@ -24,10 +24,11 @@ export const NAV_LEAGUES: readonly NavLeague[] = [
   { id: "nba", label: "NBA", icon: nbaLogo, href: "/nba/matchups" },
   { id: "wnba", label: "WNBA", icon: wnbaLogo, href: "/wnba/matchups" },
   { id: "mlb", label: "MLB", icon: MLB_LOGO, href: "/mlb/matchups" },
+  { id: "nfl", label: "NFL", icon: NFL_LOGO, href: "/nfl/matchups" },
 ];
 
 /** MLB first, then the other leagues we support (pills + Home submenu). */
-export const LEAGUE_PILL_ORDER: readonly LeagueSlug[] = ["mlb", "wnba", "nba"];
+export const LEAGUE_PILL_ORDER: readonly LeagueSlug[] = ["mlb", "wnba", "nba", "nfl"];
 
 export function orderedNavLeagues(): NavLeague[] {
   return LEAGUE_PILL_ORDER.flatMap((id) => {
@@ -36,13 +37,6 @@ export function orderedNavLeagues(): NavLeague[] {
   });
 }
 
-const NFL_PROPS_LEAGUE: NavLeague = {
-  id: "nfl",
-  label: "NFL",
-  icon: NFL_LOGO,
-  href: "/nfl/prop_picks",
-};
-
 const TENNIS_PROPS_LEAGUE: NavLeague = {
   id: "tennis",
   label: "Tennis",
@@ -50,9 +44,9 @@ const TENNIS_PROPS_LEAGUE: NavLeague = {
   href: "/tennis/prop_picks",
 };
 
-/** Props pills: matchup leagues, then NFL and tennis. */
+/** Props pills: matchup leagues, then tennis. */
 export function orderedPropsLeagues(): NavLeague[] {
-  return [...orderedNavLeagues(), NFL_PROPS_LEAGUE, TENNIS_PROPS_LEAGUE];
+  return [...orderedNavLeagues(), TENNIS_PROPS_LEAGUE];
 }
 
 export function activeLeagueFromPath(pathname: string): PropsLeagueSlug | null {
@@ -67,7 +61,7 @@ export function activeLeagueFromPath(pathname: string): PropsLeagueSlug | null {
 }
 
 export function sectionHref(league: PropsLeagueSlug, item: string): string | null {
-  if (league === "nfl" || league === "tennis") {
+  if (league === "tennis") {
     if (item === "Props") return `/${league}/prop_picks`;
     return null;
   }
@@ -95,6 +89,6 @@ export function homePropsHref(pathname: string): string {
 /** Sidebar Games shortcut: current league's slate, else MLB. */
 export function homeMatchupsHref(pathname: string): string {
   const league = activeLeagueFromPath(pathname);
-  if (!league || league === "nfl" || league === "tennis") return DEFAULT_MATCHUPS_HREF;
+  if (!league || league === "tennis") return DEFAULT_MATCHUPS_HREF;
   return sectionHref(league, "Games") ?? DEFAULT_MATCHUPS_HREF;
 }

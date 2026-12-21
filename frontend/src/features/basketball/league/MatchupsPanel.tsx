@@ -7,6 +7,7 @@ import type { MatchupGame } from "./types";
 type MatchupsDateNavProps = {
   selectedDate: string;
   todayDate: string;
+  formatLabel?: (selectedDate: string, todayDate: string) => string;
   onPrevDay: () => void;
   onNextDay: () => void;
   onGoToday: () => void;
@@ -21,11 +22,12 @@ type MatchupsPanelProps = {
 export function MatchupsDateNav({
   selectedDate,
   todayDate,
+  formatLabel = formatMatchupNavLabel,
   onPrevDay,
   onNextDay,
   onGoToday,
 }: MatchupsDateNavProps) {
-  const navLabel = formatMatchupNavLabel(selectedDate, todayDate);
+  const navLabel = formatLabel(selectedDate, todayDate);
   return (
     <div className="flex shrink-0 items-center gap-2">
       <button

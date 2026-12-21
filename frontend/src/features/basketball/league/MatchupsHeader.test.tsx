@@ -19,7 +19,7 @@ function renderHeader(path = "/mlb/matchups") {
 }
 
 describe("MatchupsHeader", () => {
-  it("places Games on the left with league pills for MLB, WNBA, and NBA", () => {
+  it("places Games on the left with league pills for MLB, WNBA, NBA, and NFL", () => {
     renderHeader();
 
     const heading = screen.getByRole("heading", { name: "Games" });
@@ -46,6 +46,10 @@ describe("MatchupsHeader", () => {
     expect(within(leagues).getByRole("link", { name: "NBA" })).toHaveAttribute(
       "href",
       "/nba/matchups",
+    );
+    expect(within(leagues).getByRole("link", { name: "NFL" })).toHaveAttribute(
+      "href",
+      "/nfl/matchups",
     );
   });
 

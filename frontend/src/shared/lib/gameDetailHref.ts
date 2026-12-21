@@ -11,6 +11,9 @@ export function gameDetailHref(game: {
   if (game.league === "nba" && game.espnEventId) {
     return `/nba/games/${game.espnEventId}`;
   }
+  if (game.league === "nfl") {
+    return null;
+  }
   if (game.league !== "nba" && game.espnEventId) {
     return `/games/${game.espnEventId}`;
   }

@@ -364,6 +364,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nfl/scoreboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nfl Scoreboard By Date */
+        get: operations["nfl_scoreboard_by_date_api_nfl_scoreboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nfl/scoreboard/dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nfl Scoreboard Dates */
+        get: operations["nfl_scoreboard_dates_api_nfl_scoreboard_dates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nfl/scoreboard/today": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nfl Scoreboard Today */
+        get: operations["nfl_scoreboard_today_api_nfl_scoreboard_today_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tennis/props/board": {
         parameters: {
             query?: never;
@@ -2531,6 +2582,66 @@ export interface components {
             /** Usg Pct */
             usg_pct: string | null;
         };
+        /** NflGame */
+        NflGame: {
+            away: components["schemas"]["NflTeam"];
+            /** Espn Event Id */
+            espn_event_id: string | null;
+            home: components["schemas"]["NflTeam"];
+            /** Id */
+            id: string;
+            /**
+             * League
+             * @default nfl
+             * @constant
+             */
+            league: "nfl";
+            /** Start Time Et */
+            start_time_et: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "live" | "halftime" | "final";
+            /** Status Label */
+            status_label: string;
+            /** Venue */
+            venue: string | null;
+            /** Venue City */
+            venue_city: string | null;
+        };
+        /** NflScoreboardDatesResponse */
+        NflScoreboardDatesResponse: {
+            /** Dates */
+            dates: string[];
+            /** Fetched At */
+            fetched_at: string;
+        };
+        /** NflScoreboardResponse */
+        NflScoreboardResponse: {
+            /**
+             * Date
+             * @description YYYY-MM-DD in America/New_York
+             */
+            date: string;
+            /** Fetched At */
+            fetched_at: string;
+            /** Games */
+            games: components["schemas"]["NflGame"][];
+        };
+        /** NflTeam */
+        NflTeam: {
+            /** Abbrev */
+            abbrev: string;
+            /** Logo Url */
+            logo_url: string | null;
+            /** Name */
+            name: string;
+            /** Record */
+            record: string | null;
+            /** Score */
+            score: number | null;
+        };
         /** PlayerAdvanced */
         PlayerAdvanced: {
             /** Ast Pct */
@@ -4039,6 +4150,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nfl_scoreboard_by_date_api_nfl_scoreboard_get: {
+        parameters: {
+            query: {
+                date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NflScoreboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nfl_scoreboard_dates_api_nfl_scoreboard_dates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NflScoreboardDatesResponse"];
+                };
+            };
+        };
+    };
+    nfl_scoreboard_today_api_nfl_scoreboard_today_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NflScoreboardResponse"];
                 };
             };
         };

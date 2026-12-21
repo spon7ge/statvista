@@ -1,9 +1,22 @@
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
+from app.domains.nfl import scoreboard as nfl_scoreboard
 from app.domains.nfl.prop_board import UnknownBoardBookError, get_nfl_prop_board
+from app.domains.nfl.schemas_scoreboard import (
+    NflScoreboardDatesResponse,
+    NflScoreboardResponse,
+)
+from app.domains.nfl.scoreboard import (
+    get_scoreboard_for_date,
+    get_today_scoreboard,
+)
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["nfl"])
 
@@ -22,5 +35,56 @@ async def nfl_props_board(
         raise HTTPException(
             status_code=422,
             detail=f"unknown book: {exc}",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get("/nfl/scoreboard/dates", response_model=NflScoreboardDatesResponse)
+async def nfl_scoreboard_dates(response: Response) -> NflScoreboardDatesResponse:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await nfl_scoreboard.get_scoreboard_dates()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("NFL scoreboard dates unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="NFL scoreboard is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get("/nfl/scoreboard/today", response_model=NflScoreboardResponse)
+async def nfl_scoreboard_today(response: Response) -> NflScoreboardResponse:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await get_today_scoreboard()
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("NFL scoreboard unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="NFL scoreboard is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get("/nfl/scoreboard", response_model=NflScoreboardResponse)
+async def nfl_scoreboard_by_date(
+    response: Response,
+    date: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
+) -> NflScoreboardResponse:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await get_scoreboard_for_date(date)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.warning("NFL scoreboard unavailable for %s: %s", date, exc)
+        raise HTTPException(
+            status_code=502,
+            detail="NFL scoreboard is temporarily unavailable",
             headers=_NO_STORE,
         ) from exc

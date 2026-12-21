@@ -67,6 +67,8 @@ export type WnbaGamePropsParams = {
 export type ApiMlbTeam = Schemas["MlbTeam"];
 export type ApiMlbGame = Schemas["MlbGame"];
 export type MlbScoreboardResponse = Schemas["MlbScoreboardResponse"];
+export type NflScoreboardResponse = Schemas["NflScoreboardResponse"];
+export type NflScoreboardDatesResponse = Schemas["NflScoreboardDatesResponse"];
 export type ApiMlbOddsGame = Schemas["MlbOddsGame"];
 export type ApiMlbOddsResponse = Schemas["MlbOddsResponse"];
 export type ApiMlbGameDetail = Schemas["MlbGameDetail"];
@@ -335,6 +337,41 @@ export async function fetchMlbScoreboardByDate(
   );
   if (!res.ok) {
     throw new Error(`MLB scoreboard request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchNflScoreboard(): Promise<NflScoreboardResponse> {
+  const res = await fetch(`${API_BASE}/api/nfl/scoreboard/today`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Scoreboard request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchNflScoreboardByDate(
+  dateEt: string,
+): Promise<NflScoreboardResponse> {
+  const res = await fetch(
+    `${API_BASE}/api/nfl/scoreboard?date=${encodeURIComponent(dateEt)}`,
+    { headers: { Accept: "application/json" }, cache: "no-store" },
+  );
+  if (!res.ok) {
+    throw new Error(`Scoreboard request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchNflScoreboardDates(): Promise<NflScoreboardDatesResponse> {
+  const res = await fetch(`${API_BASE}/api/nfl/scoreboard/dates`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`Scoreboard dates request failed: ${res.status}`);
   }
   return res.json();
 }

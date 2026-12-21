@@ -65,7 +65,7 @@ describe("LeagueSectionSwitcher", () => {
     );
   });
 
-  it("links all three leagues on matchups, including NBA", () => {
+  it("links matchup leagues on matchups, including NBA and NFL", () => {
     renderSwitcher("/wnba/matchups", "Games");
     const leagues = screen.getByRole("navigation", { name: "Leagues" });
     expect(within(leagues).getByRole("link", { name: "WNBA" })).toHaveAttribute(
@@ -80,11 +80,12 @@ describe("LeagueSectionSwitcher", () => {
       "href",
       "/nba/matchups",
     );
+    expect(within(leagues).getByRole("link", { name: "NFL" })).toHaveAttribute(
+      "href",
+      "/nfl/matchups",
+    );
     expect(
       within(leagues).queryByRole("button", { name: "NBA" }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(leagues).queryByRole("link", { name: "NFL" }),
     ).not.toBeInTheDocument();
     expect(
       within(leagues).queryByRole("link", { name: "Tennis" }),

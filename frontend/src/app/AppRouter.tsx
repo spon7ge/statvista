@@ -45,6 +45,10 @@ export function AppRouter() {
           path="/tennis/prop_picks/player/:playerSlug"
           element={<Navigate to="/tennis/prop_picks" replace />}
         />
+        <Route
+          path="/nfl/matchups"
+          element={<LeagueMatchupsPage league="nfl" />}
+        />
         <Route path="/nfl/prop_picks" element={<NflPropPicksPage />} />
         <Route
           path="/nfl/prop_picks/player/:playerSlug"

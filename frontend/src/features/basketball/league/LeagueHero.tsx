@@ -3,7 +3,7 @@ import wnbaLogo from "@/assets/wnba_logo.png";
 import type { LeagueSlug } from "./types";
 
 type LeagueHeroProps = {
-  league: LeagueSlug;
+  league: Exclude<LeagueSlug, "nfl">;
   /** YYYY-MM-DD slate date from the scoreboard (ET). Falls back to ET "now". */
   dateEt?: string | null;
 };

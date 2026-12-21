@@ -37,4 +37,14 @@ describe("gameDetailHref", () => {
       }),
     ).toBe("/nba/games/401810001");
   });
+
+  it("returns null for NFL even when espnEventId is set", () => {
+    expect(
+      gameDetailHref({
+        league: "nfl",
+        espnEventId: "401772001",
+        mlbGamePk: null,
+      }),
+    ).toBeNull();
+  });
 });
