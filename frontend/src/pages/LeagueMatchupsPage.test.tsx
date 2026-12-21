@@ -23,13 +23,72 @@ vi.mock("@/features/mlb/hooks/useMlbScoreboard", () => ({
   }),
 }));
 
+const nbaScoreboardGames = [
+  {
+    id: "nba-final",
+    espn_event_id: "10",
+    league: "nba",
+    status: "final",
+    status_label: "Final",
+    away: {
+      abbrev: "ATL",
+      name: "Atlanta Hawks",
+      score: 99,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "BKN",
+      name: "Brooklyn Nets",
+      score: 101,
+      logo_url: null,
+    },
+  },
+  {
+    id: "nba-sched",
+    espn_event_id: "11",
+    league: "nba",
+    status: "scheduled",
+    status_label: "Postponed",
+    away: {
+      abbrev: "MIA",
+      name: "Miami Heat",
+      score: null,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "ORL",
+      name: "Orlando Magic",
+      score: null,
+      logo_url: null,
+    },
+  },
+  {
+    id: "nba-live",
+    espn_event_id: "12",
+    league: "nba",
+    status: "live",
+    status_label: "Q2 4:12",
+    away: {
+      abbrev: "BOS",
+      name: "Boston Celtics",
+      score: 54,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "NYK",
+      name: "New York Knicks",
+      score: 51,
+      logo_url: null,
+    },
+  },
+];
+
+const { useNbaScoreboard } = vi.hoisted(() => ({
+  useNbaScoreboard: vi.fn(),
+}));
+
 vi.mock("@/features/basketball/hooks/useNbaScoreboard", () => ({
-  useNbaScoreboard: (dateEt?: string) => ({
-    games: [],
-    isLoading: false,
-    hasNeverLoaded: false,
-    data: { date: dateEt ?? "2026-08-01", games: [], fetched_at: "" },
-  }),
+  useNbaScoreboard: (...args: unknown[]) => useNbaScoreboard(...args),
 }));
 
 const nflScoreboardGames = [
@@ -132,6 +191,13 @@ function renderAt(path: string) {
 
 describe("LeagueMatchupsPage date nav", () => {
   beforeEach(() => {
+    useNbaScoreboard.mockReset();
+    useNbaScoreboard.mockImplementation((dateEt?: string) => ({
+      games: [],
+      isLoading: false,
+      hasNeverLoaded: false,
+      data: { date: dateEt ?? "2026-08-01", games: [], fetched_at: "" },
+    }));
     useNflGameDates.mockReset();
     useNflScoreboard.mockReset();
     useNflGameDates.mockReturnValue({
@@ -236,6 +302,25 @@ describe("LeagueMatchupsPage date nav", () => {
         name: "NBA",
       }),
     ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("orders NBA games live, upcoming, then finished with no section headings", () => {
+    useNbaScoreboard.mockReturnValue({
+      games: nbaScoreboardGames,
+      isLoading: false,
+      hasNeverLoaded: false,
+      data: { date: "2026-08-01", games: nbaScoreboardGames, fetched_at: "" },
+    });
+    renderAt("/nba/matchups");
+    expect(screen.queryByRole("heading", { name: "Live now" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Rest of the slate" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen
+        .getAllByText(/Boston Celtics|Miami Heat|Atlanta Hawks/)
+        .map((node) => node.textContent),
+    ).toEqual(["Boston Celtics", "Miami Heat", "Atlanta Hawks"]);
   });
 
   it("renders NFL live now and rest of the slate", () => {

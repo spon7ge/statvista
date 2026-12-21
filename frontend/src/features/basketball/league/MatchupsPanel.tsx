@@ -17,7 +17,16 @@ type MatchupsPanelProps = {
   games: MatchupGame[];
   isLoading?: boolean;
   isError?: boolean;
+  layout?: "sections" | "status-order";
 };
+
+function orderByStatus(games: MatchupGame[]): MatchupGame[] {
+  return [
+    ...games.filter((game) => isInProgressStatus(game.status)),
+    ...games.filter((game) => game.status === "scheduled"),
+    ...games.filter((game) => game.status === "final"),
+  ];
+}
 
 export function MatchupsDateNav({
   selectedDate,
@@ -93,9 +102,11 @@ export function MatchupsPanel({
   games,
   isLoading = false,
   isError = false,
+  layout = "sections",
 }: MatchupsPanelProps) {
   const live = games.filter((game) => isInProgressStatus(game.status));
   const rest = games.filter((game) => !isInProgressStatus(game.status));
+  const ordered = orderByStatus(games);
 
   return (
     <section className="space-y-8">
@@ -110,6 +121,12 @@ export function MatchupsPanel({
             {isError ? "Unable to load games" : "No games on this slate"}
           </p>
         )
+      ) : layout === "status-order" ? (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {ordered.map((game) => (
+            <MatchupGameCard key={game.id} game={game} />
+          ))}
+        </div>
       ) : (
         <div className="space-y-8">
           {live.length > 0 ? <Section label="Live now" games={live} /> : null}

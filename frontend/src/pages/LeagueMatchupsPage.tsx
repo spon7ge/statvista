@@ -147,6 +147,7 @@ function NbaMatchupsPage() {
         games={matchupGames}
         isLoading={isLoading}
         isError={hasNeverLoaded}
+        layout="status-order"
       />
     </MatchupsShell>
   );
