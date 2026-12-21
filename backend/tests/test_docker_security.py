@@ -317,6 +317,12 @@ def test_nginx_sets_cache_gzip_and_security_headers() -> None:
     assert "X-Forwarded-Proto $scheme" not in text
 
 
+def test_api_mounts_the_tennis_match_archive_read_only() -> None:
+    """Tennis L5/L10/H2H read tml-data. The image does not copy that folder."""
+    block = _service_block((ROOT / "docker-compose.yml").read_text(), "api")
+    assert "./tml-data:/app/tml-data:ro" in block
+
+
 def test_env_file_is_gitignored() -> None:
     ignored = {
         line.strip()

@@ -55,6 +55,8 @@ services:
         condition: service_healthy
     volumes:
       - ./data/cache:/app/data/cache
+      # Tennis hit rates read this archive. It is local and not copied into the image.
+      - ./tml-data:/app/tml-data:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
       interval: 30s
