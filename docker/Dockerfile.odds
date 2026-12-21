@@ -18,7 +18,7 @@ RUN chmod 755 /usr/local/bin/odds-entrypoint.sh \
 
 ENV PYTHONPATH=/app \
     ODDS_LEAGUE=all \
-    ODDS_EXCLUDE=wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick \
+    ODDS_EXCLUDE=wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick \
     ODDS_INTERVAL_SECONDS=300
 
 USER app

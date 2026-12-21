@@ -17,7 +17,7 @@ if [ "$interval" -le 0 ]; then
 fi
 
 league="${ODDS_LEAGUE:-all}"
-exclude="${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick}"
+exclude="${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick}"
 
 props=/app/data/props
 if [ ! -d "$props" ] || [ ! -w "$props" ]; then

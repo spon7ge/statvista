@@ -48,6 +48,7 @@ python -m src.scrapers.nba.nba_prizepick
 python -m src.scrapers.mlb.mlb_prizepick
 python -m src.scrapers.wnba.wnba_prizepick
 python -m src.scrapers.nfl.nfl_prizepick
+python -m src.scrapers.tennis.tennis_prizepick
 ```
 
 Apply the odds store once before the first ingest. Safe to re-run:
@@ -63,14 +64,14 @@ That uses `DATABASE_URL` or `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_
 Default command is a loop. NBA and NFL Kalshi (`nba_kalshi`, `nfl_kalshi`) run with the other HTTP books and write `data/props/kalshi/{league}/props`. NBA, NFL, and tennis Polymarket (`nba_polymarket`, `nfl_polymarket`, `tennis_polymarket`) write `data/props/polymarket/{league}/props` and `.../team`. Those jobs need `POLYMARKET_API_KEY` in the repo-root `.env` and fail closed without it.
 
 ```text
-python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick
+python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick
 ```
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `ODDS_WRITE_DB` | off | Set to `1` to upsert snapshots. Leave unset until the database is ready. |
 | `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
-| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick` | Names skipped each cycle |
+| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick` | Names skipped each cycle |
 | `ODDS_INTERVAL_SECONDS` | `300` | Sleep between cycles |
 | `REDIS_PASSWORD` | required | Redis auth. No default. Encode `@`, `/`, and `#` in `REDIS_URL`. |
 | `REDIS_PORT` | `6380` | Host port, bound to 127.0.0.1. Containers use `redis:6379`. |
@@ -88,7 +89,7 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 One-shot (no loop):
 
 ```bash
-docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick
+docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick
 ```
 
 ## Season logs

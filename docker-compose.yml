@@ -150,7 +150,7 @@ services:
         required: false
     environment:
       ODDS_LEAGUE: ${ODDS_LEAGUE:-all}
-      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick}
+      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick}
       ODDS_INTERVAL_SECONDS: ${ODDS_INTERVAL_SECONDS:-300}
       ODDS_INGEST_ENABLED: ${ODDS_INGEST_ENABLED:-1}
       ODDS_REDIS_PREFIX: ${ODDS_REDIS_PREFIX:-odds:v1:}
