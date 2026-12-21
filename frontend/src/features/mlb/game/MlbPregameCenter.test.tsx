@@ -185,7 +185,7 @@ describe("MlbPregameCenter", () => {
     renderWithClient(<MlbPregameCenter detail={mlbScheduledDetail} />);
 
     expect(screen.getByTestId("mlb-game-odds-board")).toBeInTheDocument();
-    expect(screen.getByText("Pinnacle")).toBeInTheDocument();
+    expect(screen.getAllByText("Pinnacle").length).toBeGreaterThan(0);
     expect(screen.getByText("o7.5")).toBeInTheDocument();
   });
 
