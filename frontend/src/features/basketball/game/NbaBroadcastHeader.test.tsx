@@ -28,6 +28,31 @@ const detail = buildGameDetailFixture({
   },
 });
 
+const pacersAtClippers = buildGameDetailFixture({
+  league: "nba",
+  status: "live",
+  away: {
+    id: "11",
+    abbrev: "IND",
+    name: "Indiana Pacers",
+    score: 122,
+    record: "11-16",
+    last10: null,
+    color: "#002D62",
+    logoUrl: "https://example.com/ind.png",
+  },
+  home: {
+    id: "12",
+    abbrev: "LAC",
+    name: "LA Clippers",
+    score: 114,
+    record: "5-21",
+    last10: null,
+    color: "#C8102E",
+    logoUrl: "https://example.com/lac.png",
+  },
+});
+
 describe("NbaBroadcastHeader", () => {
   it("pins the away logo to the left edge and the home logo to the right edge", () => {
     render(<NbaBroadcastHeader detail={detail} />);
@@ -77,5 +102,28 @@ describe("NbaBroadcastHeader", () => {
     expect(within(away).getByText("108")).toHaveClass("text-c1");
     expect(within(home).getByText("CHI")).toHaveClass("text-c3");
     expect(within(home).getByText("101")).toHaveClass("text-c3");
+  });
+
+  it("shows record and abbrev above a slightly smaller score on each side", () => {
+    render(<NbaBroadcastHeader detail={pacersAtClippers} />);
+
+    const away = screen.getByTestId("nba-score-slab-away");
+    const home = screen.getByTestId("nba-score-slab-home");
+    expect(within(away).getByTestId("nba-score-meta-away")).toHaveTextContent(
+      "11-16 IND",
+    );
+    expect(within(home).getByTestId("nba-score-meta-home")).toHaveTextContent(
+      "LAC 5-21",
+    );
+    expect(within(away).queryByText("11-16 - IND")).not.toBeInTheDocument();
+    expect(within(home).queryByText("LAC - 5-21")).not.toBeInTheDocument();
+    expect(within(away).getByText("IND")).toHaveClass("text-lg");
+    expect(within(home).getByText("LAC")).toHaveClass("text-lg");
+    expect(within(away).getByText("122")).toHaveClass("text-5xl");
+    expect(within(home).getByText("114")).toHaveClass("text-4xl");
+    expect(within(away).getByText("122")).not.toHaveClass("text-6xl");
+    expect(within(home).getByText("114")).not.toHaveClass("text-5xl");
+    expect(screen.getByTestId("nba-logo-away")).toBeInTheDocument();
+    expect(screen.getByTestId("nba-logo-home")).toBeInTheDocument();
   });
 });

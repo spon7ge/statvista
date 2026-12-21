@@ -44,6 +44,7 @@ from app.domains.nba.schemas_game_detail import (
     NbaSeasonTeamStatsPair,
 )
 from app.domains.nba.schemas_scoreboard import GameStatus
+from app.domains.nba.scoreboard import get_scoreboard_for_date
 from app.domains.nba.team_colors import team_color as palette_team_color
 from app.providers.espn.nba_roster import (
     RosterStarter,
@@ -202,26 +203,35 @@ async def get_game_detail(espn_event_id: str) -> NbaGameDetail:
             return stale_fallback["response"]
         raise
 
+    try:
+        detail = attach_record_last10(
+            detail,
+            records_from_team_logs(
+                [
+                    (detail.away.id, detail.away.abbrev),
+                    (detail.home.id, detail.home.abbrev),
+                ],
+                list(read_cached_logs("nba").get("team_base") or []),
+                before=_tip_date(detail.game_date),
+            ),
+        )
+    except Exception as exc:
+        logger.warning(
+            "NBA standings record/last10 unavailable for game %s: %s",
+            espn_event_id,
+            exc,
+        )
+
+    try:
+        detail = await attach_espn_scoreboard_records(detail, payload)
+    except Exception as exc:
+        logger.warning(
+            "NBA ESPN records unavailable for game %s: %s",
+            espn_event_id,
+            exc,
+        )
+
     if detail.status == "scheduled":
-        # Pregame header only; skip standings round-trip for live/final.
-        try:
-            detail = attach_record_last10(
-                detail,
-                records_from_team_logs(
-                    [
-                        (detail.away.id, detail.away.abbrev),
-                        (detail.home.id, detail.home.abbrev),
-                    ],
-                    list(read_cached_logs("nba").get("team_base") or []),
-                    before=_tip_date(detail.game_date),
-                ),
-            )
-        except Exception as exc:
-            logger.warning(
-                "NBA standings record/last10 unavailable for game %s: %s",
-                espn_event_id,
-                exc,
-            )
         try:
             detail = await _attach_season_team_stats(detail)
         except Exception as exc:
@@ -254,6 +264,48 @@ def _tip_date(game_date: str | None) -> date:
         return datetime.now(ET).date()
 
 
+def _competition_et_date(payload: dict) -> str | None:
+    header = payload.get("header") or {}
+    competitions = header.get("competitions") if isinstance(header, dict) else None
+    if not isinstance(competitions, list) or not competitions:
+        return None
+    raw = competitions[0].get("date") if isinstance(competitions[0], dict) else None
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=ET)
+    return parsed.astimezone(ET).date().isoformat()
+
+
+async def attach_espn_scoreboard_records(
+    detail: NbaGameDetail,
+    payload: dict,
+) -> NbaGameDetail:
+    """Prefer ESPN scoreboard records so the live header matches the slate."""
+    date_et = _competition_et_date(payload)
+    if not date_et:
+        return detail
+    board = await get_scoreboard_for_date(date_et)
+    for game in board.games:
+        if game.espn_event_id != detail.espn_event_id:
+            continue
+        return detail.model_copy(
+            update={
+                "away": detail.away.model_copy(
+                    update={"record": game.away.record or detail.away.record}
+                ),
+                "home": detail.home.model_copy(
+                    update={"record": game.home.record or detail.home.record}
+                ),
+            }
+        )
+    return detail
+
+
 def records_from_team_logs(
     teams: list[tuple[str, str]],
     rows: list[dict[str, Any]],
@@ -272,7 +324,7 @@ def attach_record_last10(
     detail: NbaGameDetail,
     mapping: dict[str, tuple[str | None, str | None]],
 ) -> NbaGameDetail:
-    """Soft-merge standings record + last-10 onto scheduled game detail teams."""
+    """Soft-merge standings record + last-10 onto game detail teams."""
     away_rec, away_l10 = mapping.get(detail.away.id, (None, None))
     home_rec, home_l10 = mapping.get(detail.home.id, (None, None))
     return detail.model_copy(

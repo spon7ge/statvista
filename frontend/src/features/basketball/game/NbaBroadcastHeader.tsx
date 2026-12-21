@@ -14,7 +14,7 @@ function TeamLogo({ url }: { url: string }) {
       src={url}
       alt=""
       role="presentation"
-      className="size-28 shrink-0 object-contain opacity-90 sm:size-32"
+      className="size-12 shrink-0 object-contain opacity-90 sm:size-28 md:size-32"
       onError={() => setFailed(true)}
     />
   );
@@ -28,6 +28,44 @@ function winner(
     return null;
   }
   return away.score > home.score ? "away" : "home";
+}
+
+function TeamMeta({
+  team,
+  side,
+  ink,
+}: {
+  team: GameDetailTeam;
+  side: "away" | "home";
+  ink: string;
+}) {
+  const record = team.record ? (
+    <span className={`text-sm font-bold tracking-wide ${ink}`}>{team.record}</span>
+  ) : null;
+  const abbrev = (
+    <span className={`text-lg font-bold tracking-wide ${ink}`}>{team.abbrev}</span>
+  );
+
+  return (
+    <span
+      data-testid={`nba-score-meta-${side}`}
+      className="inline-flex items-baseline gap-1.5"
+    >
+      {side === "away" ? (
+        <>
+          {record}
+          {record ? " " : null}
+          {abbrev}
+        </>
+      ) : (
+        <>
+          {abbrev}
+          {record ? " " : null}
+          {record}
+        </>
+      )}
+    </span>
+  );
 }
 
 function ScoreSlab({
@@ -65,12 +103,10 @@ function ScoreSlab({
           isAway ? "items-end" : "items-start"
         }`}
       >
-        <span className={`text-sm font-bold tracking-wide ${ink}`}>
-          {team.abbrev}
-        </span>
+        <TeamMeta team={team} side={side} ink={ink} />
         <span
           className={`font-bold tabular-nums ${ink} ${
-            isWinner ? "text-6xl" : "text-5xl"
+            isWinner ? "text-5xl" : "text-4xl"
           }`}
         >
           {team.score ?? "–"}
