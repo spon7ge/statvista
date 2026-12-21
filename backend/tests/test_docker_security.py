@@ -301,6 +301,22 @@ def test_env_docker_example_has_no_usable_database_password() -> None:
     assert "ODDS_API_TOKEN=replace-with-" in text
 
 
+def test_nginx_sets_cache_gzip_and_security_headers() -> None:
+    text = (ROOT / "docker" / "nginx.conf").read_text()
+    assert "gzip on;" in text
+    assert "gzip_types" in text
+    assert "client_max_body_size 1m;" in text
+    assert "proxy_read_timeout 120s;" in text
+    assert "X-Content-Type-Options" in text
+    assert "Referrer-Policy" in text
+    assert "X-Frame-Options" in text
+    assert "max-age=31536000" in text
+    assert "no-cache" in text
+    # Caddy terminates TLS. $scheme on port 8080 is always http.
+    assert "X-Forwarded-Proto $http_x_forwarded_proto" in text
+    assert "X-Forwarded-Proto $scheme" not in text
+
+
 def test_env_file_is_gitignored() -> None:
     ignored = {
         line.strip()
