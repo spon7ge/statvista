@@ -23,7 +23,7 @@ function detailWith(boxScore: GameDetailBoxScore | null, league: "nba" | "wnba" 
 }
 
 describe("selectTopPerformers", () => {
-  it("picks the current game's PTS, AST, and REB leaders in that order", () => {
+  it("picks the current game's PTS, REB, and AST leaders in that order", () => {
     const cards = selectTopPerformers(
       detailWith({
         columns,
@@ -38,8 +38,8 @@ describe("selectTopPerformers", () => {
       }),
     );
 
-    expect(cards.map((card) => card.key)).toEqual(["pts", "ast", "reb"]);
-    expect(cards.map((card) => card.label)).toEqual(["PTS", "AST", "REB"]);
+    expect(cards.map((card) => card.key)).toEqual(["pts", "reb", "ast"]);
+    expect(cards.map((card) => card.label)).toEqual(["PTS", "REB", "AST"]);
     expect(cards[0]).toMatchObject({
       value: "31",
       lastName: "Durant",
@@ -47,15 +47,16 @@ describe("selectTopPerformers", () => {
       headshotUrl: "https://a.espncdn.com/i/headshots/nba/players/full/3202.png",
     });
     expect(cards[1]).toMatchObject({
-      value: "9",
+      value: "11",
       lastName: "Green",
       side: "away",
       headshotUrl: "https://a.espncdn.com/i/headshots/nba/players/full/6589.png",
     });
     expect(cards[2]).toMatchObject({
-      value: "11",
+      value: "9",
       lastName: "Green",
       side: "away",
+      headshotUrl: "https://a.espncdn.com/i/headshots/nba/players/full/6589.png",
     });
   });
 

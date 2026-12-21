@@ -29,7 +29,7 @@ describe("NbaLiveCenter", () => {
     expect(screen.queryByTestId("wnba-live-center")).not.toBeInTheDocument();
   });
 
-  it("shows this game's PTS, AST, and REB leaders on the summary", async () => {
+  it("shows this game's PTS, REB, and AST leaders on the summary", async () => {
     const user = userEvent.setup();
     const detail = buildGameDetailFixture({
       league: "nba",

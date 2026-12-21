@@ -35,13 +35,22 @@ describe("TopPerformers", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders Top Performers with PTS, AST, and REB cards", () => {
+  it("renders Top Performers with PTS, REB, and AST cards", () => {
     render(<TopPerformers detail={live} />);
 
     expect(screen.getByTestId("nba-top-performers")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Top Performers" }),
     ).toBeInTheDocument();
+
+    const cards = screen.getByTestId("nba-top-performers").querySelectorAll(
+      "[data-testid^='nba-top-performer-card-']",
+    );
+    expect([...cards].map((card) => card.getAttribute("data-testid"))).toEqual([
+      "nba-top-performer-card-pts",
+      "nba-top-performer-card-reb",
+      "nba-top-performer-card-ast",
+    ]);
 
     const points = screen.getByTestId("nba-top-performer-card-pts");
     expect(points).toHaveTextContent("PTS");
@@ -52,6 +61,9 @@ describe("TopPerformers", () => {
       "D",
     );
 
+    expect(screen.getByTestId("nba-top-performer-card-reb")).toHaveTextContent("REB");
+    expect(screen.getByTestId("nba-top-performer-card-reb")).toHaveTextContent("7");
+
     const assists = screen.getByTestId("nba-top-performer-card-ast");
     expect(assists).toHaveTextContent("AST");
     expect(assists).toHaveTextContent("6");
@@ -61,9 +73,6 @@ describe("TopPerformers", () => {
       "src",
       "https://a.espncdn.com/i/headshots/nba/players/full/3975.png",
     );
-
-    expect(screen.getByTestId("nba-top-performer-card-reb")).toHaveTextContent("REB");
-    expect(screen.getByTestId("nba-top-performer-card-reb")).toHaveTextContent("7");
   });
 
   it("falls back to initials when the headshot fails to load", () => {

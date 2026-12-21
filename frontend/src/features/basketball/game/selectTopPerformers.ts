@@ -1,11 +1,11 @@
 import { statValue } from "./stats/closingLines";
 import type { GameDetail, GameDetailBoxScorePlayer } from "../lib/types";
 
-export type TopPerformerKey = "pts" | "ast" | "reb";
+export type TopPerformerKey = "pts" | "reb" | "ast";
 
 export type TopPerformerCard = {
   key: TopPerformerKey;
-  label: "PTS" | "AST" | "REB";
+  label: "PTS" | "REB" | "AST";
   value: string;
   lastName: string;
   side: "away" | "home";
@@ -14,8 +14,8 @@ export type TopPerformerCard = {
 
 const STATS: { key: TopPerformerKey; label: TopPerformerCard["label"]; column: string }[] = [
   { key: "pts", label: "PTS", column: "PTS" },
-  { key: "ast", label: "AST", column: "AST" },
   { key: "reb", label: "REB", column: "REB" },
+  { key: "ast", label: "AST", column: "AST" },
 ];
 
 type SidePlayer = GameDetailBoxScorePlayer & { side: "away" | "home" };
@@ -31,7 +31,7 @@ function headshotUrl(league: GameDetail["league"], athleteId: string | null | un
   return `https://a.espncdn.com/i/headshots/${league}/players/full/${id}.png`;
 }
 
-/** Leaders in points, assists, and rebounds from the current game's box score. */
+/** Leaders in points, rebounds, and assists from the current game's box score. */
 export function selectTopPerformers(detail: GameDetail): TopPerformerCard[] {
   const box = detail.boxScore;
   if (!box) return [];
