@@ -1,5 +1,7 @@
 # Local Postgres. Containers must use the postgres hostname, not the
 # localhost port in .env (that port is for scrapers running on the host).
+# required: true so api, odds, and odds-api do not start when this file is
+# included without --profile local-db.
 # The app percent-encodes POSTGRES_PASSWORD when it builds the DSN.
 #
 #   docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
@@ -40,7 +42,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-        required: false
+        required: true
 
   odds:
     environment:
@@ -49,7 +51,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-        required: false
+        required: true
 
   odds-api:
     environment:
@@ -58,7 +60,7 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-        required: false
+        required: true
 
 volumes:
   pgdata:

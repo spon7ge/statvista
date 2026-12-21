@@ -197,6 +197,9 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     assert "odds-api:" in local_db
     assert local_db.count("POSTGRES_HOST: postgres") >= 3
     assert local_db.count('POSTGRES_PORT: "5432"') >= 3
+    # Forgetting --profile local-db must not start api/odds against a missing DB.
+    assert "required: false" not in local_db
+    assert local_db.count("required: true") >= 3
 
 
 def _env_assignment(text: str, name: str) -> str | None:
