@@ -2,7 +2,7 @@
 
 Containerized **statvista** live stack: **web** (React), **api** (FastAPI), **odds-api** (quote reads), **odds** (HTTP scrapers), **stats** (nightly NBA/WNBA season logs), **redis**, and optional **Postgres**.
 
-PrizePicks scrapers are **not** in Docker — they need a real browser (Brave CDP) on the host.
+PrizePicks and Pinnacle scrapers are **not** in Docker — they need Chrome on the host.
 
 ## Architecture
 
@@ -11,7 +11,7 @@ Browser
   → 127.0.0.1:8080  (nginx: static React, /api → api:8000)
   → 127.0.0.1:8000  (FastAPI docs and health; the site does not use this port)
   → 127.0.0.1:8100  (odds-api: Redis first, Postgres if Redis is empty or down)
-  → odds            (loop: Novig, ProphetX, Pinnacle, Underdog → Postgres and Redis)
+  → odds            (loop: Novig, ProphetX, Underdog, books → Postgres and Redis)
   → stats           (nightly NBA/WNBA season logs → data/cache/season_logs)
   → redis           (board projection; Postgres stays authoritative)
   → postgres        (local-db profile)
@@ -43,7 +43,7 @@ Site: http://localhost:8080
 API docs: http://localhost:8000/docs  
 Health: http://localhost:8000/api/health
 
-Props and Legs stay empty until odds snapshots exist. The `odds` worker fills Novig / ProphetX / Pinnacle / Underdog. PrizePicks still runs on the host:
+Props and Legs stay empty until odds snapshots exist. The `odds` worker fills Novig / ProphetX / Underdog / DraftKings / FanDuel. PrizePicks and Pinnacle still run on the host:
 
 ```bash
 python -m src.scrapers.nba.nba_prizepick
@@ -51,6 +51,11 @@ python -m src.scrapers.mlb.mlb_prizepick
 python -m src.scrapers.wnba.wnba_prizepick
 python -m src.scrapers.nfl.nfl_prizepick
 python -m src.scrapers.tennis.tennis_prizepick
+python -m src.scrapers.nba.nba_pinnacle
+python -m src.scrapers.wnba.wnba_pinnacle
+python -m src.scrapers.mlb.mlb_pinnacle
+python -m src.scrapers.nfl.nfl_pinnacle
+python -m src.scrapers.tennis.tennis_pinnacle
 ```
 
 Apply the odds store once before the first ingest. Safe to re-run:
@@ -66,14 +71,14 @@ That uses `DATABASE_URL` or `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_
 Default command is a loop. NBA and NFL Kalshi (`nba_kalshi`, `nfl_kalshi`) run with the other HTTP books and write `data/props/kalshi/{league}/props`. NBA, NFL, and tennis Polymarket (`nba_polymarket`, `nfl_polymarket`, `tennis_polymarket`) write `data/props/polymarket/{league}/props` and `.../team`. Those jobs need `POLYMARKET_API_KEY` in the repo-root `.env` and fail closed without it.
 
 ```text
-python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick
+python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle
 ```
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `ODDS_WRITE_DB` | off | Set to `1` to upsert snapshots. Leave unset until the database is ready. |
 | `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
-| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick` | Names skipped each cycle |
+| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle` | Names skipped each cycle |
 | `ODDS_INTERVAL_SECONDS` | `300` | Sleep between cycles |
 | `REDIS_PASSWORD` | required | Redis auth. No default. Encode `@`, `/`, and `#` in `REDIS_URL`. |
 | `REDIS_PORT` | `6380` | Host port, bound to 127.0.0.1. Containers use `redis:6379`. |
@@ -91,7 +96,7 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 One-shot (no loop):
 
 ```bash
-docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick
+docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle
 ```
 
 ## Season logs
@@ -200,4 +205,4 @@ Base images are patch-pinned slim or alpine tags. After a rebuild, scan with `do
 | API `503` / DB host not found | Start with `-f docker-compose.local-db.yml --profile local-db` so containers use host `postgres` and port `5432` |
 | SSL error locally | Host scrapers use `127.0.0.1` and `POSTGRES_PORT` with no SSL |
 | Props/Legs empty | Wait for an `odds` cycle; run PrizePicks on the host |
-| PrizePicks in the odds container | Leave `ODDS_EXCLUDE` as-is; run those modules locally |
+| PrizePicks or Pinnacle in the odds container | Leave `ODDS_EXCLUDE` as-is; run those modules locally |

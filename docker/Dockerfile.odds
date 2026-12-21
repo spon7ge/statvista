@@ -1,5 +1,5 @@
-# HTTP odds scrapers (Novig, ProphetX, Underdog, DraftKings, FanDuel, Pinnacle).
-# PrizePicks stays on the host.
+# HTTP odds scrapers (Novig, ProphetX, Underdog, DraftKings, FanDuel).
+# PrizePicks and Pinnacle stay on the host: both need Chrome.
 FROM python:3.12.15-slim
 
 RUN groupadd --system --gid 1000 app \
@@ -18,7 +18,7 @@ RUN chmod 755 /usr/local/bin/odds-entrypoint.sh \
 
 ENV PYTHONPATH=/app \
     ODDS_LEAGUE=all \
-    ODDS_EXCLUDE=wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick \
+    ODDS_EXCLUDE=wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle \
     ODDS_INTERVAL_SECONDS=300
 
 USER app

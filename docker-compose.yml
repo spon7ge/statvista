@@ -5,7 +5,7 @@
 #             through nginx on the compose network.
 #   web       nginx static site, loopback only. Put Caddy or another TLS
 #             proxy on the host in front of 127.0.0.1:8080.
-#   odds      HTTP scrapers on a loop (PrizePicks stays on the host)
+#   odds      HTTP scrapers on a loop (PrizePicks and Pinnacle stay on the host)
 #   stats     Nightly NBA/WNBA season logs into data/cache/season_logs
 #   redis     Board projection. Postgres stays authoritative.
 #
@@ -154,7 +154,7 @@ services:
         required: false
     environment:
       ODDS_LEAGUE: ${ODDS_LEAGUE:-all}
-      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick}
+      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle}
       ODDS_INTERVAL_SECONDS: ${ODDS_INTERVAL_SECONDS:-300}
       ODDS_INGEST_ENABLED: ${ODDS_INGEST_ENABLED:-1}
       ODDS_REDIS_PREFIX: ${ODDS_REDIS_PREFIX:-odds:v1:}

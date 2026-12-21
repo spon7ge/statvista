@@ -243,6 +243,14 @@ def test_compose_odds_exclude_matches_image_default() -> None:
     assert compose_default == image_default
     assert "nfl_prizepick" in (image_default or "")
     assert "tennis_prizepick" in (image_default or "")
+    for name in (
+        "nba_pinnacle",
+        "bball_pinnacle",
+        "mlb_pinnacle",
+        "nfl_pinnacle",
+        "tennis_pinnacle",
+    ):
+        assert name in (image_default or "")
 
 
 def _service_block(text: str, name: str) -> str:
