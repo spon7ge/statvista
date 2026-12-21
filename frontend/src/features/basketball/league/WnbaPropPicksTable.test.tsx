@@ -103,6 +103,15 @@ describe("WnbaPropPicksTable", () => {
     expect(screen.getByTestId("hit-h2h-cell").className).toContain(
       "bg-amber-500/15",
     );
+    for (const testId of [
+      "hit-l5-cell",
+      "hit-l10-cell",
+      "hit-l15-cell",
+      "hit-h2h-cell",
+    ]) {
+      expect(screen.getByTestId(testId).className).toContain("border-l");
+      expect(screen.getByTestId(testId).className).toContain("border-line");
+    }
   });
 
   it("renders em dash for null ip and hit rates", () => {

@@ -361,6 +361,19 @@ describe("NbaPropPicksTable", () => {
     expect(heights[0]).toBeGreaterThan(0);
   });
 
+  it("draws divider lines between L5, L10, L15, and H2H", () => {
+    render(<NbaPropPicksTable rows={[fixtureRow()]} />);
+    for (const testId of [
+      "hit-l5-cell",
+      "hit-l10-cell",
+      "hit-l15-cell",
+      "hit-h2h-cell",
+    ]) {
+      expect(screen.getByTestId(testId).className).toContain("border-l");
+      expect(screen.getByTestId(testId).className).toContain("border-line");
+    }
+  });
+
   it("uses the team logo resolver it is given", () => {
     render(
       <NbaPropPicksTable

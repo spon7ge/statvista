@@ -380,7 +380,7 @@ function HitCell({
   return (
     <td
       data-testid={testId}
-      className={`px-2 py-2.5 text-center ${
+      className={`border-l border-line px-2 py-2.5 text-center ${
         isLast ? ROW_BOX_LAST : ""
       } ${hitBoxClass(value)}`}
     >

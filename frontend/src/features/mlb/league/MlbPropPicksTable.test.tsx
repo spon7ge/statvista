@@ -166,9 +166,17 @@ describe("MlbPropPicksTable", () => {
     expect(screen.getAllByTestId("hit-h2h-cell")[0]?.className).toContain(
       "rounded-r-[16px]",
     );
-    expect(screen.getAllByTestId("hit-h2h-cell")[0]?.className).not.toContain(
-      "border-line",
-    );
+    for (const testId of [
+      "hit-l5-cell",
+      "hit-l10-cell",
+      "hit-l15-cell",
+      "hit-h2h-cell",
+    ]) {
+      expect(screen.getAllByTestId(testId)[0]?.className).toContain("border-l");
+      expect(screen.getAllByTestId(testId)[0]?.className).toContain(
+        "border-line",
+      );
+    }
   });
 
   it("paints L5 through H2H as full hit-rate boxes", () => {
