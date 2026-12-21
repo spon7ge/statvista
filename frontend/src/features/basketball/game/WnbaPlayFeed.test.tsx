@@ -89,10 +89,47 @@ describe("WnbaPlayFeed", () => {
     expect(screen.getByText("2-0")).toBeInTheDocument();
   });
 
-  it("lists scoring plays chronologically (oldest first)", () => {
+  it("lists scoring plays from the most recent play", () => {
     render(<WnbaPlayFeed detail={detail} />);
     const cards = screen.getAllByTestId(/wnba-play-card-/);
     expect(cards.map((el) => el.getAttribute("data-testid"))).toEqual([
+      "wnba-play-card-pl3",
+      "wnba-play-card-pl2",
+    ]);
+  });
+
+  it("lists all plays from the most recent play", async () => {
+    const user = userEvent.setup();
+    render(<WnbaPlayFeed detail={detail} />);
+
+    await user.click(screen.getByRole("button", { name: /all plays/i }));
+
+    const cards = screen.getAllByTestId(/wnba-play-card-/);
+    expect(cards.map((el) => el.getAttribute("data-testid"))).toEqual([
+      "wnba-play-card-pl3",
+      "wnba-play-card-pl2",
+      "wnba-play-card-pl1",
+    ]);
+  });
+
+  it("lists finished-game scoring plays from earliest to latest", () => {
+    render(<WnbaPlayFeed detail={{ ...detail, status: "final" }} />);
+    const cards = screen.getAllByTestId(/wnba-play-card-/);
+    expect(cards.map((el) => el.getAttribute("data-testid"))).toEqual([
+      "wnba-play-card-pl2",
+      "wnba-play-card-pl3",
+    ]);
+  });
+
+  it("lists finished-game all plays from earliest to latest", async () => {
+    const user = userEvent.setup();
+    render(<WnbaPlayFeed detail={{ ...detail, status: "final" }} />);
+
+    await user.click(screen.getByRole("button", { name: /all plays/i }));
+
+    const cards = screen.getAllByTestId(/wnba-play-card-/);
+    expect(cards.map((el) => el.getAttribute("data-testid"))).toEqual([
+      "wnba-play-card-pl1",
       "wnba-play-card-pl2",
       "wnba-play-card-pl3",
     ]);

@@ -63,11 +63,13 @@ function PlayCard({
 
 export function NbaPlayFeed({ detail }: { detail: GameDetail }) {
   const [filter, setFilter] = useState<PlayFilter>("scoring");
+  // API delivers plays newest-first. Live games keep that order; finished games
+  // reverse it so the recap reads from the opening play to the last.
   const filtered =
     filter === "scoring"
       ? detail.plays.filter((play) => play.scoring)
       : detail.plays;
-  const plays = [...filtered].reverse();
+  const plays = detail.status === "final" ? [...filtered].reverse() : filtered;
 
   return (
     <GameSection
