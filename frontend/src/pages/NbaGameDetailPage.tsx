@@ -28,11 +28,11 @@ function Skeleton() {
   return (
     <div className={PAGE_SHELL} aria-hidden>
       <div className={GAME_SECTION_SURFACE}>
-        <span className="block h-32 animate-pulse rounded bg-c2" />
+        <span className="shell-box block h-32 animate-pulse" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <span className="h-80 animate-pulse rounded bg-c2" />
-        <span className="h-80 animate-pulse rounded bg-c2" />
+        <span className="shell-box h-80 animate-pulse" />
+        <span className="shell-box h-80 animate-pulse" />
       </div>
     </div>
   );

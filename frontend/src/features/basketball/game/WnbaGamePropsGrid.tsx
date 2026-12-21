@@ -147,7 +147,7 @@ function CategoryCard({
         <button
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
-          className="mt-3 rounded border border-line px-2.5 py-0.5 text-xs text-c3 hover:text-c4"
+          className="shell-box mt-3 px-2.5 py-0.5 text-xs text-c3 hover:text-c4"
         >
           {expanded ? "Show less" : "Show more"}
         </button>

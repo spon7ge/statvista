@@ -41,5 +41,7 @@ describe("BlogIndex", () => {
     expect(list.className).toMatch(/grid-cols-1/);
     expect(list.className).toMatch(/sm:grid-cols-2/);
     expect(card.querySelector("[aria-hidden]")).toBeNull();
+    expect(card).toHaveClass("shell-box");
+    expect(card.className).not.toMatch(/border-line/);
   });
 });

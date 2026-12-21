@@ -11,7 +11,7 @@ export function BlogIndex() {
         <li key={post.slug} className="h-full">
           <Link
             to={`/blog/${post.slug}`}
-            className="group flex h-full flex-col gap-2 rounded-lg border border-line p-4 focus-visible:outline focus-visible:outline-2"
+            className="shell-box group flex h-full flex-col gap-2 p-4 focus-visible:outline focus-visible:outline-2"
           >
             <p className="text-sm font-medium text-c4">{post.category}</p>
             <h2 className="text-lg font-semibold group-hover:underline">

@@ -90,15 +90,15 @@ function MultiSelectFilter({
                   : "bg-c4 text-c1 hover:bg-c2"
               }`
             : onPill
-              ? `inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[14px] font-semibold transition-colors ${
+              ? `inline-flex items-center gap-1.5 rounded-full bg-c2 px-3 py-1.5 text-[14px] font-semibold transition-colors ${
                   selected.size > 0
-                    ? "border-line bg-c2 text-c3"
-                    : "border-line bg-c2 text-c3 hover:bg-c2 hover:text-c4"
+                    ? "text-c3"
+                    : "text-c3 hover:text-c4"
                 }`
-              : `inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-[16px] font-medium transition-colors ${
+              : `inline-flex items-center gap-1.5 rounded-[16px] bg-c2 px-2.5 py-1.5 text-[16px] font-medium transition-colors ${
                   selected.size > 0
-                    ? "border-line bg-c2 text-c3"
-                    : "border-line bg-transparent text-c3 hover:text-c4"
+                    ? "text-c3"
+                    : "text-c3 hover:text-c4"
                 }`
         }
       >
@@ -115,8 +115,8 @@ function MultiSelectFilter({
           aria-multiselectable={!single}
           className={
             onBanner
-              ? "absolute top-full left-0 z-50 mt-1.5 max-h-56 min-w-[10rem] overflow-y-auto rounded border border-line bg-c2 py-1 shadow-lg"
-              : "absolute top-full left-0 z-20 mt-1.5 max-h-56 min-w-[10rem] overflow-y-auto rounded border border-line bg-black py-0.5"
+              ? "shell-box absolute top-full left-0 z-50 mt-1.5 max-h-56 min-w-[10rem] overflow-y-auto py-1 shadow-lg"
+              : "shell-box absolute top-full left-0 z-20 mt-1.5 max-h-56 min-w-[10rem] overflow-y-auto py-0.5"
           }
         >
           {options.length === 0 ? (
@@ -338,7 +338,7 @@ export function MlbPropPicksFilters({
         onBanner
           ? "rounded-full bg-c2 px-3 py-1.5 text-[14px] font-semibold text-c3 hover:bg-c2"
           : onPill
-            ? "rounded-full border border-line bg-c2 px-3 py-1.5 text-[14px] font-semibold text-c3 hover:bg-c2 hover:text-c4"
+            ? "rounded-full bg-c2 px-3 py-1.5 text-[14px] font-semibold text-c3 hover:text-c4"
             : "px-1.5 text-[14px] text-c3 transition-colors hover:text-c4"
       }
     >
@@ -357,8 +357,8 @@ export function MlbPropPicksFilters({
         onBanner
           ? "w-40 rounded-full bg-c2 px-3 py-1.5 text-[14px] font-semibold text-c3 placeholder:font-medium placeholder:text-muted"
           : onPill
-            ? "w-40 rounded-full border border-line bg-c2 px-3 py-1.5 text-[14px] font-semibold text-c3 placeholder:font-medium placeholder:text-muted"
-            : "w-40 rounded border border-line bg-transparent px-2.5 py-1.5 text-[16px] text-c3 placeholder:text-muted"
+            ? "w-40 rounded-full bg-c2 px-3 py-1.5 text-[14px] font-semibold text-c3 placeholder:font-medium placeholder:text-muted"
+            : "shell-box w-40 px-2.5 py-1.5 text-[16px] text-c3 placeholder:text-muted"
       }
     />
   );

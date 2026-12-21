@@ -73,7 +73,7 @@ function MatchupSkeletons() {
       aria-label="Loading games"
     >
       {Array.from({ length: 3 }, (_, index) => (
-        <div key={index} className="h-36 rounded bg-c2" />
+        <div key={index} className="shell-box h-36" />
       ))}
     </div>
   );

@@ -1,5 +1,5 @@
 const fieldClass =
-  "w-full rounded border border-line bg-transparent px-3 py-2 text-[16px] text-c3 placeholder:text-muted";
+  "shell-box w-full px-3 py-2 text-[16px] text-c3 placeholder:text-muted";
 
 export function ContactForm() {
   return (
@@ -40,7 +40,7 @@ export function ContactForm() {
         <button
           type="submit"
           disabled
-          className="rounded border border-line px-4 py-2 text-[14px] font-semibold text-c3 opacity-50"
+          className="shell-box px-4 py-2 text-[14px] font-semibold text-c3 opacity-50"
         >
           Send
         </button>

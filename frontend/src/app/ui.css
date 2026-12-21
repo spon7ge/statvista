@@ -52,10 +52,15 @@
   color: var(--c3);
 }
 
-/* Game-detail cards: same fill-only 16px shell as the sidebar. */
+/* Fill-only shell: the edge is the c2 fill against c1, with no stroke. */
+.shell-box,
 .game-section {
   border: 0;
   border-radius: 16px;
+}
+
+.shell-box {
+  background: var(--c2);
 }
 
 .game-section h2,
@@ -383,19 +388,18 @@
   font-size: var(--text-14);
   font-weight: var(--font-weight-ui);
   color: var(--c3);
-  background: transparent;
-  border: var(--border);
+  background: var(--c2);
+  border: 0;
   border-radius: 999px;
 }
 
 .pill.is-active {
   color: var(--c1);
   background: var(--c4);
-  border-color: var(--c4);
 }
 
 .pill:hover:not(:disabled):not(.is-active) {
-  border-color: var(--c4);
+  color: var(--c4);
 }
 
 .pill:disabled {
@@ -406,14 +410,10 @@
   display: block;
   padding: var(--space-16);
   background: var(--c2);
-  border: var(--border);
-  border-radius: var(--radius);
+  border: 0;
+  border-radius: 16px;
   color: var(--c3);
   text-decoration: none;
-}
-
-.card:hover {
-  border-color: var(--c4);
 }
 
 .icon-btn {
@@ -423,15 +423,14 @@
   align-items: center;
   justify-content: center;
   color: var(--c3);
-  background: transparent;
-  border: var(--border);
-  border-radius: var(--radius);
+  background: var(--c2);
+  border: 0;
+  border-radius: 16px;
   cursor: pointer;
 }
 
 .icon-btn:hover {
   color: var(--c4);
-  border-color: var(--c4);
 }
 
 .icon-btn:active {

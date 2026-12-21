@@ -164,7 +164,7 @@ function PitcherCard({
   const handLetter = formatPitcherHand(pitcher.hand);
 
   return (
-    <div className="rounded border border-c4 bg-c2 p-3">
+    <div className="shell-box p-3">
       <h3
         aria-label={formatPitcherTitle(pitcher.hand, pitcher.name)}
         className="text-center font-semibold text-c3"

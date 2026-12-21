@@ -75,7 +75,7 @@ function OddsBlock({
       data-sportsbook={(sportsbook || "draftkings").toLowerCase()}
       className="shrink-0 text-right"
     >
-      <span className="inline-flex max-w-[11rem] rounded-full border border-line bg-c2 px-2 py-1 text-[14px] text-c3 sm:max-w-none">
+      <span className="inline-flex max-w-[11rem] rounded-full bg-c2 px-2 py-1 text-[14px] text-c3 sm:max-w-none">
         {label}
       </span>
       <OddsByCaption sportsbook={sportsbook} />

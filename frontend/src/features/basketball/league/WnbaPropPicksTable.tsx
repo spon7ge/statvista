@@ -83,10 +83,9 @@ const HIT_SORT_KEYS = new Set<WnbaPropBoardSortKey>(["l5", "l10", "l15", "h2h"])
 
 const ROW_BOX_BG =
   "bg-c2 transition-colors group-hover:bg-c2";
-const ROW_BOX_BORDER = "border-line group-hover:border-line";
-const ROW_BOX_FIRST = `rounded-l-lg border-y border-l ${ROW_BOX_BG} ${ROW_BOX_BORDER}`;
-const ROW_BOX_MIDDLE = `border-y ${ROW_BOX_BG} ${ROW_BOX_BORDER}`;
-const ROW_BOX_LAST = "rounded-r-lg border-r";
+const ROW_BOX_FIRST = `rounded-l-[16px] ${ROW_BOX_BG}`;
+const ROW_BOX_MIDDLE = ROW_BOX_BG;
+const ROW_BOX_LAST = "rounded-r-[16px]";
 
 function hitBoxClass(pct: number | null): string {
   if (pct == null) return `${ROW_BOX_BG} text-c3`;
@@ -210,7 +209,7 @@ function OddsOverflow({ chips }: { chips: ApiWnbaPropBoardRow["books"] }) {
             <div
               role="tooltip"
               data-testid="odds-overflow-panel"
-              className="pointer-events-none fixed z-50 flex min-w-[6rem] flex-col gap-1.5 rounded border border-line bg-c2 px-2.5 py-2 shadow-lg"
+              className="shell-box pointer-events-none fixed z-50 flex min-w-[6rem] flex-col gap-1.5 px-2.5 py-2 shadow-lg"
               style={{ top: pos.top, left: pos.left }}
             >
               {chips.map((chip) => (
@@ -334,7 +333,7 @@ function HitCell({
   return (
     <td
       data-testid={testId}
-      className={`border-y border-l px-2 py-2.5 text-center ${ROW_BOX_BORDER} ${
+      className={`px-2 py-2.5 text-center ${
         isLast ? ROW_BOX_LAST : ""
       } ${hitBoxClass(value)}`}
     >
@@ -397,7 +396,7 @@ export function WnbaPropPicksTable({
       {isLoading ? (
         <div
           aria-label="Loading WNBA prop picks"
-          className="h-64 animate-pulse rounded bg-c2"
+          className="shell-box h-64 animate-pulse"
         />
       ) : isError ? (
         <p className="px-1 text-[14px] text-c3">Prop lines unavailable</p>
@@ -520,7 +519,7 @@ export function WnbaPropPicksTable({
                   type="button"
                   disabled={safePage <= 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="rounded border border-line px-2.5 py-0.5 text-[14px] text-c3 enabled:hover:text-c4 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="shell-box px-2.5 py-0.5 text-[14px] text-c3 enabled:hover:text-c4 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   Previous
                 </button>
@@ -533,7 +532,7 @@ export function WnbaPropPicksTable({
                   onClick={() =>
                     setPage((p) => Math.min(totalPages - 1, p + 1))
                   }
-                  className="rounded border border-line px-2.5 py-0.5 text-[14px] text-c3 enabled:hover:text-c4 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="shell-box px-2.5 py-0.5 text-[14px] text-c3 enabled:hover:text-c4 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   Next
                 </button>

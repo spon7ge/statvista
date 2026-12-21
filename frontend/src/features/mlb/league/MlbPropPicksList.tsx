@@ -66,7 +66,7 @@ function Skeletons({ columnCount }: { columnCount: number }) {
           {Array.from({ length: perCol }, (_, i) => (
             <div
               key={i}
-              className="h-28 animate-pulse rounded bg-c2"
+              className="shell-box h-28 animate-pulse"
             />
           ))}
         </div>
@@ -225,7 +225,7 @@ export function MlbPropPicksList({
                   type="button"
                   disabled={safePage <= 0}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="rounded border border-line px-2.5 py-0.5 text-[14px] text-c3 enabled:hover:text-c4 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="shell-box px-2.5 py-0.5 text-[14px] text-c3 enabled:hover:text-c4 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   Previous
                 </button>
@@ -238,7 +238,7 @@ export function MlbPropPicksList({
                   onClick={() =>
                     setPage((p) => Math.min(totalPages - 1, p + 1))
                   }
-                  className="rounded border border-line px-2.5 py-0.5 text-[14px] text-c3 enabled:hover:text-c4 disabled:cursor-not-allowed disabled:opacity-35"
+                  className="shell-box px-2.5 py-0.5 text-[14px] text-c3 enabled:hover:text-c4 disabled:cursor-not-allowed disabled:opacity-35"
                 >
                   Next
                 </button>

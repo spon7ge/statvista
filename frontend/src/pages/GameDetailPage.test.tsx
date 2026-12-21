@@ -158,9 +158,12 @@ describe("GameDetailPage", () => {
     expect(await screen.findByText("Matchup prediction")).toBeInTheDocument();
     expect(document.querySelector(".bg-\\[\\#141414\\]")).toBeNull();
     expect(screen.getByText("Matchup prediction").closest("section")).toHaveClass(
+      "game-section",
       "bg-c2",
-      "border-line",
     );
+    expect(
+      screen.getByText("Matchup prediction").closest("section"),
+    ).not.toHaveClass("border-line");
   });
 
   it("routes live games to WnbaLiveCenter", async () => {

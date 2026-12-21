@@ -161,9 +161,13 @@ describe("MlbPropPicksTable", () => {
     expect(rows[0].querySelector("td")?.className).toContain(
       "group-hover:bg-c2",
     );
-    expect(rows[0].querySelector("td")?.className).toContain("rounded-l-lg");
+    expect(rows[0].querySelector("td")?.className).toContain("rounded-l-[16px]");
+    expect(rows[0].querySelector("td")?.className).not.toContain("border-line");
     expect(screen.getAllByTestId("hit-h2h-cell")[0]?.className).toContain(
-      "rounded-r-lg",
+      "rounded-r-[16px]",
+    );
+    expect(screen.getAllByTestId("hit-h2h-cell")[0]?.className).not.toContain(
+      "border-line",
     );
   });
 

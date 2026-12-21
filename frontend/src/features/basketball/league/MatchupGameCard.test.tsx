@@ -43,6 +43,9 @@ describe("MatchupGameCard", () => {
       screen.getByRole("link", { name: /golden state valkyries/i }),
     ).toHaveAttribute("href", "/games/401857098");
     expect(screen.getByTestId("matchup-card-chevron")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /golden state valkyries/i }),
+    ).toHaveClass("card");
   });
 
   it("links to NBA game detail when espnEventId is set", () => {
