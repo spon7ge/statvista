@@ -239,6 +239,7 @@ function NflMatchupsPage() {
         games={matchupGames}
         isLoading={isLoading || datesLoading}
         isError={hasNeverLoaded || datesFailed}
+        layout="status-order"
       />
     </MatchupsShell>
   );

@@ -5,22 +5,102 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { LeagueMatchupsPage } from "./LeagueMatchupsPage";
 
+const wnbaScoreboardGames = [
+  {
+    id: "wnba-live",
+    espn_event_id: "20",
+    league: "wnba",
+    status: "live",
+    status_label: "Q2 4:12",
+    away: {
+      abbrev: "GSV",
+      name: "Golden State Valkyries",
+      score: 54,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "ATL",
+      name: "Atlanta Dream",
+      score: 51,
+      logo_url: null,
+    },
+  },
+  {
+    id: "wnba-final",
+    espn_event_id: "21",
+    league: "wnba",
+    status: "final",
+    status_label: "Final",
+    away: {
+      abbrev: "NYL",
+      name: "New York Liberty",
+      score: 81,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "DAL",
+      name: "Dallas Wings",
+      score: 77,
+      logo_url: null,
+    },
+  },
+];
+
+const mlbScoreboardGames = [
+  {
+    id: "mlb-live",
+    espn_event_id: "30",
+    league: "mlb",
+    status: "live",
+    status_label: "Top 5",
+    away: {
+      abbrev: "NYY",
+      name: "New York Yankees",
+      score: 3,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "BOS",
+      name: "Boston Red Sox",
+      score: 2,
+      logo_url: null,
+    },
+  },
+  {
+    id: "mlb-final",
+    espn_event_id: "31",
+    league: "mlb",
+    status: "final",
+    status_label: "Final",
+    away: {
+      abbrev: "LAD",
+      name: "Los Angeles Dodgers",
+      score: 5,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "SF",
+      name: "San Francisco Giants",
+      score: 4,
+      logo_url: null,
+    },
+  },
+];
+
+const { useWnbaScoreboard } = vi.hoisted(() => ({
+  useWnbaScoreboard: vi.fn(),
+}));
+
+const { useMlbScoreboard } = vi.hoisted(() => ({
+  useMlbScoreboard: vi.fn(),
+}));
+
 vi.mock("@/features/basketball/hooks/useWnbaScoreboard", () => ({
-  useWnbaScoreboard: (dateEt?: string) => ({
-    games: [],
-    isLoading: false,
-    hasNeverLoaded: false,
-    data: { date: dateEt ?? "2026-08-01", games: [], fetched_at: "" },
-  }),
+  useWnbaScoreboard: (...args: unknown[]) => useWnbaScoreboard(...args),
 }));
 
 vi.mock("@/features/mlb/hooks/useMlbScoreboard", () => ({
-  useMlbScoreboard: (dateEt?: string) => ({
-    games: [],
-    isLoading: false,
-    hasNeverLoaded: false,
-    data: { date: dateEt ?? "2026-08-01", games: [], fetched_at: "" },
-  }),
+  useMlbScoreboard: (...args: unknown[]) => useMlbScoreboard(...args),
 }));
 
 const nbaScoreboardGames = [
@@ -93,25 +173,6 @@ vi.mock("@/features/basketball/hooks/useNbaScoreboard", () => ({
 
 const nflScoreboardGames = [
   {
-    id: "espn-live",
-    espn_event_id: "1",
-    league: "nfl",
-    status: "live",
-    status_label: "Q2 8:21",
-    away: {
-      abbrev: "CHI",
-      name: "Chicago Bears",
-      score: 14,
-      logo_url: null,
-    },
-    home: {
-      abbrev: "BUF",
-      name: "Buffalo Bills",
-      score: 17,
-      logo_url: null,
-    },
-  },
-  {
     id: "espn-final",
     espn_event_id: "2",
     league: "nfl",
@@ -127,6 +188,44 @@ const nflScoreboardGames = [
       abbrev: "PHI",
       name: "Philadelphia Eagles",
       score: 23,
+      logo_url: null,
+    },
+  },
+  {
+    id: "espn-sched",
+    espn_event_id: "3",
+    league: "nfl",
+    status: "scheduled",
+    status_label: "Postponed",
+    away: {
+      abbrev: "DAL",
+      name: "Dallas Cowboys",
+      score: null,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "NYG",
+      name: "New York Giants",
+      score: null,
+      logo_url: null,
+    },
+  },
+  {
+    id: "espn-live",
+    espn_event_id: "1",
+    league: "nfl",
+    status: "live",
+    status_label: "Q2 8:21",
+    away: {
+      abbrev: "CHI",
+      name: "Chicago Bears",
+      score: 14,
+      logo_url: null,
+    },
+    home: {
+      abbrev: "BUF",
+      name: "Buffalo Bills",
+      score: 17,
       logo_url: null,
     },
   },
@@ -193,6 +292,20 @@ describe("LeagueMatchupsPage date nav", () => {
   beforeEach(() => {
     useNbaScoreboard.mockReset();
     useNbaScoreboard.mockImplementation((dateEt?: string) => ({
+      games: [],
+      isLoading: false,
+      hasNeverLoaded: false,
+      data: { date: dateEt ?? "2026-08-01", games: [], fetched_at: "" },
+    }));
+    useWnbaScoreboard.mockReset();
+    useWnbaScoreboard.mockImplementation((dateEt?: string) => ({
+      games: [],
+      isLoading: false,
+      hasNeverLoaded: false,
+      data: { date: dateEt ?? "2026-08-01", games: [], fetched_at: "" },
+    }));
+    useMlbScoreboard.mockReset();
+    useMlbScoreboard.mockImplementation((dateEt?: string) => ({
       games: [],
       isLoading: false,
       hasNeverLoaded: false,
@@ -323,14 +436,46 @@ describe("LeagueMatchupsPage date nav", () => {
     ).toEqual(["Boston Celtics", "Miami Heat", "Atlanta Hawks"]);
   });
 
-  it("renders NFL live now and rest of the slate", () => {
+  it("orders NFL games live, upcoming, then finished with no section headings", () => {
     renderAt("/nfl/matchups");
+    expect(screen.queryByRole("heading", { name: "Live now" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Rest of the slate" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen
+        .getAllByText(/Chicago Bears|Dallas Cowboys|Seattle Seahawks/)
+        .map((node) => node.textContent),
+    ).toEqual(["Chicago Bears", "Dallas Cowboys", "Seattle Seahawks"]);
+    expect(screen.queryByTestId("matchup-card-chevron")).not.toBeInTheDocument();
+  });
+
+  it("renders WNBA live now and rest of the slate", () => {
+    useWnbaScoreboard.mockReturnValue({
+      games: wnbaScoreboardGames,
+      isLoading: false,
+      hasNeverLoaded: false,
+      data: { date: "2026-08-01", games: wnbaScoreboardGames, fetched_at: "" },
+    });
+    renderAt("/wnba/matchups");
     expect(screen.getByRole("heading", { name: "Live now" })).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Rest of the slate" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Chicago Bears")).toBeInTheDocument();
-    expect(screen.queryByTestId("matchup-card-chevron")).not.toBeInTheDocument();
+  });
+
+  it("renders MLB live now and rest of the slate", () => {
+    useMlbScoreboard.mockReturnValue({
+      games: mlbScoreboardGames,
+      isLoading: false,
+      hasNeverLoaded: false,
+      data: { date: "2026-08-01", games: mlbScoreboardGames, fetched_at: "" },
+    });
+    renderAt("/mlb/matchups");
+    expect(screen.getByRole("heading", { name: "Live now" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Rest of the slate" }),
+    ).toBeInTheDocument();
   });
 
   it("moves NFL date nav across game dates only", async () => {
