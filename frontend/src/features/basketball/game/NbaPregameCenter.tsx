@@ -44,7 +44,6 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
               <ProjectedStarters detail={detail} />
               <NbaGameLeaders detail={detail} />
               <NbaSeasonTeamStats detail={detail} />
-              <MatchupPrediction detail={detail} />
               <NbaGameInfo detail={detail} />
             </div>
             <div
@@ -56,6 +55,7 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
                 boards={boards}
                 isPending={oddsQuery.isPending}
               />
+              <MatchupPrediction detail={detail} />
               <InjuryReport detail={detail} />
             </div>
           </div>

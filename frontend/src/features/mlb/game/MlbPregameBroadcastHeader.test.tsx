@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MlbPregameBroadcastHeader } from "./MlbPregameBroadcastHeader";
 import { mlbScheduledDetail } from "../lib/testFixtures";
 
 describe("MlbPregameBroadcastHeader", () => {
-  it("renders date, start time, records, last-10, and share", () => {
+  it("renders start time, records, and last-10", () => {
     render(
       <MlbPregameBroadcastHeader
         detail={mlbScheduledDetail}
@@ -16,8 +16,7 @@ describe("MlbPregameBroadcastHeader", () => {
     expect(
       screen.getByTestId("mlb-pregame-broadcast-header"),
     ).toBeInTheDocument();
-    expect(screen.getByText("Today")).toBeInTheDocument();
-    expect(screen.getByText(/3:40 PM/i)).toBeInTheDocument();
+    expect(screen.getByText("Today 3:40 PM")).toBeInTheDocument();
     const tablist = screen.getByRole("tablist");
     expect(
       screen.getByTestId("mlb-pregame-slab-away"),
@@ -33,11 +32,28 @@ describe("MlbPregameBroadcastHeader", () => {
     ).toHaveTextContent("Philadelphia Phillies");
     expect(tablist).toHaveTextContent("Washington Nationals");
     expect(tablist).toHaveTextContent("Philadelphia Phillies");
-    expect(screen.getByText("55-59")).toBeInTheDocument();
-    expect(screen.getByText("60-53")).toBeInTheDocument();
-    expect(screen.getByText("0-5 in Last 10")).toBeInTheDocument();
-    expect(screen.getByText("3-2 in Last 10")).toBeInTheDocument();
-    expect(screen.getByLabelText(/share/i)).toBeInTheDocument();
+    const away = screen.getByTestId("mlb-pregame-slab-away");
+    const home = screen.getByTestId("mlb-pregame-slab-home");
+    const awayRecord = within(away).getByText("55-59");
+    const awayLast = within(away).getByText("0-5 in Last 10");
+    const awayName = within(away).getByText("Washington Nationals");
+    expect(
+      awayName.compareDocumentPosition(awayRecord) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      awayRecord.compareDocumentPosition(awayLast) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(awayName).toHaveClass("font-bold");
+    expect(within(home).getByText("60-53")).toBeInTheDocument();
+    expect(within(home).getByText("3-2 in Last 10")).toBeInTheDocument();
+    expect(within(home).getByText("Philadelphia Phillies")).toHaveClass(
+      "font-bold",
+    );
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+    const header = screen.getByTestId("mlb-pregame-broadcast-header");
+    expect(header.firstElementChild).toHaveClass("justify-end");
   });
 
   it("renders Preview and team-name tabs", async () => {

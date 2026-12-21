@@ -366,7 +366,7 @@ describe("MlbProjectedLineups", () => {
     ).toBeTruthy();
   });
 
-  it("renders Matchup prediction under Game Info in the right column", () => {
+  it("renders Matchup prediction under Odds in the right column", () => {
     render(
       <MlbProjectedLineups
         detail={{
@@ -387,8 +387,14 @@ describe("MlbProjectedLineups", () => {
     expect(right).toContainElement(screen.getByText("Game Info"));
     expect(
       screen
-        .getByTestId("mlb-game-info")
+        .getByTestId("mlb-game-odds-board")
         .compareDocumentPosition(screen.getByTestId("mlb-matchup-prediction")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByTestId("mlb-matchup-prediction")
+        .compareDocumentPosition(screen.getByTestId("mlb-game-info")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { IconShare } from "@/shared/ui/Icons";
+import { formatPregameTipLabel } from "@/shared/lib/pregameTipLabel";
 import type { MlbGameDetailTeam, MlbGameDetailView } from "../lib/types";
 
 export type PregameTab = "preview" | "away" | "home";
@@ -88,16 +88,14 @@ export function MlbPregameBroadcastHeader({
 
   return (
     <div data-testid="mlb-pregame-broadcast-header" className="space-y-3">
-      <div className="flex items-center justify-between px-1 text-[14px]">
-        <span className="text-c3">{detail.gameDateLabel ?? ""}</span>
-        <span className="font-medium text-c3">{detail.statusLabel}</span>
-        <button
-          type="button"
-          aria-label="Share"
-          className="rounded p-1 text-c3 hover:text-c3"
-        >
-          <IconShare className="size-4" aria-hidden />
-        </button>
+      <div className="flex items-center justify-end px-1 text-[14px]">
+        <span className="font-medium text-c3">
+          {formatPregameTipLabel({
+            statusLabel: detail.statusLabel,
+            gameDate: detail.gameDate,
+            gameDateLabel: detail.gameDateLabel,
+          })}
+        </span>
       </div>
 
       <div className="grid grid-cols-2 overflow-hidden rounded">

@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildScheduledDetail } from "../lib/testFixtures";
 import { NbaPregameBroadcastHeader } from "./NbaPregameBroadcastHeader";
 
@@ -28,7 +28,7 @@ const detail = buildScheduledDetail({
 });
 
 describe("NbaPregameBroadcastHeader", () => {
-  it("pins logos to the outer edges and stacks record, team name, and last 10 toward the middle", () => {
+  it("pins logos to the outer edges and stacks bold team name, record, and last 10 toward the middle", () => {
     render(<NbaPregameBroadcastHeader detail={detail} />);
 
     const awayLogo = screen.getByTestId("nba-pregame-logo-away");
@@ -49,13 +49,15 @@ describe("NbaPregameBroadcastHeader", () => {
     const awayName = within(away).getByText("Thunder");
     const awayLast = within(away).getByText("4-6 in Last 10");
     expect(
-      awayRecord.compareDocumentPosition(awayName) &
+      awayName.compareDocumentPosition(awayRecord) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      awayName.compareDocumentPosition(awayLast) &
+      awayRecord.compareDocumentPosition(awayLast) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    expect(awayName).toHaveClass("font-bold");
+    expect(within(home).getByText("Hornets")).toHaveClass("font-bold");
 
     expect(away.querySelector("[data-testid=nba-pregame-meta-away]")).toHaveClass(
       "items-end",
@@ -99,5 +101,26 @@ describe("NbaPregameBroadcastHeader", () => {
     expect(home.querySelector("[class*='bg-black']")).toBeNull();
     expect(within(away).getByText("Spurs")).toHaveClass("text-c1");
     expect(within(home).getByText("Bulls")).toHaveClass("text-c3");
+  });
+
+  it("puts Today and the start time on the far right and omits share", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-21T20:00:00Z"));
+    const tonight = buildScheduledDetail({
+      league: "nba",
+      statusLabel: "12/21 - 7:00 PM EST",
+      gameDate: "2026-12-22",
+    });
+
+    render(<NbaPregameBroadcastHeader detail={tonight} />);
+
+    const header = screen.getByTestId("nba-pregame-broadcast-header");
+    const meta = header.firstElementChild as HTMLElement;
+    expect(meta).toHaveClass("justify-end");
+    expect(within(meta).getByText("Today 7:00 PM")).toBeInTheDocument();
+    expect(screen.queryByText("12/21 - 7:00 PM EST")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+
+    vi.useRealTimers();
   });
 });

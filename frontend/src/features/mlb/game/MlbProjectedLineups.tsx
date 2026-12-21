@@ -344,8 +344,8 @@ export function MlbProjectedLineups({
             boards={oddsBoards}
             isPending={oddsPending}
           />
-          <MlbGameInfo detail={detail} />
           <MlbMatchupPrediction detail={detail} />
+          <MlbGameInfo detail={detail} />
           <MlbGameLeaders detail={detail} />
         </div>
       </div>

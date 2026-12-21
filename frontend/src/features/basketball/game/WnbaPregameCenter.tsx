@@ -63,7 +63,6 @@ export function WnbaPregameCenter({ detail }: { detail: GameDetail }) {
               <ProjectedStarters detail={detail} />
               <WnbaGameLeaders detail={detail} />
               <WnbaSeasonTeamStats detail={detail} />
-              <MatchupPrediction detail={detail} />
               <WnbaGameInfo detail={detail} />
             </div>
             <div
@@ -75,6 +74,7 @@ export function WnbaPregameCenter({ detail }: { detail: GameDetail }) {
                 boards={oddsBoards}
                 isPending={oddsQuery.isPending}
               />
+              <MatchupPrediction detail={detail} />
               <InjuryReport detail={detail} />
             </div>
           </div>
