@@ -74,6 +74,7 @@
 
 /* About copy matches sidebar .nav-link (Public Sans), not Fraunces headings. */
 .about-content {
+  max-width: 52rem;
   font-family: var(--font-ui);
   font-size: var(--text-16);
   font-weight: var(--font-weight-body);
@@ -81,12 +82,35 @@
   color: var(--c3);
 }
 
-.about-content h2 {
+.about-banner {
+  margin: 0 0 var(--space-32);
+  padding: var(--space-24) var(--space-32);
+  border-radius: 28px;
+  background: var(--c4);
+  color: var(--c1);
   font-family: var(--font-ui);
-  font-size: var(--text-16);
+  font-size: var(--text-34);
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: 0;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.about-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.about-copy p {
+  margin: 0;
+}
+
+@media (max-width: 639px) {
+  .about-banner {
+    padding: var(--space-16) var(--space-24);
+    font-size: var(--text-26);
+    border-radius: 22px;
+  }
 }
 
 /* Blog copy matches About / sidebar (Public Sans), not Fraunces headings. */

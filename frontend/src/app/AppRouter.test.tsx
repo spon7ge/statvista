@@ -58,13 +58,13 @@ describe("AppRouter", () => {
   it("renders About at /about", () => {
     renderWithProviders(["/about"]);
     expect(
-      screen.getByRole("heading", { name: /^about$/i }),
+      screen.getByRole("heading", { name: /^stats on\.$/i }),
     ).toBeInTheDocument();
+    expect(screen.getAllByText(/research site/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Alex Gonzalez/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: /tech stack/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Frontend: React, Tailwind")).toBeInTheDocument();
-    expect(screen.getByText("Backend: FastAPI, Supabase")).toBeInTheDocument();
+      screen.queryByRole("heading", { name: /tech stack/i }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: /page not found/i }),
     ).not.toBeInTheDocument();

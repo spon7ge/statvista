@@ -3,33 +3,30 @@ import { render, screen } from "@testing-library/react";
 import { AboutContent } from "./AboutContent";
 
 describe("AboutContent", () => {
-  it("renders description and tech stack only", () => {
+  it("renders the stats-on banner and site story without a personal name", () => {
     render(<AboutContent />);
 
-    expect(screen.getByText(/Alex Gonzalez/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /^stats on\.$/i }),
+    ).toBeInTheDocument();
+
+    expect(screen.getAllByText(/research site/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/player props/i)).toBeInTheDocument();
+    expect(screen.getByText(/MLB/)).toBeInTheDocument();
+    expect(screen.getByText(/NBA/)).toBeInTheDocument();
+    expect(screen.getByText(/WNBA/)).toBeInTheDocument();
+    expect(screen.getByText(/NFL/)).toBeInTheDocument();
+    expect(screen.getByText(/tennis/i)).toBeInTheDocument();
+    expect(screen.getByText(/hit rates/i)).toBeInTheDocument();
     expect(
       screen.getByText(/Saint Mary.s College of California/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/statvista/i)).toBeInTheDocument();
-    expect(screen.getByText(/research site/i)).toBeInTheDocument();
     expect(screen.getByText(/not gambling advice/i)).toBeInTheDocument();
 
+    expect(screen.queryByText(/Alex Gonzalez/)).not.toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: /tech stack/i }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Frontend: React, Tailwind")).toBeInTheDocument();
-    expect(screen.getByText("Backend: FastAPI, Supabase")).toBeInTheDocument();
-    expect(screen.queryByText(/vite/i)).not.toBeInTheDocument();
-
-    expect(
-      screen.queryByRole("heading", { name: /what you can do/i }),
+      screen.queryByRole("heading", { name: /tech stack/i }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: /data sources/i }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByText(/gamble responsibly/i)).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /espn/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Frontend: React, Tailwind/)).not.toBeInTheDocument();
   });
 });
