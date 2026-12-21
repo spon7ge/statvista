@@ -21,7 +21,17 @@ describe("AboutContent", () => {
     expect(
       screen.getByText(/Saint Mary.s College of California/),
     ).toBeInTheDocument();
-    expect(screen.getByText(/not gambling advice/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/jumping between different sports websites/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/simpler way to look up games/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/personal solution to a problem I experienced/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/not gambling advice/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/I built statvista as a data science/i)).not.toBeInTheDocument();
 
     expect(screen.queryByText(/Alex Gonzalez/)).not.toBeInTheDocument();
     expect(
