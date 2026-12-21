@@ -146,21 +146,36 @@ chown 1000:1000 data/cache data/props
 
 ## Local Postgres backup
 
-For the `local-db` volume, dump from the running container and restore into a second database so the check does not touch the live one:
+Dump from the running container into `/var/backups/statvista`, outside the git checkout. Keep 14 days.
 
 ```bash
+sudo mkdir -p /var/backups/statvista
+sudo chown "$USER":"$USER" /var/backups/statvista
+set -a && source .env && set +a
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres \
-  pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" > pgdata.sql
+  pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" | gzip > "/var/backups/statvista/pg-$(date -u +%F).sql.gz"
+find /var/backups/statvista -name 'pg-*.sql.gz' -mtime +14 -delete
+```
 
+Daily cron, from the repo root:
+
+```cron
+15 4 * * * cd /opt/statvista && set -a && . ./.env && set +a && docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" | gzip > "/var/backups/statvista/pg-$(date -u +\%F).sql.gz" && find /var/backups/statvista -name 'pg-*.sql.gz' -mtime +14 -delete
+```
+
+Restore into a second database so the check does not touch the live one:
+
+```bash
+gunzip -c /var/backups/statvista/pg-YYYY-MM-DD.sql.gz > /tmp/pgdata.sql
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres \
   psql -U "$POSTGRES_USER" -d postgres -c "CREATE DATABASE statvista_restore"
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres \
-  psql -U "$POSTGRES_USER" -d statvista_restore < pgdata.sql
+  psql -U "$POSTGRES_USER" -d statvista_restore < /tmp/pgdata.sql
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db exec -T postgres \
   psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE statvista_restore"
 ```
 
-`pgdata.sql` contains the database. Keep it out of git.
+The dump contains the database. Keep it out of git.
 
 ## Frontend without Docker
 

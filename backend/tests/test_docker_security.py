@@ -331,6 +331,13 @@ def test_entrypoints_tell_the_host_to_chown_bind_mounts() -> None:
         assert "chmod a+rwx" not in text, name
 
 
+def test_readme_documents_postgres_backup_dir_and_retention() -> None:
+    text = (ROOT / "docker" / "README.md").read_text()
+    assert "/var/backups/statvista" in text
+    assert "pg_dump" in text
+    assert "-mtime +14" in text
+
+
 def test_env_file_is_gitignored() -> None:
     ignored = {
         line.strip()
