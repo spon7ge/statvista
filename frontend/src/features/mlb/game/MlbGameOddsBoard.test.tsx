@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { MlbOddsBookBoardView } from "../lib/mlbOddsBoard";
 import { MlbGameOddsBoard } from "./MlbGameOddsBoard";
@@ -202,5 +203,30 @@ describe("MlbGameOddsBoard", () => {
 
     // 2 money primary + 4 total/spread primary + 4 total/spread secondary
     expect(screen.getAllByText("–")).toHaveLength(10);
+  });
+
+  it("shows the first three books and reveals the rest from a dropdown", async () => {
+    const user = userEvent.setup();
+    render(
+      <MlbGameOddsBoard
+        detail={mlbScheduledDetail}
+        boards={[
+          makeBoard("pinnacle"),
+          makeBoard("prophetx"),
+          makeBoard("novig"),
+          makeBoard("draftkings"),
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId("mlb-odds-book-pinnacle")).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-odds-book-prophetx")).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-odds-book-novig")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("mlb-odds-book-draftkings"),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show more odds" }));
+    expect(screen.getByTestId("mlb-odds-book-draftkings")).toBeInTheDocument();
   });
 });

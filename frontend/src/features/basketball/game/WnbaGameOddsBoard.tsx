@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { IconChevron } from "@/shared/ui/Icons";
 import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
 import {
   formatAmericanOdds,
@@ -34,7 +36,11 @@ const SPORTSBOOK_LABELS: Record<string, string> = {
   pinnacle: "Pinnacle",
   prizepicks: "PrizePicks",
   prophetx: "ProphetX",
+  kalshi: "Kalshi",
+  polymarket: "Polymarket",
 };
+
+const VISIBLE_ODDS_BOOKS = 3;
 
 function formatSportsbook(sportsbook: string | null | undefined): string | null {
   const raw = sportsbook?.trim();
@@ -153,12 +159,17 @@ function BookOddsBlock({
 }
 
 export function WnbaGameOddsBoard({ detail, boards, isPending }: Props) {
+  const [showAllBooks, setShowAllBooks] = useState(false);
   const asOf = formatAsOf(boards[0]?.asOf ?? null);
   const completeBoards = boards.filter((board) => {
     const awayRow = board.rows.find((row) => row.side === "away");
     const homeRow = board.rows.find((row) => row.side === "home");
     return Boolean(awayRow && homeRow);
   });
+  const visibleBoards = showAllBooks
+    ? completeBoards
+    : completeBoards.slice(0, VISIBLE_ODDS_BOOKS);
+  const hasMoreBooks = completeBoards.length > VISIBLE_ODDS_BOOKS;
 
   return (
     <GameSection data-testid="wnba-game-odds-board">
@@ -175,13 +186,26 @@ export function WnbaGameOddsBoard({ detail, boards, isPending }: Props) {
       ) : (
         <div className="space-y-4">
           <OddsColumnHeaders />
-          {completeBoards.map((board) => (
+          {visibleBoards.map((board) => (
             <BookOddsBlock
               key={board.sportsbook}
               detail={detail}
               board={board}
             />
           ))}
+          {hasMoreBooks ? (
+            <button
+              type="button"
+              aria-expanded={showAllBooks}
+              className="flex w-full items-center justify-center gap-1 text-sm font-medium text-c3"
+              onClick={() => setShowAllBooks((open) => !open)}
+            >
+              {showAllBooks ? "Show fewer odds" : "Show more odds"}
+              <IconChevron
+                className={`size-4 transition-transform ${showAllBooks ? "rotate-180" : ""}`}
+              />
+            </button>
+          ) : null}
         </div>
       )}
     </GameSection>

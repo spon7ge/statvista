@@ -119,6 +119,9 @@ describe("WnbaGameLeaders", () => {
       "#1",
     );
     expect(ppgCard).toHaveTextContent("Wilson");
+    expect(screen.getByTestId("wnba-game-leader-team-ppg")).toHaveTextContent(
+      "LVA",
+    );
     expect(
       ppgCard.querySelector('img[src="https://example.com/lva.svg"]'),
     ).toBeNull();
@@ -134,6 +137,34 @@ describe("WnbaGameLeaders", () => {
       "#3",
     );
     expect(rpgCard).toHaveTextContent("Stewart");
+    expect(screen.getByTestId("wnba-game-leader-team-rpg")).toHaveTextContent(
+      "NY",
+    );
+    expect(screen.getByTestId("wnba-game-leader-team-apg")).toHaveTextContent(
+      "LVA",
+    );
+  });
+
+  it("places the team abbreviation under the last name", () => {
+    render(
+      <WnbaGameLeaders
+        detail={{ ...scheduled, gameLeaders: gameLeadersPayload }}
+      />,
+    );
+
+    const card = screen.getByTestId("wnba-game-leader-card-ppg");
+    const lastName = screen.getByText("Wilson");
+    const team = screen.getByTestId("wnba-game-leader-team-ppg");
+    const headshot = screen.getByTestId("wnba-game-leader-headshot-ppg");
+
+    expect(card).toContainElement(lastName);
+    expect(card).toContainElement(team);
+    expect(
+      lastName.compareDocumentPosition(team) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      team.compareDocumentPosition(headshot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("omits rank when rank is null", () => {

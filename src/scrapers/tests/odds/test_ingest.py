@@ -264,7 +264,7 @@ def test_partial_does_not_remove_and_empty_does_not_replace(
     body = json.loads(raw)
     assert len(body["quotes"]) == 2
     ttl = client.ttl("odds:v1:board:nba:prop:draftkings")
-    assert 172000 <= ttl <= 172800
+    assert 86000 <= ttl <= 86400
     assert client.sismember("odds:v1:boards:nba", "prop:draftkings")
     monkey_empty = client.get("odds:v1:board:nba:prop:draftkings")
     assert monkey_empty == raw

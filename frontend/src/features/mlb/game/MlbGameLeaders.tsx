@@ -70,6 +70,12 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
                   {card.lastName}
                 </span>
               </div>
+              <span
+                data-testid={`mlb-game-leader-team-${card.key}`}
+                className="text-[12px] font-semibold uppercase tracking-wide text-c3"
+              >
+                {card.teamAbbrev}
+              </span>
               <GameLeaderHeadshot card={card} />
             </div>
           );

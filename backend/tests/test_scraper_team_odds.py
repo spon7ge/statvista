@@ -7,7 +7,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from app.core.scraper_team_odds import games_from_payload, load_scraper_team_odds
+from app.core.scraper_team_odds import (
+    SCRAPER_BOOKS,
+    games_from_payload,
+    load_scraper_team_odds,
+)
 from app.domains.nba import odds as nba_odds
 
 
@@ -292,3 +296,94 @@ def test_nba_odds_route_reads_scraper_snapshots(monkeypatch, tmp_path: Path):
     assert board.board is not None
     assert board.board.home.spread is not None
     assert board.board.home.spread.price == -108
+
+
+def _vs_team_payload(away: str, home: str) -> dict:
+    return {
+        "games": [
+            {
+                "name": f"{away} vs {home}",
+                "scheduled": "2026-12-22T00:00:00Z",
+                "competitors": [
+                    {"name": away, "seq": 0},
+                    {"name": home, "seq": 1},
+                ],
+                "team_markets": {
+                    "moneyline": [
+                        {"name": away, "american": -117, "line": None},
+                        {"name": home, "american": 113, "line": None},
+                    ],
+                    "spread": [
+                        {"name": away, "american": -110, "line": -1.5},
+                        {"name": home, "american": -110, "line": 1.5},
+                    ],
+                    "total": [
+                        {"name": "Over", "american": -110, "line": 216.5},
+                        {"name": "Under", "american": -110, "line": 216.5},
+                    ],
+                },
+            }
+        ]
+    }
+
+
+def test_kalshi_vs_title_keeps_away_then_home():
+    games = games_from_payload("kalshi", _vs_team_payload("Philadelphia", "Charlotte"))
+    assert len(games) == 1
+    game = games[0]
+    assert game.away_abbrev == "PHI"
+    assert game.home_abbrev == "CHA"
+    assert game.away_moneyline == -117
+    assert game.home_moneyline == 113
+    assert game.board is not None
+    assert game.board.away.spread is not None
+    assert game.board.away.spread.line == -1.5
+
+
+def test_polymarket_vs_title_keeps_away_then_home():
+    games = games_from_payload("polymarket", _vs_team_payload("76ers", "Hornets"))
+    assert len(games) == 1
+    game = games[0]
+    assert game.sportsbook == "polymarket"
+    assert game.away_abbrev == "PHI"
+    assert game.home_abbrev == "CHA"
+    assert game.away_moneyline == -117
+    assert game.home_moneyline == 113
+
+
+def test_preview_books_use_kalshi_and_polymarket_instead_of_underdog():
+    books = [book for book, _folder in SCRAPER_BOOKS]
+    assert "underdog" not in books
+    assert "kalshi" in books
+    assert "polymarket" in books
+
+
+def test_load_reads_polymarket_and_skips_underdog(tmp_path: Path):
+    _write(
+        tmp_path / "polymarket" / "nba" / "team" / "polymarket_nba_team.parquet",
+        _vs_team_payload("76ers", "Hornets"),
+    )
+    _write(
+        tmp_path / "underdogs" / "nba" / "team" / "underdog_nba_team.parquet",
+        {
+            "game_lines": [
+                {
+                    "market": "moneyline",
+                    "event_name": "Philadelphia 76ers @ Charlotte Hornets",
+                    "side": "Philadelphia 76ers",
+                    "american": -121,
+                },
+                {
+                    "market": "moneyline",
+                    "event_name": "Philadelphia 76ers @ Charlotte Hornets",
+                    "side": "Charlotte Hornets",
+                    "american": 105,
+                },
+            ]
+        },
+    )
+
+    games = load_scraper_team_odds("nba", root=tmp_path)
+    assert [game.sportsbook for game in games] == ["polymarket"]
+    assert games[0].away_abbrev == "PHI"
+    assert games[0].home_abbrev == "CHA"

@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { buildScheduledDetail } from "../lib/testFixtures";
 import type { NbaOddsBookBoardView } from "../lib/nbaOddsBoard";
@@ -115,22 +116,21 @@ describe("NbaGameOddsBoard", () => {
     expect(path?.getAttribute("d") ?? "").toMatch(/^M12\.1777/);
   });
 
-  it("shows the Underdog mark beside the bold top-left Underdog label", () => {
+  it("shows the Polymarket mark beside the bold top-left Polymarket label", () => {
     render(
-      <NbaGameOddsBoard detail={detail} boards={[makeBoard("underdog")]} />,
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("polymarket")]} />,
     );
 
-    const book = screen.getByTestId("nba-odds-book-underdog");
-    expect(book).toHaveTextContent("Underdog");
+    const book = screen.getByTestId("nba-odds-book-polymarket");
+    expect(book).toHaveTextContent("Polymarket");
     const svg = book.querySelector("svg");
     expect(svg).toHaveAttribute("width", "20");
     expect(svg).toHaveAttribute("height", "20");
     expect(svg).toHaveAttribute("viewBox", "0 0 56 56");
-    const paths = svg?.querySelectorAll("path") ?? [];
-    expect(paths).toHaveLength(4);
-    expect(paths[0]).toHaveAttribute("fill", "#FEFC00");
-    expect(paths[0].getAttribute("d") ?? "").toMatch(/^M23\.0476/);
-    expect(paths[1]).toHaveAttribute("fill", "#121634");
+    expect(svg).toHaveAttribute("aria-label", "POLYMARKET");
+    const path = svg?.querySelector("path");
+    expect(path).toHaveAttribute("fill", "#1493FF");
+    expect(path?.getAttribute("d") ?? "").toMatch(/^M44\.4352/);
   });
 
   it("shows the ProphetX mark beside the bold top-left ProphetX label", () => {
@@ -173,5 +173,54 @@ describe("NbaGameOddsBoard", () => {
     const path = book.querySelector("svg path");
     expect(path).toHaveAttribute("fill", "#1493FF");
     expect(path?.getAttribute("d") ?? "").toMatch(/^M6\.73209/);
+  });
+
+  it("shows the first three books and reveals the rest from a dropdown", async () => {
+    const user = userEvent.setup();
+    render(
+      <NbaGameOddsBoard
+        detail={detail}
+        boards={[
+          makeBoard("pinnacle"),
+          makeBoard("prophetx"),
+          makeBoard("novig"),
+          makeBoard("kalshi"),
+          makeBoard("polymarket"),
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId("nba-odds-book-pinnacle")).toBeInTheDocument();
+    expect(screen.getByTestId("nba-odds-book-prophetx")).toBeInTheDocument();
+    expect(screen.getByTestId("nba-odds-book-novig")).toBeInTheDocument();
+    expect(screen.queryByTestId("nba-odds-book-kalshi")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("nba-odds-book-polymarket"),
+    ).not.toBeInTheDocument();
+
+    const toggle = screen.getByRole("button", { name: "Show more odds" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+
+    expect(screen.getByTestId("nba-odds-book-kalshi")).toBeInTheDocument();
+    expect(screen.getByTestId("nba-odds-book-polymarket")).toBeInTheDocument();
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("does not show a more-odds dropdown when three or fewer books are present", () => {
+    render(
+      <NbaGameOddsBoard
+        detail={detail}
+        boards={[
+          makeBoard("pinnacle"),
+          makeBoard("prophetx"),
+          makeBoard("novig"),
+        ]}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", { name: "Show more odds" }),
+    ).not.toBeInTheDocument();
   });
 });

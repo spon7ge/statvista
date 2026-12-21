@@ -40,9 +40,13 @@ SCRAPER_BOOKS: tuple[tuple[str, str], ...] = (
     ("draftkings", "draftkings"),
     ("bovada", "bovada"),
     ("kalshi", "kalshi"),
+    ("polymarket", "polymarket"),
     ("prizepicks", "prizepicks"),
-    ("underdog", "underdogs"),
 )
+
+# Kalshi and Polymarket list the away team first in "Away vs Home" titles
+# and competitor seq 0. Other books treat seq 0 as home.
+_AWAY_FIRST_BOOKS = frozenset({"kalshi", "polymarket"})
 
 _NBA_NAMES = {
     "atlanta hawks": "ATL",
@@ -175,7 +179,9 @@ def games_from_payload(sportsbook: str, payload: dict[str, Any]) -> list[WnbaOdd
         return []
     quotes_by_game: dict[tuple[str, str], dict[str, Any]] = {}
     for event_name, start, market, row in _iter_quotes(payload):
-        sides = _event_sides(event_name, payload_game=row.get("_game"))
+        sides = _event_sides(
+            event_name, payload_game=row.get("_game"), sportsbook=sportsbook
+        )
         if sides is None:
             continue
         away_name, home_name = sides
@@ -316,10 +322,13 @@ def _full_game_period(period: Any) -> bool:
 
 
 def _event_sides(
-    event_name: Any, *, payload_game: dict[str, Any] | None
+    event_name: Any,
+    *,
+    payload_game: dict[str, Any] | None,
+    sportsbook: str,
 ) -> tuple[str, str] | None:
     if isinstance(payload_game, dict):
-        from_lines = _sides_from_game(payload_game)
+        from_lines = _sides_from_game(payload_game, sportsbook=sportsbook)
         if from_lines is not None:
             return from_lines
     text = str(event_name or "")
@@ -329,16 +338,21 @@ def _event_sides(
             away, home = away.strip(), home.strip()
             if away and home:
                 return away, home
-    if " vs " in text:
-        left, right = text.split(" vs ", 1)
-        left, right = left.strip(), right.strip()
-        if left and right:
-            # "Home vs Away" is how Kalshi labels the matchup.
-            return right, left
+    for separator in (" vs. ", " vs "):
+        if separator in text:
+            left, right = text.split(separator, 1)
+            left, right = left.strip(), right.strip()
+            if left and right:
+                if sportsbook in _AWAY_FIRST_BOOKS:
+                    return left, right
+                # Other books that use "vs" list home first.
+                return right, left
     return None
 
 
-def _sides_from_game(game: dict[str, Any]) -> tuple[str, str] | None:
+def _sides_from_game(
+    game: dict[str, Any], *, sportsbook: str
+) -> tuple[str, str] | None:
     competitors = game.get("competitors")
     if isinstance(competitors, list) and len(competitors) >= 2:
         ordered = sorted(
@@ -346,10 +360,12 @@ def _sides_from_game(game: dict[str, Any]) -> tuple[str, str] | None:
             key=lambda row: int(row.get("seq") or 0),
         )
         if len(ordered) >= 2:
-            home = _competitor_label(ordered[0])
-            away = _competitor_label(ordered[1])
-            if away and home:
-                return away, home
+            first = _competitor_label(ordered[0])
+            second = _competitor_label(ordered[1])
+            if first and second:
+                if sportsbook in _AWAY_FIRST_BOOKS:
+                    return first, second
+                return second, first
 
     markets = game.get("team_markets")
     if not isinstance(markets, dict):

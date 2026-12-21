@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { WnbaOddsBookBoardView } from "../lib/wnbaOddsBoard";
 import { buildScheduledDetail } from "../lib/testFixtures";
@@ -151,5 +152,30 @@ describe("WnbaGameOddsBoard", () => {
     expect(screen.getByText("o162.5")).toBeInTheDocument();
     // 2 money primary + 4 total/spread secondary price dashes
     expect(screen.getAllByText("–")).toHaveLength(6);
+  });
+
+  it("shows the first three books and reveals the rest from a dropdown", async () => {
+    const user = userEvent.setup();
+    render(
+      <WnbaGameOddsBoard
+        detail={detail}
+        boards={[
+          makeBoard("pinnacle"),
+          makeBoard("prophetx"),
+          makeBoard("novig"),
+          makeBoard("draftkings"),
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId("wnba-odds-book-pinnacle")).toBeInTheDocument();
+    expect(screen.getByTestId("wnba-odds-book-prophetx")).toBeInTheDocument();
+    expect(screen.getByTestId("wnba-odds-book-novig")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("wnba-odds-book-draftkings"),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Show more odds" }));
+    expect(screen.getByTestId("wnba-odds-book-draftkings")).toBeInTheDocument();
   });
 });

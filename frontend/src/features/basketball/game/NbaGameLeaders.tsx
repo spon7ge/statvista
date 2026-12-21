@@ -62,6 +62,12 @@ export function NbaGameLeaders({ detail }: { detail: GameDetail }) {
               <span className="mt-2 text-[14px] font-semibold uppercase text-c3">
                 {card.lastName}
               </span>
+              <span
+                data-testid={`nba-game-leader-team-${card.key}`}
+                className="text-[12px] font-semibold uppercase tracking-wide text-c3"
+              >
+                {card.teamAbbrev}
+              </span>
               <GameLeaderHeadshot card={card} />
             </div>
           );

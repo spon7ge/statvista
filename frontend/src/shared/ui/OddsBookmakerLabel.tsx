@@ -4,6 +4,7 @@ import fanDuelIcon from "@/assets/fanduel-odds-icon.svg?raw";
 import kalshiIcon from "@/assets/kalshi-odds-icon.svg?raw";
 import novigIcon from "@/assets/novig-odds-icon.svg?raw";
 import pinnacleIcon from "@/assets/pinnacle-icon.svg?raw";
+import polymarketIcon from "@/assets/polymarket-odds-icon.svg?raw";
 import prizePicksIcon from "@/assets/prizepicks-odds-icon.svg?raw";
 import prophetXIcon from "@/assets/prophetx-odds-icon.svg?raw";
 import underdogIcon from "@/assets/underdog-odds-icon.svg?raw";
@@ -16,6 +17,7 @@ const BOOK_ICONS: Record<string, string> = {
   kalshi: kalshiIcon,
   novig: novigIcon,
   pinnacle: pinnacleIcon,
+  polymarket: polymarketIcon,
   prizepicks: prizePicksIcon,
   prophetx: prophetXIcon,
   underdog: underdogIcon,

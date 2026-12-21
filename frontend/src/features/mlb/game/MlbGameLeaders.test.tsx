@@ -94,6 +94,9 @@ describe("MlbGameLeaders", () => {
     expect(hrCard).toHaveTextContent("42");
     expect(screen.getByTestId("mlb-game-leader-rank-hr")).toHaveTextContent("#1");
     expect(hrCard).toHaveTextContent("Schwarber");
+    expect(screen.getByTestId("mlb-game-leader-team-hr")).toHaveTextContent(
+      "PHI",
+    );
     expect(
       hrCard.querySelector('img[src*="mlbstatic.com/team-logos"]'),
     ).toBeTruthy();
@@ -108,6 +111,34 @@ describe("MlbGameLeaders", () => {
       "#3",
     );
     expect(avgCard).toHaveTextContent("Abrams");
+    expect(screen.getByTestId("mlb-game-leader-team-avg")).toHaveTextContent(
+      "WSH",
+    );
+    expect(screen.getByTestId("mlb-game-leader-team-ops")).toHaveTextContent(
+      "PHI",
+    );
+  });
+
+  it("places the team abbreviation under the last name", () => {
+    render(
+      <MlbGameLeaders
+        detail={{ ...mlbScheduledDetail, gameLeaders: gameLeadersPayload }}
+      />,
+    );
+
+    const card = screen.getByTestId("mlb-game-leader-card-hr");
+    const lastName = screen.getByText("Schwarber");
+    const team = screen.getByTestId("mlb-game-leader-team-hr");
+    const headshot = screen.getByTestId("mlb-game-leader-headshot-hr");
+
+    expect(card).toContainElement(lastName);
+    expect(card).toContainElement(team);
+    expect(
+      lastName.compareDocumentPosition(team) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      team.compareDocumentPosition(headshot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("omits rank when rank is null", () => {

@@ -28,7 +28,7 @@ from src.odds.normalize.schema import NormalizedQuote
 
 logger = logging.getLogger(__name__)
 
-_REDIS_TTL_SECONDS = 172800
+_REDIS_TTL_SECONDS = 86400
 _REMOVED_LOOKBACK = timedelta(days=2)
 _COMPARE = (
     "price_american",

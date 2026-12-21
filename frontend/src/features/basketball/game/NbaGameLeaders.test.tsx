@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { buildScheduledDetail } from "../lib/testFixtures";
+import type { GameDetailGameLeaders } from "../lib/types";
+import { NbaGameLeaders } from "./NbaGameLeaders";
+
+const scheduled = buildScheduledDetail({
+  league: "nba",
+  away: {
+    id: "away1",
+    abbrev: "HOU",
+    name: "Houston Rockets",
+    score: null,
+    record: null,
+    last10: null,
+    color: "#CE1141",
+    logoUrl: "https://example.com/hou.svg",
+  },
+  home: {
+    id: "home1",
+    abbrev: "MEM",
+    name: "Memphis Grizzlies",
+    score: null,
+    record: null,
+    last10: null,
+    color: "#5D76A9",
+    logoUrl: "https://example.com/mem.svg",
+  },
+});
+
+const gameLeadersPayload: GameDetailGameLeaders = {
+  leaders: [
+    {
+      key: "ppg",
+      label: "PPG",
+      rank: 1,
+      value: "28.4",
+      playerId: "p1",
+      lastName: "Durant",
+      teamAbbrev: "HOU",
+      side: "away",
+      headshotUrl:
+        "https://a.espncdn.com/i/headshots/nba/players/full/3202.png",
+    },
+    {
+      key: "rpg",
+      label: "RPG",
+      rank: 3,
+      value: "11.2",
+      playerId: "p2",
+      lastName: "Jackson",
+      teamAbbrev: "MEM",
+      side: "home",
+      headshotUrl:
+        "https://a.espncdn.com/i/headshots/nba/players/full/4279888.png",
+    },
+    {
+      key: "apg",
+      label: "APG",
+      rank: null,
+      value: "8.1",
+      playerId: "p3",
+      lastName: "VanVleet",
+      teamAbbrev: "HOU",
+      side: "away",
+      headshotUrl: null,
+    },
+  ],
+};
+
+describe("NbaGameLeaders", () => {
+  it("renders nothing when gameLeaders is null", () => {
+    const { container } = render(
+      <NbaGameLeaders detail={{ ...scheduled, gameLeaders: null }} />,
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows last name and team abbreviation on each card", () => {
+    render(
+      <NbaGameLeaders
+        detail={{ ...scheduled, gameLeaders: gameLeadersPayload }}
+      />,
+    );
+
+    expect(screen.getByTestId("nba-game-leader-card-ppg")).toHaveTextContent(
+      "Durant",
+    );
+    expect(screen.getByTestId("nba-game-leader-team-ppg")).toHaveTextContent(
+      "HOU",
+    );
+    expect(screen.getByTestId("nba-game-leader-team-rpg")).toHaveTextContent(
+      "MEM",
+    );
+    expect(screen.getByTestId("nba-game-leader-team-apg")).toHaveTextContent(
+      "HOU",
+    );
+  });
+
+  it("places the team abbreviation under the last name", () => {
+    render(
+      <NbaGameLeaders
+        detail={{ ...scheduled, gameLeaders: gameLeadersPayload }}
+      />,
+    );
+
+    const card = screen.getByTestId("nba-game-leader-card-ppg");
+    const lastName = screen.getByText("Durant");
+    const team = screen.getByTestId("nba-game-leader-team-ppg");
+    const headshot = screen.getByTestId("nba-game-leader-headshot-ppg");
+
+    expect(card).toContainElement(lastName);
+    expect(card).toContainElement(team);
+    expect(
+      lastName.compareDocumentPosition(team) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      team.compareDocumentPosition(headshot) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
