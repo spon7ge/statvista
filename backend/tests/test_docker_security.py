@@ -172,8 +172,11 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     assert "x-logging: &logging" in text
     assert text.count("logging: *logging") == 6
     assert 'max-size: "10m"' in local
-    assert text.count("mem_limit: 512m") == 5
+    assert text.count("mem_limit: 512m") == 4
     assert local.count("mem_limit: 512m") == 1
+    odds = _service_block(text, "odds")
+    # league=all starts one subprocess per HTTP scraper. 512m OOMs that wave.
+    assert "mem_limit: 1536m" in odds
     assert "http://localhost:8000" not in text
     assert "http://127.0.0.1:8000/api/health" in text
 

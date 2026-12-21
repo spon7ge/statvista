@@ -144,7 +144,8 @@ services:
       context: .
       dockerfile: docker/Dockerfile.odds
     logging: *logging
-    mem_limit: 512m
+    # league=all runs every HTTP scraper at once. 512m OOMs that wave on the VPS.
+    mem_limit: 1536m
     env_file:
       - path: .env
         required: false
