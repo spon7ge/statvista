@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { buildGameDetailFixture } from "../lib/testFixtures";
 import { TopPerformers } from "./GameTopPerformers";
@@ -78,6 +78,32 @@ describe("TopPerformers", () => {
       "src",
       "https://a.espncdn.com/i/headshots/nba/players/full/3975.png",
     );
+  });
+
+  it("keeps a long last name on one line", () => {
+    render(
+      <TopPerformers
+        detail={{
+          ...live,
+          boxScore: {
+            ...live.boxScore!,
+            home: [
+              {
+                name: "Shai Gilgeous-Alexander",
+                didNotPlay: false,
+                values: ["36", "34", "5", "4"],
+                espnAthleteId: null,
+              },
+            ],
+          },
+        }}
+      />,
+    );
+
+    const points = screen.getByTestId("nba-top-performer-card-pts");
+    const name = within(points).getByText("Gilgeous-Alexander");
+    expect(name).toHaveClass("truncate");
+    expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
 
   it("falls back to initials when the headshot fails to load", () => {
