@@ -11,12 +11,13 @@ import { NbaPregameBroadcastHeader } from "./NbaPregameBroadcastHeader";
 import { NbaSeasonTeamStats } from "./NbaSeasonTeamStats";
 import { NbaTeamPreview } from "./NbaTeamPreview";
 import { ProjectedStarters } from "./ProjectedStarters";
+import { nbaTeamName } from "../league/nbaTeamNames";
 import { GameTabs, useGameTab } from "./stats/GameTabs";
 
 export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
   const { tabs, active, select } = useGameTab(detail.status, {
-    away: detail.away.name,
-    home: detail.home.name,
+    away: nbaTeamName(detail.away.abbrev, detail.away.name),
+    home: nbaTeamName(detail.home.abbrev, detail.home.name),
   });
   const oddsQuery = useNbaOdds();
   const boards = collectNbaOddsBookBoards(
@@ -38,12 +39,18 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
 
   return (
     <div data-testid="nba-pregame-center" className="space-y-4">
-      <NbaPregameBroadcastHeader detail={detail} />
+      <NbaPregameBroadcastHeader
+        detail={detail}
+        tabs={tabs}
+        activeTab={active}
+        onTabChange={select}
+      />
       <GameTabs
         tabs={tabs}
         active={active}
         onSelect={select}
         idPrefix="nba-pregame-"
+        showTabList={false}
       >
         {(tab) =>
           tab === "away" || tab === "home" ? (

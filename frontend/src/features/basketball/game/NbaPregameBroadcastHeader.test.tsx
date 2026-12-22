@@ -1,10 +1,12 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { buildScheduledDetail } from "../lib/testFixtures";
 import { NbaPregameBroadcastHeader } from "./NbaPregameBroadcastHeader";
 
 const detail = buildScheduledDetail({
   league: "nba",
+  broadcast: "NBC/Peacock",
   away: {
     id: "okc",
     abbrev: "OKC",
@@ -27,19 +29,44 @@ const detail = buildScheduledDetail({
   },
 });
 
+const tabs = [
+  { id: "preview", label: "Preview" },
+  { id: "away", label: "Thunder" },
+  { id: "home", label: "Hornets" },
+];
+
+function renderHeader(
+  overrides: Partial<typeof detail> = {},
+  activeTab = "preview",
+  onTabChange = vi.fn(),
+) {
+  return render(
+    <NbaPregameBroadcastHeader
+      detail={{ ...detail, ...overrides }}
+      tabs={tabs}
+      activeTab={activeTab}
+      onTabChange={onTabChange}
+    />,
+  );
+}
+
 describe("NbaPregameBroadcastHeader", () => {
-  it("pins logos to the outer edges and stacks bold team name, record, and last 10 toward the middle", () => {
-    render(<NbaPregameBroadcastHeader detail={detail} />);
+  it("lets each logo nearly fill its side and pulls team name, record, and last 10 to the middle", () => {
+    renderHeader();
 
     const awayLogo = screen.getByTestId("nba-pregame-logo-away");
     const homeLogo = screen.getByTestId("nba-pregame-logo-home");
-    expect(awayLogo).toHaveClass("left-0");
-    expect(awayLogo).not.toHaveClass("right-0");
-    expect(homeLogo).toHaveClass("right-0");
-    expect(homeLogo).not.toHaveClass("left-0");
+    expect(awayLogo).toHaveClass("sm:left-0");
+    expect(awayLogo).not.toHaveClass("sm:right-0");
+    expect(homeLogo).toHaveClass("sm:right-0");
+    expect(homeLogo).not.toHaveClass("sm:left-0");
+    expect(awayLogo.querySelector("img")).toHaveClass("sm:h-[9.25rem]");
+    expect(homeLogo.querySelector("img")).toHaveClass("sm:h-[9.25rem]");
 
     const away = screen.getByTestId("nba-pregame-slab-away");
     const home = screen.getByTestId("nba-pregame-slab-home");
+    expect(away).toHaveClass("sm:justify-end");
+    expect(home).toHaveClass("sm:justify-start");
     expect(within(away).getByText("Thunder")).toBeInTheDocument();
     expect(within(away).queryByText(/Oklahoma/)).not.toBeInTheDocument();
     expect(within(home).getByText("Hornets")).toBeInTheDocument();
@@ -60,10 +87,10 @@ describe("NbaPregameBroadcastHeader", () => {
     expect(within(home).getByText("Hornets")).toHaveClass("font-bold");
 
     expect(away.querySelector("[data-testid=nba-pregame-meta-away]")).toHaveClass(
-      "items-end",
+      "sm:items-end",
     );
     expect(home.querySelector("[data-testid=nba-pregame-meta-home]")).toHaveClass(
-      "items-start",
+      "sm:items-start",
     );
   });
 
@@ -91,7 +118,18 @@ describe("NbaPregameBroadcastHeader", () => {
         logoUrl: null,
       },
     });
-    render(<NbaPregameBroadcastHeader detail={spursAtBulls} />);
+    render(
+      <NbaPregameBroadcastHeader
+        detail={spursAtBulls}
+        tabs={[
+          { id: "preview", label: "Preview" },
+          { id: "away", label: "Spurs" },
+          { id: "home", label: "Bulls" },
+        ]}
+        activeTab="preview"
+        onTabChange={vi.fn()}
+      />,
+    );
 
     const away = screen.getByTestId("nba-pregame-slab-away");
     const home = screen.getByTestId("nba-pregame-slab-home");
@@ -103,24 +141,62 @@ describe("NbaPregameBroadcastHeader", () => {
     expect(within(home).getByText("Bulls")).toHaveClass("text-c3");
   });
 
-  it("puts Today and the start time on the far right and omits share", () => {
+  it("puts the Game Info broadcast on the left and the tip time on the right", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-21T20:00:00Z"));
     const tonight = buildScheduledDetail({
       league: "nba",
+      broadcast: "NBC/Peacock",
       statusLabel: "12/21 - 7:00 PM EST",
       gameDate: "2026-12-22",
     });
 
-    render(<NbaPregameBroadcastHeader detail={tonight} />);
+    render(
+      <NbaPregameBroadcastHeader
+        detail={tonight}
+        tabs={tabs}
+        activeTab="preview"
+        onTabChange={vi.fn()}
+      />,
+    );
 
     const header = screen.getByTestId("nba-pregame-broadcast-header");
-    const meta = header.firstElementChild as HTMLElement;
-    expect(meta).toHaveClass("justify-end");
+    const meta = screen.getByTestId("nba-pregame-broadcast-meta");
+    expect(header).toHaveClass("rounded-[16px]");
+    expect(meta).toHaveClass("bg-c2");
+    expect(within(meta).getByText("NBC/Peacock")).toBeInTheDocument();
     expect(within(meta).getByText("Today 7:00 PM")).toBeInTheDocument();
     expect(screen.queryByText("12/21 - 7:00 PM EST")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
 
     vi.useRealTimers();
+  });
+
+  it("omits the top-left broadcast when Game Info has none", () => {
+    renderHeader({ broadcast: null });
+
+    const meta = screen.getByTestId("nba-pregame-broadcast-meta");
+    expect(within(meta).queryByText("NBC/Peacock")).not.toBeInTheDocument();
+    expect(meta.textContent?.trim()).not.toBe("");
+  });
+
+  it("renders Preview and nickname tabs on the same grey as the boxes below", async () => {
+    const user = userEvent.setup();
+    const onTabChange = vi.fn();
+    renderHeader({}, "preview", onTabChange);
+
+    const tablist = screen.getByRole("tablist", { name: "Game details" });
+    expect(tablist).toHaveClass("bg-c2");
+    expect(screen.getByRole("tab", { name: "Preview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Thunder" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Hornets" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Predictions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Notes" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Thunder" }));
+    expect(onTabChange).toHaveBeenCalledWith("away");
   });
 });

@@ -61,40 +61,44 @@ export function GameTabs({
   active,
   onSelect,
   idPrefix,
+  showTabList = true,
   children,
 }: {
   tabs: GameTab[];
   active: string;
   onSelect: (id: string) => void;
   idPrefix: string;
+  showTabList?: boolean;
   children: (active: string) => ReactNode;
 }) {
   return (
     <div className="space-y-4">
-      <div
-        role="tablist"
-        aria-label="Game details"
-        className="flex items-center justify-center gap-1 border-b border-line"
-      >
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            id={`${idPrefix}${tab.id}-tab`}
-            type="button"
-            role="tab"
-            aria-selected={active === tab.id}
-            aria-controls={`${idPrefix}${tab.id}-panel`}
-            className={`border-b-2 px-5 py-2 text-[18px] font-medium transition-colors ${
-              active === tab.id
-                ? "border-c4 text-c3"
-                : "border-transparent text-c3 hover:text-c3"
-            }`}
-            onClick={() => onSelect(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {showTabList ? (
+        <div
+          role="tablist"
+          aria-label="Game details"
+          className="flex items-center justify-center gap-1 border-b border-line"
+        >
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              id={`${idPrefix}${tab.id}-tab`}
+              type="button"
+              role="tab"
+              aria-selected={active === tab.id}
+              aria-controls={`${idPrefix}${tab.id}-panel`}
+              className={`border-b-2 px-5 py-2 text-[18px] font-medium transition-colors ${
+                active === tab.id
+                  ? "border-c4 text-c3"
+                  : "border-transparent text-c3 hover:text-c3"
+              }`}
+              onClick={() => onSelect(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div
         id={`${idPrefix}${active}-panel`}
         role="tabpanel"

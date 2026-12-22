@@ -161,27 +161,47 @@ describe("NbaPregameCenter", () => {
     });
   });
 
-  it("shows Preview next to both team names", () => {
-    const detail = buildScheduledDetail({ league: "nba" });
+  it("shows Preview next to both team nicknames inside the header", () => {
+    const detail = buildScheduledDetail({
+      league: "nba",
+      broadcast: "NBC/Peacock",
+      away: {
+        id: "dal",
+        abbrev: "DAL",
+        name: "Dallas Mavericks",
+        score: null,
+        record: "16-11",
+        last10: "6-4",
+        color: "#00538C",
+        logoUrl: null,
+      },
+      home: {
+        id: "gsw",
+        abbrev: "GSW",
+        name: "Golden State Warriors",
+        score: null,
+        record: "15-13",
+        last10: "5-5",
+        color: "#1D428A",
+        logoUrl: null,
+      },
+    });
 
     renderWithClient(<NbaPregameCenter detail={detail} />);
 
+    const header = screen.getByTestId("nba-pregame-broadcast-header");
     expect(screen.getByTestId("nba-pregame-center")).toBeInTheDocument();
-    expect(
-      screen.getByTestId("nba-pregame-broadcast-header"),
-    ).toBeInTheDocument();
+    expect(header).toBeInTheDocument();
+    expect(within(header).getByText("NBC/Peacock")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Preview" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     expect(screen.queryByRole("tab", { name: "Players" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Props" })).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("tab", { name: detail.away.name }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("tab", { name: detail.home.name }),
-    ).toBeInTheDocument();
+    expect(within(header).getByRole("tab", { name: "Mavericks" })).toBeInTheDocument();
+    expect(within(header).getByRole("tab", { name: "Warriors" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tablist")).toHaveLength(1);
   });
 
   it("places Game Leaders above Team Stats and the prediction under Odds", () => {
@@ -257,10 +277,32 @@ describe("NbaPregameCenter", () => {
 
   it("loads the away team season averages from the team tab", async () => {
     const user = userEvent.setup();
-    const detail = buildScheduledDetail({ league: "nba" });
+    const detail = buildScheduledDetail({
+      league: "nba",
+      away: {
+        id: "dal",
+        abbrev: "DAL",
+        name: "Dallas Mavericks",
+        score: null,
+        record: "16-11",
+        last10: "6-4",
+        color: "#00538C",
+        logoUrl: null,
+      },
+      home: {
+        id: "gsw",
+        abbrev: "GSW",
+        name: "Golden State Warriors",
+        score: null,
+        record: "15-13",
+        last10: "5-5",
+        color: "#1D428A",
+        logoUrl: null,
+      },
+    });
     renderWithClient(<NbaPregameCenter detail={detail} />);
 
-    await user.click(screen.getByRole("tab", { name: detail.away.name }));
+    await user.click(screen.getByRole("tab", { name: "Mavericks" }));
 
     expect(await screen.findByTestId("nba-team-preview")).toBeInTheDocument();
     expect(
