@@ -447,7 +447,15 @@ describe("LeagueMatchupsPage date nav", () => {
         .getAllByText(/Chicago Bears|Dallas Cowboys|Seattle Seahawks/)
         .map((node) => node.textContent),
     ).toEqual(["Chicago Bears", "Dallas Cowboys", "Seattle Seahawks"]);
-    expect(screen.queryByTestId("matchup-card-chevron")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /chicago bears/i }),
+    ).toHaveAttribute("href", "/nfl/games/1");
+    expect(
+      screen.queryByRole("link", { name: /dallas cowboys/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /seattle seahawks/i }),
+    ).not.toBeInTheDocument();
   });
 
   it("renders WNBA live now and rest of the slate", () => {

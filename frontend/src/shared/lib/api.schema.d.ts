@@ -347,6 +347,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nfl/games/{espn_event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nfl Game Detail */
+        get: operations["nfl_game_detail_api_nfl_games__espn_event_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nfl/props/board": {
         parameters: {
             query?: never;
@@ -2614,6 +2631,217 @@ export interface components {
             /** Venue City */
             venue_city: string | null;
         };
+        /** NflGameDetail */
+        NflGameDetail: {
+            away: components["schemas"]["NflGameDetailTeam"];
+            box_score: components["schemas"]["NflGameDetailBoxScore"] | null;
+            /** Broadcast */
+            broadcast: string | null;
+            /** Drives */
+            drives: components["schemas"]["NflGameDetailDrive"][];
+            /** Espn Event Id */
+            espn_event_id: string;
+            /** Fetched At */
+            fetched_at: string;
+            /** Game Date */
+            game_date: string | null;
+            home: components["schemas"]["NflGameDetailTeam"];
+            /** Last Play Text */
+            last_play_text: string | null;
+            /**
+             * League
+             * @default nfl
+             * @constant
+             */
+            league: "nfl";
+            line_score: components["schemas"]["NflGameDetailLineScore"] | null;
+            /** Officials */
+            officials: components["schemas"]["NflGameDetailOfficial"][] | null;
+            /** Scoring Plays */
+            scoring_plays: components["schemas"]["NflGameDetailScoringPlay"][];
+            situation: components["schemas"]["NflGameDetailSituation"] | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "live" | "halftime" | "final";
+            /** Status Label */
+            status_label: string;
+            /** Team Stats */
+            team_stats: components["schemas"]["NflGameDetailTeamStat"][];
+            /** Venue */
+            venue: string | null;
+            /** Venue City */
+            venue_city: string | null;
+            /** Venue State */
+            venue_state: string | null;
+            win_probability: components["schemas"]["NflGameDetailWinProbability"] | null;
+        };
+        /** NflGameDetailBoxAthlete */
+        NflGameDetailBoxAthlete: {
+            /** Espn Athlete Id */
+            espn_athlete_id: string | null;
+            /** Headshot Url */
+            headshot_url: string | null;
+            /** Name */
+            name: string;
+            /** Stats */
+            stats: string[];
+        };
+        /** NflGameDetailBoxGroup */
+        NflGameDetailBoxGroup: {
+            /** Athletes */
+            athletes: components["schemas"]["NflGameDetailBoxAthlete"][];
+            /** Columns */
+            columns: string[];
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "passing" | "rushing" | "receiving";
+        };
+        /** NflGameDetailBoxScore */
+        NflGameDetailBoxScore: {
+            /** Away */
+            away: components["schemas"]["NflGameDetailBoxGroup"][];
+            /** Home */
+            home: components["schemas"]["NflGameDetailBoxGroup"][];
+        };
+        /** NflGameDetailDrive */
+        NflGameDetailDrive: {
+            /** Description */
+            description: string;
+            /** Id */
+            id: string;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
+            /**
+             * Is Score
+             * @default false
+             */
+            is_score: boolean;
+            /** Plays */
+            plays: number | null;
+            /** Result */
+            result: string;
+            /** Team Id */
+            team_id: string | null;
+            /** Time Elapsed */
+            time_elapsed: string | null;
+            /** Yards */
+            yards: number | null;
+        };
+        /** NflGameDetailLineScore */
+        NflGameDetailLineScore: {
+            /** Away */
+            away: (number | null)[];
+            /** Home */
+            home: (number | null)[];
+            /** Periods */
+            periods: string[];
+        };
+        /** NflGameDetailOfficial */
+        NflGameDetailOfficial: {
+            /** Name */
+            name: string;
+            /** Order */
+            order: number;
+            /** Position */
+            position: string | null;
+        };
+        /** NflGameDetailScoringPlay */
+        NflGameDetailScoringPlay: {
+            /** Away Score */
+            away_score: number;
+            /** Clock */
+            clock: string;
+            /** Home Score */
+            home_score: number;
+            /** Id */
+            id: string;
+            /** Period */
+            period: number;
+            /** Team Id */
+            team_id: string | null;
+            /** Text */
+            text: string;
+        };
+        /** NflGameDetailSituation */
+        NflGameDetailSituation: {
+            /** Distance */
+            distance: number | null;
+            /** Down */
+            down: number | null;
+            /** Down Distance Text */
+            down_distance_text: string | null;
+            /** Last Play Text */
+            last_play_text: string | null;
+            /** Possession Team Id */
+            possession_team_id: string | null;
+            /** Possession Text */
+            possession_text: string | null;
+            /** Yard Line */
+            yard_line: number | null;
+            /** Yards To Endzone */
+            yards_to_endzone: number | null;
+        };
+        /** NflGameDetailTeam */
+        NflGameDetailTeam: {
+            /** Abbrev */
+            abbrev: string;
+            /** Color */
+            color: string;
+            /** Id */
+            id: string;
+            /** Logo Url */
+            logo_url: string | null;
+            /** Name */
+            name: string;
+            /** Record */
+            record: string | null;
+            /** Score */
+            score: number | null;
+        };
+        /** NflGameDetailTeamStat */
+        NflGameDetailTeamStat: {
+            /** Away Value */
+            away_value: string;
+            /** Home Value */
+            home_value: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /** NflGameDetailWinProbability */
+        NflGameDetailWinProbability: {
+            /** Home Win Pct */
+            home_win_pct: number;
+            /** Timeline */
+            timeline: components["schemas"]["NflGameDetailWinProbabilityPoint"][];
+        };
+        /** NflGameDetailWinProbabilityPoint */
+        NflGameDetailWinProbabilityPoint: {
+            /** Away Score */
+            away_score: number;
+            /** Away Win Pct */
+            away_win_pct: number;
+            /** Clock */
+            clock: string;
+            /** Home Score */
+            home_score: number;
+            /** Home Win Pct */
+            home_win_pct: number;
+            /** Id */
+            id: string;
+            /** Period */
+            period: number;
+            /** Team Id */
+            team_id: string | null;
+        };
         /** NflScoreboardDatesResponse */
         NflScoreboardDatesResponse: {
             /** Dates */
@@ -4125,6 +4353,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NbaScoreboardResponse"];
+                };
+            };
+        };
+    };
+    nfl_game_detail_api_nfl_games__espn_event_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                espn_event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NflGameDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

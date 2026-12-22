@@ -38,12 +38,43 @@ describe("gameDetailHref", () => {
     ).toBe("/nba/games/401810001");
   });
 
-  it("returns null for NFL even when espnEventId is set", () => {
+  it("returns /nfl/games/:id for live NFL games", () => {
+    expect(
+      gameDetailHref({
+        league: "nfl",
+        espnEventId: "401873139",
+        mlbGamePk: null,
+        status: "live",
+      }),
+    ).toBe("/nfl/games/401873139");
+  });
+
+  it("returns /nfl/games/:id for halftime NFL games", () => {
+    expect(
+      gameDetailHref({
+        league: "nfl",
+        espnEventId: "401873139",
+        mlbGamePk: null,
+        status: "halftime",
+      }),
+    ).toBe("/nfl/games/401873139");
+  });
+
+  it("returns null for scheduled and final NFL games", () => {
     expect(
       gameDetailHref({
         league: "nfl",
         espnEventId: "401772001",
         mlbGamePk: null,
+        status: "scheduled",
+      }),
+    ).toBeNull();
+    expect(
+      gameDetailHref({
+        league: "nfl",
+        espnEventId: "401772001",
+        mlbGamePk: null,
+        status: "final",
       }),
     ).toBeNull();
   });

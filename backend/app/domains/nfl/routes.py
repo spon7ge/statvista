@@ -6,7 +6,9 @@ from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
 from app.domains.nfl import scoreboard as nfl_scoreboard
+from app.domains.nfl.game_detail import get_game_detail
 from app.domains.nfl.prop_board import UnknownBoardBookError, get_nfl_prop_board
+from app.domains.nfl.schemas_game_detail import NflGameDetail
 from app.domains.nfl.schemas_scoreboard import (
     NflScoreboardDatesResponse,
     NflScoreboardResponse,
@@ -35,6 +37,28 @@ async def nfl_props_board(
         raise HTTPException(
             status_code=422,
             detail=f"unknown book: {exc}",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get("/nfl/games/{espn_event_id}", response_model=NflGameDetail)
+async def nfl_game_detail(
+    espn_event_id: str, response: Response
+) -> NflGameDetail:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await get_game_detail(espn_event_id)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found",
+            headers=_NO_STORE,
+        ) from exc
+    except Exception as exc:
+        logger.warning("NFL game detail unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="NFL game is temporarily unavailable",
             headers=_NO_STORE,
         ) from exc
 

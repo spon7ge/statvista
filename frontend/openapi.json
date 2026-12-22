@@ -8432,6 +8432,794 @@
         "title": "NflGame",
         "type": "object"
       },
+      "NflGameDetail": {
+        "properties": {
+          "away": {
+            "$ref": "#/components/schemas/NflGameDetailTeam"
+          },
+          "box_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NflGameDetailBoxScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "broadcast": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broadcast"
+          },
+          "drives": {
+            "items": {
+              "$ref": "#/components/schemas/NflGameDetailDrive"
+            },
+            "title": "Drives",
+            "type": "array"
+          },
+          "espn_event_id": {
+            "title": "Espn Event Id",
+            "type": "string"
+          },
+          "fetched_at": {
+            "title": "Fetched At",
+            "type": "string"
+          },
+          "game_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Date"
+          },
+          "home": {
+            "$ref": "#/components/schemas/NflGameDetailTeam"
+          },
+          "last_play_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Play Text"
+          },
+          "league": {
+            "const": "nfl",
+            "default": "nfl",
+            "title": "League",
+            "type": "string"
+          },
+          "line_score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NflGameDetailLineScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "officials": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/NflGameDetailOfficial"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Officials"
+          },
+          "scoring_plays": {
+            "items": {
+              "$ref": "#/components/schemas/NflGameDetailScoringPlay"
+            },
+            "title": "Scoring Plays",
+            "type": "array"
+          },
+          "situation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NflGameDetailSituation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "live",
+              "halftime",
+              "final"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "status_label": {
+            "title": "Status Label",
+            "type": "string"
+          },
+          "team_stats": {
+            "items": {
+              "$ref": "#/components/schemas/NflGameDetailTeamStat"
+            },
+            "title": "Team Stats",
+            "type": "array"
+          },
+          "venue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue"
+          },
+          "venue_city": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue City"
+          },
+          "venue_state": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Venue State"
+          },
+          "win_probability": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NflGameDetailWinProbability"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "espn_event_id",
+          "league",
+          "status",
+          "status_label",
+          "game_date",
+          "venue",
+          "venue_city",
+          "venue_state",
+          "broadcast",
+          "officials",
+          "away",
+          "home",
+          "line_score",
+          "situation",
+          "last_play_text",
+          "scoring_plays",
+          "drives",
+          "win_probability",
+          "box_score",
+          "team_stats",
+          "fetched_at"
+        ],
+        "title": "NflGameDetail",
+        "type": "object"
+      },
+      "NflGameDetailBoxAthlete": {
+        "properties": {
+          "espn_athlete_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Espn Athlete Id"
+          },
+          "headshot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headshot Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "stats": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Stats",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "espn_athlete_id",
+          "headshot_url",
+          "stats"
+        ],
+        "title": "NflGameDetailBoxAthlete",
+        "type": "object"
+      },
+      "NflGameDetailBoxGroup": {
+        "properties": {
+          "athletes": {
+            "items": {
+              "$ref": "#/components/schemas/NflGameDetailBoxAthlete"
+            },
+            "title": "Athletes",
+            "type": "array"
+          },
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "name": {
+            "enum": [
+              "passing",
+              "rushing",
+              "receiving"
+            ],
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "columns",
+          "athletes"
+        ],
+        "title": "NflGameDetailBoxGroup",
+        "type": "object"
+      },
+      "NflGameDetailBoxScore": {
+        "properties": {
+          "away": {
+            "items": {
+              "$ref": "#/components/schemas/NflGameDetailBoxGroup"
+            },
+            "title": "Away",
+            "type": "array"
+          },
+          "home": {
+            "items": {
+              "$ref": "#/components/schemas/NflGameDetailBoxGroup"
+            },
+            "title": "Home",
+            "type": "array"
+          }
+        },
+        "required": [
+          "away",
+          "home"
+        ],
+        "title": "NflGameDetailBoxScore",
+        "type": "object"
+      },
+      "NflGameDetailDrive": {
+        "properties": {
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "is_current": {
+            "default": false,
+            "title": "Is Current",
+            "type": "boolean"
+          },
+          "is_score": {
+            "default": false,
+            "title": "Is Score",
+            "type": "boolean"
+          },
+          "plays": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plays"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          },
+          "time_elapsed": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Elapsed"
+          },
+          "yards": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yards"
+          }
+        },
+        "required": [
+          "id",
+          "team_id",
+          "description",
+          "result",
+          "yards",
+          "plays",
+          "time_elapsed",
+          "is_score",
+          "is_current"
+        ],
+        "title": "NflGameDetailDrive",
+        "type": "object"
+      },
+      "NflGameDetailLineScore": {
+        "properties": {
+          "away": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Away",
+            "type": "array"
+          },
+          "home": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Home",
+            "type": "array"
+          },
+          "periods": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Periods",
+            "type": "array"
+          }
+        },
+        "required": [
+          "periods",
+          "away",
+          "home"
+        ],
+        "title": "NflGameDetailLineScore",
+        "type": "object"
+      },
+      "NflGameDetailOfficial": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "order": {
+            "title": "Order",
+            "type": "integer"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          }
+        },
+        "required": [
+          "name",
+          "order",
+          "position"
+        ],
+        "title": "NflGameDetailOfficial",
+        "type": "object"
+      },
+      "NflGameDetailScoringPlay": {
+        "properties": {
+          "away_score": {
+            "title": "Away Score",
+            "type": "integer"
+          },
+          "clock": {
+            "title": "Clock",
+            "type": "string"
+          },
+          "home_score": {
+            "title": "Home Score",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "team_id",
+          "text",
+          "period",
+          "clock",
+          "away_score",
+          "home_score"
+        ],
+        "title": "NflGameDetailScoringPlay",
+        "type": "object"
+      },
+      "NflGameDetailSituation": {
+        "properties": {
+          "distance": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distance"
+          },
+          "down": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Down"
+          },
+          "down_distance_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Down Distance Text"
+          },
+          "last_play_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Play Text"
+          },
+          "possession_team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Possession Team Id"
+          },
+          "possession_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Possession Text"
+          },
+          "yard_line": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yard Line"
+          },
+          "yards_to_endzone": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yards To Endzone"
+          }
+        },
+        "required": [
+          "possession_team_id",
+          "down",
+          "distance",
+          "yard_line",
+          "yards_to_endzone",
+          "down_distance_text",
+          "possession_text",
+          "last_play_text"
+        ],
+        "title": "NflGameDetailSituation",
+        "type": "object"
+      },
+      "NflGameDetailTeam": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "color": {
+            "title": "Color",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "record": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "id",
+          "abbrev",
+          "name",
+          "score",
+          "color",
+          "logo_url",
+          "record"
+        ],
+        "title": "NflGameDetailTeam",
+        "type": "object"
+      },
+      "NflGameDetailTeamStat": {
+        "properties": {
+          "away_value": {
+            "title": "Away Value",
+            "type": "string"
+          },
+          "home_value": {
+            "title": "Home Value",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "away_value",
+          "home_value"
+        ],
+        "title": "NflGameDetailTeamStat",
+        "type": "object"
+      },
+      "NflGameDetailWinProbability": {
+        "properties": {
+          "home_win_pct": {
+            "title": "Home Win Pct",
+            "type": "integer"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/NflGameDetailWinProbabilityPoint"
+            },
+            "title": "Timeline",
+            "type": "array"
+          }
+        },
+        "required": [
+          "home_win_pct",
+          "timeline"
+        ],
+        "title": "NflGameDetailWinProbability",
+        "type": "object"
+      },
+      "NflGameDetailWinProbabilityPoint": {
+        "properties": {
+          "away_score": {
+            "title": "Away Score",
+            "type": "integer"
+          },
+          "away_win_pct": {
+            "title": "Away Win Pct",
+            "type": "integer"
+          },
+          "clock": {
+            "title": "Clock",
+            "type": "string"
+          },
+          "home_score": {
+            "title": "Home Score",
+            "type": "integer"
+          },
+          "home_win_pct": {
+            "title": "Home Win Pct",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "period": {
+            "title": "Period",
+            "type": "integer"
+          },
+          "team_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Id"
+          }
+        },
+        "required": [
+          "id",
+          "period",
+          "clock",
+          "away_score",
+          "home_score",
+          "away_win_pct",
+          "home_win_pct",
+          "team_id"
+        ],
+        "title": "NflGameDetailWinProbabilityPoint",
+        "type": "object"
+      },
       "NflScoreboardDatesResponse": {
         "properties": {
           "dates": {
@@ -13507,6 +14295,48 @@
         "summary": "Nba Scoreboard Today",
         "tags": [
           "nba"
+        ]
+      }
+    },
+    "/api/nfl/games/{espn_event_id}": {
+      "get": {
+        "operationId": "nfl_game_detail_api_nfl_games__espn_event_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "espn_event_id",
+            "required": true,
+            "schema": {
+              "title": "Espn Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NflGameDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nfl Game Detail",
+        "tags": [
+          "nfl"
         ]
       }
     },

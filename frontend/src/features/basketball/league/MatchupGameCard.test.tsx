@@ -48,6 +48,28 @@ describe("MatchupGameCard", () => {
     ).toHaveClass("card");
   });
 
+  it("links live NFL games to NFL game detail", () => {
+    renderCard({
+      ...liveGame,
+      league: "nfl",
+      espnEventId: "401873139",
+    });
+    expect(
+      screen.getByRole("link", { name: /golden state valkyries/i }),
+    ).toHaveAttribute("href", "/nfl/games/401873139");
+  });
+
+  it("does not link scheduled or final NFL games", () => {
+    renderCard({
+      ...liveGame,
+      league: "nfl",
+      espnEventId: "401873139",
+      status: "final",
+      statusLabel: "Final",
+    });
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("links to NBA game detail when espnEventId is set", () => {
     renderCard({
       ...liveGame,

@@ -51,6 +51,7 @@ REQUIRED_NFL_PATHS = (
     "/api/nfl/scoreboard/today",
     "/api/nfl/scoreboard",
     "/api/nfl/scoreboard/dates",
+    "/api/nfl/games/{espn_event_id}",
 )
 
 REQUIRED_TENNIS_PATHS = ("/api/tennis/props/board",)

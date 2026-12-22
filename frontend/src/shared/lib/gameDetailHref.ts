@@ -1,9 +1,10 @@
-import type { HomeLeague } from "./types";
+import type { GameStatus, HomeLeague } from "./types";
 
 export function gameDetailHref(game: {
   league: HomeLeague;
   espnEventId?: string | null;
   mlbGamePk?: string | null;
+  status?: GameStatus;
 }): string | null {
   if (game.league === "mlb" && game.mlbGamePk) {
     return `/mlb/games/${game.mlbGamePk}`;
@@ -12,6 +13,12 @@ export function gameDetailHref(game: {
     return `/nba/games/${game.espnEventId}`;
   }
   if (game.league === "nfl") {
+    if (
+      game.espnEventId &&
+      (game.status === "live" || game.status === "halftime")
+    ) {
+      return `/nfl/games/${game.espnEventId}`;
+    }
     return null;
   }
   if (game.league !== "nba" && game.espnEventId) {

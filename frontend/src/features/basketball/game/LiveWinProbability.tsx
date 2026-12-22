@@ -1,7 +1,30 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { neonGlowColor } from "@/shared/lib/neonGlowColor";
-import type { GameDetail, GameDetailTeam } from "../lib/types";
+import type { GameStatus } from "../lib/types";
+import type { LiveChartLeague } from "../lib/liveWinProbabilityChart";
+
+export type WinProbabilityChartTeam = {
+  abbrev: string;
+  name: string;
+  color: string;
+  logoUrl: string | null;
+};
+
+export type WinProbabilityChartDetail = {
+  league: LiveChartLeague;
+  status: GameStatus;
+  away: WinProbabilityChartTeam;
+  home: WinProbabilityChartTeam;
+  winProbability: {
+    timeline: Array<{
+      period: number;
+      clock: string;
+      awayWinPct: number;
+      homeWinPct: number;
+    }>;
+  } | null;
+};
 import {
   buildLiveChart,
   nearestSampleIndex,
@@ -20,7 +43,13 @@ function inkOn(hex: string): string {
   return luminance > 0.4 ? "#12100c" : "#ffffff";
 }
 
-function TeamPip({ team, color }: { team: GameDetailTeam; color: string }) {
+function TeamPip({
+  team,
+  color,
+}: {
+  team: WinProbabilityChartTeam;
+  color: string;
+}) {
   const [logoFailed, setLogoFailed] = useState(false);
   const showLogo = Boolean(team.logoUrl) && !logoFailed;
 
@@ -45,7 +74,11 @@ function TeamPip({ team, color }: { team: GameDetailTeam; color: string }) {
   );
 }
 
-export function LiveWinProbability({ detail }: { detail: GameDetail }) {
+export function LiveWinProbability({
+  detail,
+}: {
+  detail: WinProbabilityChartDetail;
+}) {
   const points = detail.winProbability?.timeline ?? [];
   const [activeIndex, setActiveIndex] = useState(
     Math.max(points.length - 1, 0),

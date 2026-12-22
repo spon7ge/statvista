@@ -294,6 +294,62 @@ describe("AppRouter", () => {
     );
   });
 
+  it("renders NFL game detail at /nfl/games/:espnEventId", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/api/nfl/games/")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401873139",
+            league: "nfl",
+            status: "live",
+            status_label: "Q3 7:40",
+            game_date: "2026-12-22",
+            venue: "Arrowhead Stadium",
+            venue_city: "Kansas City",
+            venue_state: "MO",
+            broadcast: "ESPN / ABC",
+            officials: [],
+            away: {
+              id: "17",
+              abbrev: "NE",
+              name: "New England Patriots",
+              score: 13,
+              color: "#002a5c",
+              logo_url: null,
+              record: "7-6",
+            },
+            home: {
+              id: "12",
+              abbrev: "KC",
+              name: "Kansas City Chiefs",
+              score: 14,
+              color: "#e31837",
+              logo_url: null,
+              record: "9-4",
+            },
+            line_score: null,
+            situation: null,
+            last_play_text: null,
+            scoring_plays: [],
+            drives: [],
+            win_probability: null,
+            box_score: null,
+            team_stats: [],
+            fetched_at: "",
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ date: "2026-07-29", fetched_at: "", games: [] }),
+      };
+    });
+
+    renderWithProviders(["/nfl/games/401873139"]);
+    expect(await screen.findByTestId("nfl-live-center")).toBeInTheDocument();
+  });
+
   it("renders NFL matchups slate at /nfl/matchups", async () => {
     fetchMock.mockImplementation(async (url: string) => {
       if (String(url).includes("/api/nfl/scoreboard/dates")) {

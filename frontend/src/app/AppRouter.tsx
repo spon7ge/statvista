@@ -7,6 +7,7 @@ import { MlbGameDetailPage } from "@/pages/MlbGameDetailPage";
 import { MlbPropPicksPage } from "@/pages/MlbPropPicksPage";
 import { NbaGameDetailPage } from "@/pages/NbaGameDetailPage";
 import { NbaPropPicksPage } from "@/pages/NbaPropPicksPage";
+import { NflGameDetailPage } from "@/pages/NflGameDetailPage";
 import { NflPropPicksPage } from "@/pages/NflPropPicksPage";
 import { TennisPropPicksPage } from "@/pages/TennisPropPicksPage";
 import { AboutPage } from "@/pages/AboutPage";
@@ -49,6 +50,10 @@ export function AppRouter() {
         <Route
           path="/nfl/matchups"
           element={<LeagueMatchupsPage league="nfl" />}
+        />
+        <Route
+          path="/nfl/games/:espnEventId"
+          element={<NflGameDetailPage />}
         />
         <Route path="/nfl/prop_picks" element={<NflPropPicksPage />} />
         <Route

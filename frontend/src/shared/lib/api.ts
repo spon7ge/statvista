@@ -26,6 +26,7 @@ export type ApiGameDetailBoxScorePlayer = Schemas["GameDetailBoxScorePlayer"];
 export type ApiGameDetailBoxScore = Schemas["GameDetailBoxScore"];
 export type ApiWnbaGameDetail = Schemas["WnbaGameDetail"];
 export type ApiNbaGameDetail = Schemas["NbaGameDetail"];
+export type ApiNflGameDetail = Schemas["NflGameDetail"];
 export type WnbaScoreboardResponse = Schemas["WnbaScoreboardResponse"];
 export type NbaScoreboardResponse = Schemas["NbaScoreboardResponse"];
 
@@ -337,6 +338,22 @@ export async function fetchMlbScoreboardByDate(
   );
   if (!res.ok) {
     throw new Error(`MLB scoreboard request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchNflGameDetail(
+  espnEventId: string,
+): Promise<ApiNflGameDetail> {
+  const res = await fetch(
+    `${API_BASE}/api/nfl/games/${encodeURIComponent(espnEventId)}`,
+    {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`NFL game detail request failed: ${res.status}`);
   }
   return res.json();
 }

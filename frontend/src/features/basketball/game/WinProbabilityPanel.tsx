@@ -8,8 +8,10 @@ import {
   neonMarkerStyle,
   shouldNeonGameFlow,
 } from "@/shared/ui/GameFlowNeon";
-import type { GameDetail } from "../lib/types";
-import { LiveWinProbability } from "./LiveWinProbability";
+import {
+  LiveWinProbability,
+  type WinProbabilityChartDetail,
+} from "./LiveWinProbability";
 import {
   buildSplitSeriesPaths,
   CHART_GEOMETRY,
@@ -19,7 +21,11 @@ import {
   yForPct,
 } from "../lib/winProbabilityPaths";
 
-export function WinProbabilityPanel({ detail }: { detail: GameDetail }) {
+export function WinProbabilityPanel({
+  detail,
+}: {
+  detail: WinProbabilityChartDetail;
+}) {
   const data = detail.winProbability;
   const points = data?.timeline ?? [];
   const [activeIndex, setActiveIndex] = useState(

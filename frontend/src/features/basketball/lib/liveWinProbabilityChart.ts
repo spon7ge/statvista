@@ -53,12 +53,21 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-function quarterSeconds(league: "nba" | "wnba"): number {
-  return league === "nba" ? 12 * 60 : 10 * 60;
+export type LiveChartLeague = "nba" | "wnba" | "nfl";
+
+function quarterSeconds(league: LiveChartLeague): number {
+  if (league === "nba") return 12 * 60;
+  if (league === "nfl") return 15 * 60;
+  return 10 * 60;
 }
 
-function periodSeconds(period: number, quarterLen: number): number {
-  return period <= 4 ? quarterLen : OT_PERIOD_SECONDS;
+function periodSeconds(
+  period: number,
+  quarterLen: number,
+  league: LiveChartLeague,
+): number {
+  if (period <= 4) return quarterLen;
+  return league === "nfl" ? 10 * 60 : OT_PERIOD_SECONDS;
 }
 
 export function parseClockToSeconds(clock: string): number | null {
@@ -78,15 +87,16 @@ function elapsedSeconds(
   period: number,
   clock: string,
   quarterLen: number,
+  league: LiveChartLeague,
 ): number | null {
   if (period < 1) return null;
   const remaining = parseClockToSeconds(clock);
   if (remaining == null) return null;
-  const len = periodSeconds(period, quarterLen);
+  const len = periodSeconds(period, quarterLen, league);
   const clamped = Math.min(Math.max(remaining, 0), len);
   let prior = 0;
   for (let p = 1; p < period; p += 1) {
-    prior += periodSeconds(p, quarterLen);
+    prior += periodSeconds(p, quarterLen, league);
   }
   return prior + (len - clamped);
 }
@@ -180,7 +190,7 @@ function buildAreas(samples: LiveChartSample[], midY: number): LiveChartModel["a
 
 export function buildLiveChart(
   points: LiveChartInputPoint[],
-  league: "nba" | "wnba",
+  league: LiveChartLeague,
 ): LiveChartModel {
   const quarterLen = quarterSeconds(league);
   const periodCount = Math.max(
@@ -189,11 +199,11 @@ export function buildLiveChart(
   );
   let totalSeconds = 0;
   for (let period = 1; period <= periodCount; period += 1) {
-    totalSeconds += periodSeconds(period, quarterLen);
+    totalSeconds += periodSeconds(period, quarterLen, league);
   }
 
   const samples: LiveChartSample[] = points.map((point, index) => {
-    const elapsed = elapsedSeconds(point.period, point.clock, quarterLen);
+    const elapsed = elapsedSeconds(point.period, point.clock, quarterLen, league);
     const fallback =
       points.length <= 1 ? 0 : (index / (points.length - 1)) * totalSeconds;
     const homeWinPct = Math.min(Math.max(point.homeWinPct, 0), 100);
@@ -219,7 +229,7 @@ export function buildLiveChart(
   let cursor = 0;
   const periods = [];
   for (let period = 1; period <= periodCount; period += 1) {
-    const len = periodSeconds(period, quarterLen);
+    const len = periodSeconds(period, quarterLen, league);
     periods.push({
       label: periodLabel(period),
       labelX: xForElapsed(cursor + len / 2, totalSeconds),

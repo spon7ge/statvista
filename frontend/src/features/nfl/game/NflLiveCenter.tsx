@@ -1,0 +1,51 @@
+import { GameTabs, useGameTab } from "@/features/basketball/game/stats/GameTabs";
+import { WinProbabilityPanel } from "@/features/basketball/game/WinProbabilityPanel";
+import { NflBoxScore } from "./NflBoxScore";
+import { NflBroadcastHeader } from "./NflBroadcastHeader";
+import { NflField } from "./NflField";
+import { NflGameInfo } from "./NflGameInfo";
+import { NflPlayFeed } from "./NflPlayFeed";
+import { NflQuarterScoreCard } from "./NflQuarterScoreCard";
+import { NflTeamStatsCard } from "./NflTeamStatsCard";
+import { NflTopPerformers } from "./NflTopPerformers";
+import type { NflGameDetail } from "./types";
+
+export function NflLiveCenter({ detail }: { detail: NflGameDetail }) {
+  const { active, select } = useGameTab(detail.status, {
+    away: detail.away.name,
+    home: detail.home.name,
+  });
+  const tabs = [
+    { id: "summary", label: "Summary" },
+    { id: "boxscore", label: "Boxscore" },
+  ];
+  const selected = tabs.some((tab) => tab.id === active) ? active : "summary";
+  return (
+    <div data-testid="nfl-live-center" className="space-y-4">
+      <NflBroadcastHeader detail={detail} />
+      <GameTabs tabs={tabs} active={selected} onSelect={select} idPrefix="nfl-">
+        {(tab) =>
+          tab === "summary" ? (
+            <div className="grid items-start gap-4 text-[16px] lg:grid-cols-2">
+              <div data-testid="nfl-summary-main" className="space-y-4">
+                <NflField detail={detail} />
+                <NflPlayFeed detail={detail} />
+              </div>
+              <div data-testid="nfl-summary-side" className="space-y-4">
+                <NflQuarterScoreCard detail={detail} />
+                {detail.winProbability?.timeline.length ? (
+                  <WinProbabilityPanel detail={detail} />
+                ) : null}
+                <NflTopPerformers detail={detail} />
+                <NflTeamStatsCard detail={detail} />
+                <NflGameInfo detail={detail} />
+              </div>
+            </div>
+          ) : (
+            <NflBoxScore detail={detail} />
+          )
+        }
+      </GameTabs>
+    </div>
+  );
+}
