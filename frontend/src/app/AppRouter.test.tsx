@@ -123,9 +123,13 @@ describe("AppRouter", () => {
   });
 
   it("renders not found for unknown paths", () => {
-    renderWithProviders(["/slate"]);
+    const { container } = renderWithProviders(["/slate"]);
     expect(
       screen.getByRole("heading", { name: /page not found/i }),
+    ).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-right-column]")).toHaveLength(1);
+    expect(
+      screen.getByRole("navigation", { name: "Primary" }),
     ).toBeInTheDocument();
   });
 
