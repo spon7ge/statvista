@@ -109,13 +109,13 @@ describe("WnbaGameOddsBoard", () => {
     expect(screen.getByText("TOR")).toBeInTheDocument();
   });
 
-  it("shows asOf in the header without a sportsbook label", () => {
+  it("shows Lines as of the asOf time in the header without a sportsbook label", () => {
     render(
       <WnbaGameOddsBoard detail={detail} boards={[makeBoard("pinnacle")]} />,
     );
 
     const header = screen.getByRole("heading", { name: "Odds" }).parentElement;
-    expect(header?.textContent).toMatch(/\d/);
+    expect(header?.textContent).toMatch(/Lines as of \d{1,2}:\d{2}\s[AP]M/);
     expect(header?.textContent).not.toMatch(/Pinnacle/);
   });
 

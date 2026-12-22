@@ -182,7 +182,9 @@ export function NbaGameOddsBoard({
     <GameSection data-testid="nba-game-odds-board" className={NBA_BOARD}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-semibold text-c3">Odds</h2>
-        {asOf ? <p className="text-right text-xs text-c3">{asOf}</p> : null}
+        {asOf ? (
+          <p className="text-right text-xs text-c3">Lines as of {asOf}</p>
+        ) : null}
       </div>
       {isPending ? (
         <p className="text-[18px] text-c3">Loading odds…</p>

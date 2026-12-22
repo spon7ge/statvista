@@ -29,6 +29,17 @@ function makeBoard(sportsbook: string): NbaOddsBookBoardView {
 }
 
 describe("NbaGameOddsBoard", () => {
+  it("shows Lines as of the asOf time in the header without a sportsbook label", () => {
+    render(
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("pinnacle")]} />,
+    );
+
+    const header = screen.getByRole("heading", { name: "Odds" }).parentElement;
+    expect(header?.textContent).toMatch(/Lines as of \d{1,2}:\d{2}\s[AP]M/);
+    expect(header?.textContent).not.toMatch(/Pinnacle/);
+    expect(screen.getByTestId("nba-odds-book-pinnacle")).toBeInTheDocument();
+  });
+
   it("shows a bold bookmaker at the top left of each pair", () => {
     render(
       <NbaGameOddsBoard detail={detail} boards={[makeBoard("caesars")]} />,
