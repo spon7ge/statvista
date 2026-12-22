@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { AppSidebar } from "@/features/home/AppSidebar";
-import { LANDING_HREF } from "@/features/home/lib/appNav";
 import { IconMenu } from "@/shared/ui/Icons";
 import { SiteFooter } from "@/shared/ui/SiteFooter";
-import { StatvistaWordmark } from "@/shared/ui/StatvistaWordmark";
 
 export function HomeChromeLayout() {
   const { pathname } = useLocation();
@@ -36,9 +34,6 @@ export function HomeChromeLayout() {
         >
           <IconMenu />
         </button>
-        <Link to={LANDING_HREF} className="nav-brand">
-          <StatvistaWordmark />
-        </Link>
       </header>
 
       <aside className="site-aside sticky top-0 z-30 h-dvh self-start">

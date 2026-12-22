@@ -155,7 +155,7 @@
   color: var(--c3);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .shell {
     flex-direction: row;
     gap: 13px;
@@ -171,7 +171,7 @@
   padding: 0 var(--space-16);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .site-header {
     display: none;
   }
@@ -203,7 +203,7 @@
   align-self: stretch;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .site-aside {
     display: flex;
   }
@@ -213,11 +213,11 @@
   position: fixed;
   inset: 0;
   z-index: 40;
-  background: var(--black);
+  background: rgb(0 0 0 / 0.5);
   border: 0;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .site-drawer-backdrop {
     display: none;
   }
@@ -231,7 +231,7 @@
   background: var(--c1);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 1024px) {
   .site-drawer {
     display: none;
   }

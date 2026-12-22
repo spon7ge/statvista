@@ -91,10 +91,9 @@ describe("HomeChromeLayout", () => {
 
     const bar = screen.getByRole("banner");
     expect(bar).toHaveClass("site-header", "sticky", "top-0");
-    expect(within(bar).getByRole("link", { name: "statvista" })).toHaveAttribute(
-      "href",
-      "/mlb/matchups",
-    );
+    expect(
+      within(bar).queryByRole("link", { name: "statvista" }),
+    ).not.toBeInTheDocument();
 
     const open = screen.getByRole("button", { name: "Open menu" });
     expect(open).toHaveAttribute("aria-expanded", "false");

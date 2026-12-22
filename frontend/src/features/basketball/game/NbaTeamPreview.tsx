@@ -198,12 +198,12 @@ function TeamLeadersSection({
   return (
     <GameSection className={`w-full ${NBA_BOARD}`}>
       <h2 className="text-center font-semibold text-c3">Team Leaders</h2>
-      <div className="mt-3 grid grid-cols-5 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2 @[648px]/game:grid-cols-5">
         {leaders.map((card) => (
           <div
             key={card.key}
             data-testid={`nba-team-leader-card-${card.key}`}
-            className="flex flex-col items-center rounded p-2 text-center"
+            className="flex min-w-0 flex-col items-center rounded p-2 text-center"
             style={{ backgroundColor: accentColor }}
           >
             <span className="text-[14px] font-semibold tracking-wide text-c3">
@@ -218,11 +218,12 @@ function TeamLeadersSection({
                 className="text-[14px] text-c3"
               >{`#${card.rank}`}</span>
             ) : null}
-            <div className="mt-2">
-              <span className="text-[14px] font-semibold uppercase text-c3">
-                {card.lastName}
-              </span>
-            </div>
+            <span
+              className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+              title={card.lastName}
+            >
+              {card.lastName}
+            </span>
             <TeamLeaderHeadshot card={card} />
           </div>
         ))}

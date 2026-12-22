@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import type { ApiNbaTeamPreviewResponse } from "@/shared/lib/api";
 import { NbaTeamPreview } from "./NbaTeamPreview";
 
@@ -95,5 +95,38 @@ describe("NbaTeamPreview", () => {
     expect(screen.queryByText("PIE")).not.toBeInTheDocument();
     expect(screen.queryByText("+/-")).not.toBeInTheDocument();
     expect(text).toContain("62.0");
+  });
+
+  it("keeps a long last name on one line", () => {
+    render(
+      <NbaTeamPreview
+        data={{
+          ...fixture,
+          leaders: [
+            {
+              key: "bpg",
+              label: "BPG",
+              rank: 10,
+              value: "1.4",
+              player_id: "6",
+              last_name: "Murray-Boyles",
+              headshot_url: null,
+            },
+          ],
+        }}
+        isPending={false}
+        error={null}
+      />,
+    );
+
+    const card = screen.getByTestId("nba-team-leader-card-bpg");
+    const name = within(card).getByText("Murray-Boyles");
+    expect(card).toHaveClass("min-w-0");
+    expect(name).toHaveClass("truncate", "w-full");
+    expect(name).toHaveAttribute("title", "Murray-Boyles");
+    expect(card.parentElement).toHaveClass(
+      "grid-cols-2",
+      "@[648px]/game:grid-cols-5",
+    );
   });
 });

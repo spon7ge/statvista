@@ -11,7 +11,7 @@ import { NbaPregameBroadcastHeader } from "./NbaPregameBroadcastHeader";
 import { NbaSeasonTeamStats } from "./NbaSeasonTeamStats";
 import { NbaTeamPreview } from "./NbaTeamPreview";
 import { ProjectedStarters } from "./ProjectedStarters";
-import { NBA_BOARDS } from "./nbaGameLayout";
+import { NBA_BOARDS, NBA_STACK } from "./nbaGameLayout";
 import { nbaTeamName } from "../league/nbaTeamNames";
 import { useGameTab } from "./stats/GameTabs";
 
@@ -51,7 +51,9 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
         role="tabpanel"
         aria-labelledby={`nba-pregame-${active}-tab`}
         data-testid="nba-game-boards"
-        className={NBA_BOARDS}
+        className={
+          active === "away" || active === "home" ? NBA_STACK : NBA_BOARDS
+        }
       >
         {active === "away" || active === "home" ? (
           <NbaTeamPreview

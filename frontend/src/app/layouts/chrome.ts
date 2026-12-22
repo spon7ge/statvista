@@ -9,10 +9,10 @@ export const CHROME_TITLE_TOP = "pt-8";
  * Keeps a page title block (Games, Props, Simulations, About, Blog, Contact) in view
  * while the column scrolls. Do not put this on the sidebar.
  */
-export const CHROME_STICKY_HEAD = "sticky top-12 z-20 bg-c1 pb-3 sm:top-0";
+export const CHROME_STICKY_HEAD = "sticky top-12 z-20 bg-c1 pb-3 lg:top-0";
 
 /** Horizontal page pad: the shell gap sits between the rail and content. */
-export const CHROME_PAGE_X = "px-4 sm:pl-0 sm:pr-6";
+export const CHROME_PAGE_X = "px-4 lg:pl-0 lg:pr-6";
 
 /** Cancels the page's right pad once the chrome rail is on screen. */
 export const CHROME_GAMES_MAIN = "md:pr-0";

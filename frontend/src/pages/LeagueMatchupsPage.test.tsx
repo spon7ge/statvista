@@ -340,7 +340,7 @@ describe("LeagueMatchupsPage date nav", () => {
   it("keeps Games content in the page column without a page-level rail", () => {
     renderAt("/mlb/matchups");
     const section = screen.getByRole("heading", { name: "Games" }).closest("section");
-    expect(section).toHaveClass("sm:pl-0", "md:pr-0");
+    expect(section).toHaveClass("lg:pl-0", "md:pr-0");
     expect(section).not.toHaveClass("mx-auto", "md:pr-32");
     expect(document.querySelector("[data-right-column]")).toBeNull();
   });

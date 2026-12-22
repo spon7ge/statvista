@@ -311,4 +311,106 @@ describe("NbaPregameCenter", () => {
       screen.queryByTestId("nba-preview-left-column"),
     ).not.toBeInTheDocument();
   });
+
+  it("stacks team leaders above season averages on the team tab", async () => {
+    fetchNbaTeamPreview.mockResolvedValue({
+      side: "away",
+      team: {
+        id: "dal",
+        abbrev: "DAL",
+        name: "Dallas Mavericks",
+        logo_url: null,
+      },
+      leaders: [
+        {
+          key: "ppg",
+          label: "PPG",
+          rank: 1,
+          value: "32.5",
+          player_id: "1",
+          last_name: "Doncic",
+          headshot_url: null,
+        },
+      ],
+      roster: [
+        {
+          player_id: "1",
+          name: "L. Doncic",
+          jersey: "77",
+          position: "G",
+          gp: 10,
+          gs: 10,
+          min: "36.0",
+          pts: "32.5",
+          reb: "8.0",
+          ast: "9.0",
+          stl: "1.0",
+          blk: "0.4",
+          to: "3.0",
+          fgm: "11.0",
+          fga: "22.0",
+          fg_pct: ".500",
+          fg3m: "4.0",
+          fg3a: "10.0",
+          fg3_pct: ".400",
+          ftm: "6.5",
+          fta: "8.0",
+          ft_pct: ".810",
+          oreb: "0.8",
+          dreb: "7.2",
+          pf: "2.1",
+          usg_pct: "35.0",
+          efg_pct: "55.0",
+          ts_pct: "60.0",
+          ast_pct: "40.0",
+          ast_to: "3.0",
+          oreb_pct: "2.0",
+          dreb_pct: "18.0",
+          reb_pct: "10.0",
+          tov_pct: "12.0",
+          off_rtg: "118.0",
+          def_rtg: "110.0",
+          net_rtg: "8.0",
+          pie: "18.0",
+          plus_minus: null,
+          headshot_url: null,
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    const detail = buildScheduledDetail({
+      league: "nba",
+      away: {
+        id: "dal",
+        abbrev: "DAL",
+        name: "Dallas Mavericks",
+        score: null,
+        record: "16-11",
+        last10: "6-4",
+        color: "#00538C",
+        logoUrl: null,
+      },
+      home: {
+        id: "gsw",
+        abbrev: "GSW",
+        name: "Golden State Warriors",
+        score: null,
+        record: "15-13",
+        last10: "5-5",
+        color: "#1D428A",
+        logoUrl: null,
+      },
+    });
+    renderWithClient(<NbaPregameCenter detail={detail} />);
+
+    await user.click(screen.getByRole("tab", { name: "Mavericks" }));
+
+    const boards = await screen.findByTestId("nba-game-boards");
+    expect(boards).not.toHaveClass("@[648px]/game:columns-2");
+
+    const leaders = await screen.findByRole("heading", { name: "Team Leaders" });
+    const season = screen.getByRole("heading", { name: "Season averages" });
+    expect(follows(leaders, season)).toBe(true);
+    expect(screen.getByTestId("nba-team-preview")).toHaveClass("flex-col");
+  });
 });

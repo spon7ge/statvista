@@ -21,15 +21,14 @@ function rule(selector: string): string {
 function ruleInMedia(media: string, selector: string): string {
   const mediaEscaped = media.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const selEscaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = css.match(
-    new RegExp(
-      `@media \\(${mediaEscaped}\\)[\\s\\S]*?${selEscaped}\\s*\\{([^}]+)\\}`,
-    ),
+  const blocks = css.matchAll(
+    new RegExp(`@media \\(${mediaEscaped}\\)\\s*\\{([\\s\\S]*?)\\n\\}`, "g"),
   );
-  if (!match) {
-    throw new Error(`missing CSS rule ${selector} in @media (${media})`);
+  for (const block of blocks) {
+    const match = block[1]?.match(new RegExp(`${selEscaped}\\s*\\{([^}]+)\\}`));
+    if (match?.[1]) return match[1];
   }
-  return match[1];
+  throw new Error(`missing CSS rule ${selector} in @media (${media})`);
 }
 
 describe("sidebar chrome matches StatMuse width and type", () => {
@@ -69,10 +68,30 @@ describe("sidebar chrome matches StatMuse width and type", () => {
   });
 
   it("keeps a 13px gap from the tab bar to the page", () => {
-    const desktopShell = ruleInMedia("min-width: 640px", ".shell");
+    const desktopShell = ruleInMedia("min-width: 1024px", ".shell");
     expect(desktopShell).toMatch(/gap:\s*13px/);
     expect(desktopShell).not.toMatch(/padding-left:\s*22px/);
-    expect(CHROME_PAGE_X).toContain("sm:pl-0");
+    expect(CHROME_PAGE_X).toContain("lg:pl-0");
+    expect(CHROME_PAGE_X).not.toContain("sm:pl-0");
     expect(CHROME_PAGE_X).not.toContain("sm:pl-2");
+  });
+
+  it("hides the sidebar title and rail below 1024px", () => {
+    expect(rule(".site-aside")).toMatch(/display:\s*none/);
+    expect(ruleInMedia("min-width: 1024px", ".site-aside")).toMatch(
+      /display:\s*flex/,
+    );
+    expect(ruleInMedia("min-width: 1024px", ".site-header")).toMatch(
+      /display:\s*none/,
+    );
+    expect(() => ruleInMedia("min-width: 640px", ".site-aside")).toThrow(
+      /missing CSS rule/,
+    );
+  });
+
+  it("dims the page with a translucent drawer backdrop", () => {
+    const backdrop = rule(".site-drawer-backdrop");
+    expect(backdrop).toMatch(/background:\s*rgb\(\s*0\s+0\s+0\s*\/\s*0\.\d+\s*\)/);
+    expect(backdrop).not.toMatch(/background:\s*var\(--black\)/);
   });
 });
