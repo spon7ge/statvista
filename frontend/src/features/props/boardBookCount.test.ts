@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   boardBookCount,
   collectBoardBookCountOptions,
+  defaultSelectedBookCounts,
   rowMatchesBookCounts,
 } from "./boardBookCount";
 
@@ -55,6 +56,13 @@ describe("collectBoardBookCountOptions", () => {
 
   it("returns no options when the board is empty", () => {
     expect(collectBoardBookCountOptions([])).toEqual([]);
+  });
+});
+
+describe("defaultSelectedBookCounts", () => {
+  it("starts the props board on 4, 5, and 6 books", () => {
+    expect(defaultSelectedBookCounts()).toEqual(new Set(["4", "5", "6"]));
+    expect(defaultSelectedBookCounts()).not.toBe(defaultSelectedBookCounts());
   });
 });
 

@@ -30,7 +30,11 @@ function row(
       over_american: -137,
       under_american: -137,
     },
-    books: [{ book: "prophetx", american: -115, url: null }],
+    books: [
+      { book: "prophetx", american: -115, url: null },
+      { book: "draftkings", american: -110, url: null },
+      { book: "fanduel", american: -108, url: null },
+    ],
     fair_pct: null,
     ip_pct: 53,
     opp_def_rank: 12,
@@ -173,24 +177,49 @@ describe("MlbPropPicksPage", () => {
     expect(screen.queryByText("Mookie Betts")).not.toBeInTheDocument();
   });
 
-  it("filters the board to props posted by a chosen number of books", async () => {
+  it("opens with 4, 5, and 6 books selected", async () => {
     const user = userEvent.setup();
+    const wide = row({
+      player_name: "Wide Market",
+      books: Array.from({ length: 5 }, (_, index) => ({
+        book: `alt-${index}`,
+        american: -110,
+        url: null,
+      })),
+    });
     const solo = row({ player_name: "Juan Soto", books: [] });
-    mockBoard([judge, solo]);
+    mockBoard([judge, wide, solo]);
 
     renderPage();
     expect(screen.getByText("Aaron Judge")).toBeInTheDocument();
-    expect(screen.getByText("Juan Soto")).toBeInTheDocument();
+    expect(screen.getByText("Wide Market")).toBeInTheDocument();
+    expect(screen.queryByText("Juan Soto")).not.toBeInTheDocument();
 
     const filters = screen.getByLabelText("MLB prop picks filters");
-    await user.click(within(filters).getByRole("button", { name: "Books" }));
+    await user.click(within(filters).getByRole("button", { name: "Books (3)" }));
+    for (const label of ["4 books", "5 books", "6 books"]) {
+      expect(screen.getByRole("option", { name: label })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+    }
+    expect(screen.getByRole("option", { name: "1 book" })).toHaveAttribute(
+      "aria-selected",
+      "false",
+    );
+
+    await user.click(screen.getByRole("option", { name: "4 books" }));
+    await user.click(screen.getByRole("option", { name: "5 books" }));
+    await user.click(screen.getByRole("option", { name: "6 books" }));
     await user.click(screen.getByRole("option", { name: "1 book" }));
 
     expect(screen.getByText("Juan Soto")).toBeInTheDocument();
     expect(screen.queryByText("Aaron Judge")).not.toBeInTheDocument();
+    expect(screen.queryByText("Wide Market")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(screen.getByText("Aaron Judge")).toBeInTheDocument();
+    expect(screen.getByText("Wide Market")).toBeInTheDocument();
     expect(screen.getByText("Juan Soto")).toBeInTheDocument();
   });
 

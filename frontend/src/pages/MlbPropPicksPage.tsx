@@ -15,7 +15,10 @@ import {
   type MlbPropBoardSide,
 } from "@/features/mlb/league/filterMlbPropBoard";
 import { BOOK_CHIP_ORDER } from "@/features/mlb/league/sortMlbPropBoard";
-import { collectBoardBookCountOptions } from "@/features/props/boardBookCount";
+import {
+  collectBoardBookCountOptions,
+  defaultSelectedBookCounts,
+} from "@/features/props/boardBookCount";
 
 const BOOK_OPTIONS = BOOK_CHIP_ORDER.map((value) => ({
   value,
@@ -38,7 +41,7 @@ export function MlbPropPicksPage() {
     () => new Set(),
   );
   const [selectedBookCounts, setSelectedBookCounts] = useState<Set<string>>(
-    () => new Set(),
+    defaultSelectedBookCounts,
   );
   const [hitRate, setHitRate] = useState<MlbHitRateWindow | null>(null);
 

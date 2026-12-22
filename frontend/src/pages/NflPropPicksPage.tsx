@@ -16,7 +16,10 @@ import {
   type NbaPropBoardSide,
 } from "@/features/nba/league/filterNbaPropBoard";
 import { BOOK_CHIP_ORDER } from "@/features/nba/league/sortNbaPropBoard";
-import { collectBoardBookCountOptions } from "@/features/props/boardBookCount";
+import {
+  collectBoardBookCountOptions,
+  defaultSelectedBookCounts,
+} from "@/features/props/boardBookCount";
 
 const BOOK_OPTIONS = BOOK_CHIP_ORDER.map((value) => ({
   value,
@@ -39,7 +42,7 @@ export function NflPropPicksPage() {
     () => new Set(),
   );
   const [selectedBookCounts, setSelectedBookCounts] = useState<Set<string>>(
-    () => new Set(),
+    defaultSelectedBookCounts,
   );
   const [hitRate, setHitRate] = useState<NbaHitRateWindow | null>(null);
 

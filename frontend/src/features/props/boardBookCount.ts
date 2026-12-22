@@ -50,6 +50,11 @@ export function collectBoardBookCountOptions(
   return options;
 }
 
+/** Props boards open on rows posted by four, five, or six books. */
+export function defaultSelectedBookCounts(): Set<string> {
+  return new Set(["4", "5", "6"]);
+}
+
 export function rowMatchesBookCounts(
   row: { line: number | null; books: readonly BoardBookChip[] },
   bookCounts: Set<string> | undefined,
