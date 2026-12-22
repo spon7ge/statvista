@@ -176,7 +176,11 @@ describe("AppRouter", () => {
                   over_american: -137,
                   under_american: -137,
                 },
-                books: [{ book: "prophetx", american: -115, url: null }],
+                books: [
+                  { book: "prophetx", american: -115, url: null },
+                  { book: "draftkings", american: -110, url: null },
+                  { book: "fanduel", american: -108, url: null },
+                ],
                 fair_pct: null,
                 ip_pct: 53,
                 opp_def_rank: null,

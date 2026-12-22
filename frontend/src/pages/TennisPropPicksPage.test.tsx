@@ -32,7 +32,11 @@ const moneyline = {
     over_american: null,
     under_american: null,
   },
-  books: [{ book: "polymarket", american: -145, url: null, line: null }],
+  books: [
+    { book: "polymarket", american: -145, url: null, line: null },
+    { book: "fanduel", american: -140, url: null, line: null },
+    { book: "pinnacle", american: -135, url: null, line: null },
+  ],
   fair_pct: null,
   ip_pct: 58,
   opp_def_rank: null,
