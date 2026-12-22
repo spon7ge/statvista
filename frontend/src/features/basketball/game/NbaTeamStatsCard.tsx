@@ -4,6 +4,7 @@ import type {
   GameDetailTeam,
   GameDetailTeamStat,
 } from "../lib/types";
+import { slabInk } from "./WnbaPlayFeed";
 
 type TeamSide = "away" | "home";
 
@@ -60,7 +61,7 @@ function StatValue({
       {isLeader ? (
         <span
           aria-label={`${label} ${side} leader`}
-          className="rounded-full px-2.5 py-0.5 text-c3"
+          className={`rounded-full px-2.5 py-0.5 ${slabInk(color)}`}
           style={{ backgroundColor: color }}
         >
           {value}

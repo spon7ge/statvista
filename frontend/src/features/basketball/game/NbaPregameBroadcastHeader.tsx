@@ -2,11 +2,7 @@ import { useState } from "react";
 import { formatPregameTipLabel } from "@/shared/lib/pregameTipLabel";
 import { nbaTeamName } from "../league/nbaTeamNames";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
-import { relativeLuminance } from "./WnbaPlayFeed";
-
-function slabInk(color: string): string {
-  return relativeLuminance(color) > 0.45 ? "text-c1" : "text-c3";
-}
+import { slabInk } from "./WnbaPlayFeed";
 
 function TeamLogo({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);

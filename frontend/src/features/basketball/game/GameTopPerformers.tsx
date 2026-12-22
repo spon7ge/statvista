@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import type { GameDetail } from "../lib/types";
 import { selectTopPerformers, type TopPerformerCard } from "./selectTopPerformers";
+import { slabInk } from "./WnbaPlayFeed";
 
 function PerformerHeadshot({
   card,
@@ -47,6 +48,7 @@ export function TopPerformers({ detail }: { detail: GameDetail }) {
       <div className="mt-3 grid grid-cols-3 gap-2">
         {cards.map((card) => {
           const team = card.side === "away" ? detail.away : detail.home;
+          const ink = slabInk(team.color);
           return (
             <div
               key={card.key}
@@ -54,21 +56,21 @@ export function TopPerformers({ detail }: { detail: GameDetail }) {
               className="flex min-w-0 flex-col items-center rounded p-2 text-center"
               style={{ backgroundColor: team.color }}
             >
-              <span className="text-[14px] font-semibold tracking-wide text-c3">
+              <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
                 {card.label}
               </span>
-              <span className="mt-1 text-[20px] font-semibold tabular-nums text-c3">
+              <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
                 {card.value}
               </span>
               <span
-                className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+                className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
                 title={card.lastName}
               >
                 {card.lastName}
               </span>
               <span
                 data-testid={`${testIdPrefix}-team-${card.key}`}
-                className="text-[12px] font-semibold uppercase tracking-wide text-c3"
+                className={`text-[12px] font-semibold uppercase tracking-wide ${ink}`}
               >
                 {team.abbrev}
               </span>

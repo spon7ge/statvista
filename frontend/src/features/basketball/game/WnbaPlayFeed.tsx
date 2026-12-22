@@ -60,6 +60,11 @@ export function relativeLuminance(hex: string): number {
   return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
 }
 
+/** Dark ink on a light team color, light ink on a dark team color. */
+export function slabInk(color: string): string {
+  return relativeLuminance(color) > 0.45 ? "text-c1" : "text-c3";
+}
+
 function teamColorFor(
   detail: GameDetail,
   teamId: string | null | undefined,

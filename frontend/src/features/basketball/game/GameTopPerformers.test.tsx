@@ -120,4 +120,36 @@ describe("TopPerformers", () => {
     render(<TopPerformers detail={{ ...live, league: "wnba" }} />);
     expect(screen.getByTestId("wnba-top-performers")).toBeInTheDocument();
   });
+
+  it("uses dark text on a San Antonio card and light text on a dark team card", () => {
+    render(
+      <TopPerformers
+        detail={{
+          ...live,
+          away: {
+            ...live.away,
+            abbrev: "SAS",
+            name: "San Antonio Spurs",
+            color: "#C4CED4",
+          },
+          home: {
+            ...live.home,
+            abbrev: "CHI",
+            name: "Chicago Bulls",
+            color: "#CE1141",
+          },
+        }}
+      />,
+    );
+
+    const spurs = screen.getByTestId("nba-top-performer-card-ast");
+    expect(within(spurs).getByText("Assists")).toHaveClass("text-c1");
+    expect(within(spurs).getByText("6")).toHaveClass("text-c1");
+    expect(within(spurs).getByText("Curry")).toHaveClass("text-c1");
+    expect(within(spurs).getByText("SAS")).toHaveClass("text-c1");
+
+    const bulls = screen.getByTestId("nba-top-performer-card-pts");
+    expect(within(bulls).getByText("Points")).toHaveClass("text-c3");
+    expect(within(bulls).getByText("CHI")).toHaveClass("text-c3");
+  });
 });
