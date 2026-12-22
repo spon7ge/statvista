@@ -387,3 +387,340 @@ def test_load_reads_polymarket_and_skips_underdog(tmp_path: Path):
     assert [game.sportsbook for game in games] == ["polymarket"]
     assert games[0].away_abbrev == "PHI"
     assert games[0].home_abbrev == "CHA"
+
+
+def _nfl_game_lines(event_name: str, away: str, home: str) -> dict:
+    return {
+        "game_lines": [
+            {
+                "market": "moneyline",
+                "event_name": event_name,
+                "start_time": "2026-12-25T01:15:00Z",
+                "side": away,
+                "american": -360,
+            },
+            {
+                "market": "moneyline",
+                "event_name": event_name,
+                "start_time": "2026-12-25T01:15:00Z",
+                "side": home,
+                "american": 290,
+            },
+            {
+                "market": "spread",
+                "event_name": event_name,
+                "start_time": "2026-12-25T01:15:00Z",
+                "side": away,
+                "line": -7.0,
+                "american": -108,
+            },
+            {
+                "market": "spread",
+                "event_name": event_name,
+                "start_time": "2026-12-25T01:15:00Z",
+                "side": home,
+                "line": 7.0,
+                "american": -112,
+            },
+            {
+                "market": "total",
+                "event_name": event_name,
+                "start_time": "2026-12-25T01:15:00Z",
+                "side": "over",
+                "line": 36.5,
+                "american": -109,
+            },
+            {
+                "market": "total",
+                "event_name": event_name,
+                "start_time": "2026-12-25T01:15:00Z",
+                "side": "under",
+                "line": 36.5,
+                "american": -110,
+            },
+        ]
+    }
+
+
+def test_nfl_load_maps_fanduel_full_team_names(tmp_path: Path):
+    _write(
+        tmp_path / "fanduel" / "nfl" / "team" / "fanduel_nfl_team.parquet",
+        _nfl_game_lines(
+            "Houston Texans @ Philadelphia Eagles",
+            "Houston Texans",
+            "Philadelphia Eagles",
+        ),
+    )
+
+    games = load_scraper_team_odds("nfl", root=tmp_path)
+
+    assert len(games) == 1
+    game = games[0]
+    assert game.sportsbook == "fanduel"
+    assert game.away_abbrev == "HOU"
+    assert game.home_abbrev == "PHI"
+    assert game.away_moneyline == -360
+    assert game.home_moneyline == 290
+    assert game.spread_team_abbrev == "HOU"
+    assert game.spread_line == -7.0
+    assert game.total == 36.5
+
+
+def test_nfl_prophetx_full_name_quotes_fill_moneyline_and_spread(tmp_path: Path):
+    _write(
+        tmp_path / "prophetx" / "nfl" / "team" / "prophetx_nfl_team.parquet",
+        {
+            "games": [
+                {
+                    "name": "Houston Texans at Philadelphia Eagles",
+                    "scheduled": "2026-12-25T01:15:00Z",
+                    "competitors": [
+                        {
+                            "name": "Philadelphia Eagles",
+                            "abbreviation": "PHI",
+                            "seq": 0,
+                        },
+                        {
+                            "name": "Houston Texans",
+                            "abbreviation": "HOU",
+                            "seq": 1,
+                        },
+                    ],
+                    "team_markets": {
+                        "moneyline": [
+                            {"name": "Philadelphia Eagles", "american": 300},
+                            {"name": "Houston Texans", "american": -315},
+                        ],
+                        "spread": [
+                            {
+                                "name": "Philadelphia Eagles +7",
+                                "american": -104,
+                                "line": 7,
+                            },
+                            {
+                                "name": "Houston Texans -7",
+                                "american": -101,
+                                "line": -7,
+                            },
+                        ],
+                        "total": [
+                            {"name": "over 36.5", "american": -109, "line": 36.5},
+                            {"name": "under 36.5", "american": 103, "line": 36.5},
+                        ],
+                    },
+                }
+            ]
+        },
+    )
+
+    games = load_scraper_team_odds("nfl", root=tmp_path)
+
+    assert len(games) == 1
+    game = games[0]
+    assert game.away_abbrev == "HOU"
+    assert game.home_abbrev == "PHI"
+    assert game.away_moneyline == -315
+    assert game.home_moneyline == 300
+    assert game.board is not None
+    assert game.board.away.spread is not None
+    assert game.board.away.spread.line == -7
+    assert game.board.home.spread is not None
+    assert game.board.home.spread.line == 7
+    assert game.total == 36.5
+
+
+def test_nfl_kalshi_event_id_keeps_away_then_home(tmp_path: Path):
+    _write(
+        tmp_path / "kalshi" / "nfl" / "team" / "kalshi_nfl_team.parquet",
+        {
+            "games": [
+                {
+                    "event_id": "26DEC24HOUPHI",
+                    "name": "Philadelphia vs Houston",
+                    "scheduled": "2026-12-25T04:15:00Z",
+                    "competitors": [
+                        {"name": "Philadelphia", "seq": 0},
+                        {"name": "Houston", "seq": 1},
+                    ],
+                    "team_markets": {
+                        "moneyline": [
+                            {"name": "Philadelphia", "american": 300},
+                            {"name": "Houston", "american": -317},
+                        ],
+                        "spread": [
+                            {"name": "Houston", "american": 113, "line": -7.5},
+                            {"name": "Philadelphia", "american": -117, "line": 7.5},
+                        ],
+                        "total": [
+                            {"name": "Over 35.5", "american": -122, "line": 35.5},
+                            {"name": "Under 35.5", "american": 117, "line": 35.5},
+                        ],
+                    },
+                }
+            ]
+        },
+    )
+
+    games = load_scraper_team_odds("nfl", root=tmp_path)
+
+    assert len(games) == 1
+    game = games[0]
+    assert game.sportsbook == "kalshi"
+    assert game.away_abbrev == "HOU"
+    assert game.home_abbrev == "PHI"
+    assert game.away_moneyline == -317
+    assert game.home_moneyline == 300
+    assert game.spread_team_abbrev == "HOU"
+    assert game.spread_line == -7.5
+
+
+def test_nfl_polymarket_nicknames_map_to_espn_abbrevs(tmp_path: Path):
+    _write(
+        tmp_path / "polymarket" / "nfl" / "team" / "polymarket_nfl_team.parquet",
+        {
+            "games": [
+                {
+                    "name": "Texans vs. Eagles",
+                    "scheduled": "2026-12-25T01:15:00Z",
+                    "competitors": [
+                        {"name": "Texans", "seq": 0},
+                        {"name": "Eagles", "seq": 1},
+                    ],
+                    "team_markets": {
+                        "moneyline": [
+                            {"name": "Texans", "american": -317},
+                            {"name": "Eagles", "american": 300},
+                        ],
+                        "spread": [
+                            {"name": "Texans", "american": -110, "line": -7.5},
+                            {"name": "Eagles", "american": -110, "line": 7.5},
+                        ],
+                        "total": [
+                            {"name": "Over", "american": -110, "line": 36.5},
+                            {"name": "Under", "american": -110, "line": 36.5},
+                        ],
+                    },
+                }
+            ]
+        },
+    )
+
+    games = load_scraper_team_odds("nfl", root=tmp_path)
+
+    assert len(games) == 1
+    game = games[0]
+    assert game.away_abbrev == "HOU"
+    assert game.home_abbrev == "PHI"
+    assert game.away_moneyline == -317
+    assert game.home_moneyline == 300
+
+
+def test_nfl_maps_washington_and_jacksonville_to_espn_abbrevs(tmp_path: Path):
+    _write(
+        tmp_path / "fanduel" / "nfl" / "team" / "fanduel_nfl_team.parquet",
+        _nfl_game_lines(
+            "Washington Commanders @ Jacksonville Jaguars",
+            "Washington Commanders",
+            "Jacksonville Jaguars",
+        ),
+    )
+    _write(
+        tmp_path / "kalshi" / "nfl" / "team" / "kalshi_nfl_team.parquet",
+        {
+            "games": [
+                {
+                    "event_id": "26DEC26WASMIN",
+                    "name": "Washington vs Minnesota",
+                    "scheduled": "2026-12-26T18:00:00Z",
+                    "competitors": [
+                        {"name": "Washington", "seq": 0},
+                        {"name": "Minnesota", "seq": 1},
+                    ],
+                    "team_markets": {
+                        "moneyline": [
+                            {"name": "Washington", "american": 120},
+                            {"name": "Minnesota", "american": -140},
+                        ]
+                    },
+                },
+                {
+                    "event_id": "26DEC27JACDAL",
+                    "name": "Jacksonville vs Dallas",
+                    "scheduled": "2026-12-27T18:00:00Z",
+                    "competitors": [
+                        {"name": "Jacksonville", "seq": 0},
+                        {"name": "Dallas", "seq": 1},
+                    ],
+                    "team_markets": {
+                        "moneyline": [
+                            {"name": "Jacksonville", "american": 150},
+                            {"name": "Dallas", "american": -170},
+                        ]
+                    },
+                },
+            ]
+        },
+    )
+
+    games = load_scraper_team_odds("nfl", root=tmp_path)
+    by_book_home = {(game.sportsbook, game.home_abbrev): game for game in games}
+
+    fanduel = by_book_home[("fanduel", "JAX")]
+    assert fanduel.away_abbrev == "WSH"
+    kalshi_was = by_book_home[("kalshi", "MIN")]
+    assert kalshi_was.away_abbrev == "WSH"
+    kalshi_jac = by_book_home[("kalshi", "DAL")]
+    assert kalshi_jac.away_abbrev == "JAX"
+
+
+def test_polymarket_picks_balanced_main_spread_and_total(tmp_path: Path):
+    _write(
+        tmp_path / "polymarket" / "nfl" / "team" / "polymarket_nfl_team.parquet",
+        {
+            "games": [
+                {
+                    "name": "Texans vs. Eagles",
+                    "scheduled": "2026-12-25T01:15:00Z",
+                    "competitors": [
+                        {"name": "Texans", "seq": 0},
+                        {"name": "Eagles", "seq": 1},
+                    ],
+                    "team_markets": {
+                        "moneyline": [
+                            {"name": "Texans", "american": -317},
+                            {"name": "Eagles", "american": 300},
+                        ],
+                        "spread": [
+                            {"name": "Texans", "american": -285, "line": -1.5},
+                            {"name": "Eagles", "american": 257, "line": 1.5},
+                            {"name": "Texans", "american": 113, "line": -7.5},
+                            {"name": "Eagles", "american": -117, "line": 7.5},
+                        ],
+                        "total": [
+                            {"name": "Over", "american": -669, "line": 24.5},
+                            {"name": "Under", "american": 400, "line": 24.5},
+                            {"name": "Over", "american": -108, "line": 36.5},
+                            {"name": "Under", "american": -110, "line": 36.5},
+                        ],
+                    },
+                }
+            ]
+        },
+    )
+
+    games = load_scraper_team_odds("nfl", root=tmp_path)
+
+    assert len(games) == 1
+    game = games[0]
+    assert game.spread_team_abbrev == "HOU"
+    assert game.spread_line == -7.5
+    assert game.total == 36.5
+    assert game.board is not None
+    assert game.board.away.spread is not None
+    assert game.board.away.spread.line == -7.5
+    assert game.board.away.spread.price == 113
+    assert game.board.home.spread is not None
+    assert game.board.home.spread.line == 7.5
+    assert game.board.away.total is not None
+    assert game.board.away.total.line == 36.5
+    assert game.board.away.total.price == -108

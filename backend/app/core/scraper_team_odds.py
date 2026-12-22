@@ -155,6 +155,152 @@ _TRICODE_ALIASES = {
     "BK": "BKN",
 }
 
+# ESPN NFL tricodes, plus book aliases that should collapse onto them.
+_NFL_ABBREV_ALIASES = {
+    "ARI": "ARI",
+    "ATL": "ATL",
+    "BAL": "BAL",
+    "BUF": "BUF",
+    "CAR": "CAR",
+    "CHI": "CHI",
+    "CIN": "CIN",
+    "CLE": "CLE",
+    "DAL": "DAL",
+    "DEN": "DEN",
+    "DET": "DET",
+    "GB": "GB",
+    "HOU": "HOU",
+    "IND": "IND",
+    "JAC": "JAX",
+    "JAX": "JAX",
+    "KC": "KC",
+    "LA": "LAR",
+    "LAC": "LAC",
+    "LAR": "LAR",
+    "LV": "LV",
+    "MIA": "MIA",
+    "MIN": "MIN",
+    "NE": "NE",
+    "NO": "NO",
+    "NYG": "NYG",
+    "NYJ": "NYJ",
+    "PHI": "PHI",
+    "PIT": "PIT",
+    "SEA": "SEA",
+    "SF": "SF",
+    "TB": "TB",
+    "TEN": "TEN",
+    "WAS": "WSH",
+    "WSH": "WSH",
+}
+
+_NFL_NAMES = {
+    "arizona cardinals": "ARI",
+    "cardinals": "ARI",
+    "arizona": "ARI",
+    "atlanta falcons": "ATL",
+    "falcons": "ATL",
+    "atlanta": "ATL",
+    "baltimore ravens": "BAL",
+    "ravens": "BAL",
+    "baltimore": "BAL",
+    "buffalo bills": "BUF",
+    "bills": "BUF",
+    "buffalo": "BUF",
+    "carolina panthers": "CAR",
+    "panthers": "CAR",
+    "carolina": "CAR",
+    "chicago bears": "CHI",
+    "bears": "CHI",
+    "chicago": "CHI",
+    "cincinnati bengals": "CIN",
+    "bengals": "CIN",
+    "cincinnati": "CIN",
+    "cleveland browns": "CLE",
+    "browns": "CLE",
+    "cleveland": "CLE",
+    "dallas cowboys": "DAL",
+    "cowboys": "DAL",
+    "dallas": "DAL",
+    "denver broncos": "DEN",
+    "broncos": "DEN",
+    "denver": "DEN",
+    "detroit lions": "DET",
+    "lions": "DET",
+    "detroit": "DET",
+    "green bay packers": "GB",
+    "packers": "GB",
+    "green bay": "GB",
+    "houston texans": "HOU",
+    "texans": "HOU",
+    "houston": "HOU",
+    "indianapolis colts": "IND",
+    "colts": "IND",
+    "indianapolis": "IND",
+    "jacksonville jaguars": "JAX",
+    "jaguars": "JAX",
+    "jacksonville": "JAX",
+    "kansas city chiefs": "KC",
+    "chiefs": "KC",
+    "kansas city": "KC",
+    "los angeles chargers": "LAC",
+    "la chargers": "LAC",
+    "los angeles c": "LAC",
+    "chargers": "LAC",
+    "los angeles rams": "LAR",
+    "la rams": "LAR",
+    "los angeles r": "LAR",
+    "rams": "LAR",
+    "las vegas raiders": "LV",
+    "raiders": "LV",
+    "las vegas": "LV",
+    "miami dolphins": "MIA",
+    "dolphins": "MIA",
+    "miami": "MIA",
+    "minnesota vikings": "MIN",
+    "vikings": "MIN",
+    "minnesota": "MIN",
+    "new england patriots": "NE",
+    "patriots": "NE",
+    "new england": "NE",
+    "new orleans saints": "NO",
+    "saints": "NO",
+    "new orleans": "NO",
+    "new york giants": "NYG",
+    "ny giants": "NYG",
+    "new york g": "NYG",
+    "giants": "NYG",
+    "new york jets": "NYJ",
+    "ny jets": "NYJ",
+    "new york j": "NYJ",
+    "jets": "NYJ",
+    "philadelphia eagles": "PHI",
+    "eagles": "PHI",
+    "philadelphia": "PHI",
+    "pittsburgh steelers": "PIT",
+    "steelers": "PIT",
+    "pittsburgh": "PIT",
+    "seattle seahawks": "SEA",
+    "seahawks": "SEA",
+    "seattle": "SEA",
+    "san francisco 49ers": "SF",
+    "49ers": "SF",
+    "niners": "SF",
+    "san francisco": "SF",
+    "tampa bay buccaneers": "TB",
+    "buccaneers": "TB",
+    "bucs": "TB",
+    "tampa bay": "TB",
+    "tennessee titans": "TEN",
+    "titans": "TEN",
+    "tennessee": "TEN",
+    "washington commanders": "WSH",
+    "commanders": "WSH",
+    "washington": "WSH",
+}
+
+_KALSHI_NFL_EVENT_ID = re.compile(r"^\d{2}[A-Z]{3}\d{2}([A-Z]{4,6})$")
+
 
 def nba_abbrev(label: str | None) -> str | None:
     text = str(label or "").strip()
@@ -173,20 +319,58 @@ def nba_abbrev(label: str | None) -> str | None:
     return None
 
 
-def games_from_payload(sportsbook: str, payload: dict[str, Any]) -> list[WnbaOddsGame]:
+def nfl_abbrev(label: str | None) -> str | None:
+    text = str(label or "").strip()
+    if not text:
+        return None
+    mapped = _NFL_NAMES.get(text.lower())
+    if mapped:
+        return mapped
+    upper = text.upper()
+    if upper in _NFL_ABBREV_ALIASES:
+        return _NFL_ABBREV_ALIASES[upper]
+    parts = text.split()
+    head = parts[0].upper() if parts else ""
+    rest = " ".join(parts[1:]).lower()
+    if head == "LA":
+        if "charge" in rest:
+            return "LAC"
+        if "ram" in rest or not rest:
+            return "LAR"
+        return None
+    if head in _NFL_ABBREV_ALIASES:
+        return _NFL_ABBREV_ALIASES[head]
+    return None
+
+
+def _abbrev_for_league(league: str, label: str | None) -> str | None:
+    if league.strip().lower() == "nfl":
+        return nfl_abbrev(label)
+    return nba_abbrev(label)
+
+
+def games_from_payload(
+    sportsbook: str,
+    payload: dict[str, Any],
+    *,
+    league: str = "nba",
+) -> list[WnbaOddsGame]:
     """Turn one team snapshot document into per-game boards."""
     if not isinstance(payload, dict):
         return []
     quotes_by_game: dict[tuple[str, str], dict[str, Any]] = {}
     for event_name, start, market, row in _iter_quotes(payload):
         sides = _event_sides(
-            event_name, payload_game=row.get("_game"), sportsbook=sportsbook
+            event_name,
+            payload_game=row.get("_game"),
+            sportsbook=sportsbook,
+            league=league,
         )
         if sides is None:
             continue
         away_name, home_name = sides
-        away = nba_abbrev(away_name)
-        home = nba_abbrev(home_name)
+        away = _abbrev_for_league(league, away_name)
+        home = _abbrev_for_league(league, home_name)
         if not away or not home or away == home:
             continue
         bucket = quotes_by_game.setdefault(
@@ -196,14 +380,17 @@ def games_from_payload(sportsbook: str, payload: dict[str, Any]) -> list[WnbaOdd
                 "money": {},
                 "spread": {},
                 "total": {},
+                "spread_quotes": [],
+                "total_quotes": [],
             },
         )
         if start and not bucket["start"]:
             bucket["start"] = start
-        _store_quote(bucket, market, row, away, home)
+        _store_quote(bucket, market, row, away, home, league=league)
 
     games: list[WnbaOddsGame] = []
     for (away, home), bucket in quotes_by_game.items():
+        _select_main_lines(bucket, away, home)
         game = _game_from_bucket(sportsbook, away, home, bucket)
         if game is not None:
             games.append(game)
@@ -234,7 +421,7 @@ def load_scraper_team_odds(
         if payload is None:
             continue
         try:
-            games.extend(games_from_payload(sportsbook, payload))
+            games.extend(games_from_payload(sportsbook, payload, league=league_name))
         except Exception:
             logger.warning(
                 "scraper team odds skipped book=%s league=%s",
@@ -326,9 +513,12 @@ def _event_sides(
     *,
     payload_game: dict[str, Any] | None,
     sportsbook: str,
+    league: str = "nba",
 ) -> tuple[str, str] | None:
     if isinstance(payload_game, dict):
-        from_lines = _sides_from_game(payload_game, sportsbook=sportsbook)
+        from_lines = _sides_from_game(
+            payload_game, sportsbook=sportsbook, league=league
+        )
         if from_lines is not None:
             return from_lines
     text = str(event_name or "")
@@ -350,9 +540,30 @@ def _event_sides(
     return None
 
 
+def _kalshi_nfl_sides_from_event_id(event_id: Any) -> tuple[str, str] | None:
+    match = _KALSHI_NFL_EVENT_ID.fullmatch(str(event_id or "").strip().upper())
+    if match is None:
+        return None
+    rest = match.group(1)
+    splits: list[tuple[str, str]] = []
+    for index in range(2, len(rest) - 1):
+        away = _NFL_ABBREV_ALIASES.get(rest[:index])
+        home = _NFL_ABBREV_ALIASES.get(rest[index:])
+        if away and home and away != home:
+            splits.append((away, home))
+    if len(splits) == 1:
+        return splits[0]
+    return None
+
+
 def _sides_from_game(
-    game: dict[str, Any], *, sportsbook: str
+    game: dict[str, Any], *, sportsbook: str, league: str = "nba"
 ) -> tuple[str, str] | None:
+    if league.strip().lower() == "nfl" and sportsbook == "kalshi":
+        # NFL Kalshi titles are not consistently away-then-home; the event id is.
+        from_event_id = _kalshi_nfl_sides_from_event_id(game.get("event_id"))
+        if from_event_id is not None:
+            return from_event_id
     competitors = game.get("competitors")
     if isinstance(competitors, list) and len(competitors) >= 2:
         ordered = sorted(
@@ -397,15 +608,18 @@ def _store_quote(
     row: dict[str, Any],
     away: str,
     home: str,
+    *,
+    league: str = "nba",
 ) -> None:
     price = _price(row.get("american") if "american" in row else row.get("american_price"))
     line = _line(row.get("line") if "line" in row else row.get("points"))
     side = str(row.get("side") or "").lower()
     team_label = row.get("team") or row.get("name") or row.get("side")
-    team = _team_abbrev(team_label)
+    team = _team_abbrev(team_label, league=league)
     if market == "total" or side in {"over", "under"}:
         total_side = side if side in {"over", "under"} else _total_side(team_label)
         if total_side and line is not None:
+            bucket["total_quotes"].append((total_side, line, price))
             bucket["total"].setdefault(total_side, (line, price))
         return
     if team is None and side == "home":
@@ -417,7 +631,59 @@ def _store_quote(
     if market == "moneyline":
         bucket["money"].setdefault(team, price)
     elif market == "spread" and line is not None:
+        bucket["spread_quotes"].append((team, line, price))
         bucket["spread"].setdefault(team, (line, price))
+
+
+def _price_balance(price_a: int | None, price_b: int | None) -> float:
+    def distance(price: int | None) -> float:
+        if price is None:
+            return 10_000.0
+        return float(abs(price - (-110)))
+
+    return distance(price_a) + distance(price_b)
+
+
+def _select_main_lines(bucket: dict[str, Any], away: str, home: str) -> None:
+    # Polymarket snapshots list alternate spreads and totals first, without an
+    # is_alternate flag, so the main line is the pair closest to -110/-110.
+    spread_quotes: list[tuple[str, float, int | None]] = bucket.get("spread_quotes") or []
+    by_team_line = {(team, line): price for team, line, price in spread_quotes}
+    best_spread: dict[str, tuple[float, int | None]] | None = None
+    best_spread_score: float | None = None
+    for team, line, price in spread_quotes:
+        if team != away:
+            continue
+        home_line = -line
+        if (home, home_line) not in by_team_line:
+            continue
+        score = _price_balance(price, by_team_line[(home, home_line)])
+        if best_spread_score is None or score < best_spread_score:
+            best_spread_score = score
+            best_spread = {
+                away: (line, price),
+                home: (home_line, by_team_line[(home, home_line)]),
+            }
+    if best_spread is not None:
+        bucket["spread"] = best_spread
+
+    total_quotes: list[tuple[str, float, int | None]] = bucket.get("total_quotes") or []
+    overs = {line: price for side, line, price in total_quotes if side == "over"}
+    unders = {line: price for side, line, price in total_quotes if side == "under"}
+    best_total_line: float | None = None
+    best_total_score: float | None = None
+    for line, over_price in overs.items():
+        if line not in unders:
+            continue
+        score = _price_balance(over_price, unders[line])
+        if best_total_score is None or score < best_total_score:
+            best_total_score = score
+            best_total_line = line
+    if best_total_line is not None:
+        bucket["total"] = {
+            "over": (best_total_line, overs[best_total_line]),
+            "under": (best_total_line, unders[best_total_line]),
+        }
 
 
 def _game_from_bucket(
@@ -489,15 +755,15 @@ def _game_from_bucket(
     )
 
 
-def _team_abbrev(label: Any) -> str | None:
+def _team_abbrev(label: Any, *, league: str = "nba") -> str | None:
     text = str(label or "").strip()
-    direct = nba_abbrev(text)
+    direct = _abbrev_for_league(league, text)
     if direct:
         return direct
     # "PHI -8.5" / "Dallas Mavericks +8.5"
     head = re.split(r"\s+[+-]?\d", text, maxsplit=1)[0].strip()
     if head and head != text:
-        return nba_abbrev(head)
+        return _abbrev_for_league(league, head)
     return None
 
 
