@@ -2,6 +2,7 @@ from app.domains.nba.prop_board_cluster import (
     BOOK_CHIP_ORDER,
     BoardQuote,
     cluster_quotes,
+    consensus_fair_pct,
     consensus_ip_pct,
 )
 from app.domains.nba.prop_board_mains import _main_from_snapshot_rows
@@ -22,6 +23,27 @@ def test_nba_book_chip_order_is_the_scraped_books():
         "underdog",
     )
     assert "betmgm" not in BOOK_CHIP_ORDER
+
+
+def test_fair_pct_averages_no_vig_of_two_sided_books():
+    cluster = cluster_quotes(
+        [
+            BoardQuote("Jalen Brunson", "jalen brunson", "points", 25.5, "draftkings", -110, -110),
+            BoardQuote("Jalen Brunson", "jalen brunson", "points", 25.5, "prophetx", -150, 130),
+            BoardQuote("Jalen Brunson", "jalen brunson", "points", 25.5, "prizepicks", None, None),
+        ]
+    )[0]
+    assert consensus_fair_pct(cluster, "over") == 54
+    assert consensus_fair_pct(cluster, "under") == 46
+
+
+def test_fair_pct_is_null_without_both_sides():
+    cluster = cluster_quotes(
+        [
+            BoardQuote("Jalen Brunson", "jalen brunson", "points", 25.5, "draftkings", -122, None),
+        ]
+    )[0]
+    assert consensus_fair_pct(cluster, "over") is None
 
 
 def test_consensus_ip_unique_prizepicks_uses_minus_137_raw():

@@ -31,6 +31,7 @@ function row(
       under_american: -137,
     },
     books: [{ book: "prophetx", american: -115, url: null }],
+    fair_pct: null,
     ip_pct: 53,
     opp_def_rank: 12,
     opp_def_label: "12th BOS",

@@ -4,6 +4,7 @@ export type NbaPropBoardSortKey =
   | "player"
   | "line"
   | "odds"
+  | "fp"
   | "ip"
   | "avg"
   | "l5"
@@ -126,6 +127,8 @@ function columnValue(
       return row.line;
     case "odds":
       return firstOddsAmerican(row);
+    case "fp":
+      return row.fair_pct;
     case "ip":
       return row.ip_pct;
     case "avg":

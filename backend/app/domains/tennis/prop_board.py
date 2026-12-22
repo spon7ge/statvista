@@ -31,6 +31,7 @@ from app.domains.betting.pregame_props import prop_still_upcoming
 from app.domains.nba.prop_board_cluster import (
     BOOK_CHIP_ORDER,
     consensus_ip_pct,
+    devig_pct_for_side,
     round_line,
 )
 from app.domains.nba.prop_board_mains import (
@@ -228,6 +229,7 @@ async def get_tennis_prop_board(book: str | None = None) -> TennisPropBoardRespo
                 game_start_at=starts.get(cluster.player_key),
                 anchor=anchor,
                 books=book_chips,
+                fair_pct=fair_pct_for_cluster(cluster, quotes),
                 ip_pct=consensus_ip_pct(
                     [anchor.american, *[chip.american for chip in book_chips]]
                 ),
@@ -273,6 +275,56 @@ def cluster_tennis_quotes(quotes: list[TennisBoardQuote]) -> list[TennisCluster]
             )
         )
     return clusters
+
+
+def fair_pct_for_cluster(
+    cluster: TennisCluster,
+    quotes: list[TennisBoardQuote],
+) -> int | None:
+    """Average no-vig probability of this side, using the other side of each book.
+
+    Totals pair over with under at the same line. Moneylines and spreads pair
+    the opponent. A quote with no other side does not contribute.
+    """
+    index: dict[tuple[str, str, float | None, str, str], int] = {}
+    for quote in quotes:
+        if quote.american is None:
+            continue
+        line = None if quote.line is None else round_line(quote.line)
+        index[(quote.player_key, quote.stat, line, quote.side, quote.book)] = quote.american
+
+    values: list[int] = []
+    for quote in cluster.quotes:
+        if quote.american is None:
+            continue
+        other_key = _opposite_quote_key(quote)
+        if other_key is None:
+            continue
+        other = index.get((*other_key, quote.book))
+        fair = devig_pct_for_side(quote.american, other, "over")
+        if fair is not None:
+            values.append(fair)
+    if not values:
+        return None
+    return int(round(sum(values) / len(values)))
+
+
+def _opposite_quote_key(
+    quote: TennisBoardQuote,
+) -> tuple[str, str, float | None, str] | None:
+    line = None if quote.line is None else round_line(quote.line)
+    if quote.side == "over":
+        return (quote.player_key, quote.stat, line, "under")
+    if quote.side == "under":
+        return (quote.player_key, quote.stat, line, "over")
+    opponent_key = match_player_key(quote.opponent or "")
+    if not opponent_key:
+        return None
+    if quote.side == "win":
+        return (opponent_key, quote.stat, None, "win")
+    if quote.side == "cover" and line is not None:
+        return (opponent_key, quote.stat, round_line(-line), "cover")
+    return None
 
 
 def _market_label(side: str, line: float | None, stat: str) -> str:

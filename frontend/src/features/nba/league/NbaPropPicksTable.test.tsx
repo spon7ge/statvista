@@ -28,6 +28,7 @@ function fixtureRow(
       under_american: -137,
     },
     books: [{ book: "draftkings", american: -110, url: null, line: 27.5 }],
+    fair_pct: null,
     ip_pct: 55,
     opp_def_rank: null,
     opp_def_label: null,
@@ -247,6 +248,7 @@ describe("NbaPropPicksTable", () => {
       <NbaPropPicksTable
         rows={[
           fixtureRow({
+            fair_pct: 61,
             hits_l10: { hits: 7, n: 10 },
             season_avg: 27.4,
             last10: [
@@ -265,7 +267,9 @@ describe("NbaPropPicksTable", () => {
     );
 
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers.indexOf("FP")).toBe(headers.indexOf("IP") - 1);
     expect(headers.indexOf("AVG")).toBe(headers.indexOf("IP") + 1);
+    expect(screen.getByTestId("fp-cell")).toHaveTextContent("61%");
     expect(headers.indexOf("L5")).toBe(headers.indexOf("AVG") + 1);
     const l10 = screen.getByTestId("hit-l10-cell");
     expect(l10).toHaveTextContent("70%");

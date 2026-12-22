@@ -1,6 +1,7 @@
 from app.domains.wnba.prop_board_cluster import (
     BoardQuote,
     cluster_quotes,
+    consensus_fair_pct,
     devig_pct_for_side,
     ip_pct_for_side,
 )
@@ -51,6 +52,25 @@ def test_dfs_only_cluster_has_null_ip():
         [_q(book="prizepicks", over_american=None, under_american=None)]
     )[0]
     assert ip_pct_for_side(cluster, "over") is None
+
+
+def test_fair_pct_averages_no_vig_of_two_sided_books():
+    cluster = cluster_quotes(
+        [
+            _q(book="draftkings", over_american=-110, under_american=-110),
+            _q(book="prophetx", over_american=-150, under_american=130),
+            _q(book="prizepicks", over_american=None, under_american=None),
+        ]
+    )[0]
+    assert consensus_fair_pct(cluster, "over") == 54
+    assert consensus_fair_pct(cluster, "under") == 46
+
+
+def test_fair_pct_is_null_without_both_sides():
+    cluster = cluster_quotes(
+        [_q(book="draftkings", over_american=-122, under_american=None)]
+    )[0]
+    assert consensus_fair_pct(cluster, "over") is None
 
 
 def test_devig_pct_for_side_even_juice():

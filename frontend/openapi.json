@@ -4339,6 +4339,17 @@
             "title": "Books",
             "type": "array"
           },
+          "fair_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fair Pct"
+          },
           "game_pk": {
             "anyOf": [
               {
@@ -4548,6 +4559,7 @@
           "game_start_at",
           "anchor",
           "books",
+          "fair_pct",
           "ip_pct",
           "opp_def_rank",
           "opp_def_label",
@@ -6888,6 +6900,17 @@
             "title": "Books",
             "type": "array"
           },
+          "fair_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fair Pct"
+          },
           "game_id": {
             "anyOf": [
               {
@@ -7180,6 +7203,7 @@
           "game_start_at",
           "anchor",
           "books",
+          "fair_pct",
           "ip_pct",
           "opp_def_rank",
           "opp_def_label",
@@ -9454,6 +9478,17 @@
             "title": "Books",
             "type": "array"
           },
+          "fair_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fair Pct"
+          },
           "game_start_at": {
             "anyOf": [
               {
@@ -9627,6 +9662,7 @@
           "game_start_at",
           "anchor",
           "books",
+          "fair_pct",
           "ip_pct",
           "hit_l5",
           "hit_l10",
@@ -10662,6 +10698,17 @@
             "title": "Books",
             "type": "array"
           },
+          "fair_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fair Pct"
+          },
           "game_id": {
             "anyOf": [
               {
@@ -10871,6 +10918,7 @@
           "game_start_at",
           "anchor",
           "books",
+          "fair_pct",
           "ip_pct",
           "opp_def_rank",
           "opp_def_label",
@@ -12605,13 +12653,7 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Health Api Health Get",
-                  "type": "object"
-                }
+                "schema": {}
               }
             },
             "description": "Successful Response"

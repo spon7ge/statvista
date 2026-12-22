@@ -29,6 +29,7 @@ function fixtureRow(
       under_american: -137,
     },
     books: [{ book: "prophetx", american: -115, url: null }],
+    fair_pct: null,
     ip_pct: 53,
     opp_def_rank: 12,
     opp_def_label: "12th BOS",
@@ -61,6 +62,7 @@ describe("MlbPropPicksTable", () => {
     expect(screen.getByText("Line")).toBeInTheDocument();
     expect(screen.queryByText("DFS")).not.toBeInTheDocument();
     expect(screen.getByText("Odds")).toBeInTheDocument();
+    expect(screen.getByText("FP")).toBeInTheDocument();
     expect(screen.getByText("IP")).toBeInTheDocument();
     expect(screen.queryByText("Opp Def Rank")).not.toBeInTheDocument();
     expect(screen.queryByText("Opp Pace Rank")).not.toBeInTheDocument();
@@ -88,6 +90,18 @@ describe("MlbPropPicksTable", () => {
   it("renders a percent sign next to each IP value", () => {
     render(<MlbPropPicksTable rows={[fixtureRow({ ip_pct: 53 })]} />);
     expect(screen.getByTestId("ip-cell")).toHaveTextContent("53%");
+  });
+
+  it("shows fair probability before implied probability", () => {
+    render(<MlbPropPicksTable rows={[fixtureRow({ fair_pct: 48 })]} />);
+    const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers.indexOf("FP")).toBe(headers.indexOf("IP") - 1);
+    expect(screen.getByTestId("fp-cell")).toHaveTextContent("48%");
+  });
+
+  it("renders an em dash when fair probability is missing", () => {
+    render(<MlbPropPicksTable rows={[fixtureRow({ fair_pct: null })]} />);
+    expect(screen.getByTestId("fp-cell")).toHaveTextContent("—");
   });
 
   it("renders the composite cell and remaining column headers", () => {
@@ -287,10 +301,10 @@ describe("MlbPropPicksTable", () => {
     render(
       <MlbPropPicksTable
         rows={[
-          fixtureRow({ player_name: "Mid", ip_pct: 50 }),
-          fixtureRow({ player_name: "High", ip_pct: 80 }),
-          fixtureRow({ player_name: "Missing", ip_pct: null }),
-          fixtureRow({ player_name: "Low", ip_pct: 20 }),
+          fixtureRow({ player_name: "Mid", ip_pct: 50, fair_pct: 10 }),
+          fixtureRow({ player_name: "High", ip_pct: 80, fair_pct: 40 }),
+          fixtureRow({ player_name: "Missing", ip_pct: null, fair_pct: null }),
+          fixtureRow({ player_name: "Low", ip_pct: 20, fair_pct: 70 }),
         ]}
       />,
     );
@@ -307,6 +321,14 @@ describe("MlbPropPicksTable", () => {
     expect(screen.getAllByTestId("board-row-name").map((el) => el.textContent)).toEqual([
       "High",
       "Mid",
+      "Low",
+      "Missing",
+    ]);
+
+    await user.click(screen.getByRole("button", { name: "FP" }));
+    expect(screen.getAllByTestId("board-row-name").map((el) => el.textContent)).toEqual([
+      "Mid",
+      "High",
       "Low",
       "Missing",
     ]);

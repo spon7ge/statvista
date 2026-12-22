@@ -28,6 +28,7 @@ function fixtureRow(
       under_american: -137,
     },
     books: [{ book: "prophetx", american: -115, url: null, line: 18.5 }],
+    fair_pct: null,
     ip_pct: 53,
     opp_def_rank: null,
     opp_def_label: null,
@@ -59,6 +60,7 @@ describe("WnbaPropPicksTable", () => {
     expect(screen.getByText("Line")).toBeInTheDocument();
     expect(screen.queryByText("DFS")).not.toBeInTheDocument();
     expect(screen.getByText("Odds")).toBeInTheDocument();
+    expect(screen.getByText("FP")).toBeInTheDocument();
     expect(screen.getByText("IP")).toBeInTheDocument();
     expect(screen.queryByText("Opp Def Rank")).not.toBeInTheDocument();
     expect(screen.getByText("L5")).toBeInTheDocument();
@@ -119,6 +121,7 @@ describe("WnbaPropPicksTable", () => {
       <WnbaPropPicksTable
         rows={[
           fixtureRow({
+            fair_pct: null,
             ip_pct: null,
             hit_l5: null,
             hit_l10: null,
@@ -128,6 +131,7 @@ describe("WnbaPropPicksTable", () => {
         ]}
       />,
     );
+    expect(screen.getByTestId("fp-cell")).toHaveTextContent("—");
     expect(screen.getByTestId("ip-cell")).toHaveTextContent("—");
     expect(screen.getByTestId("hit-l5-cell")).toHaveTextContent("—");
     expect(screen.getByTestId("hit-h2h-cell")).toHaveTextContent("—");

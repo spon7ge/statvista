@@ -20,6 +20,7 @@ const row = (over: Partial<ApiPropBoardRow>): ApiPropBoardRow =>
     game_start_at: null,
     anchor: { book: "prizepicks", american: -137, url: null, line: 27.5 },
     books: [{ book: "draftkings", american: -110, url: null, line: 27.5 }],
+    fair_pct: null,
     ip_pct: 55,
     opp_def_rank: null,
     opp_def_label: null,

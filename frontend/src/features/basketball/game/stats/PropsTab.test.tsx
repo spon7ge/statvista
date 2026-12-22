@@ -29,6 +29,7 @@ function row(over: Partial<ApiNbaPropBoardRow>): ApiNbaPropBoardRow {
       under_american: null,
     },
     books: [],
+    fair_pct: null,
     ip_pct: null,
     opp_def_rank: null,
     opp_def_label: null,

@@ -61,6 +61,8 @@ class NbaPropBoardRow(BaseModel):
     game_start_at: datetime | None = None
     anchor: NbaPropBoardBookChip
     books: list[NbaPropBoardBookChip] = Field(default_factory=list)
+    # Average no-vig probability of this side. Null when no book quotes both sides.
+    fair_pct: int | None = None
     # Average raw implied of the anchor American and matching books on this side.
     ip_pct: int | None = None
     opp_def_rank: int | None = None

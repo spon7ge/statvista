@@ -89,6 +89,22 @@ def devig_pct_for_side(
     return int(round(fair * 100))
 
 
+def consensus_fair_pct(cluster: Cluster, side: Side) -> int | None:
+    """Average no-vig probability of this side across books quoting both sides.
+
+    A one-sided price, including a PrizePicks line with no two-way market,
+    does not contribute. None when no book can be de-vigged.
+    """
+    values: list[int] = []
+    for quote in cluster.quotes:
+        fair = devig_pct_for_side(quote.over_american, quote.under_american, side)
+        if fair is not None:
+            values.append(fair)
+    if not values:
+        return None
+    return int(round(sum(values) / len(values)))
+
+
 def consensus_ip_pct(americans: list[int | None]) -> int | None:
     """Average raw implied percentage of offered American odds without de-vig."""
     values = [

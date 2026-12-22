@@ -34,6 +34,7 @@ const tatum: ApiNbaPropBoardRow = {
     under_american: -137,
   },
   books: [{ book: "draftkings", american: -110, url: null, line: 27.5 }],
+  fair_pct: null,
   ip_pct: 55,
   opp_def_rank: null,
   opp_def_label: null,

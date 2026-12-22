@@ -5,7 +5,12 @@ from fastapi.testclient import TestClient
 
 from app.domains.mlb import routes
 from app.domains.mlb.prop_board import collect_board_quotes, get_mlb_prop_board
-from app.domains.mlb.prop_board_cluster import BoardQuote, consensus_ip_pct
+from app.domains.mlb.prop_board_cluster import (
+    BoardQuote,
+    cluster_quotes,
+    consensus_fair_pct,
+    consensus_ip_pct,
+)
 from app.main import app
 
 client = TestClient(app)
@@ -208,6 +213,10 @@ async def test_assembler_splits_dfs_and_sportsbook_lines(monkeypatch):
     assert over_195.books[0].line == 19.5
     assert over_195.books[0].devig_pct is None
     assert over_195.ip_pct == consensus_ip_pct([-137, -110, -105])
+    assert over_195.fair_pct == consensus_fair_pct(
+        next(cluster for cluster in cluster_quotes(quotes) if cluster.line == 19.5),
+        "over",
+    )
 
 
 @pytest.mark.asyncio

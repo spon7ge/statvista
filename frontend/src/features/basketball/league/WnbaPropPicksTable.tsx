@@ -72,6 +72,7 @@ const COLUMNS: {
   { key: "player", label: "Proposition", sortable: true },
   { key: "line", label: "Line", sortable: true },
   { key: "odds", label: "Odds", sortable: true },
+  { key: "fp", label: "FP", sortable: true },
   { key: "ip", label: "IP", sortable: true },
   { key: "l5", label: "L5", sortable: true },
   { key: "l10", label: "L10", sortable: true },
@@ -493,6 +494,12 @@ export function WnbaPropPicksTable({
                   </td>
                   <td className={`px-2 py-2 ${ROW_BOX_MIDDLE}`}>
                     <OddsCell row={row} />
+                  </td>
+                  <td
+                    className={`px-2 py-2 text-sm text-c3 ${ROW_BOX_MIDDLE}`}
+                    data-testid="fp-cell"
+                  >
+                    {row.fair_pct == null ? "—" : `${row.fair_pct}%`}
                   </td>
                   <td
                     className={`px-2 py-2 text-sm text-c3 ${ROW_BOX_MIDDLE}`}

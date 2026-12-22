@@ -1711,6 +1711,8 @@ export interface components {
             anchor: components["schemas"]["MlbPropBoardBookChip"];
             /** Books */
             books: components["schemas"]["MlbPropBoardBookChip"][];
+            /** Fair Pct */
+            fair_pct: number | null;
             /** Game Pk */
             game_pk: number | null;
             /** Game Start At */
@@ -2296,6 +2298,8 @@ export interface components {
             anchor: components["schemas"]["NbaPropBoardBookChip"];
             /** Books */
             books: components["schemas"]["NbaPropBoardBookChip"][];
+            /** Fair Pct */
+            fair_pct: number | null;
             /** Game Id */
             game_id: string | null;
             /** Game Start At */
@@ -2830,6 +2834,8 @@ export interface components {
             anchor: components["schemas"]["TennisPropBoardBookChip"];
             /** Books */
             books: components["schemas"]["TennisPropBoardBookChip"][];
+            /** Fair Pct */
+            fair_pct: number | null;
             /** Game Start At */
             game_start_at: string | null;
             /** Headshot Url */
@@ -3139,6 +3145,8 @@ export interface components {
             anchor: components["schemas"]["WnbaPropBoardBookChip"];
             /** Books */
             books: components["schemas"]["WnbaPropBoardBookChip"][];
+            /** Fair Pct */
+            fair_pct: number | null;
             /** Game Id */
             game_id: string | null;
             /** Game Start At */
@@ -3558,9 +3566,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: string;
-                    };
+                    "application/json": unknown;
                 };
             };
         };

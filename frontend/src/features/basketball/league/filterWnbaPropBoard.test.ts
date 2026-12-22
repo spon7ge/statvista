@@ -21,6 +21,7 @@ const row = (over: Partial<ApiWnbaPropBoardRow>): ApiWnbaPropBoardRow =>
     game_start_at: null,
     anchor: { book: "prizepicks", american: -137, url: null, line: 18.5 },
     books: [{ book: "prophetx", american: -115, url: null }],
+    fair_pct: null,
     ip_pct: 53,
     opp_def_rank: 2,
     opp_def_label: "2nd BOS",

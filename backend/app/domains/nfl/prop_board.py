@@ -32,6 +32,7 @@ from app.domains.nba.prop_board_cluster import (
     BoardQuote,
     Cluster,
     cluster_quotes,
+    consensus_fair_pct,
     consensus_ip_pct,
     round_line,
 )
@@ -204,6 +205,7 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
                     game_start_at=starts.get(cluster.player_key),
                     anchor=anchor,
                     books=book_chips,
+                    fair_pct=consensus_fair_pct(cluster, side),
                     ip_pct=consensus_ip_pct(
                         [anchor.american, *[chip.american for chip in book_chips]]
                     ),

@@ -72,6 +72,8 @@ class TennisPropBoardRow(BaseModel):
     game_start_at: datetime | None = None
     anchor: TennisPropBoardBookChip
     books: list[TennisPropBoardBookChip] = Field(default_factory=list)
+    # Average no-vig probability of this side. Null when the other side is missing.
+    fair_pct: int | None = None
     ip_pct: int | None = None
     hit_l5: int | None = None
     hit_l10: int | None = None

@@ -7,6 +7,7 @@ from app.core.odds_snapshots import fetch_latest_game
 from app.domains.tennis.prop_board import (
     UnknownBoardBookError,
     collect_board_quotes,
+    fair_pct_for_cluster,
     get_tennis_prop_board,
     resolve_board_book,
 )
@@ -24,6 +25,30 @@ def _no_espn_headshots(monkeypatch):
 
 def test_default_book_is_draftkings():
     assert resolve_board_book(None) == "draftkings"
+
+
+def test_fair_pct_devigs_the_other_side_of_the_line():
+    quotes = [
+        TennisBoardQuote("Iga", "iga", "total_games", 22.5, "draftkings", "over", -110, "Aryna", None),
+        TennisBoardQuote("Iga", "iga", "total_games", 22.5, "draftkings", "under", -110, "Aryna", None),
+        TennisBoardQuote("Iga", "iga", "total_games", 22.5, "prophetx", "over", -150, "Aryna", None),
+        TennisBoardQuote("Iga", "iga", "total_games", 22.5, "prophetx", "under", 130, "Aryna", None),
+        TennisBoardQuote("Iga", "iga", "moneyline", None, "draftkings", "win", -150, "Aryna Sabalenka", None),
+        TennisBoardQuote("Aryna", "aryna sabalenka", "moneyline", None, "draftkings", "win", 130, "Iga Swiatek", None),
+        TennisBoardQuote("Iga", "iga", "games_won", 12.5, "prizepicks", "over", None, "Aryna", None),
+        TennisBoardQuote("Iga", "iga", "games_spread", -3.5, "draftkings", "cover", -110, "Aryna Sabalenka", None),
+        TennisBoardQuote("Aryna", "aryna sabalenka", "games_spread", 3.5, "draftkings", "cover", -110, "Iga", None),
+    ]
+    from app.domains.tennis.prop_board import TennisCluster
+
+    total = TennisCluster("Iga", "iga", "total_games", 22.5, "over", tuple(quotes[:4:2]))
+    assert fair_pct_for_cluster(total, quotes) == 54
+    moneyline = TennisCluster("Iga", "iga", "moneyline", None, "win", tuple(quotes[4:5]))
+    assert fair_pct_for_cluster(moneyline, quotes) == 58
+    dfs = TennisCluster("Iga", "iga", "games_won", 12.5, "over", tuple(quotes[6:7]))
+    assert fair_pct_for_cluster(dfs, quotes) is None
+    spread = TennisCluster("Iga", "iga", "games_spread", -3.5, "cover", tuple(quotes[7:8]))
+    assert fair_pct_for_cluster(spread, quotes) == 50
 
 
 @pytest.mark.asyncio

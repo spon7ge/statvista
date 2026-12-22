@@ -26,6 +26,7 @@ function row(over: Partial<ApiPropBoardRow>): ApiPropBoardRow {
       under_american: null,
     },
     books: [],
+    fair_pct: null,
     ip_pct: 55,
     hit_l5: 80,
     hit_l10: 70,

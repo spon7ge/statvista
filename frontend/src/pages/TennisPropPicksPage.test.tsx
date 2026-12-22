@@ -33,6 +33,7 @@ const moneyline = {
     under_american: null,
   },
   books: [{ book: "polymarket", american: -145, url: null, line: null }],
+  fair_pct: null,
   ip_pct: 58,
   opp_def_rank: null,
   opp_def_label: null,
