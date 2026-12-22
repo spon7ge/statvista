@@ -117,12 +117,12 @@ describe("NbaBroadcastHeader", () => {
     );
     expect(within(away).queryByText("11-16 - IND")).not.toBeInTheDocument();
     expect(within(home).queryByText("LAC - 5-21")).not.toBeInTheDocument();
-    expect(within(away).getByText("IND")).toHaveClass("text-lg");
-    expect(within(home).getByText("LAC")).toHaveClass("text-lg");
-    expect(within(away).getByText("122")).toHaveClass("text-5xl");
-    expect(within(home).getByText("114")).toHaveClass("text-4xl");
-    expect(within(away).getByText("122")).not.toHaveClass("text-6xl");
-    expect(within(home).getByText("114")).not.toHaveClass("text-5xl");
+    expect(within(away).getByText("IND")).toHaveClass("text-[16px]");
+    expect(within(home).getByText("LAC")).toHaveClass("text-[16px]");
+    expect(within(away).getByText("122")).toHaveClass("text-[28px]");
+    expect(within(home).getByText("114")).toHaveClass("text-[28px]");
+    expect(within(away).getByText("122")).not.toHaveClass("text-5xl");
+    expect(within(home).getByText("114")).not.toHaveClass("text-4xl");
     expect(screen.getByTestId("nba-logo-away")).toBeInTheDocument();
     expect(screen.getByTestId("nba-logo-home")).toBeInTheDocument();
   });

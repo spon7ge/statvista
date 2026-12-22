@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { GameDetail, GameDetailBoxScorePlayer, GameDetailTeam } from "../lib/types";
 import { GameSection } from "@/shared/ui/GameSection";
+import { NBA_BOARD_FLUSH } from "./nbaGameLayout";
 import { nbaTeamName } from "../league/nbaTeamNames";
 import { PlayerNameButton } from "./stats/openPlayer";
 
@@ -175,13 +176,13 @@ function NbaTeamBox({
   return (
     <GameSection
       data-testid={`nba-box-team-${side}`}
-      className={`!p-3 ${visible ? "" : "hidden"}`}
+      className={`${NBA_BOARD_FLUSH} ${visible ? "" : "hidden"}`}
     >
-      <div className="mb-2 flex items-center gap-2 text-[18px]">
+      <div className="flex items-center gap-2 px-[13px] py-[9px] text-[18px]">
         <TeamLogo team={team} className="size-6 object-contain" />
         <span className="font-medium text-c3">{team.name}</span>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto px-[13px] pb-[9px]">
         <table className="w-max min-w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-line text-[14px] tracking-wide text-c3">
@@ -253,7 +254,10 @@ export function BoxScore({ detail }: { detail: GameDetail }) {
 
   if (detail.league === "nba") {
     return (
-      <div data-testid="nba-box-score" className="space-y-3">
+      <div
+        data-testid="nba-box-score"
+        className="space-y-3 [column-span:all]"
+      >
         <div className="flex justify-center">
           <div role="group" aria-label="Box score team" className="flex rounded-full bg-c2 p-1">
             {(["away", "home"] as const).map((id) => {

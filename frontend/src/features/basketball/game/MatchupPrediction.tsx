@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { nbaBoardClass } from "./nbaGameLayout";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
 
 type MatchupPredictionProps = {
@@ -34,7 +35,10 @@ export function MatchupPrediction({ detail }: MatchupPredictionProps) {
   }
 
   return (
-    <GameSection data-testid="wnba-matchup-prediction">
+    <GameSection
+      data-testid="wnba-matchup-prediction"
+      className={nbaBoardClass(detail.league)}
+    >
       <h2 className="text-center font-semibold text-c3">
         Matchup prediction
       </h2>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState, type MouseEvent } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { nbaBoardClass } from "./nbaGameLayout";
 import {
   GameFlowNeonFilter,
   NeonFilamentPath,
@@ -48,7 +49,10 @@ export function WinProbabilityPanel({
 
   if (!data) {
     return (
-      <GameSection className="!p-3" data-testid="wnba-game-flow">
+      <GameSection
+        className={nbaBoardClass(detail.league, false, "!p-3")}
+        data-testid="wnba-game-flow"
+      >
         <h2 className="font-semibold text-c3">Game flow</h2>
         <p className="mt-1.5 text-[18px] text-c3">
           Win probability unavailable
@@ -120,7 +124,10 @@ export function WinProbabilityPanel({
   const showTracker = Boolean(activePoint) && !atEnd;
 
   return (
-    <GameSection className="!p-3" data-testid="wnba-game-flow">
+    <GameSection
+      className={nbaBoardClass(detail.league, false, "!p-3")}
+      data-testid="wnba-game-flow"
+    >
       <h2 className="font-semibold text-c3">Game flow</h2>
 
       {points.length > 0 ? (

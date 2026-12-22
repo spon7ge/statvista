@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { nbaBoardClass } from "./nbaGameLayout";
 import type { GameDetail } from "../lib/types";
 import { selectTopPerformers, type TopPerformerCard } from "./selectTopPerformers";
 import { slabInk } from "./WnbaPlayFeed";
@@ -43,7 +44,10 @@ export function TopPerformers({ detail }: { detail: GameDetail }) {
   const testIdPrefix = `${detail.league}-top-performer`;
 
   return (
-    <GameSection data-testid={`${detail.league}-top-performers`} className="w-full !p-3">
+    <GameSection
+      data-testid={`${detail.league}-top-performers`}
+      className={`w-full ${nbaBoardClass(detail.league, false, "!p-3")}`}
+    >
       <h2 className="text-center font-semibold text-c3">Top Performers</h2>
       <div className="mt-3 grid grid-cols-3 gap-2">
         {cards.map((card) => {

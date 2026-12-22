@@ -20,8 +20,7 @@ describe("NbaLiveCenter", () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByTestId("nba-live-center")).toBeInTheDocument();
-    expect(screen.getByTestId("nba-broadcast-header")).toBeInTheDocument();
+    expect(screen.getByTestId("nba-game-header-banner")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -106,33 +105,29 @@ describe("NbaLiveCenter", () => {
         </QueryClientProvider>,
       );
 
-      const summary = screen.getByRole("tabpanel", { name: "Summary" });
-      const main = within(summary).getByTestId("nba-summary-main");
-      const side = within(summary).getByTestId("nba-summary-side");
-      expect(
-        main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-
-      const shotChart = within(main).getByTestId("wnba-shot-chart");
-      const playFeed = within(main).getByTestId("nba-play-feed");
-      expect(
-        shotChart.compareDocumentPosition(playFeed) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-      expect(within(main).queryByTestId("nba-quarter-score-card")).not.toBeInTheDocument();
-
-      const quarter = within(side).getByTestId("nba-quarter-score-card");
-      const winProb = within(side).getByTestId("wnba-game-flow");
-      const performers = within(side).getByRole("heading", { name: "Top Performers" });
-      const teamStats = within(side).getByTestId("nba-team-stats-card");
-      const gameInfo = within(side).getByTestId("nba-game-info");
-      expect(within(side).getByTestId("nba-top-performer-card-pts")).toHaveTextContent(
+      const boards = screen.getByTestId("nba-game-boards");
+      expect(boards).toHaveAttribute("role", "tabpanel");
+      const shotChart = within(boards).getByTestId("wnba-shot-chart");
+      const playFeed = within(boards).getByTestId("nba-play-feed");
+      const quarter = within(boards).getByTestId("nba-quarter-score-card");
+      const winProb = within(boards).getByTestId("wnba-game-flow");
+      const performers = within(boards).getByRole("heading", {
+        name: "Top Performers",
+      });
+      const teamStats = within(boards).getByTestId("nba-team-stats-card");
+      const gameInfo = within(boards).getByTestId("nba-game-info");
+      expect(within(boards).getByTestId("nba-top-performer-card-pts")).toHaveTextContent(
         "Curry",
       );
-      expect(within(side).getByTestId("nba-top-performer-card-pts")).toHaveTextContent(
+      expect(within(boards).getByTestId("nba-top-performer-card-pts")).toHaveTextContent(
         "30",
       );
+      expect(shotChart).toHaveClass("nba-board");
+      expect(quarter).toHaveClass("!p-0");
+      expect(teamStats).toHaveClass("!p-0");
       for (const [earlier, later] of [
+        [shotChart, playFeed],
+        [playFeed, quarter],
         [quarter, winProb],
         [winProb, performers],
         [performers, teamStats],

@@ -60,8 +60,8 @@ describe("NbaPregameBroadcastHeader", () => {
     expect(awayLogo).not.toHaveClass("sm:right-0");
     expect(homeLogo).toHaveClass("sm:right-0");
     expect(homeLogo).not.toHaveClass("sm:left-0");
-    expect(awayLogo.querySelector("img")).toHaveClass("sm:h-[9.25rem]");
-    expect(homeLogo.querySelector("img")).toHaveClass("sm:h-[9.25rem]");
+    expect(awayLogo.querySelector("img")).toHaveClass("h-[90px]");
+    expect(homeLogo.querySelector("img")).toHaveClass("h-[90px]");
 
     const away = screen.getByTestId("nba-pregame-slab-away");
     const home = screen.getByTestId("nba-pregame-slab-home");
@@ -160,10 +160,8 @@ describe("NbaPregameBroadcastHeader", () => {
       />,
     );
 
-    const header = screen.getByTestId("nba-pregame-broadcast-header");
-    const meta = screen.getByTestId("nba-pregame-broadcast-meta");
-    expect(header).toHaveClass("rounded-[16px]");
-    expect(meta).toHaveClass("bg-c2");
+    const meta = screen.getByTestId("nba-game-header-meta");
+    expect(meta).toHaveClass("h-[45px]", "bg-c2", "rounded-t-[16px]");
     expect(within(meta).getByText("NBC/Peacock")).toBeInTheDocument();
     expect(within(meta).getByText("Today 7:00 PM")).toBeInTheDocument();
     expect(screen.queryByText("12/21 - 7:00 PM EST")).not.toBeInTheDocument();
@@ -175,7 +173,7 @@ describe("NbaPregameBroadcastHeader", () => {
   it("omits the top-left broadcast when Game Info has none", () => {
     renderHeader({ broadcast: null });
 
-    const meta = screen.getByTestId("nba-pregame-broadcast-meta");
+    const meta = screen.getByTestId("nba-game-header-meta");
     expect(within(meta).queryByText("NBC/Peacock")).not.toBeInTheDocument();
     expect(meta.textContent?.trim()).not.toBe("");
   });
@@ -185,8 +183,10 @@ describe("NbaPregameBroadcastHeader", () => {
     const onTabChange = vi.fn();
     renderHeader({}, "preview", onTabChange);
 
+    const tabs = screen.getByTestId("nba-game-header-tabs");
     const tablist = screen.getByRole("tablist", { name: "Game details" });
-    expect(tablist).toHaveClass("bg-c2");
+    expect(tabs).toHaveClass("bg-c2", "rounded-b-[16px]");
+    expect(tablist).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Preview" })).toHaveAttribute(
       "aria-selected",
       "true",

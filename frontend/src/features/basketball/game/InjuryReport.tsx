@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { nbaBoardClass } from "./nbaGameLayout";
 import type {
   GameDetail,
   GameDetailInjury,
@@ -74,12 +75,20 @@ export function InjuryReport({ detail }: InjuryReportProps) {
   const eitherSideHasInjuries = awayHasInjuries || homeHasInjuries;
 
   return (
-    <GameSection>
-      <h2 className="text-center font-semibold text-c3">
+    <GameSection className={nbaBoardClass(detail.league, true)}>
+      <h2
+        className={`text-center font-semibold text-c3 ${
+          detail.league === "nba" ? "px-[13px] py-[9px]" : ""
+        }`}
+      >
         Injury report
       </h2>
 
-      <div className="mt-4 grid gap-6 md:grid-cols-2">
+      <div
+        className={`grid gap-6 md:grid-cols-2 ${
+          detail.league === "nba" ? "px-[13px] pb-[9px]" : "mt-4"
+        }`}
+      >
         <InjuryColumn
           team={detail.away}
           injuries={injuries.away}

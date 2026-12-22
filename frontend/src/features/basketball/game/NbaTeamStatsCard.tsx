@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { NBA_BOARD_FLUSH } from "./nbaGameLayout";
 import type {
   GameDetail,
   GameDetailTeam,
@@ -82,7 +83,7 @@ function StatRow({
 }) {
   const winningSide = leader(stat.awayValue, stat.homeValue);
   return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 border-b border-line py-2 last:border-b-0">
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 border-b border-line px-[13px] py-2 last:border-b-0">
       <StatValue
         side="away"
         value={stat.awayValue}
@@ -109,8 +110,8 @@ export function NbaTeamStatsCard({ detail }: { detail: GameDetail }) {
   if (!teamStats?.length) return null;
 
   return (
-    <GameSection data-testid="nba-team-stats-card" className="!p-3">
-      <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-x-3">
+    <GameSection data-testid="nba-team-stats-card" className={NBA_BOARD_FLUSH}>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 px-[13px] py-[9px]">
         <TeamMark team={detail.away} align="left" />
         <h2 className="font-semibold text-c3">Team Stats</h2>
         <TeamMark team={detail.home} align="right" />

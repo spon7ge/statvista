@@ -189,18 +189,25 @@ describe("NbaPregameCenter", () => {
 
     renderWithClient(<NbaPregameCenter detail={detail} />);
 
-    const header = screen.getByTestId("nba-pregame-broadcast-header");
-    expect(screen.getByTestId("nba-pregame-center")).toBeInTheDocument();
-    expect(header).toBeInTheDocument();
-    expect(within(header).getByText("NBC/Peacock")).toBeInTheDocument();
+    expect(screen.getByTestId("nba-game-header-meta")).toHaveTextContent(
+      "NBC/Peacock",
+    );
     expect(screen.getByRole("tab", { name: "Preview" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
     expect(screen.queryByRole("tab", { name: "Players" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Props" })).not.toBeInTheDocument();
-    expect(within(header).getByRole("tab", { name: "Mavericks" })).toBeInTheDocument();
-    expect(within(header).getByRole("tab", { name: "Warriors" })).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("nba-game-header-tabs")).getByRole("tab", {
+        name: "Mavericks",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("nba-game-header-tabs")).getByRole("tab", {
+        name: "Warriors",
+      }),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
   });
 
@@ -243,19 +250,18 @@ describe("NbaPregameCenter", () => {
 
     renderWithClient(<NbaPregameCenter detail={detail} />);
 
-    const left = screen.getByTestId("nba-preview-left-column");
-    const right = screen.getByTestId("nba-preview-right-column");
-    const starters = within(left).getByRole("heading", {
+    const boards = screen.getByTestId("nba-game-boards");
+    const starters = within(boards).getByRole("heading", {
       name: /Projected starters/i,
     });
-    const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
-    const teamStats = within(left).getByRole("heading", { name: "Team Stats" });
-    const gameInfo = within(left).getByRole("heading", { name: "Game Info" });
-    const odds = within(right).getByRole("heading", { name: "Odds" });
-    const prediction = within(right).getByRole("heading", {
+    const leaders = within(boards).getByRole("heading", { name: "Game Leaders" });
+    const teamStats = within(boards).getByRole("heading", { name: "Team Stats" });
+    const gameInfo = within(boards).getByRole("heading", { name: "Game Info" });
+    const odds = within(boards).getByRole("heading", { name: "Odds" });
+    const prediction = within(boards).getByRole("heading", {
       name: /Matchup prediction/i,
     });
-    const injuries = within(right).getByRole("heading", {
+    const injuries = within(boards).getByRole("heading", {
       name: /Injury report/i,
     });
 
@@ -264,15 +270,11 @@ describe("NbaPregameCenter", () => {
     expect(follows(teamStats, gameInfo)).toBe(true);
     expect(follows(odds, prediction)).toBe(true);
     expect(follows(prediction, injuries)).toBe(true);
-    expect(
-      within(left).queryByRole("heading", { name: /Matchup prediction/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(right).queryByRole("heading", { name: "Team Stats" }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(right).queryByRole("heading", { name: "Game Leaders" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("nba-game-info")).toHaveClass(
+      "nba-board",
+      "break-inside-avoid-column",
+    );
+    expect(screen.getByTestId("nba-season-team-stats")).toHaveClass("!p-0");
   });
 
   it("loads the away team season averages from the team tab", async () => {

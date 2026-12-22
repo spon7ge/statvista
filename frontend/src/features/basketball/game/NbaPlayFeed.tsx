@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { NBA_BOARD } from "./nbaGameLayout";
 import type { GameDetail, GameDetailPlay } from "../lib/types";
 import {
   periodClockLabel,
@@ -73,7 +74,7 @@ export function NbaPlayFeed({ detail }: { detail: GameDetail }) {
 
   return (
     <GameSection
-      className="!p-3 h-fit self-start"
+      className={`${NBA_BOARD} h-fit self-start`}
       data-testid="nba-play-feed"
     >
       <div className="mb-3 flex justify-center">

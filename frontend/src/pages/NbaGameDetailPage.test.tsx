@@ -128,4 +128,36 @@ describe("NbaGameDetailPage", () => {
     expect(shell).not.toHaveClass("md:pr-32");
     expect(document.querySelector("[data-right-column]")).toBeNull();
   });
+
+  it("keeps the three header rows as direct children of the game wrap", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => nbaGameDetail("scheduled"),
+    });
+
+    renderGameDetail("401810001");
+
+    const wrap = await screen.findByTestId("nba-pregame-center");
+    expect(wrap).toHaveClass(
+      "@container/game",
+      "flex",
+      "w-full",
+      "flex-col",
+      "gap-[13px]",
+    );
+
+    const meta = screen.getByTestId("nba-game-header-meta");
+    const banner = screen.getByTestId("nba-game-header-banner");
+    const tabs = screen.getByTestId("nba-game-header-tabs");
+    const boards = screen.getByTestId("nba-game-boards");
+
+    expect(meta.parentElement).toBe(wrap);
+    expect(banner.parentElement).toBe(wrap);
+    expect(tabs.parentElement).toBe(wrap);
+    expect(boards.parentElement).toBe(wrap);
+    expect(meta).toHaveClass("h-[45px]", "rounded-t-[16px]", "border-t");
+    expect(banner).toHaveClass("sticky", "h-[90px]", "-mt-[13px]");
+    expect(tabs).toHaveClass("rounded-b-[16px]", "border-b", "-mt-[13px]");
+    expect(boards).toHaveClass("space-y-[13px]", "@[648px]/game:columns-2");
+  });
 });

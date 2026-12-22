@@ -59,7 +59,7 @@ export function HomeChromeLayout() {
         </>
       ) : null}
 
-      <div className="site-column">
+      <div className="site-column min-w-0 overflow-x-clip">
         <main>
           <Outlet />
         </main>

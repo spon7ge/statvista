@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { nbaBoardClass } from "./nbaGameLayout";
 import type { GameDetail, GameDetailShot, GameDetailTeam } from "../lib/types";
 
 /** Full court in feet × 10 (94 × 50). ESPN half-court shots: x 0–50 width, y 0–47 from basket. */
@@ -236,7 +237,10 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
   ];
 
   return (
-    <GameSection className="!p-3" data-testid="wnba-shot-chart">
+    <GameSection
+      className={nbaBoardClass(detail.league, false, "!p-3")}
+      data-testid="wnba-shot-chart"
+    >
       <h2 className="sr-only">Shot chart</h2>
 
       <div className="mb-3 flex justify-center">

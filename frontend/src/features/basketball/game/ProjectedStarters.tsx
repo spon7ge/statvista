@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { nbaBoardClass } from "./nbaGameLayout";
 import type { GameDetail, GameDetailStarter, GameDetailTeam } from "../lib/types";
 
 type ProjectedStartersProps = {
@@ -61,12 +62,20 @@ export function ProjectedStarters({ detail }: ProjectedStartersProps) {
   }
 
   return (
-    <GameSection>
-      <h2 className="text-center font-semibold text-c3">
+    <GameSection className={nbaBoardClass(detail.league, true)}>
+      <h2
+        className={`text-center font-semibold text-c3 ${
+          detail.league === "nba" ? "px-[13px] py-[9px]" : ""
+        }`}
+      >
         Projected Starters
       </h2>
 
-      <div className="mt-4 grid gap-8 md:grid-cols-2">
+      <div
+        className={`grid gap-8 md:grid-cols-2 ${
+          detail.league === "nba" ? "px-[13px] pb-[9px]" : "mt-4"
+        }`}
+      >
         <StarterColumn team={detail.away} starters={projectedStarters.away} />
         <StarterColumn team={detail.home} starters={projectedStarters.home} />
       </div>

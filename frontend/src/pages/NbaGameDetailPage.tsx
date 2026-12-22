@@ -4,13 +4,20 @@ import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { NbaFinalCenter } from "@/features/basketball/game/NbaFinalCenter";
 import { NbaLiveCenter } from "@/features/basketball/game/NbaLiveCenter";
 import { NbaPregameCenter } from "@/features/basketball/game/NbaPregameCenter";
+import {
+  NBA_BOARD,
+  NBA_BOARDS,
+  NBA_GAME_WRAP,
+  NBA_HEADER_BANNER,
+  NBA_HEADER_TABS,
+  NBA_HEADER_TOP,
+} from "@/features/basketball/game/nbaGameLayout";
 import { useNbaGameDetail } from "@/features/basketball/hooks/useNbaGameDetail";
 import { mapGameDetail } from "@/features/basketball/lib/mapGameDetail";
-import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
 import { OpenPlayerProvider } from "@/features/basketball/game/stats/openPlayer";
 import { PlayerDrawer } from "@/features/basketball/game/stats/PlayerDrawer";
 
-const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+const PAGE_SHELL = `w-full space-y-[13px] py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 
 function BackLink() {
@@ -27,12 +34,20 @@ function BackLink() {
 function Skeleton() {
   return (
     <div className={PAGE_SHELL} aria-hidden>
-      <div className={GAME_SECTION_SURFACE}>
-        <span className="shell-box block h-32 animate-pulse" />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <span className="shell-box h-80 animate-pulse" />
-        <span className="shell-box h-80 animate-pulse" />
+      <div className={NBA_GAME_WRAP}>
+        <div className={NBA_HEADER_TOP}>
+          <span className="shell-box block h-4 w-24 animate-pulse" />
+        </div>
+        <div className={NBA_HEADER_BANNER}>
+          <span className="shell-box block h-full w-full animate-pulse" />
+        </div>
+        <div className={NBA_HEADER_TABS}>
+          <span className="mx-auto my-[13px] block h-6 w-40 animate-pulse" />
+        </div>
+        <div className={NBA_BOARDS}>
+          <span className={`${NBA_BOARD} block h-80 animate-pulse`} />
+          <span className={`${NBA_BOARD} block h-80 animate-pulse`} />
+        </div>
       </div>
     </div>
   );
@@ -75,6 +90,12 @@ export function NbaGameDetailPage() {
   }
 
   const detail = mapGameDetail(data);
+  const testId =
+    detail.status === "scheduled"
+      ? "nba-pregame-center"
+      : detail.status === "final"
+        ? "nba-final-center"
+        : "nba-live-center";
   const center =
     detail.status === "scheduled" ? (
       <NbaPregameCenter detail={detail} />
@@ -89,7 +110,9 @@ export function NbaGameDetailPage() {
       <GamesPageFrame>
         <div className={PAGE_SHELL}>
           <BackLink />
-          {center}
+          <div data-testid={testId} className={NBA_GAME_WRAP}>
+            {center}
+          </div>
         </div>
       </GamesPageFrame>
       <PlayerDrawer />

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { NBA_BOARD } from "./nbaGameLayout";
 import { IconChevron } from "@/shared/ui/Icons";
 import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
 import type {
@@ -178,7 +179,7 @@ export function NbaGameOddsBoard({
   const hasMoreBooks = completeBoards.length > VISIBLE_ODDS_BOOKS;
 
   return (
-    <GameSection data-testid="nba-game-odds-board">
+    <GameSection data-testid="nba-game-odds-board" className={NBA_BOARD}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-semibold text-c3">Odds</h2>
         {asOf ? <p className="text-right text-xs text-c3">{asOf}</p> : null}

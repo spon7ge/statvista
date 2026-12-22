@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { nbaBoardClass } from "./nbaGameLayout";
 import { neonGlowColor } from "@/shared/lib/neonGlowColor";
 import type { GameStatus } from "../lib/types";
 import type { LiveChartLeague } from "../lib/liveWinProbabilityChart";
@@ -111,7 +112,10 @@ export function LiveWinProbability({
   }
 
   return (
-    <GameSection className="!p-3" data-testid="wnba-game-flow">
+    <GameSection
+      className={nbaBoardClass(detail.league, false, "!p-3")}
+      data-testid="wnba-game-flow"
+    >
       <h2 className="text-center font-semibold text-c3">Win probability</h2>
       <div className="mt-3 flex items-stretch gap-2">
         <svg

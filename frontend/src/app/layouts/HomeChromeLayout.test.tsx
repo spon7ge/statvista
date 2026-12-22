@@ -147,6 +147,10 @@ describe("HomeChromeLayout", () => {
       expect(
         main!.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
+      expect(container.querySelector(".site-column")).toHaveClass(
+        "min-w-0",
+        "overflow-x-clip",
+      );
     },
   );
 

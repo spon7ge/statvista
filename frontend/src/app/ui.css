@@ -59,6 +59,10 @@
   border-radius: 16px;
 }
 
+.game-section.nba-board {
+  border: 1px solid var(--border-color);
+}
+
 .shell-box {
   background: var(--c2);
 }
