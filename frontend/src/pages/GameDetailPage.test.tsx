@@ -141,9 +141,7 @@ describe("GameDetailPage", () => {
     const shell = screen.getByRole("link", { name: /back/i }).parentElement;
     expect(shell).toHaveClass("md:pr-0", "sm:pl-0");
     expect(shell).not.toHaveClass("md:pr-32");
-    expect(
-      shell?.parentElement?.parentElement?.querySelector("[data-right-column]"),
-    ).toHaveClass("hidden", "md:block", "w-[300px]", "shrink-0");
+    expect(document.querySelector("[data-right-column]")).toBeNull();
     expect(screen.queryByTestId("wnba-live-center")).not.toBeInTheDocument();
   });
 

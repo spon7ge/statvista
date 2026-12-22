@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { excludeStartedPropRows, usePregameNow } from "@/shared/lib/pregameProps";
 import { useSearchParams } from "react-router-dom";
-import { CHROME_PAGE_RIGHT, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { useMlbPropBoard } from "@/features/mlb/hooks/useMlbPropBoard";
 import { MlbPropPicksFilters } from "@/features/mlb/league/MlbPropPicksFilters";
 import { MlbPropPicksHeader } from "@/features/mlb/league/MlbPropPicksHeader";
@@ -96,7 +96,7 @@ export function MlbPropPicksPage() {
   return (
     <div className="space-y-0 pb-8">
       <section
-        className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`}
+        className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}
       >
         <MlbPropPicksHeader>
           {showBoardFilters ? (

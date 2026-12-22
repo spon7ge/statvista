@@ -114,6 +114,42 @@ describe("HomeChromeLayout", () => {
     expect(open).toHaveAttribute("aria-expanded", "false");
   });
 
+  it.each(["/", "/nba/matchups", "/nba/prop_picks", "/about"])(
+    "keeps a 300px background rail on the right of %s",
+    (path) => {
+      const { container } = renderChrome(
+        <Routes>
+          <Route element={<HomeChromeLayout />}>
+            <Route path="/" element={<div>home</div>} />
+            <Route path="/nba/matchups" element={<div>games</div>} />
+            <Route path="/nba/prop_picks" element={<div>props</div>} />
+            <Route path="/about" element={<div>about</div>} />
+          </Route>
+        </Routes>,
+        path,
+      );
+
+      const rails = container.querySelectorAll("[data-right-column]");
+      expect(rails).toHaveLength(1);
+      const rail = rails[0] as HTMLElement;
+      expect(rail).toHaveClass(
+        "sticky",
+        "top-0",
+        "hidden",
+        "h-dvh",
+        "w-[300px]",
+        "shrink-0",
+        "bg-c1",
+        "md:block",
+      );
+      const main = container.querySelector("main");
+      expect(main).toBeTruthy();
+      expect(
+        main!.compareDocumentPosition(rail) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
+
   it("closes the drawer after navigating a sidebar link", async () => {
     const user = userEvent.setup();
     renderChrome(

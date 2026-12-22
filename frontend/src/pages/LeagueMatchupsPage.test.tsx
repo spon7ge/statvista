@@ -337,18 +337,12 @@ describe("LeagueMatchupsPage date nav", () => {
     );
   });
 
-  it("reserves a 300px right rail on the Games page", () => {
+  it("keeps Games content in the page column without a page-level rail", () => {
     renderAt("/mlb/matchups");
     const section = screen.getByRole("heading", { name: "Games" }).closest("section");
     expect(section).toHaveClass("sm:pl-0", "md:pr-0");
     expect(section).not.toHaveClass("mx-auto", "md:pr-32");
-    const rail = section?.parentElement?.parentElement?.querySelector(
-      "[data-right-column]",
-    );
-    expect(rail).toHaveClass("hidden", "md:block", "w-[300px]", "shrink-0");
-    expect(
-      section?.compareDocumentPosition(rail!) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(document.querySelector("[data-right-column]")).toBeNull();
   });
 
   it("puts the Today control on the same row as league pills", () => {

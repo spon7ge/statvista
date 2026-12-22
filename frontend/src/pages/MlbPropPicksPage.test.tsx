@@ -128,7 +128,10 @@ describe("MlbPropPicksPage", () => {
     expect(screen.getByRole("heading", { name: "Props" })).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Props" }).closest("section"),
-    ).toHaveClass("max-w-6xl", "sm:pl-0", "md:pr-32");
+    ).toHaveClass("max-w-6xl", "sm:pl-0");
+    expect(
+      screen.getByRole("heading", { name: "Props" }).closest("section"),
+    ).not.toHaveClass("md:pr-32");
     expect(
       screen.getByRole("heading", { name: "Props" }).closest("section"),
     ).not.toHaveClass("mx-auto");

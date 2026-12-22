@@ -65,6 +65,12 @@ export function HomeChromeLayout() {
         </main>
         <SiteFooter />
       </div>
+
+      <div
+        data-right-column=""
+        aria-hidden="true"
+        className="sticky top-0 hidden h-dvh w-[300px] shrink-0 bg-c1 md:block"
+      />
     </div>
   );
 }

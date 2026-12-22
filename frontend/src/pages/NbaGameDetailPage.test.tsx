@@ -126,8 +126,6 @@ describe("NbaGameDetailPage", () => {
     const shell = screen.getByTestId("nba-final-center").parentElement;
     expect(shell).toHaveClass("md:pr-0");
     expect(shell).not.toHaveClass("md:pr-32");
-    expect(
-      shell?.parentElement?.parentElement?.querySelector("[data-right-column]"),
-    ).toHaveClass("hidden", "md:block", "w-[300px]", "shrink-0");
+    expect(document.querySelector("[data-right-column]")).toBeNull();
   });
 });

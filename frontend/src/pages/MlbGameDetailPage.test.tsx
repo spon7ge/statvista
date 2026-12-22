@@ -130,9 +130,7 @@ describe("MlbGameDetailPage", () => {
     const liveShell = screen.getByTestId("mlb-live-center").parentElement;
     expect(liveShell).toHaveClass("md:pr-0");
     expect(liveShell).not.toHaveClass("md:pr-32");
-    expect(
-      liveShell?.parentElement?.parentElement?.querySelector("[data-right-column]"),
-    ).toHaveClass("w-[300px]", "shrink-0", "hidden", "md:block");
+    expect(document.querySelector("[data-right-column]")).toBeNull();
   });
 
   it("shows pregame center for scheduled MLB games", async () => {

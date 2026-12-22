@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { excludeStartedPropRows, usePregameNow } from "@/shared/lib/pregameProps";
 import { useSearchParams } from "react-router-dom";
-import { CHROME_PAGE_RIGHT, CHROME_PAGE_X } from "@/app/layouts/chrome";
+import { CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { useNflPropBoard } from "@/features/nfl/hooks/useNflPropBoard";
 import { NbaPropPicksFilters } from "@/features/nba/league/NbaPropPicksFilters";
 import { NbaPropPicksHeader } from "@/features/nba/league/NbaPropPicksHeader";
@@ -97,7 +97,7 @@ export function NflPropPicksPage() {
   return (
     <div className="space-y-0 pb-8">
       <section
-        className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X} ${CHROME_PAGE_RIGHT}`}
+        className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}
       >
         <NbaPropPicksHeader>
           {showBoardFilters ? (

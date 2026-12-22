@@ -14,8 +14,5 @@ export const CHROME_STICKY_HEAD = "sticky top-12 z-20 bg-c1 pb-3 sm:top-0";
 /** Horizontal page pad: the shell gap sits between the rail and content. */
 export const CHROME_PAGE_X = "px-4 sm:pl-0 sm:pr-6";
 
-/** Extra right inset used on Props pages. Games pages use GamesPageFrame instead. */
-export const CHROME_PAGE_RIGHT = "md:pr-32";
-
-/** Cancels the page's right pad once the Games rail is on screen. */
+/** Cancels the page's right pad once the chrome rail is on screen. */
 export const CHROME_GAMES_MAIN = "md:pr-0";
