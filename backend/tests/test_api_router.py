@@ -37,6 +37,8 @@ def test_api_router_assembles_health_and_domain_routes() -> None:
     assert "/api/nfl/scoreboard" in route_paths
     assert "/api/nfl/scoreboard/dates" in route_paths
     assert "/api/nfl/games/{espn_event_id}" in route_paths
+    assert "/api/nfl/games/{espn_event_id}/team-preview" in route_paths
+    assert "/api/nfl/odds/today" in route_paths
     assert "/api/tennis/props/board" in route_paths
     assert "/api/wnba/odds/today" in route_paths
     for path in _REMOVED_PATHS:

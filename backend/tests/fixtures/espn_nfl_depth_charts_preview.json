@@ -1,0 +1,696 @@
+{
+  "34": {
+    "depthchart": [
+      {
+        "name": "Base 4-3 D",
+        "positions": {
+          "lde": {
+            "athletes": [
+              {
+                "id": "4685724",
+                "displayName": "Will Anderson Jr.",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "ldt": {
+            "athletes": [
+              {
+                "id": "4361366",
+                "displayName": "Tommy Togiai",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "rdt": {
+            "athletes": [
+              {
+                "id": "4372030",
+                "displayName": "Christian Barmore",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "rde": {
+            "athletes": [
+              {
+                "id": "2976560",
+                "displayName": "Danielle Hunter",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "wlb": {
+            "athletes": [
+              {
+                "id": "4033812",
+                "displayName": "Jake Hansen",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "mlb": {
+            "athletes": [
+              {
+                "id": "4426350",
+                "displayName": "Henry To'oTo'o",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "slb": {
+            "athletes": [
+              {
+                "id": "4837286",
+                "displayName": "Wade Woodaz",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "lcb": {
+            "athletes": [
+              {
+                "id": "4426434",
+                "displayName": "Derek Stingley Jr.",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "ss": {
+            "athletes": [
+              {
+                "id": "4243956",
+                "displayName": "Reed Blankenship",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "fs": {
+            "athletes": [
+              {
+                "id": "4431517",
+                "displayName": "Calen Bullock",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "rcb": {
+            "athletes": [
+              {
+                "id": "4602699",
+                "displayName": "Kamari Lassiter",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "nb": {
+            "athletes": [
+              {
+                "id": "4241223",
+                "displayName": "Jalen Pitre",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "Special Teams",
+        "positions": {
+          "pk": {
+            "athletes": [
+              {
+                "id": "2971573",
+                "displayName": "Ka'imi Fairbairn",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "p": {
+            "athletes": [
+              {
+                "id": "4570033",
+                "displayName": "Kai Kroeger",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "h": {
+            "athletes": [
+              {
+                "id": "4570033",
+                "displayName": "Kai Kroeger",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "pr": {
+            "athletes": [
+              {
+                "id": "4372716",
+                "displayName": "Nikko Remigio",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "kr": {
+            "athletes": [
+              {
+                "id": "4372716",
+                "displayName": "Nikko Remigio",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "ls": {
+            "athletes": [
+              {
+                "id": "4690999",
+                "displayName": "Austin Brinkman",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "3WR 1TE",
+        "positions": {
+          "wr1": {
+            "athletes": [
+              {
+                "id": "4258173",
+                "displayName": "Nico Collins",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "wr2": {
+            "athletes": [
+              {
+                "id": "4686422",
+                "displayName": "Xavier Hutchinson",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "wr3": {
+            "athletes": [
+              {
+                "id": "4432708",
+                "displayName": "Marvin Harrison Jr.",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "lt": {
+            "athletes": [
+              {
+                "id": "4429693",
+                "displayName": "Aireontae Ersery",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "lg": {
+            "athletes": [
+              {
+                "id": "4839498",
+                "displayName": "Keylan Rutledge",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "c": {
+            "athletes": [
+              {
+                "id": "3128412",
+                "displayName": "Evan Brown",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "rg": {
+            "athletes": [
+              {
+                "id": "4242227",
+                "displayName": "Ed Ingram",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Doubtful"
+                  }
+                ]
+              }
+            ]
+          },
+          "rt": {
+            "athletes": [
+              {
+                "id": "3121595",
+                "displayName": "Braden Smith",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "qb": {
+            "athletes": [
+              {
+                "id": "4432577",
+                "displayName": "C.J. Stroud",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "te": {
+            "athletes": [
+              {
+                "id": "3117256",
+                "displayName": "Dalton Schultz",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "rb": {
+            "athletes": [
+              {
+                "id": "4429059",
+                "displayName": "Woody Marks",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  "21": {
+    "depthchart": [
+      {
+        "name": "Base 3-4 D",
+        "positions": {
+          "lde": {
+            "athletes": [
+              {
+                "id": "4685759",
+                "displayName": "Jalen Carter",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "nt": {
+            "athletes": [
+              {
+                "id": "4567123",
+                "displayName": "Byron Young",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "rde": {
+            "athletes": [
+              {
+                "id": "4362116",
+                "displayName": "Moro Ojomo",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "wlb": {
+            "athletes": [
+              {
+                "id": "4426331",
+                "displayName": "Nolan Smith Jr.",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "lilb": {
+            "athletes": [
+              {
+                "id": "4432777",
+                "displayName": "Jeremiah Trotter Jr.",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "rilb": {
+            "athletes": [
+              {
+                "id": "4685287",
+                "displayName": "Jihaad Campbell",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "slb": {
+            "athletes": [
+              {
+                "id": "4257591",
+                "displayName": "Arnold Ebiketie",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "lcb": {
+            "athletes": [
+              {
+                "id": "2971027",
+                "displayName": "Jonathan Jones",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "ss": {
+            "athletes": [
+              {
+                "id": "3139368",
+                "displayName": "Marcus Epps",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "fs": {
+            "athletes": [
+              {
+                "id": "4602197",
+                "displayName": "Andrew Mukuba",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "rcb": {
+            "athletes": [
+              {
+                "id": "4686273",
+                "displayName": "Quinyon Mitchell",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "nb": {
+            "athletes": [
+              {
+                "id": "4682618",
+                "displayName": "Cooper DeJean",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "Special Teams",
+        "positions": {
+          "pk": {
+            "athletes": [
+              {
+                "id": "3050478",
+                "displayName": "Jake Elliott",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "p": {
+            "athletes": [
+              {
+                "id": "4035239",
+                "displayName": "Braden Mann",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "h": {
+            "athletes": [
+              {
+                "id": "4035239",
+                "displayName": "Braden Mann",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "pr": {
+            "athletes": [
+              {
+                "id": "3926231",
+                "displayName": "Britain Covey",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "kr": {
+            "athletes": [
+              {
+                "id": "3926231",
+                "displayName": "Britain Covey",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "ls": {
+            "athletes": [
+              {
+                "id": "4686566",
+                "displayName": "Rocco Underwood",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          }
+        }
+      },
+      {
+        "name": "3WR 1TE",
+        "positions": {
+          "wr1": {
+            "athletes": [
+              {
+                "id": "4241478",
+                "displayName": "DeVonta Smith",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "wr2": {
+            "athletes": [
+              {
+                "id": "4870795",
+                "displayName": "Makai Lemon",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "wr3": {
+            "athletes": [
+              {
+                "id": "4715355",
+                "displayName": "Darius Cooper",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "lt": {
+            "athletes": [
+              {
+                "id": "4334215",
+                "displayName": "Jordan Mailata",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "lg": {
+            "athletes": [
+              {
+                "id": "4035624",
+                "displayName": "Landon Dickerson",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "c": {
+            "athletes": [
+              {
+                "id": "4582836",
+                "displayName": "Willie Lampkin",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "rg": {
+            "athletes": [
+              {
+                "id": "4362805",
+                "displayName": "Tyler Steen",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "rt": {
+            "athletes": [
+              {
+                "id": "5219831",
+                "displayName": "Markel Bell",
+                "jersey": null,
+                "injuries": []
+              }
+            ]
+          },
+          "qb": {
+            "athletes": [
+              {
+                "id": "4360698",
+                "displayName": "Joe Milton III",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Doubtful"
+                  }
+                ]
+              }
+            ]
+          },
+          "te": {
+            "athletes": [
+              {
+                "id": "3121023",
+                "displayName": "Dallas Goedert",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          },
+          "rb": {
+            "athletes": [
+              {
+                "id": "3929630",
+                "displayName": "Saquon Barkley",
+                "jersey": null,
+                "injuries": [
+                  {
+                    "status": "Questionable"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -25,6 +25,7 @@ export function buildNflGameDetailFixture(
       color: "#002a5c",
       logoUrl: null,
       record: "7-6",
+      last5: null,
     },
     home: {
       id: "12",
@@ -34,6 +35,7 @@ export function buildNflGameDetailFixture(
       color: "#e31837",
       logoUrl: null,
       record: "9-4",
+      last5: null,
     },
     lineScore: {
       periods: ["1", "2", "3"],
@@ -210,6 +212,11 @@ export function buildNflGameDetailFixture(
       { key: "penalties", label: "Penalties", awayValue: "5-30", homeValue: "1-10" },
       { key: "possession", label: "Possession", awayValue: "17:47", homeValue: "19:33" },
     ],
+    matchupPrediction: null,
+    projectedStarters: null,
+    seasonTeamStats: null,
+    gameLeaders: null,
+    injuries: null,
     fetchedAt: "2026-12-21T19:00:00-08:00",
     ...overrides,
   };

@@ -51,6 +51,11 @@ function apiPayload() {
     win_probability: null,
     box_score: null,
     team_stats: [],
+    matchup_prediction: null,
+    projected_starters: null,
+    season_team_stats: null,
+    game_leaders: null,
+    injuries: null,
     fetched_at: "",
   };
 }
@@ -101,6 +106,58 @@ describe("NflGameDetailPage", () => {
       "href",
       "/nfl/matchups",
     );
+  });
+
+  it("routes scheduled NFL games to NflPregameCenter", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/odds/today")) {
+        return {
+          ok: true,
+          json: async () => ({
+            as_of: "",
+            sportsbook: "",
+            games: [],
+            book_boards: [],
+            error: null,
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          ...apiPayload(),
+          espn_event_id: "401873140",
+          status: "scheduled",
+          status_label: "8:15 PM ET",
+          away: {
+            ...apiPayload().away,
+            abbrev: "HOU",
+            name: "Houston Texans",
+            score: null,
+            record: "5-9",
+            last_5: "2-3",
+          },
+          home: {
+            ...apiPayload().home,
+            abbrev: "PHI",
+            name: "Philadelphia Eagles",
+            score: null,
+            record: "4-10",
+            last_5: "2-3",
+          },
+        }),
+      };
+    });
+
+    renderGameDetail("401873140");
+
+    expect(await screen.findByTestId("nfl-pregame-center")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Preview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Texans" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Eagles" })).toBeInTheDocument();
   });
 
   it("shows unable to load when the game request fails", async () => {

@@ -19,6 +19,96 @@ class NflGameDetailTeam(BaseModel):
     color: str
     logo_url: str | None = None
     record: str | None = None
+    last_5: str | None = None
+
+
+class NflGameDetailStarter(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    jersey: str | None = None
+    name: str
+    position: str | None = None
+    gtd: bool = False
+
+
+class NflGameDetailProjectedStarters(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    note: str
+    away: list[NflGameDetailStarter]
+    home: list[NflGameDetailStarter]
+
+
+class NflGameDetailMatchupPrediction(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    away_win_pct: int
+    home_win_pct: int
+    source_label: str
+
+
+class NflGameLeaderCard(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    key: Literal["pass_yds", "rush_yds", "rec_yds"]
+    label: str
+    rank: int | None = None
+    value: str
+    player_id: str
+    last_name: str
+    team_abbrev: str
+    side: Literal["away", "home"]
+    headshot_url: str | None = None
+
+
+class NflGameLeaders(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    leaders: list[NflGameLeaderCard]
+
+
+class NflSeasonTeamStatLine(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    pts: float | None = None
+    ypg: float | None = None
+    pass_ypg: float | None = None
+    rush_ypg: float | None = None
+    pts_allowed: float | None = None
+    ypg_allowed: float | None = None
+    pass_ypg_allowed: float | None = None
+    rush_ypg_allowed: float | None = None
+    pts_rank: int | None = None
+    ypg_rank: int | None = None
+    pass_ypg_rank: int | None = None
+    rush_ypg_rank: int | None = None
+    pts_allowed_rank: int | None = None
+    ypg_allowed_rank: int | None = None
+    pass_ypg_allowed_rank: int | None = None
+    rush_ypg_allowed_rank: int | None = None
+
+
+class NflSeasonTeamStatsPair(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    away: NflSeasonTeamStatLine
+    home: NflSeasonTeamStatLine
+
+
+class NflGameDetailInjury(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    name: str
+    position: str | None = None
+    status: str
+    detail: str | None = None
+
+
+class NflGameDetailInjuries(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    away: list[NflGameDetailInjury]
+    home: list[NflGameDetailInjury]
 
 
 class NflGameDetailOfficial(BaseModel):
@@ -152,4 +242,9 @@ class NflGameDetail(BaseModel):
     win_probability: NflGameDetailWinProbability | None = None
     box_score: NflGameDetailBoxScore | None = None
     team_stats: list[NflGameDetailTeamStat]
+    matchup_prediction: NflGameDetailMatchupPrediction | None = None
+    projected_starters: NflGameDetailProjectedStarters | None = None
+    season_team_stats: NflSeasonTeamStatsPair | None = None
+    game_leaders: NflGameLeaders | None = None
+    injuries: NflGameDetailInjuries | None = None
     fetched_at: str

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import time
@@ -15,14 +16,23 @@ from app.domains.nfl.schemas_game_detail import (
     NflGameDetailBoxGroup,
     NflGameDetailBoxScore,
     NflGameDetailDrive,
+    NflGameDetailInjuries,
+    NflGameDetailInjury,
     NflGameDetailLineScore,
+    NflGameDetailMatchupPrediction,
     NflGameDetailOfficial,
+    NflGameDetailProjectedStarters,
     NflGameDetailScoringPlay,
     NflGameDetailSituation,
+    NflGameDetailStarter,
     NflGameDetailTeam,
     NflGameDetailTeamStat,
     NflGameDetailWinProbability,
     NflGameDetailWinProbabilityPoint,
+    NflGameLeaderCard,
+    NflGameLeaders,
+    NflSeasonTeamStatLine,
+    NflSeasonTeamStatsPair,
 )
 from app.domains.nfl.scoreboard import _espn_status, _espn_team_record
 
@@ -30,6 +40,9 @@ logger = logging.getLogger(__name__)
 
 ESPN_SUMMARY_URL = (
     "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary"
+)
+ESPN_DEPTH_CHART_URL = (
+    "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/{team_id}/depthcharts"
 )
 ESPN_TIMEOUT_SECONDS = 8.0
 FALLBACK_AWAY_COLOR = "#7C3AED"
@@ -40,6 +53,36 @@ _NOT_FOUND_CACHE_TTL_SECONDS = 45
 _cache: dict[str, dict] = {}
 _DEAD_BALL_TYPES = {"kickoff", "punt"}
 _BOX_GROUPS = ("passing", "rushing", "receiving")
+_GAME_LEADER_KEYS = (
+    ("passingYards", "pass_yds", "PASS"),
+    ("rushingYards", "rush_yds", "RUSH"),
+    ("receivingYards", "rec_yds", "REC"),
+)
+_OFFENSE_STARTER_SLOTS = (
+    ("qb", "QB"),
+    ("rb", "RB"),
+    ("wr1", "WR"),
+    ("wr2", "WR"),
+    ("wr3", "WR"),
+    ("te", "TE"),
+    ("lt", "LT"),
+    ("lg", "LG"),
+    ("c", "C"),
+    ("rg", "RG"),
+    ("rt", "RT"),
+)
+_SEASON_TEAM_STATS = (
+    ("totalPointsPerGame", "pts"),
+    ("yardsPerGame", "ypg"),
+    ("passingYardsPerGame", "pass_ypg"),
+    ("rushingYardsPerGame", "rush_ypg"),
+    ("totalPointsPerGameAllowed", "pts_allowed"),
+    ("yardsPerGameAllowed", "ypg_allowed"),
+    ("passingYardsPerGameAllowed", "pass_ypg_allowed"),
+    ("rushingYardsPerGameAllowed", "rush_ypg_allowed"),
+)
+_YARDS_RE = re.compile(r"([\d,]+)\s*YDS", re.IGNORECASE)
+_GENERATION_SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
 _TEAM_STATS = (
     ("firstDowns", "1st Downs", "first_downs"),
     ("totalYards", "Total Yards", "total_yards"),
@@ -82,6 +125,16 @@ async def fetch_espn_summary(espn_event_id: str) -> dict:
         )
         response.raise_for_status()
         return response.json()
+
+
+async def fetch_espn_depth_chart(team_id: str) -> dict:
+    async with httpx.AsyncClient(timeout=ESPN_TIMEOUT_SECONDS) as client:
+        response = await client.get(
+            ESPN_DEPTH_CHART_URL.format(team_id=team_id)
+        )
+        response.raise_for_status()
+        payload = response.json()
+        return payload if isinstance(payload, dict) else {}
 
 
 def _is_not_found_payload(payload: dict) -> bool:
@@ -131,6 +184,8 @@ async def get_game_detail(espn_event_id: str) -> NflGameDetail:
         espn_event_id=espn_event_id,
         fetched_at=fetched_at,
     )
+    if detail.status == "scheduled":
+        detail = await _attach_projected_starters(detail)
     _cache[espn_event_id] = {
         "response": detail,
         "expires_at": now + cache_ttl_seconds(detail),
@@ -200,7 +255,12 @@ def _score(raw: object) -> int | None:
         return None
 
 
-def _team(competitor: dict, fallback: str) -> NflGameDetailTeam:
+def _team(
+    competitor: dict,
+    fallback: str,
+    *,
+    last_5: str | None = None,
+) -> NflGameDetailTeam:
     team = competitor.get("team") or {}
     return NflGameDetailTeam(
         id=str(team.get("id") or ""),
@@ -210,6 +270,7 @@ def _team(competitor: dict, fallback: str) -> NflGameDetailTeam:
         color=_color(team.get("color"), fallback),
         logo_url=_logo_url(team if isinstance(team, dict) else {}),
         record=_espn_team_record(competitor),
+        last_5=last_5,
     )
 
 
@@ -617,6 +678,344 @@ def _team_stats(payload: dict) -> list[NflGameDetailTeamStat]:
     return rows
 
 
+def last_name_from_full(full_name: str) -> str:
+    parts = full_name.strip().split()
+    while len(parts) > 1 and parts[-1].rstrip(".").lower() in _GENERATION_SUFFIXES:
+        parts.pop()
+    return parts[-1] if parts else full_name
+
+
+def _headshot_url(athlete: dict) -> str | None:
+    headshot = athlete.get("headshot")
+    if isinstance(headshot, dict):
+        href = str(headshot.get("href") or "").strip()
+        return href or None
+    if isinstance(headshot, str):
+        return headshot.strip() or None
+    return None
+
+
+def _parse_leader_yards(display_value: str) -> tuple[float | None, str]:
+    match = _YARDS_RE.search(display_value)
+    if match:
+        raw = match.group(1).replace(",", "")
+        try:
+            yards = float(raw)
+        except ValueError:
+            return None, display_value
+        shown = str(int(yards)) if yards.is_integer() else str(yards)
+        return yards, shown
+    try:
+        yards = float(display_value.replace(",", ""))
+    except ValueError:
+        return None, display_value
+    shown = str(int(yards)) if yards.is_integer() else str(yards)
+    return yards, shown
+
+
+def _last_five_by_team(payload: dict) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for block in payload.get("lastFiveGames") or []:
+        if not isinstance(block, dict):
+            continue
+        team_id = str((block.get("team") or {}).get("id") or "")
+        wins = losses = ties = 0
+        for event in block.get("events") or []:
+            if not isinstance(event, dict):
+                continue
+            result = str(event.get("gameResult") or "").strip().upper()
+            if result == "W":
+                wins += 1
+            elif result == "L":
+                losses += 1
+            elif result == "T":
+                ties += 1
+        if not team_id or wins + losses + ties == 0:
+            continue
+        record = f"{wins}-{losses}"
+        if ties:
+            record = f"{record}-{ties}"
+        out[team_id] = record
+    return out
+
+
+def _matchup_prediction(payload: dict) -> NflGameDetailMatchupPrediction | None:
+    predictor = payload.get("predictor")
+    if not isinstance(predictor, dict):
+        return None
+    try:
+        away = float((predictor.get("awayTeam") or {}).get("gameProjection"))
+        home = float((predictor.get("homeTeam") or {}).get("gameProjection"))
+    except (TypeError, ValueError):
+        return None
+    return NflGameDetailMatchupPrediction(
+        away_win_pct=round(away),
+        home_win_pct=round(home),
+        source_label="ESPN game projection",
+    )
+
+
+def _leader_candidate(
+    blocks: list,
+    *,
+    team_id: str,
+    team_abbrev: str,
+    side: str,
+    espn_name: str,
+    key: str,
+    label: str,
+) -> tuple[NflGameLeaderCard, float] | None:
+    for block in blocks:
+        if not isinstance(block, dict):
+            continue
+        if str((block.get("team") or {}).get("id") or "") != team_id:
+            continue
+        for cat in block.get("leaders") or []:
+            if not isinstance(cat, dict) or str(cat.get("name") or "") != espn_name:
+                continue
+            entry = (cat.get("leaders") or [None])[0] or {}
+            if not isinstance(entry, dict):
+                return None
+            athlete = entry.get("athlete") or {}
+            if not isinstance(athlete, dict):
+                return None
+            name = str(athlete.get("displayName") or "").strip()
+            display = str(entry.get("displayValue") or "").strip()
+            yards, value = _parse_leader_yards(display)
+            if not name or yards is None:
+                return None
+            rank_raw = entry.get("rank")
+            try:
+                rank = int(rank_raw) if rank_raw is not None else None
+            except (TypeError, ValueError):
+                rank = None
+            card = NflGameLeaderCard(
+                key=key,  # type: ignore[arg-type]
+                label=label,
+                rank=rank,
+                value=value,
+                player_id=str(athlete.get("id") or "").strip(),
+                last_name=last_name_from_full(name),
+                team_abbrev=team_abbrev,
+                side=side,  # type: ignore[arg-type]
+                headshot_url=_headshot_url(athlete),
+            )
+            return card, yards
+    return None
+
+
+def _game_leaders(
+    payload: dict,
+    away: NflGameDetailTeam,
+    home: NflGameDetailTeam,
+) -> NflGameLeaders | None:
+    blocks = payload.get("leaders")
+    if not isinstance(blocks, list) or not blocks:
+        return None
+    cards: list[NflGameLeaderCard] = []
+    for espn_name, key, label in _GAME_LEADER_KEYS:
+        away_pick = _leader_candidate(
+            blocks,
+            team_id=away.id,
+            team_abbrev=away.abbrev,
+            side="away",
+            espn_name=espn_name,
+            key=key,
+            label=label,
+        )
+        home_pick = _leader_candidate(
+            blocks,
+            team_id=home.id,
+            team_abbrev=home.abbrev,
+            side="home",
+            espn_name=espn_name,
+            key=key,
+            label=label,
+        )
+        winner: NflGameLeaderCard | None = None
+        if away_pick and home_pick:
+            winner = away_pick[0] if away_pick[1] >= home_pick[1] else home_pick[0]
+        elif away_pick:
+            winner = away_pick[0]
+        elif home_pick:
+            winner = home_pick[0]
+        if winner is not None:
+            cards.append(winner)
+    if not cards:
+        return None
+    return NflGameLeaders(leaders=cards)
+
+
+def _injuries_for_team(blocks: list, team_id: str) -> list[NflGameDetailInjury]:
+    rows: list[NflGameDetailInjury] = []
+    for block in blocks:
+        if not isinstance(block, dict):
+            continue
+        if str((block.get("team") or {}).get("id") or "") != team_id:
+            continue
+        for item in block.get("injuries") or []:
+            if not isinstance(item, dict):
+                continue
+            athlete = item.get("athlete") or {}
+            if not isinstance(athlete, dict):
+                continue
+            name = str(athlete.get("displayName") or "").strip()
+            if not name:
+                continue
+            pos = athlete.get("position") or {}
+            position = (
+                str(pos.get("abbreviation") or "").strip() or None
+                if isinstance(pos, dict)
+                else None
+            )
+            details = item.get("details") or {}
+            detail = (
+                str(details.get("type") or "").strip() or None
+                if isinstance(details, dict)
+                else None
+            )
+            status = str(item.get("status") or "").strip() or "Unknown"
+            rows.append(
+                NflGameDetailInjury(
+                    name=name, position=position, status=status, detail=detail
+                )
+            )
+    return rows
+
+
+def _injuries(
+    payload: dict, away_id: str, home_id: str
+) -> NflGameDetailInjuries | None:
+    blocks = payload.get("injuries")
+    if not isinstance(blocks, list):
+        return None
+    away = _injuries_for_team(blocks, away_id)
+    home = _injuries_for_team(blocks, home_id)
+    if not away and not home:
+        return None
+    return NflGameDetailInjuries(away=away, home=home)
+
+
+def _float_stat(raw: object) -> float | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        return None
+
+
+def _season_line(team_block: dict) -> NflSeasonTeamStatLine:
+    values: dict[str, float | None] = {field: None for _, field in _SEASON_TEAM_STATS}
+    for stat in team_block.get("statistics") or []:
+        if not isinstance(stat, dict):
+            continue
+        name = str(stat.get("name") or "")
+        for espn_name, field in _SEASON_TEAM_STATS:
+            if name == espn_name:
+                values[field] = _float_stat(stat.get("displayValue") or stat.get("value"))
+    return NflSeasonTeamStatLine(**values)
+
+
+def _season_team_stats(payload: dict) -> NflSeasonTeamStatsPair | None:
+    teams = ((payload.get("boxscore") or {}).get("teams") or [])
+    by_side: dict[str, dict] = {}
+    for team in teams:
+        if not isinstance(team, dict):
+            continue
+        side = str(team.get("homeAway") or "")
+        if side in {"away", "home"}:
+            by_side[side] = team
+    if "away" not in by_side or "home" not in by_side:
+        return None
+    return NflSeasonTeamStatsPair(
+        away=_season_line(by_side["away"]),
+        home=_season_line(by_side["home"]),
+    )
+
+
+def _offense_positions(payload: dict) -> dict[str, dict]:
+    for chart in payload.get("depthchart") or []:
+        if not isinstance(chart, dict):
+            continue
+        positions = chart.get("positions") or {}
+        if isinstance(positions, dict) and "qb" in positions:
+            return positions
+    return {}
+
+
+def _starter_from_slot(positions: dict, slot: str, label: str) -> NflGameDetailStarter | None:
+    block = positions.get(slot) or {}
+    athletes = block.get("athletes") or [] if isinstance(block, dict) else []
+    athlete = athletes[0] if athletes and isinstance(athletes[0], dict) else None
+    if athlete is None:
+        return None
+    name = str(athlete.get("displayName") or "").strip()
+    if not name:
+        return None
+    jersey_raw = athlete.get("jersey")
+    jersey = str(jersey_raw).strip() if jersey_raw not in (None, "") else None
+    gtd = False
+    for injury in athlete.get("injuries") or []:
+        if not isinstance(injury, dict):
+            continue
+        status = str(injury.get("status") or "").strip().lower()
+        if status in {"questionable", "gtd"}:
+            gtd = True
+            break
+    return NflGameDetailStarter(
+        jersey=jersey,
+        name=name,
+        position=label,
+        gtd=gtd,
+    )
+
+
+def projected_starters_from_depth_charts(
+    away_chart: dict,
+    home_chart: dict,
+) -> NflGameDetailProjectedStarters | None:
+    away_pos = _offense_positions(away_chart)
+    home_pos = _offense_positions(home_chart)
+    away = [
+        starter
+        for slot, label in _OFFENSE_STARTER_SLOTS
+        if (starter := _starter_from_slot(away_pos, slot, label)) is not None
+    ]
+    home = [
+        starter
+        for slot, label in _OFFENSE_STARTER_SLOTS
+        if (starter := _starter_from_slot(home_pos, slot, label)) is not None
+    ]
+    if not away or not home:
+        return None
+    return NflGameDetailProjectedStarters(
+        note="from each team's depth chart",
+        away=away,
+        home=home,
+    )
+
+
+async def _attach_projected_starters(detail: NflGameDetail) -> NflGameDetail:
+    try:
+        away_chart, home_chart = await asyncio.gather(
+            fetch_espn_depth_chart(detail.away.id),
+            fetch_espn_depth_chart(detail.home.id),
+        )
+    except Exception as exc:
+        logger.warning(
+            "NFL depth charts unavailable for game %s: %s",
+            detail.espn_event_id,
+            exc,
+        )
+        return detail
+    starters = projected_starters_from_depth_charts(away_chart, home_chart)
+    if starters is None:
+        return detail
+    return detail.model_copy(update={"projected_starters": starters})
+
+
 def normalize_espn_summary(
     payload: dict[str, Any],
     *,
@@ -636,8 +1035,18 @@ def normalize_espn_summary(
         game_info = {}
     venue, venue_city, venue_state = _venue(game_info)
     situation, last_play_text = _situation(payload)
-    away = _team(away_c, FALLBACK_AWAY_COLOR)
-    home = _team(home_c, FALLBACK_HOME_COLOR)
+    last_5 = _last_five_by_team(payload) if status == "scheduled" else {}
+    away = _team(
+        away_c,
+        FALLBACK_AWAY_COLOR,
+        last_5=last_5.get(str((away_c.get("team") or {}).get("id") or "")),
+    )
+    home = _team(
+        home_c,
+        FALLBACK_HOME_COLOR,
+        last_5=last_5.get(str((home_c.get("team") or {}).get("id") or "")),
+    )
+    pregame = status == "scheduled"
     return NflGameDetail(
         espn_event_id=espn_event_id,
         status=status,
@@ -658,5 +1067,10 @@ def normalize_espn_summary(
         win_probability=_win_probability(payload),
         box_score=_box_score(payload, away.id, home.id),
         team_stats=_team_stats(payload),
+        matchup_prediction=_matchup_prediction(payload) if pregame else None,
+        projected_starters=None,
+        season_team_stats=_season_team_stats(payload) if pregame else None,
+        game_leaders=_game_leaders(payload, away, home) if pregame else None,
+        injuries=_injuries(payload, away.id, home.id) if pregame else None,
         fetched_at=fetched_at,
     )

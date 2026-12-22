@@ -2,11 +2,14 @@ import { Link, useParams } from "react-router-dom";
 import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { NflLiveCenter } from "@/features/nfl/game/NflLiveCenter";
+import { NflPregameCenter } from "@/features/nfl/game/NflPregameCenter";
+import { NFL_GAME_WRAP } from "@/features/nfl/game/nflGameLayout";
 import { mapNflGameDetail } from "@/features/nfl/game/mapNflGameDetail";
 import { useNflGameDetail } from "@/features/nfl/hooks/useNflGameDetail";
 import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
 
 const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+const PREGAME_PAGE_SHELL = `w-full space-y-[13px] py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 
 function BackLink() {
@@ -69,11 +72,20 @@ export function NflGameDetailPage() {
     );
   }
 
+  const detail = mapNflGameDetail(data);
+  const isPregame = detail.status === "scheduled";
+
   return (
     <GamesPageFrame>
-      <div className={PAGE_SHELL}>
+      <div className={isPregame ? PREGAME_PAGE_SHELL : PAGE_SHELL}>
         <BackLink />
-        <NflLiveCenter detail={mapNflGameDetail(data)} />
+        {isPregame ? (
+          <div data-testid="nfl-pregame-center" className={NFL_GAME_WRAP}>
+            <NflPregameCenter detail={detail} />
+          </div>
+        ) : (
+          <NflLiveCenter detail={detail} />
+        )}
       </div>
     </GamesPageFrame>
   );

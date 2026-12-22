@@ -2,17 +2,22 @@ from __future__ import annotations
 
 import logging
 
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
 from app.domains.nfl import scoreboard as nfl_scoreboard
 from app.domains.nfl.game_detail import get_game_detail
+from app.domains.nfl.odds import NflOddsResponse, get_today_odds
 from app.domains.nfl.prop_board import UnknownBoardBookError, get_nfl_prop_board
 from app.domains.nfl.schemas_game_detail import NflGameDetail
 from app.domains.nfl.schemas_scoreboard import (
     NflScoreboardDatesResponse,
     NflScoreboardResponse,
 )
+from app.domains.nfl.schemas_team_preview import NflTeamPreviewResponse
+from app.domains.nfl.team_preview import get_nfl_team_preview
 from app.domains.nfl.scoreboard import (
     get_scoreboard_for_date,
     get_today_scoreboard,
@@ -23,6 +28,12 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["nfl"])
 
 _NO_STORE = {"Cache-Control": "no-store"}
+
+
+@router.get("/nfl/odds/today", response_model=NflOddsResponse)
+async def nfl_odds_today(response: Response) -> NflOddsResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await get_today_odds()
 
 
 @router.get("/nfl/props/board", response_model=NbaPropBoardResponse)
@@ -59,6 +70,33 @@ async def nfl_game_detail(
         raise HTTPException(
             status_code=502,
             detail="NFL game is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get(
+    "/nfl/games/{espn_event_id}/team-preview",
+    response_model=NflTeamPreviewResponse,
+)
+async def nfl_team_preview(
+    espn_event_id: str,
+    response: Response,
+    side: Literal["away", "home"] = Query(...),
+) -> NflTeamPreviewResponse:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await get_nfl_team_preview(espn_event_id, side)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found",
+            headers=_NO_STORE,
+        ) from exc
+    except Exception as exc:
+        logger.warning("NFL team preview unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="NFL team preview is temporarily unavailable",
             headers=_NO_STORE,
         ) from exc
 

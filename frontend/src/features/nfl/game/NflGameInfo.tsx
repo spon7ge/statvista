@@ -11,13 +11,19 @@ import {
 } from "@/features/basketball/game/WnbaGameInfo";
 import type { NflGameDetail } from "./types";
 
-export function NflGameInfo({ detail }: { detail: NflGameDetail }) {
+export function NflGameInfo({
+  detail,
+  className = "",
+}: {
+  detail: NflGameDetail;
+  className?: string;
+}) {
   const venue = detail.venue?.trim() || null;
   const location = formatVenueLocation(detail.venueCity, detail.venueState);
   const broadcast = detail.broadcast?.trim() || null;
 
   return (
-    <GameSection data-testid="nfl-game-info">
+    <GameSection data-testid="nfl-game-info" className={className}>
       <h3 className="mb-[9px] font-semibold">Game Info</h3>
       <div className="space-y-[13px]">
         {detail.gameDate ? (

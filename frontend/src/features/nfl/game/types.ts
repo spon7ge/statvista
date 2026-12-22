@@ -8,6 +8,78 @@ export type NflGameDetailTeam = {
   color: string;
   logoUrl: string | null;
   record: string | null;
+  last5: string | null;
+};
+
+export type NflGameDetailStarter = {
+  jersey: string | null;
+  name: string;
+  position: string | null;
+  gtd: boolean;
+};
+
+export type NflGameDetailProjectedStarters = {
+  note: string;
+  away: NflGameDetailStarter[];
+  home: NflGameDetailStarter[];
+};
+
+export type NflGameDetailMatchupPrediction = {
+  awayWinPct: number;
+  homeWinPct: number;
+  sourceLabel: string;
+};
+
+export type NflGameLeaderCard = {
+  key: "pass_yds" | "rush_yds" | "rec_yds";
+  label: string;
+  rank: number | null;
+  value: string;
+  playerId: string;
+  lastName: string;
+  teamAbbrev: string;
+  side: "away" | "home";
+  headshotUrl: string | null;
+};
+
+export type NflGameLeaders = {
+  leaders: NflGameLeaderCard[];
+};
+
+export type NflSeasonTeamStatLine = {
+  pts: number | null;
+  ypg: number | null;
+  passYpg: number | null;
+  rushYpg: number | null;
+  ptsAllowed: number | null;
+  ypgAllowed: number | null;
+  passYpgAllowed: number | null;
+  rushYpgAllowed: number | null;
+  ptsRank: number | null;
+  ypgRank: number | null;
+  passYpgRank: number | null;
+  rushYpgRank: number | null;
+  ptsAllowedRank: number | null;
+  ypgAllowedRank: number | null;
+  passYpgAllowedRank: number | null;
+  rushYpgAllowedRank: number | null;
+};
+
+export type NflSeasonTeamStatsPair = {
+  away: NflSeasonTeamStatLine;
+  home: NflSeasonTeamStatLine;
+};
+
+export type NflGameDetailInjury = {
+  name: string;
+  position: string | null;
+  status: string;
+  detail: string | null;
+};
+
+export type NflGameDetailInjuries = {
+  away: NflGameDetailInjury[];
+  home: NflGameDetailInjury[];
 };
 
 export type NflGameDetailOfficial = {
@@ -117,5 +189,10 @@ export type NflGameDetail = {
   winProbability: NflGameDetailWinProbability | null;
   boxScore: NflGameDetailBoxScore | null;
   teamStats: NflGameDetailTeamStat[];
+  matchupPrediction: NflGameDetailMatchupPrediction | null;
+  projectedStarters: NflGameDetailProjectedStarters | null;
+  seasonTeamStats: NflSeasonTeamStatsPair | null;
+  gameLeaders: NflGameLeaders | null;
+  injuries: NflGameDetailInjuries | null;
   fetchedAt: string;
 };

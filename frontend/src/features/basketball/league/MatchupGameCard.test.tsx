@@ -59,7 +59,20 @@ describe("MatchupGameCard", () => {
     ).toHaveAttribute("href", "/nfl/games/401873139");
   });
 
-  it("does not link scheduled or final NFL games", () => {
+  it("links scheduled NFL games to NFL game detail", () => {
+    renderCard({
+      ...liveGame,
+      league: "nfl",
+      espnEventId: "401873140",
+      status: "scheduled",
+      statusLabel: "8:15 PM ET",
+    });
+    expect(
+      screen.getByRole("link", { name: /golden state valkyries/i }),
+    ).toHaveAttribute("href", "/nfl/games/401873140");
+  });
+
+  it("does not link final NFL games", () => {
     renderCard({
       ...liveGame,
       league: "nfl",

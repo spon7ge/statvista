@@ -98,7 +98,9 @@ def _espn_status(
 
 
 def _espn_team_record(competitor: dict) -> str | None:
-    for rec in competitor.get("records") or []:
+    # Scoreboard uses `records`; the summary payload uses `record`.
+    rows = competitor.get("records") or competitor.get("record") or []
+    for rec in rows:
         if not isinstance(rec, dict):
             continue
         if rec.get("type") == "total" or str(rec.get("name") or "").lower() in {
@@ -109,7 +111,7 @@ def _espn_team_record(competitor: dict) -> str | None:
             summary = rec.get("summary")
             if summary:
                 return str(summary)
-    for rec in competitor.get("records") or []:
+    for rec in rows:
         if isinstance(rec, dict) and rec.get("summary"):
             return str(rec["summary"])
     return None

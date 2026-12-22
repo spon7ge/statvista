@@ -52,6 +52,8 @@ export type ApiPropBoardRow = ApiNbaPropBoardRow | ApiTennisPropBoardRow;
 
 export type ApiWnbaTeamPreviewResponse = Schemas["WnbaTeamPreviewResponse"];
 export type ApiNbaTeamPreviewResponse = Schemas["NbaTeamPreviewResponse"];
+export type ApiNflTeamPreviewResponse = Schemas["NflTeamPreviewResponse"];
+export type ApiNflOddsResponse = Schemas["WnbaOddsResponse"];
 
 export type WnbaTeamPreviewParams = {
   espnEventId: string;
@@ -59,6 +61,7 @@ export type WnbaTeamPreviewParams = {
 };
 
 export type NbaTeamPreviewParams = WnbaTeamPreviewParams;
+export type NflTeamPreviewParams = WnbaTeamPreviewParams;
 
 export type WnbaGamePropsParams = {
   espnEventId: string;
@@ -338,6 +341,32 @@ export async function fetchMlbScoreboardByDate(
   );
   if (!res.ok) {
     throw new Error(`MLB scoreboard request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchNflOdds(): Promise<ApiNflOddsResponse> {
+  const res = await fetch(`${API_BASE}/api/nfl/odds/today`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`NFL odds request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchNflTeamPreview({
+  espnEventId,
+  side,
+}: NflTeamPreviewParams): Promise<ApiNflTeamPreviewResponse> {
+  const qs = new URLSearchParams({ side });
+  const res = await fetch(
+    `${API_BASE}/api/nfl/games/${encodeURIComponent(espnEventId)}/team-preview?${qs}`,
+    { headers: { Accept: "application/json" }, cache: "no-store" },
+  );
+  if (!res.ok) {
+    throw new Error(`NFL team preview request failed: ${res.status}`);
   }
   return res.json();
 }

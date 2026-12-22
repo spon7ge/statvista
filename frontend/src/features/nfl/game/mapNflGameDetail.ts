@@ -27,6 +27,7 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
       color: data.away.color,
       logoUrl: data.away.logo_url,
       record: data.away.record ?? null,
+      last5: data.away.last_5 ?? null,
     },
     home: {
       id: data.home.id,
@@ -36,6 +37,7 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
       color: data.home.color,
       logoUrl: data.home.logo_url,
       record: data.home.record ?? null,
+      last5: data.home.last_5 ?? null,
     },
     lineScore: data.line_score
       ? {
@@ -122,6 +124,90 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
       awayValue: stat.away_value,
       homeValue: stat.home_value,
     })),
+    matchupPrediction: data.matchup_prediction
+      ? {
+          awayWinPct: data.matchup_prediction.away_win_pct,
+          homeWinPct: data.matchup_prediction.home_win_pct,
+          sourceLabel: data.matchup_prediction.source_label,
+        }
+      : null,
+    projectedStarters: data.projected_starters
+      ? {
+          note: data.projected_starters.note,
+          away: data.projected_starters.away.map((starter) => ({
+            jersey: starter.jersey ?? null,
+            name: starter.name,
+            position: starter.position ?? null,
+            gtd: starter.gtd,
+          })),
+          home: data.projected_starters.home.map((starter) => ({
+            jersey: starter.jersey ?? null,
+            name: starter.name,
+            position: starter.position ?? null,
+            gtd: starter.gtd,
+          })),
+        }
+      : null,
+    seasonTeamStats: data.season_team_stats
+      ? {
+          away: mapSeasonLine(data.season_team_stats.away),
+          home: mapSeasonLine(data.season_team_stats.home),
+        }
+      : null,
+    gameLeaders: data.game_leaders
+      ? {
+          leaders: data.game_leaders.leaders.map((card) => ({
+            key: card.key,
+            label: card.label,
+            rank: card.rank ?? null,
+            value: card.value,
+            playerId: card.player_id,
+            lastName: card.last_name,
+            teamAbbrev: card.team_abbrev,
+            side: card.side,
+            headshotUrl: card.headshot_url ?? null,
+          })),
+        }
+      : null,
+    injuries: data.injuries
+      ? {
+          away: data.injuries.away.map((injury) => ({
+            name: injury.name,
+            position: injury.position ?? null,
+            status: injury.status,
+            detail: injury.detail ?? null,
+          })),
+          home: data.injuries.home.map((injury) => ({
+            name: injury.name,
+            position: injury.position ?? null,
+            status: injury.status,
+            detail: injury.detail ?? null,
+          })),
+        }
+      : null,
     fetchedAt: data.fetched_at,
+  };
+}
+
+function mapSeasonLine(
+  line: NonNullable<ApiNflGameDetail["season_team_stats"]>["away"],
+) {
+  return {
+    pts: line.pts ?? null,
+    ypg: line.ypg ?? null,
+    passYpg: line.pass_ypg ?? null,
+    rushYpg: line.rush_ypg ?? null,
+    ptsAllowed: line.pts_allowed ?? null,
+    ypgAllowed: line.ypg_allowed ?? null,
+    passYpgAllowed: line.pass_ypg_allowed ?? null,
+    rushYpgAllowed: line.rush_ypg_allowed ?? null,
+    ptsRank: line.pts_rank ?? null,
+    ypgRank: line.ypg_rank ?? null,
+    passYpgRank: line.pass_ypg_rank ?? null,
+    rushYpgRank: line.rush_ypg_rank ?? null,
+    ptsAllowedRank: line.pts_allowed_rank ?? null,
+    ypgAllowedRank: line.ypg_allowed_rank ?? null,
+    passYpgAllowedRank: line.pass_ypg_allowed_rank ?? null,
+    rushYpgAllowedRank: line.rush_ypg_allowed_rank ?? null,
   };
 }

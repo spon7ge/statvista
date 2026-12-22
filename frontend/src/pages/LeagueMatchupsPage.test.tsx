@@ -445,8 +445,8 @@ describe("LeagueMatchupsPage date nav", () => {
       screen.getByRole("link", { name: /chicago bears/i }),
     ).toHaveAttribute("href", "/nfl/games/1");
     expect(
-      screen.queryByRole("link", { name: /dallas cowboys/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("link", { name: /dallas cowboys/i }),
+    ).toHaveAttribute("href", "/nfl/games/3");
     expect(
       screen.queryByRole("link", { name: /seattle seahawks/i }),
     ).not.toBeInTheDocument();
