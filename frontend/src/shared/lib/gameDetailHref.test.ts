@@ -71,7 +71,7 @@ describe("gameDetailHref", () => {
     ).toBe("/nfl/games/401772001");
   });
 
-  it("returns null for final NFL games", () => {
+  it("returns /nfl/games/:id for final NFL games", () => {
     expect(
       gameDetailHref({
         league: "nfl",
@@ -79,6 +79,6 @@ describe("gameDetailHref", () => {
         mlbGamePk: null,
         status: "final",
       }),
-    ).toBeNull();
+    ).toBe("/nfl/games/401772001");
   });
 });

@@ -160,6 +160,32 @@ describe("NflGameDetailPage", () => {
     expect(screen.getByRole("tab", { name: "Eagles" })).toBeInTheDocument();
   });
 
+  it("routes final NFL games to NflFinalCenter", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...apiPayload(),
+        status: "final",
+        status_label: "Final",
+        away: { ...apiPayload().away, score: 23 },
+        home: { ...apiPayload().home, score: 20 },
+      }),
+    });
+
+    renderGameDetail("401873139");
+
+    expect(await screen.findByTestId("nfl-final-center")).toBeInTheDocument();
+    expect(screen.queryByTestId("nfl-live-center")).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Boxscore" })).toBeInTheDocument();
+    expect(screen.getByText("Final")).toBeInTheDocument();
+    expect(screen.queryByTestId("nfl-field")).not.toBeInTheDocument();
+    expect(screen.getByTestId("nfl-play-feed")).toBeInTheDocument();
+  });
+
   it("shows unable to load when the game request fails", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 502 });
 

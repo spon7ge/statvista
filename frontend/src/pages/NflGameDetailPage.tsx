@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
+import { NflFinalCenter } from "@/features/nfl/game/NflFinalCenter";
 import { NflLiveCenter } from "@/features/nfl/game/NflLiveCenter";
 import { NflPregameCenter } from "@/features/nfl/game/NflPregameCenter";
 import { NFL_GAME_WRAP } from "@/features/nfl/game/nflGameLayout";
@@ -74,18 +75,21 @@ export function NflGameDetailPage() {
 
   const detail = mapNflGameDetail(data);
   const isPregame = detail.status === "scheduled";
+  const center = isPregame ? (
+    <div data-testid="nfl-pregame-center" className={NFL_GAME_WRAP}>
+      <NflPregameCenter detail={detail} />
+    </div>
+  ) : detail.status === "final" ? (
+    <NflFinalCenter detail={detail} />
+  ) : (
+    <NflLiveCenter detail={detail} />
+  );
 
   return (
     <GamesPageFrame>
       <div className={isPregame ? PREGAME_PAGE_SHELL : PAGE_SHELL}>
         <BackLink />
-        {isPregame ? (
-          <div data-testid="nfl-pregame-center" className={NFL_GAME_WRAP}>
-            <NflPregameCenter detail={detail} />
-          </div>
-        ) : (
-          <NflLiveCenter detail={detail} />
-        )}
+        {center}
       </div>
     </GamesPageFrame>
   );

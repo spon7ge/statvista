@@ -17,7 +17,8 @@ export function gameDetailHref(game: {
       game.espnEventId &&
       (game.status === "live" ||
         game.status === "halftime" ||
-        game.status === "scheduled")
+        game.status === "scheduled" ||
+        game.status === "final")
     ) {
       return `/nfl/games/${game.espnEventId}`;
     }

@@ -448,8 +448,8 @@ describe("LeagueMatchupsPage date nav", () => {
       screen.getByRole("link", { name: /dallas cowboys/i }),
     ).toHaveAttribute("href", "/nfl/games/3");
     expect(
-      screen.queryByRole("link", { name: /seattle seahawks/i }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("link", { name: /seattle seahawks/i }),
+    ).toHaveAttribute("href", "/nfl/games/2");
   });
 
   it("renders WNBA live now and rest of the slate", () => {

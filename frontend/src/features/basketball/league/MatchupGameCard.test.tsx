@@ -72,7 +72,7 @@ describe("MatchupGameCard", () => {
     ).toHaveAttribute("href", "/nfl/games/401873140");
   });
 
-  it("does not link final NFL games", () => {
+  it("links final NFL games to NFL game detail", () => {
     renderCard({
       ...liveGame,
       league: "nfl",
@@ -80,7 +80,9 @@ describe("MatchupGameCard", () => {
       status: "final",
       statusLabel: "Final",
     });
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /golden state valkyries/i }),
+    ).toHaveAttribute("href", "/nfl/games/401873139");
   });
 
   it("links to NBA game detail when espnEventId is set", () => {
