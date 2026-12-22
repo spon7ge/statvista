@@ -40,6 +40,8 @@ export function collectBoardBookCountOptions(
     const count = boardBookCount(row);
     if (count > max) max = count;
   }
+  // Keep 4, 5, and 6 available so the default selection is always on the menu.
+  if (rows.length > 0) max = Math.max(max, 6);
   const options: { value: string; label: string }[] = [];
   for (let n = 1; n <= max; n += 1) {
     options.push({

@@ -41,7 +41,7 @@ describe("boardBookCount", () => {
 });
 
 describe("collectBoardBookCountOptions", () => {
-  it("lists every count from 1 through the fullest row", () => {
+  it("lists counts through at least 6 so the default books stay selectable", () => {
     expect(
       collectBoardBookCountOptions([
         { line: 1.5, books: [] },
@@ -51,7 +51,28 @@ describe("collectBoardBookCountOptions", () => {
       { value: "1", label: "1 book" },
       { value: "2", label: "2 books" },
       { value: "3", label: "3 books" },
+      { value: "4", label: "4 books" },
+      { value: "5", label: "5 books" },
+      { value: "6", label: "6 books" },
     ]);
+  });
+
+  it("keeps listing past 6 when a row has more books", () => {
+    expect(
+      collectBoardBookCountOptions([
+        {
+          line: 1.5,
+          books: [
+            chip("draftkings", -110),
+            chip("fanduel", -108),
+            chip("pinnacle", -105),
+            chip("kalshi", -102),
+            chip("polymarket", -101),
+            chip("bovada", -104),
+          ],
+        },
+      ]).at(-1),
+    ).toEqual({ value: "7", label: "7 books" });
   });
 
   it("returns no options when the board is empty", () => {
