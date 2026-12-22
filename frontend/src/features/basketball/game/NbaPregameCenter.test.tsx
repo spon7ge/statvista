@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,9 +10,19 @@ import type {
 } from "../lib/types";
 import { NbaPregameCenter } from "./NbaPregameCenter";
 
+const fetchNbaTeamPreview = vi.fn();
+
 vi.mock("@/features/basketball/hooks/useNbaOdds", () => ({
   useNbaOdds: () => ({ data: null, isPending: false }),
 }));
+
+vi.mock("@/shared/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/lib/api")>();
+  return {
+    ...actual,
+    fetchNbaTeamPreview: (...args: unknown[]) => fetchNbaTeamPreview(...args),
+  };
+});
 
 vi.mock("@/features/basketball/hooks/useGamePlayers", () => ({
   useGamePlayers: () => ({
@@ -136,7 +146,22 @@ function follows(earlier: HTMLElement, later: HTMLElement): boolean {
 }
 
 describe("NbaPregameCenter", () => {
-  it("shows only the Preview tab", () => {
+  beforeEach(() => {
+    fetchNbaTeamPreview.mockReset();
+    fetchNbaTeamPreview.mockResolvedValue({
+      side: "away",
+      team: {
+        id: "away1",
+        abbrev: "MIN",
+        name: "Minnesota Lynx",
+        logo_url: null,
+      },
+      leaders: [],
+      roster: [],
+    });
+  });
+
+  it("shows Preview next to both team names", () => {
     const detail = buildScheduledDetail({ league: "nba" });
 
     renderWithClient(<NbaPregameCenter detail={detail} />);
@@ -152,8 +177,11 @@ describe("NbaPregameCenter", () => {
     expect(screen.queryByRole("tab", { name: "Players" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Props" })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("tab", { name: detail.away.name }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("tab", { name: detail.away.name }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("tab", { name: detail.home.name }),
+    ).toBeInTheDocument();
   });
 
   it("places Game Leaders above Team Stats and the prediction under Odds", () => {
@@ -227,4 +255,16 @@ describe("NbaPregameCenter", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("loads the away team season averages from the team tab", async () => {
+    const user = userEvent.setup();
+    const detail = buildScheduledDetail({ league: "nba" });
+    renderWithClient(<NbaPregameCenter detail={detail} />);
+
+    await user.click(screen.getByRole("tab", { name: detail.away.name }));
+
+    expect(await screen.findByTestId("nba-team-preview")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("nba-preview-left-column"),
+    ).not.toBeInTheDocument();
+  });
 });

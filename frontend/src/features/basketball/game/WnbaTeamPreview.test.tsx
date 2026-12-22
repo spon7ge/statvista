@@ -67,6 +67,7 @@ const fixture: ApiWnbaTeamPreviewResponse = {
       jersey: "24",
       position: "F",
       gp: 28,
+      gs: 28,
       min: "34.2",
       pts: "26.6",
       reb: "8.5",
@@ -74,9 +75,18 @@ const fixture: ApiWnbaTeamPreviewResponse = {
       stl: "1.8",
       blk: "1.5",
       to: "2.1",
+      fgm: "9.4",
+      fga: "18.4",
       fg_pct: ".512",
+      fg3m: "1.9",
+      fg3a: "5.0",
       fg3_pct: ".380",
+      ftm: "5.9",
+      fta: "6.9",
       ft_pct: ".850",
+      oreb: "1.4",
+      dreb: "7.1",
+      pf: "2.2",
       usg_pct: "26.0",
       efg_pct: "54.2",
       ts_pct: "58.1",
@@ -104,7 +114,9 @@ describe("WnbaTeamPreview", () => {
       screen.getByRole("heading", { name: "Team Leaders" }),
     ).toBeInTheDocument();
     expect(screen.getByTestId("wnba-team-roster-table")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Roster" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Season averages" }),
+    ).toBeInTheDocument();
 
     expect(screen.getByTestId("wnba-team-leader-card-ppg")).toHaveStyle({
       backgroundColor: "#236192",
@@ -116,42 +128,45 @@ describe("WnbaTeamPreview", () => {
     expect(screen.queryByText("SC-EFF")).not.toBeInTheDocument();
     expect(screen.queryByText("PPEP")).not.toBeInTheDocument();
     expect(screen.queryByText("RTG")).not.toBeInTheDocument();
-    expect(screen.getByText("+/-")).toBeInTheDocument();
+    expect(screen.queryByText("+/-")).not.toBeInTheDocument();
     const leadersGrid = screen.getByTestId("wnba-team-leader-card-ppg").parentElement;
     expect(leadersGrid).toHaveClass("grid-cols-5");
 
     const rosterTable = screen.getByTestId("wnba-team-roster-table");
     expect(rosterTable.className).toContain("overflow-x-auto");
+    const text = rosterTable.textContent ?? "";
+    let cursor = 0;
     for (const col of [
-      "POS",
+      "Name",
       "GP",
+      "GS",
       "MIN",
       "PTS",
       "REB",
       "AST",
       "STL",
       "BLK",
-      "TO",
+      "FGM",
+      "FGA",
       "FG%",
+      "3PM",
+      "3PA",
       "3P%",
+      "FTM",
+      "FTA",
       "FT%",
-      "USG%",
-      "EFG%",
       "TS%",
-      "AST%",
-      "AST/TO",
-      "OREB%",
-      "DREB%",
-      "REB%",
-      "TOV%",
-      "OFF",
-      "DEF",
-      "NET",
-      "PIE",
-      "+/-",
+      "OREB",
+      "DREB",
+      "TOV",
+      "PF",
     ]) {
-      expect(rosterTable).toHaveTextContent(col);
+      const next = text.indexOf(col, cursor);
+      expect(next).toBeGreaterThanOrEqual(cursor);
+      cursor = next + col.length;
     }
+    expect(rosterTable).not.toHaveTextContent("USG%");
+    expect(rosterTable).not.toHaveTextContent("PIE");
   });
 
   it("uses root test id", () => {

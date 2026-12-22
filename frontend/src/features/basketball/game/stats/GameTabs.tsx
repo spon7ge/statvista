@@ -6,10 +6,14 @@ export type GameTab = { id: string; label: string };
 
 type TabTeams = { away: string; home: string };
 
-/** Props stays off until that tab exists. Players replaces the Away/Home preview tabs. */
-export function tabsForGame(status: GameStatus, _teams: TabTeams): GameTab[] {
+/** Props stays off until that tab exists. Scheduled games keep Preview plus both teams. */
+export function tabsForGame(status: GameStatus, teams: TabTeams): GameTab[] {
   if (status === "scheduled") {
-    return [{ id: "preview", label: "Preview" }];
+    return [
+      { id: "preview", label: "Preview" },
+      { id: "away", label: teams.away },
+      { id: "home", label: teams.home },
+    ];
   }
   if (status === "final") {
     return [
@@ -80,7 +84,7 @@ export function GameTabs({
             role="tab"
             aria-selected={active === tab.id}
             aria-controls={`${idPrefix}${tab.id}-panel`}
-            className={`border-b-2 px-5 py-2 text-sm font-medium transition-colors ${
+            className={`border-b-2 px-5 py-2 text-[18px] font-medium transition-colors ${
               active === tab.id
                 ? "border-c4 text-c3"
                 : "border-transparent text-c3 hover:text-c3"

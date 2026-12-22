@@ -29,6 +29,7 @@ class WnbaTeamRosterRow(BaseModel):
     jersey: str | None = None
     position: str | None = None
     gp: int | None = None
+    gs: int | None = None
     min: str | None = None
     pts: str | None = None
     reb: str | None = None
@@ -36,9 +37,18 @@ class WnbaTeamRosterRow(BaseModel):
     stl: str | None = None
     blk: str | None = None
     to: str | None = None
+    fgm: str | None = None
+    fga: str | None = None
     fg_pct: str | None = None
+    fg3m: str | None = None
+    fg3a: str | None = None
     fg3_pct: str | None = None
+    ftm: str | None = None
+    fta: str | None = None
     ft_pct: str | None = None
+    oreb: str | None = None
+    dreb: str | None = None
+    pf: str | None = None
     usg_pct: str | None = None
     efg_pct: str | None = None
     ts_pct: str | None = None

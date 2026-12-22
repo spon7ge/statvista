@@ -310,7 +310,7 @@ function SeasonTable({
               {rows.map((row, index) => (
                 <li
                   key={row.playerId}
-                  className="flex items-baseline gap-3 border-b border-line py-1.5 text-[16px]"
+                  className="flex items-baseline gap-3 border-b border-line py-1.5 text-[18px]"
                 >
                   <span className="w-28 shrink-0 truncate whitespace-nowrap text-c3">
                     {row.name}

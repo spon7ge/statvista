@@ -26,7 +26,7 @@ function StatTable({ group }: { group: NflGameDetailBoxGroup }) {
           aria-label={label}
           className="w-max min-w-full border-collapse text-left"
         >
-          <caption className="mb-2 text-left text-[16px] font-semibold text-c3">
+          <caption className="mb-2 text-left text-[18px] font-semibold text-c3">
             {label}
           </caption>
           <thead>
@@ -49,7 +49,7 @@ function StatTable({ group }: { group: NflGameDetailBoxGroup }) {
             {group.athletes.map((athlete) => (
               <tr
                 key={`${group.name}-${athlete.espnAthleteId ?? athlete.name}`}
-                className="border-b border-line text-[16px]"
+                className="border-b border-line text-[18px]"
               >
                 <th
                   className="sticky left-0 bg-c2 py-1.5 pr-4 text-left font-medium text-c3"

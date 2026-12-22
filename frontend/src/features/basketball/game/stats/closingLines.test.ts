@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { boxCloseText, lineMove, sideResult, type ClosingOutcome } from "./closingLines";
+import { boxCloseText, lineMove, playerStat, sideResult, type ClosingOutcome } from "./closingLines";
 
-const columns = ["MIN", "PTS", "FG", "3PT", "FT", "REB", "AST"];
+const columns = ["MIN", "PTS", "REB", "AST", "FG", "3P", "FT"];
 
 function outcome(over: Partial<ClosingOutcome> = {}): ClosingOutcome {
   return {
@@ -17,13 +17,13 @@ function outcome(over: Partial<ClosingOutcome> = {}): ClosingOutcome {
 
 describe("closing lines", () => {
   it("marks a final over, a miss, a push, and leaves a live line unmarked", () => {
-    const values = ["36", "31", "10-20", "3-8", "8-8", "8", "5"];
+    const values = ["36", "31", "8", "5", "10-20", "3-8", "8-8"];
     const final = boxCloseText("Jayson Tatum", columns, values, [outcome()], true);
     expect(final.startsWith("PTS 31 / 26.5 ✓")).toBe(true);
     const miss = boxCloseText(
       "Jayson Tatum",
       columns,
-      ["36", "20", "10-20", "3-8", "8-8", "8", "5"],
+      ["36", "20", "8", "5", "10-20", "3-8", "8-8"],
       [outcome()],
       true,
     );
@@ -31,7 +31,7 @@ describe("closing lines", () => {
     const push = boxCloseText(
       "Jayson Tatum",
       columns,
-      ["36", "26", "10-20", "3-8", "8-8", "8", "5"],
+      ["36", "26", "8", "5", "10-20", "3-8", "8-8"],
       [outcome({ closing: { line: 26 } })],
       true,
     );
@@ -49,5 +49,9 @@ describe("closing lines", () => {
     expect(sideResult(31, 26.5, "under")).toBe("miss");
     expect(sideResult(20, 26.5, "under")).toBe("hit");
     expect(sideResult(26, 26, "over")).toBe("push");
+  });
+
+  it("reads made threes from the 3P box-score column", () => {
+    expect(playerStat(columns, ["36", "31", "8", "5", "10-20", "3-8", "8-8"], "player_threes")).toBe(3);
   });
 });

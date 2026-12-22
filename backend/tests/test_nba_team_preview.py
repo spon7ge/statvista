@@ -218,6 +218,9 @@ async def test_get_nba_team_preview_soft_fails_stats(monkeypatch, tmp_path):
     ), patch(
         "app.domains.nba.team_preview.fetch_espn_roster",
         new=AsyncMock(return_value=_roster_payload()),
+    ), patch(
+        "app.domains.nba.team_preview.fetch_games_started",
+        new=AsyncMock(return_value={}),
     ):
         result = await get_nba_team_preview("401810001", "away")
 
@@ -301,6 +304,10 @@ async def test_team_preview_reads_advanced_stats_from_ranks():
             new=AsyncMock(return_value=_roster_payload()),
         ),
         patch(
+            "app.domains.nba.team_preview.fetch_games_started",
+            new=AsyncMock(return_value={}),
+        ),
+        patch(
             "app.domains.nba.team_preview.load_player_ranks",
             return_value={
                 "alpha guard": {
@@ -324,3 +331,64 @@ async def test_team_preview_reads_advanced_stats_from_ranks():
     assert guard.pie == "18.0"
     assert guard.pts is None
     assert {"sh_eff", "sc_eff", "ppep", "rtg"}.isdisjoint(guard.model_dump())
+
+
+@pytest.mark.asyncio
+async def test_team_preview_reads_season_average_counting_stats_and_games_started():
+    with (
+        patch(
+            "app.domains.nba.team_preview.get_game_detail",
+            new=AsyncMock(return_value=_scheduled_detail()),
+        ),
+        patch(
+            "app.domains.nba.team_preview.fetch_espn_roster",
+            new=AsyncMock(return_value=_roster_payload()),
+        ),
+        patch(
+            "app.domains.nba.team_preview.load_player_ranks",
+            return_value={
+                "alpha guard": {
+                    "name": "Alpha Guard",
+                    "gp": 10,
+                    "min": "32.0",
+                    "pts": "20.1",
+                    "reb": "4.2",
+                    "ast": "8.3",
+                    "stl": "1.7",
+                    "blk": "0.3",
+                    "fgm": "7.1",
+                    "fga": "15.0",
+                    "fg_pct": "47.3",
+                    "fg3m": "2.4",
+                    "fg3a": "6.1",
+                    "fg3_pct": "39.3",
+                    "ftm": "3.5",
+                    "fta": "4.0",
+                    "ft_pct": "87.5",
+                    "ts_pct": "58.2",
+                    "oreb": "0.8",
+                    "dreb": "3.4",
+                    "to": "2.1",
+                    "pf": "2.0",
+                }
+            },
+        ),
+        patch(
+            "app.domains.nba.team_preview.fetch_games_started",
+            new=AsyncMock(return_value={"1": 9}),
+        ),
+    ):
+        result = await get_nba_team_preview("401810001", "away")
+
+    guard = next(row for row in result.roster if row.name == "Alpha Guard")
+    assert guard.gs == 9
+    assert guard.fgm == "7.1"
+    assert guard.fga == "15.0"
+    assert guard.fg3m == "2.4"
+    assert guard.fg3a == "6.1"
+    assert guard.ftm == "3.5"
+    assert guard.fta == "4.0"
+    assert guard.oreb == "0.8"
+    assert guard.dreb == "3.4"
+    assert guard.pf == "2.0"
+    assert guard.ts_pct == "58.2"

@@ -184,9 +184,9 @@ export function NbaGameOddsBoard({
         {asOf ? <p className="text-right text-xs text-c3">{asOf}</p> : null}
       </div>
       {isPending ? (
-        <p className="text-[16px] text-c3">Loading odds…</p>
+        <p className="text-[18px] text-c3">Loading odds…</p>
       ) : completeBoards.length === 0 ? (
-        <p className="text-[16px] text-c3">Odds unavailable</p>
+        <p className="text-[18px] text-c3">Odds unavailable</p>
       ) : (
         <div className="space-y-4">
           <OddsColumnHeaders />

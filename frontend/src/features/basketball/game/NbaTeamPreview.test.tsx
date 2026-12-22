@@ -14,6 +14,7 @@ const fixture: ApiNbaTeamPreviewResponse = {
       jersey: "30",
       position: "G",
       gp: 4,
+      gs: 4,
       min: "32.0",
       pts: "28.5",
       reb: "4.0",
@@ -21,9 +22,18 @@ const fixture: ApiNbaTeamPreviewResponse = {
       stl: "1.0",
       blk: "0.2",
       to: "2.4",
+      fgm: "10.1",
+      fga: "21.5",
       fg_pct: ".470",
+      fg3m: "4.2",
+      fg3a: "10.2",
       fg3_pct: ".410",
+      ftm: "4.1",
+      fta: "4.5",
       ft_pct: ".920",
+      oreb: "0.6",
+      dreb: "3.4",
+      pf: "1.8",
       usg_pct: "31.2",
       efg_pct: "58.4",
       ts_pct: "62.0",
@@ -43,29 +53,47 @@ const fixture: ApiNbaTeamPreviewResponse = {
   ],
 };
 
+const SEASON_AVG_COLUMNS = [
+  "Name",
+  "GP",
+  "GS",
+  "MIN",
+  "PTS",
+  "REB",
+  "AST",
+  "STL",
+  "BLK",
+  "FGM",
+  "FGA",
+  "FG%",
+  "3PM",
+  "3PA",
+  "3P%",
+  "FTM",
+  "FTA",
+  "FT%",
+  "TS%",
+  "OREB",
+  "DREB",
+  "TOV",
+  "PF",
+] as const;
+
 describe("NbaTeamPreview", () => {
-  it("shows usage and efficiency after FT% on the roster", () => {
+  it("shows season averages in the requested column order", () => {
     render(<NbaTeamPreview data={fixture} isPending={false} error={null} />);
 
     const table = screen.getByTestId("nba-team-roster-table");
     const text = table.textContent ?? "";
-    const ft = text.indexOf("FT%");
-    const usg = text.indexOf("USG%");
-    const efg = text.indexOf("EFG%");
-    const ts = text.indexOf("TS%");
-    const pie = text.indexOf("PIE");
-    const plusMinus = text.indexOf("+/-");
-    expect(ft).toBeLessThan(usg);
-    expect(usg).toBeLessThan(efg);
-    expect(efg).toBeLessThan(ts);
-    expect(ts).toBeLessThan(pie);
-    expect(pie).toBeLessThan(plusMinus);
-    expect(screen.queryByText("RTG")).not.toBeInTheDocument();
-    expect(screen.queryByText("SH-EFF")).not.toBeInTheDocument();
-    expect(screen.queryByText("SC-EFF")).not.toBeInTheDocument();
-    expect(screen.queryByText("PPEP")).not.toBeInTheDocument();
-    expect(text).toContain("31.2");
-    expect(text).toContain("58.4");
+    let cursor = 0;
+    for (const column of SEASON_AVG_COLUMNS) {
+      const next = text.indexOf(column, cursor);
+      expect(next).toBeGreaterThanOrEqual(cursor);
+      cursor = next + column.length;
+    }
+    expect(screen.queryByText("USG%")).not.toBeInTheDocument();
+    expect(screen.queryByText("PIE")).not.toBeInTheDocument();
+    expect(screen.queryByText("+/-")).not.toBeInTheDocument();
     expect(text).toContain("62.0");
   });
 });

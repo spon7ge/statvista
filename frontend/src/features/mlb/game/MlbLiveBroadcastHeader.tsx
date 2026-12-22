@@ -144,7 +144,7 @@ export function MlbLiveBroadcastHeader({
             role="tab"
             aria-selected={activeTab === tab}
             aria-controls={`mlb-live-${tab}-panel`}
-            className={`border-b-2 px-5 py-2 text-sm font-medium capitalize transition-colors ${
+            className={`border-b-2 px-5 py-2 text-[18px] font-medium capitalize transition-colors ${
               activeTab === tab
                 ? "border-c4 text-c3"
                 : "border-transparent text-c3 hover:text-c3"

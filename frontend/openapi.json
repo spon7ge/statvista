@@ -8050,6 +8050,17 @@
             ],
             "title": "Def Rtg"
           },
+          "dreb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dreb"
+          },
           "dreb_pct": {
             "anyOf": [
               {
@@ -8083,6 +8094,28 @@
             ],
             "title": "Fg3 Pct"
           },
+          "fg3a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3A"
+          },
+          "fg3m": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3M"
+          },
           "fg_pct": {
             "anyOf": [
               {
@@ -8093,6 +8126,28 @@
               }
             ],
             "title": "Fg Pct"
+          },
+          "fga": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fga"
+          },
+          "fgm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fgm"
           },
           "ft_pct": {
             "anyOf": [
@@ -8105,6 +8160,28 @@
             ],
             "title": "Ft Pct"
           },
+          "fta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fta"
+          },
+          "ftm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ftm"
+          },
           "gp": {
             "anyOf": [
               {
@@ -8115,6 +8192,17 @@
               }
             ],
             "title": "Gp"
+          },
+          "gs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gs"
           },
           "headshot_url": {
             "anyOf": [
@@ -8175,6 +8263,17 @@
             ],
             "title": "Off Rtg"
           },
+          "oreb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oreb"
+          },
           "oreb_pct": {
             "anyOf": [
               {
@@ -8185,6 +8284,17 @@
               }
             ],
             "title": "Oreb Pct"
+          },
+          "pf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pf"
           },
           "pie": {
             "anyOf": [
@@ -8318,6 +8428,7 @@
           "jersey",
           "position",
           "gp",
+          "gs",
           "min",
           "pts",
           "reb",
@@ -8325,9 +8436,18 @@
           "stl",
           "blk",
           "to",
+          "fgm",
+          "fga",
           "fg_pct",
+          "fg3m",
+          "fg3a",
           "fg3_pct",
+          "ftm",
+          "fta",
           "ft_pct",
+          "oreb",
+          "dreb",
+          "pf",
           "usg_pct",
           "efg_pct",
           "ts_pct",
@@ -13127,6 +13247,17 @@
             ],
             "title": "Def Rtg"
           },
+          "dreb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dreb"
+          },
           "dreb_pct": {
             "anyOf": [
               {
@@ -13160,6 +13291,28 @@
             ],
             "title": "Fg3 Pct"
           },
+          "fg3a": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3A"
+          },
+          "fg3m": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3M"
+          },
           "fg_pct": {
             "anyOf": [
               {
@@ -13170,6 +13323,28 @@
               }
             ],
             "title": "Fg Pct"
+          },
+          "fga": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fga"
+          },
+          "fgm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fgm"
           },
           "ft_pct": {
             "anyOf": [
@@ -13182,6 +13357,28 @@
             ],
             "title": "Ft Pct"
           },
+          "fta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fta"
+          },
+          "ftm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ftm"
+          },
           "gp": {
             "anyOf": [
               {
@@ -13192,6 +13389,17 @@
               }
             ],
             "title": "Gp"
+          },
+          "gs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gs"
           },
           "headshot_url": {
             "anyOf": [
@@ -13252,6 +13460,17 @@
             ],
             "title": "Off Rtg"
           },
+          "oreb": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oreb"
+          },
           "oreb_pct": {
             "anyOf": [
               {
@@ -13262,6 +13481,17 @@
               }
             ],
             "title": "Oreb Pct"
+          },
+          "pf": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pf"
           },
           "pie": {
             "anyOf": [
@@ -13395,6 +13625,7 @@
           "jersey",
           "position",
           "gp",
+          "gs",
           "min",
           "pts",
           "reb",
@@ -13402,9 +13633,18 @@
           "stl",
           "blk",
           "to",
+          "fgm",
+          "fga",
           "fg_pct",
+          "fg3m",
+          "fg3a",
           "fg3_pct",
+          "ftm",
+          "fta",
           "ft_pct",
+          "oreb",
+          "dreb",
+          "pf",
           "usg_pct",
           "efg_pct",
           "ts_pct",

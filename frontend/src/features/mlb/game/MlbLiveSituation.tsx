@@ -71,7 +71,7 @@ function CallValueCard({
           {formatStakesBadge(stakes.homeWinDelta)}
         </span>
       </div>
-      <p className="mt-2 text-base font-semibold text-c3">{stakes.label}</p>
+      <p className="mt-2 text-[18px] font-semibold text-c3">{stakes.label}</p>
       <p className="mt-0.5 text-xs text-c3">
         {formatHomeDeltaLine(stakes.homeWinDelta)}
       </p>

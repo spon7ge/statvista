@@ -22,7 +22,7 @@ function TeamRow({ team }: { team: MlbGameDetailTeam }) {
       <span className="flex min-w-0 items-center gap-2.5">
         {team.logoUrl ? <TeamLogo url={team.logoUrl} /> : null}
         <span
-          className="truncate text-base font-semibold"
+          className="truncate text-[18px] font-semibold"
           style={{ color: team.color }}
         >
           {team.name}

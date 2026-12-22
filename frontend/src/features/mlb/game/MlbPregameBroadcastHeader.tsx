@@ -116,7 +116,7 @@ export function MlbPregameBroadcastHeader({
             role="tab"
             aria-selected={activeTab === tab.id}
             aria-controls={`mlb-pregame-${tab.id}-panel`}
-            className={`border-b-2 px-5 py-2 text-sm font-medium transition-colors ${
+            className={`border-b-2 px-5 py-2 text-[18px] font-medium transition-colors ${
               activeTab === tab.id
                 ? "border-c4 text-c3"
                 : "border-transparent text-c3 hover:text-c3"

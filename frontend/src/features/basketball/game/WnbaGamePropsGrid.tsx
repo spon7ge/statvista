@@ -180,7 +180,7 @@ export function WnbaGamePropsGrid({
 }: WnbaGamePropsGridProps) {
   if (isPending) {
     return (
-      <p className="text-[16px] text-c3" data-testid="wnba-game-props-grid">
+      <p className="text-[18px] text-c3" data-testid="wnba-game-props-grid">
         Loading props…
       </p>
     );
@@ -190,7 +190,7 @@ export function WnbaGamePropsGrid({
   // (and hard query failures) must not hide categories that already loaded.
   if (categories.length === 0) {
     return (
-      <p className="text-[16px] text-c3" data-testid="wnba-game-props-grid">
+      <p className="text-[18px] text-c3" data-testid="wnba-game-props-grid">
         {error || "No props available for this matchup"}
       </p>
     );

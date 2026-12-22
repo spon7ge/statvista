@@ -28,7 +28,7 @@ function TeamLogo({
 }
 
 const STAT_COLS =
-  "grid-cols-[minmax(8rem,1.3fr)_repeat(14,minmax(2.25rem,1fr))]";
+  "grid-cols-[minmax(8rem,1.3fr)_repeat(15,minmax(max-content,1fr))]";
 
 function TeamBoxScore({
   team,
@@ -44,7 +44,7 @@ function TeamBoxScore({
   return (
     <GameSection data-testid={testId} className="!p-3">
       <div className="overflow-x-auto">
-        <div className="mb-2 flex items-center gap-2 text-[16px]">
+        <div className="mb-2 flex items-center gap-2 text-[18px]">
           {team.logoUrl ? (
             <img src={team.logoUrl} alt="" className="size-6 object-contain" />
           ) : null}
@@ -59,7 +59,7 @@ function TeamBoxScore({
         >
           <span>Player</span>
           {columns.map((column) => (
-            <span key={column} className="text-right uppercase">
+            <span key={column} className="whitespace-nowrap text-right uppercase">
               {column}
             </span>
           ))}
@@ -69,21 +69,21 @@ function TeamBoxScore({
           {players.map((player) => (
             <li
               key={`${team.id}-${player.name}`}
-              className={`grid ${STAT_COLS} gap-x-1.5 border-b border-line py-1.5 text-[16px]`}
+              className={`grid ${STAT_COLS} gap-x-1.5 border-b border-line py-1.5 text-[18px]`}
             >
               <span className="truncate text-c3">{player.name}</span>
               {player.didNotPlay ? (
                 <>
                   {columns.slice(0, -1).map((column) => (
-                    <span key={column} className="text-right text-c3" />
+                    <span key={column} className="whitespace-nowrap text-right text-c3" />
                   ))}
-                  <span className="text-right text-c3">DNP</span>
+                  <span className="whitespace-nowrap text-right text-c3">DNP</span>
                 </>
               ) : (
                 player.values.map((value, index) => (
                   <span
                     key={`${player.name}-${columns[index] ?? index}`}
-                    className="text-right tabular-nums text-c3"
+                    className="whitespace-nowrap text-right tabular-nums text-c3"
                   >
                     {value}
                   </span>
@@ -105,14 +105,14 @@ function PlayerStatRows({
   columns: string[];
 }) {
   return (
-    <tr className="border-b border-line text-[16px]">
+    <tr className="border-b border-line text-[18px]">
       <th className="sticky left-0 bg-c2 py-1.5 pr-4 text-left font-medium" scope="row">
         <PlayerNameButton name={player.name} />
       </th>
       {player.values.map((value, index) => (
         <td
           key={`${player.name}-${columns[index] ?? index}`}
-          className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-c3"
+                    className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums text-c3"
         >
           {value}
         </td>
@@ -177,7 +177,7 @@ function NbaTeamBox({
       data-testid={`nba-box-team-${side}`}
       className={`!p-3 ${visible ? "" : "hidden"}`}
     >
-      <div className="mb-2 flex items-center gap-2 text-[16px]">
+      <div className="mb-2 flex items-center gap-2 text-[18px]">
         <TeamLogo team={team} className="size-6 object-contain" />
         <span className="font-medium text-c3">{team.name}</span>
       </div>
@@ -191,7 +191,7 @@ function NbaTeamBox({
               {columns.map((column) => (
                 <th
                   key={column}
-                  className="whitespace-nowrap px-1.5 py-1.5 text-right font-medium uppercase"
+                  className="whitespace-nowrap px-1 py-1.5 text-right font-medium uppercase"
                   scope="col"
                 >
                   {column}
@@ -205,7 +205,7 @@ function NbaTeamBox({
             {totals ? (
               <tr
                 data-testid={`nba-box-totals-${side}`}
-                className="border-t border-line text-[16px] font-semibold"
+                className="border-t border-line text-[18px] font-semibold"
               >
                 <th className="sticky left-0 bg-c2 py-1.5 pr-4 text-left text-c3" scope="row">
                   Total
@@ -213,7 +213,7 @@ function NbaTeamBox({
                 {totals.map((value, index) => (
                   <td
                     key={`${side}-total-${columns[index] ?? index}`}
-                    className="whitespace-nowrap px-1.5 py-1.5 text-right tabular-nums text-c3"
+                    className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums text-c3"
                   >
                     {value}
                   </td>

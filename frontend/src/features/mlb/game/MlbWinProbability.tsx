@@ -58,7 +58,7 @@ export function MlbWinProbability({
     return (
       <GameSection className="!p-3" data-testid="mlb-game-flow">
         <h2 className="font-semibold text-c3">Game flow</h2>
-        <p className="mt-1.5 text-[16px] text-c3">
+        <p className="mt-1.5 text-[18px] text-c3">
           Win probability unavailable
         </p>
       </GameSection>
@@ -224,7 +224,7 @@ export function MlbWinProbability({
                   textAnchor={labelAnchor}
                   dominantBaseline="middle"
                   data-testid="mlb-game-flow-home-pct"
-                  style={{ fontSize: "16px", fontWeight: 600 }}
+                  style={{ fontSize: "18px", fontWeight: 600 }}
                 >
                   {detail.home.abbrev} {Math.round(activePoint.homeWinPct)}%
                 </text>
@@ -235,7 +235,7 @@ export function MlbWinProbability({
                   textAnchor={labelAnchor}
                   dominantBaseline="middle"
                   data-testid="mlb-game-flow-away-pct"
-                  style={{ fontSize: "16px", fontWeight: 600 }}
+                  style={{ fontSize: "18px", fontWeight: 600 }}
                 >
                   {detail.away.abbrev} {Math.round(activePoint.awayWinPct)}%
                 </text>
@@ -268,7 +268,7 @@ export function MlbWinProbability({
           />
         </div>
       ) : (
-        <p className="mt-1.5 text-[16px] text-c3">
+        <p className="mt-1.5 text-[18px] text-c3">
           Win probability unavailable
         </p>
       )}

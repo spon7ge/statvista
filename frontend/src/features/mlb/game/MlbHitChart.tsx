@@ -328,7 +328,7 @@ export function MlbHitChart({ detail }: { detail: MlbGameDetailView }) {
                 type="button"
                 onClick={() => setFilter(key)}
                 aria-pressed={active}
-                className={`rounded-full px-3 py-1 text-[16px] font-medium transition-colors ${
+                className={`rounded-full px-3 py-1 text-[18px] font-medium transition-colors ${
                   active
                     ? "bg-c2 text-c4"
                     : "text-c3 hover:text-c4/85"
@@ -340,7 +340,7 @@ export function MlbHitChart({ detail }: { detail: MlbGameDetailView }) {
           })}
         </div>
 
-        <div className="flex items-center gap-3 text-[16px] text-c3">
+        <div className="flex items-center gap-3 text-[18px] text-c3">
           {(Object.keys(RESULT_STYLE) as Array<MlbHitPoint["result"]>).map(
             (result) => (
               <span key={result} className="inline-flex items-center gap-1.5">
@@ -356,7 +356,7 @@ export function MlbHitChart({ detail }: { detail: MlbGameDetailView }) {
       </div>
 
       {filtered.length === 0 ? (
-        <p className="mt-4 text-[16px] text-c3">No hit chart data yet</p>
+        <p className="mt-4 text-[18px] text-c3">No hit chart data yet</p>
       ) : (
         <FieldDiagram
           points={filtered}
@@ -368,7 +368,7 @@ export function MlbHitChart({ detail }: { detail: MlbGameDetailView }) {
         />
       )}
 
-      <p className="mt-2 text-[16px] leading-snug text-c3">
+      <p className="mt-2 text-[18px] leading-snug text-c3">
         Wall traces this park&apos;s real outfield dimensions; the shaded ring
         past it is home-run territory.
       </p>

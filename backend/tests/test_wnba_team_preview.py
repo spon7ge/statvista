@@ -232,6 +232,10 @@ async def test_get_wnba_team_preview_soft_fails_stats():
             "app.domains.wnba.team_preview.load_player_ranks",
             return_value={},
         ),
+        patch(
+            "app.domains.wnba.team_preview.fetch_games_started",
+            new=AsyncMock(return_value={}),
+        ),
     ):
         result = await get_wnba_team_preview("401734891", "away")
     assert result.leaders == []
@@ -317,6 +321,10 @@ async def test_team_preview_adds_cached_advanced_stats():
             new=AsyncMock(return_value=_roster_fixture()),
         ),
         patch(
+            "app.domains.wnba.team_preview.fetch_games_started",
+            new=AsyncMock(return_value={}),
+        ),
+        patch(
             "app.domains.wnba.team_preview.load_player_ranks",
             return_value={
                 "allisha gray": {
@@ -334,3 +342,49 @@ async def test_team_preview_adds_cached_advanced_stats():
     assert gray.usg_pct == "24.1"
     assert gray.efg_pct == "52.0"
     assert gray.ts_pct == "56.4"
+
+
+@pytest.mark.asyncio
+async def test_team_preview_reads_season_average_counting_stats_and_games_started():
+    with (
+        patch(
+            "app.domains.wnba.team_preview.get_game_detail",
+            new=AsyncMock(return_value=_scheduled_detail()),
+        ),
+        patch(
+            "app.domains.wnba.team_preview.fetch_espn_roster",
+            new=AsyncMock(return_value=_roster_fixture()),
+        ),
+        patch(
+            "app.domains.wnba.team_preview.load_player_ranks",
+            return_value={
+                "allisha gray": {
+                    "name": "Allisha Gray",
+                    "gp": 31,
+                    "fgm": "7.2",
+                    "fga": "15.8",
+                    "fg3m": "1.4",
+                    "fg3a": "4.6",
+                    "ftm": "3.3",
+                    "fta": "4.3",
+                    "oreb": "0.7",
+                    "dreb": "2.4",
+                    "pf": "1.8",
+                    "ts_pct": "56.4",
+                }
+            },
+        ),
+        patch(
+            "app.domains.wnba.team_preview.fetch_games_started",
+            new=AsyncMock(return_value={"4398674": 12, "3058901": 31}),
+        ),
+    ):
+        result = await get_wnba_team_preview("401734891", "away")
+
+    gray = next(row for row in result.roster if row.name == "Allisha Gray")
+    assert gray.gs == 31
+    assert gray.fgm == "7.2"
+    assert gray.fga == "15.8"
+    assert gray.oreb == "0.7"
+    assert gray.dreb == "2.4"
+    assert gray.pf == "1.8"

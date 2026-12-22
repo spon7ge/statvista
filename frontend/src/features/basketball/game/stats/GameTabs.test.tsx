@@ -47,7 +47,8 @@ describe("GameTabs", () => {
     );
     expect(screen.queryByRole("tab", { name: "Players" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Props" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: detail.away.name })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: detail.away.name })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: detail.home.name })).toBeInTheDocument();
     expect(screen.getByTestId("active-tab")).toHaveTextContent("preview");
   });
 

@@ -119,6 +119,49 @@ def test_a_tie_shares_a_rank_and_leaves_a_gap():
     assert players["lower"]["pts_rank"] == 3
 
 
+def test_preview_counting_averages_include_makes_attempts_rebounds_and_fouls():
+    payload = _logs(
+        player_base=[
+            _player(
+                "A'ja Wilson",
+                "1",
+                FGM=4,
+                FGA=10,
+                FG3M=1,
+                FG3A=4,
+                FTM=3,
+                FTA=4,
+                OREB=2,
+                DREB=6,
+                PF=3,
+            ),
+            _player(
+                "A'ja Wilson",
+                "2",
+                FGM=6,
+                FGA=10,
+                FG3M=1,
+                FG3A=2,
+                FTM=1,
+                FTA=2,
+                OREB=4,
+                DREB=8,
+                PF=1,
+            ),
+        ]
+    )
+    player = build_ranks(payload, league="wnba")["players"]["a'ja wilson"]
+    assert player["fgm"] == "5.0"
+    assert player["fga"] == "10.0"
+    assert player["fg3m"] == "1.0"
+    assert player["fg3a"] == "3.0"
+    assert player["ftm"] == "2.0"
+    assert player["fta"] == "3.0"
+    assert player["oreb"] == "3.0"
+    assert player["dreb"] == "7.0"
+    assert player["pf"] == "2.0"
+
+
 def test_no_attempts_omits_the_shooting_stat_and_its_rank():
     payload = _logs(player_base=[_player("A'ja Wilson", "1", FGM=0, FGA=0, PTS=10)])
     player = build_ranks(payload, league="wnba")["players"]["a'ja wilson"]

@@ -95,7 +95,7 @@ function MultiSelectFilter({
                     ? "text-c3"
                     : "text-c3 hover:text-c4"
                 }`
-              : `inline-flex items-center gap-1.5 rounded-[16px] bg-c2 px-2.5 py-1.5 text-[16px] font-medium transition-colors ${
+              : `inline-flex items-center gap-1.5 rounded-[16px] bg-c2 px-2.5 py-1.5 text-[18px] font-medium transition-colors ${
                   selected.size > 0
                     ? "text-c3"
                     : "text-c3 hover:text-c4"
@@ -143,7 +143,7 @@ function MultiSelectFilter({
                               ? "bg-c2 text-c3"
                               : "text-c3 hover:bg-c2"
                           }`
-                        : "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[16px] text-c3 hover:bg-c2"
+                        : "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[18px] text-c3 hover:bg-c2"
                     }
                     onClick={() => toggle(opt.value)}
                   >
@@ -358,7 +358,7 @@ export function MlbPropPicksFilters({
           ? "w-40 rounded-full bg-c2 px-3 py-1.5 text-[14px] font-semibold text-c3 placeholder:font-medium placeholder:text-muted"
           : onPill
             ? "w-40 rounded-full bg-c2 px-3 py-1.5 text-[14px] font-semibold text-c3 placeholder:font-medium placeholder:text-muted"
-            : "shell-box w-40 px-2.5 py-1.5 text-[16px] text-c3 placeholder:text-muted"
+            : "shell-box w-40 px-2.5 py-1.5 text-[18px] text-c3 placeholder:text-muted"
       }
     />
   );

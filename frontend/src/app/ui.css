@@ -66,7 +66,7 @@
 .game-section h2,
 .game-section h3 {
   font-family: var(--font-ui);
-  font-size: var(--text-16);
+  font-size: var(--text-18);
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0;
@@ -116,7 +116,7 @@
 /* Blog copy matches About / sidebar (Public Sans), not Fraunces headings. */
 .blog-content {
   font-family: var(--font-ui);
-  font-size: var(--text-16);
+  font-size: var(--text-18);
   font-weight: var(--font-weight-body);
   line-height: var(--lh-body);
   color: var(--c3);
@@ -132,7 +132,7 @@
 
 .contact-content {
   font-family: var(--font-ui);
-  font-size: var(--text-16);
+  font-size: var(--text-18);
   font-weight: var(--font-weight-body);
   line-height: var(--lh-body);
   color: var(--c3);
@@ -355,7 +355,7 @@
   gap: var(--space-12);
   padding: var(--space-4) 0;
   font-family: var(--font-ui);
-  font-size: var(--text-16);
+  font-size: var(--text-18);
   font-weight: var(--font-weight-ui);
   color: var(--c3);
   text-align: left;
@@ -409,7 +409,7 @@
   gap: var(--space-8);
   padding: var(--space-4) var(--space-12) var(--space-4) var(--space-8);
   font-family: var(--font-ui);
-  font-size: var(--text-14);
+  font-size: var(--text-18);
   font-weight: var(--font-weight-ui);
   color: var(--c3);
   background: var(--c2);

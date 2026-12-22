@@ -40,7 +40,7 @@
   body {
     margin: 0;
     font-family: var(--font-ui);
-    font-size: var(--text-16);
+    font-size: var(--text-18);
     font-weight: var(--font-weight-body);
     line-height: var(--lh-body);
   }

@@ -16,7 +16,7 @@ const STATS = [
   { market: "player_points", label: "PTS", column: "PTS" },
   { market: "player_rebounds", label: "REB", column: "REB" },
   { market: "player_assists", label: "AST", column: "AST" },
-  { market: "player_threes", label: "3PM", column: "3PT" },
+  { market: "player_threes", label: "3PM", column: "3P" },
 ] as const;
 
 export function closeMark(
@@ -80,7 +80,8 @@ export function closingLineFor(
 }
 
 export function statValue(columns: string[], values: string[], column: string): number | null {
-  const index = columns.indexOf(column);
+  const aliases = column === "3P" ? ["3P", "3PT"] : [column];
+  const index = aliases.map((name) => columns.indexOf(name)).find((item) => item >= 0) ?? -1;
   if (index < 0) return null;
   const raw = values[index] ?? "";
   const match = raw.match(/-?\d+(\.\d+)?/);

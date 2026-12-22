@@ -27,7 +27,7 @@ export function NbaInGameCenter({
       <GameTabs tabs={tabs} active={active} onSelect={select} idPrefix="nba-">
         {(tab) =>
           tab === "summary" ? (
-            <div className="grid items-start gap-4 text-[16px] lg:grid-cols-2">
+            <div className="grid items-start gap-4 text-[18px] lg:grid-cols-2">
               <div data-testid="nba-summary-main" className="space-y-4">
                 <ShotChart detail={detail} />
                 <NbaPlayFeed detail={detail} />

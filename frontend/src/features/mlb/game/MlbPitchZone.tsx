@@ -52,7 +52,7 @@ function SpinLine({ pitch }: { pitch: MlbPitch }) {
   if (pitch.spinRate != null) parts.push(`${Math.round(pitch.spinRate)} rpm`);
   if (pitch.spinDirection != null)
     parts.push(`${Math.round(pitch.spinDirection)} deg`);
-  return <p className="text-[16px] text-c3">Spin: {parts.join(", ")}</p>;
+  return <p className="text-[18px] text-c3">Spin: {parts.join(", ")}</p>;
 }
 
 function PitchNumberDot({ pitch }: { pitch: MlbPitch }) {
@@ -70,7 +70,7 @@ function PitchNumberDot({ pitch }: { pitch: MlbPitch }) {
 
 function PitchFooterCard({ pitch }: { pitch: MlbPitch }) {
   return (
-    <li className="min-w-0 space-y-0.5 px-2 py-1.5 text-[16px] even:border-l even:border-line">
+    <li className="min-w-0 space-y-0.5 px-2 py-1.5 text-[18px] even:border-l even:border-line">
       <p className="flex items-center gap-1.5 font-semibold text-c3">
         <PitchNumberDot pitch={pitch} />
         <span className="truncate">{pitch.result ?? "Pitch"}</span>
@@ -127,7 +127,7 @@ export function MlbPitchZone({ situation }: { situation: MlbSituation }) {
                   textAnchor="middle"
                   dominantBaseline="middle"
                   fill="#000"
-                  fontSize={16}
+                  fontSize={18}
                   fontWeight={700}
                 >
                   {pitch.number}
@@ -140,7 +140,7 @@ export function MlbPitchZone({ situation }: { situation: MlbSituation }) {
 
       <ul className="mt-2 grid grid-cols-2 border-t border-line pt-1.5">
         {pitches.length === 0 ? (
-          <li className="col-span-2 py-1.5 text-center text-[16px] text-c3">
+          <li className="col-span-2 py-1.5 text-center text-[18px] text-c3">
             No pitches yet
           </li>
         ) : (

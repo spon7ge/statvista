@@ -24,6 +24,7 @@ from app.domains.nba.schemas_team_preview import (
     NbaTeamPreviewTeam,
     NbaTeamRosterRow,
 )
+from app.providers.espn.athlete_season_stats import fetch_games_started
 from app.providers.espn.nba_roster import fetch_espn_roster
 from app.providers.espn.nba_team_player_stats import parse_roster_athletes
 
@@ -68,6 +69,14 @@ async def get_nba_team_preview(
         logger.warning("NBA season ranks unavailable: %s", exc)
         players = {}
 
+    started: dict[str, int] = {}
+    try:
+        started = await fetch_games_started(
+            "nba", [athlete.player_id for athlete in athletes]
+        )
+    except Exception as exc:
+        logger.warning("NBA games started unavailable: %s", exc)
+
     roster = [
         NbaTeamRosterRow(
             player_id=athlete.player_id,
@@ -75,6 +84,7 @@ async def get_nba_team_preview(
             jersey=athlete.jersey,
             position=athlete.position,
             headshot_url=athlete.headshot_url,
+            gs=started.get(athlete.player_id),
             **roster_stat_fields(player_entry(players, athlete.name)),
         )
         for athlete in athletes

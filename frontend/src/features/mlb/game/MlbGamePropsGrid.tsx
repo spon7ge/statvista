@@ -179,7 +179,7 @@ export function MlbGamePropsGrid({
 }: MlbGamePropsGridProps) {
   if (isPending) {
     return (
-      <p className="text-[16px] text-c3" data-testid="mlb-game-props-grid">
+      <p className="text-[18px] text-c3" data-testid="mlb-game-props-grid">
         Loading props…
       </p>
     );
@@ -189,7 +189,7 @@ export function MlbGamePropsGrid({
   // (and hard query failures) must not hide categories that already loaded.
   if (categories.length === 0) {
     return (
-      <p className="text-[16px] text-c3" data-testid="mlb-game-props-grid">
+      <p className="text-[18px] text-c3" data-testid="mlb-game-props-grid">
         {error || "No props available for this matchup"}
       </p>
     );

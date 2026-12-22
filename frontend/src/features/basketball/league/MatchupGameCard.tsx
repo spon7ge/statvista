@@ -23,13 +23,13 @@ function TeamRow({
         sizeClassName="size-8"
       />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[16px] text-c3">{team.name}</span>
+        <span className="block truncate text-[18px] text-c3">{team.name}</span>
         {team.record ? (
           <span className="block text-[14px] text-c3">{team.record}</span>
         ) : null}
       </span>
       {showScore ? (
-        <span className="shrink-0 text-[16px] font-semibold tracking-tight text-c3">
+        <span className="shrink-0 text-[18px] font-semibold tracking-tight text-c3">
           {team.score ?? "–"}
         </span>
       ) : null}
@@ -98,7 +98,7 @@ export function MatchupGameCard({ game }: { game: MatchupGame }) {
       <div className="min-w-0 flex-1">
         <div className="mb-4 flex items-start justify-between gap-3">
           <span
-            className={`flex shrink-0 items-center gap-2 text-[16px] ${
+            className={`flex shrink-0 items-center gap-2 text-[18px] ${
               isLive ? "status-live" : "text-c3"
             }`}
           >

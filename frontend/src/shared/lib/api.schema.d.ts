@@ -2552,18 +2552,34 @@ export interface components {
             blk: string | null;
             /** Def Rtg */
             def_rtg: string | null;
+            /** Dreb */
+            dreb: string | null;
             /** Dreb Pct */
             dreb_pct: string | null;
             /** Efg Pct */
             efg_pct: string | null;
             /** Fg3 Pct */
             fg3_pct: string | null;
+            /** Fg3A */
+            fg3a: string | null;
+            /** Fg3M */
+            fg3m: string | null;
             /** Fg Pct */
             fg_pct: string | null;
+            /** Fga */
+            fga: string | null;
+            /** Fgm */
+            fgm: string | null;
             /** Ft Pct */
             ft_pct: string | null;
+            /** Fta */
+            fta: string | null;
+            /** Ftm */
+            ftm: string | null;
             /** Gp */
             gp: number | null;
+            /** Gs */
+            gs: number | null;
             /** Headshot Url */
             headshot_url: string | null;
             /** Jersey */
@@ -2576,8 +2592,12 @@ export interface components {
             net_rtg: string | null;
             /** Off Rtg */
             off_rtg: string | null;
+            /** Oreb */
+            oreb: string | null;
             /** Oreb Pct */
             oreb_pct: string | null;
+            /** Pf */
+            pf: string | null;
             /** Pie */
             pie: string | null;
             /** Player Id */
@@ -3719,18 +3739,34 @@ export interface components {
             blk: string | null;
             /** Def Rtg */
             def_rtg: string | null;
+            /** Dreb */
+            dreb: string | null;
             /** Dreb Pct */
             dreb_pct: string | null;
             /** Efg Pct */
             efg_pct: string | null;
             /** Fg3 Pct */
             fg3_pct: string | null;
+            /** Fg3A */
+            fg3a: string | null;
+            /** Fg3M */
+            fg3m: string | null;
             /** Fg Pct */
             fg_pct: string | null;
+            /** Fga */
+            fga: string | null;
+            /** Fgm */
+            fgm: string | null;
             /** Ft Pct */
             ft_pct: string | null;
+            /** Fta */
+            fta: string | null;
+            /** Ftm */
+            ftm: string | null;
             /** Gp */
             gp: number | null;
+            /** Gs */
+            gs: number | null;
             /** Headshot Url */
             headshot_url: string | null;
             /** Jersey */
@@ -3743,8 +3779,12 @@ export interface components {
             net_rtg: string | null;
             /** Off Rtg */
             off_rtg: string | null;
+            /** Oreb */
+            oreb: string | null;
             /** Oreb Pct */
             oreb_pct: string | null;
+            /** Pf */
+            pf: string | null;
             /** Pie */
             pie: string | null;
             /** Player Id */

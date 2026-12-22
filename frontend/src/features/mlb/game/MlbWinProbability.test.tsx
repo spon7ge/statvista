@@ -34,8 +34,8 @@ describe("MlbWinProbability", () => {
     const away = screen.getByTestId("mlb-game-flow-away-pct");
     expect(home).toHaveAttribute("fill", "var(--c3)");
     expect(away).toHaveAttribute("fill", "var(--c3)");
-    expect(home).toHaveStyle({ fontSize: "16px" });
-    expect(away).toHaveStyle({ fontSize: "16px" });
+    expect(home).toHaveStyle({ fontSize: "18px" });
+    expect(away).toHaveStyle({ fontSize: "18px" });
   });
 
   it("keeps home and away pct labels vertically separated when lines cross", () => {

@@ -2,7 +2,6 @@ import { useState } from "react";
 import type { ApiNbaTeamPreviewResponse } from "@/shared/lib/api";
 import { GameSection } from "@/shared/ui/GameSection";
 import { resolveNbaTeamColor } from "../league/nbaTeamColors";
-import { ROSTER_ADVANCED_COLUMNS } from "./advancedStatColumns";
 
 type TeamLeaderCard = {
   key: "ppg" | "rpg" | "apg" | "bpg" | "spg";
@@ -20,30 +19,27 @@ type RosterSeasonRow = {
   jersey: string | null;
   position: string | null;
   gp: number | null;
+  gs: number | null;
   min: string | null;
   pts: string | null;
   reb: string | null;
   ast: string | null;
   stl: string | null;
   blk: string | null;
-  to: string | null;
+  fgm: string | null;
+  fga: string | null;
   fgPct: string | null;
+  fg3m: string | null;
+  fg3a: string | null;
   fg3Pct: string | null;
+  ftm: string | null;
+  fta: string | null;
   ftPct: string | null;
-  usgPct: string | null;
-  efgPct: string | null;
   tsPct: string | null;
-  astPct: string | null;
-  astTo: string | null;
-  orebPct: string | null;
-  drebPct: string | null;
-  rebPct: string | null;
-  tovPct: string | null;
-  offRtg: string | null;
-  defRtg: string | null;
-  netRtg: string | null;
-  pie: string | null;
-  plusMinus: string | null;
+  oreb: string | null;
+  dreb: string | null;
+  to: string | null;
+  pf: string | null;
 };
 
 type TeamPreviewView = {
@@ -52,20 +48,28 @@ type TeamPreviewView = {
 };
 
 const ROSTER_COLS = [
-  "POS",
   "GP",
+  "GS",
   "MIN",
   "PTS",
   "REB",
   "AST",
   "STL",
   "BLK",
-  "TO",
+  "FGM",
+  "FGA",
   "FG%",
+  "3PM",
+  "3PA",
   "3P%",
+  "FTM",
+  "FTA",
   "FT%",
-  ...ROSTER_ADVANCED_COLUMNS.map((column) => column.label),
-  "+/-",
+  "TS%",
+  "OREB",
+  "DREB",
+  "TOV",
+  "PF",
 ] as const;
 
 function mapLeader(
@@ -91,30 +95,27 @@ function mapNbaTeamPreview(data: ApiNbaTeamPreviewResponse): TeamPreviewView {
       jersey: row.jersey,
       position: row.position,
       gp: row.gp,
+      gs: row.gs,
       min: row.min,
       pts: row.pts,
       reb: row.reb,
       ast: row.ast,
       stl: row.stl,
       blk: row.blk,
-      to: row.to,
+      fgm: row.fgm,
+      fga: row.fga,
       fgPct: row.fg_pct,
+      fg3m: row.fg3m,
+      fg3a: row.fg3a,
       fg3Pct: row.fg3_pct,
+      ftm: row.ftm,
+      fta: row.fta,
       ftPct: row.ft_pct,
-      usgPct: row.usg_pct,
-      efgPct: row.efg_pct,
       tsPct: row.ts_pct,
-      astPct: row.ast_pct,
-      astTo: row.ast_to,
-      orebPct: row.oreb_pct,
-      drebPct: row.dreb_pct,
-      rebPct: row.reb_pct,
-      tovPct: row.tov_pct,
-      offRtg: row.off_rtg,
-      defRtg: row.def_rtg,
-      netRtg: row.net_rtg,
-      pie: row.pie,
-      plusMinus: row.plus_minus,
+      oreb: row.oreb,
+      dreb: row.dreb,
+      to: row.to,
+      pf: row.pf,
     })),
   };
 }
@@ -125,37 +126,35 @@ function cell(value: string | number | null): string | number {
 
 function rosterValues(row: RosterSeasonRow): Array<string | number> {
   return [
-    cell(row.position),
     cell(row.gp),
+    cell(row.gs),
     cell(row.min),
     cell(row.pts),
     cell(row.reb),
     cell(row.ast),
     cell(row.stl),
     cell(row.blk),
-    cell(row.to),
+    cell(row.fgm),
+    cell(row.fga),
     cell(row.fgPct),
+    cell(row.fg3m),
+    cell(row.fg3a),
     cell(row.fg3Pct),
+    cell(row.ftm),
+    cell(row.fta),
     cell(row.ftPct),
-    ...ROSTER_ADVANCED_COLUMNS.map((column) => cell(row[column.key])),
-    cell(row.plusMinus),
+    cell(row.tsPct),
+    cell(row.oreb),
+    cell(row.dreb),
+    cell(row.to),
+    cell(row.pf),
   ];
 }
 
 function colWidth(col: string): string {
-  if (ROSTER_ADVANCED_COLUMNS.some((column) => column.label === col)) {
-    return "w-16 shrink-0";
-  }
-  if (
-    col === "MIN" ||
-    col === "FG%" ||
-    col === "3P%" ||
-    col === "FT%" ||
-    col === "+/-"
-  ) {
+  if (col === "MIN" || col === "FG%" || col === "3P%" || col === "FT%" || col === "TS%") {
     return "w-14 shrink-0";
   }
-  if (col === "POS") return "w-11 shrink-0";
   return "w-12 shrink-0";
 }
 
@@ -234,14 +233,14 @@ function TeamLeadersSection({
 function RosterTable({ rows }: { rows: RosterSeasonRow[] }) {
   return (
     <GameSection className="w-full !p-3">
-      <h2 className="font-semibold text-c3">Roster</h2>
+      <h2 className="font-semibold text-c3">Season averages</h2>
       <div data-testid="nba-team-roster-table" className="mt-2 overflow-x-auto">
         {rows.length === 0 ? (
           <p className="text-[14px] text-c3">No season stats available</p>
         ) : (
           <div className="min-w-max">
             <div className="flex items-baseline gap-3 border-b border-line pb-1.5 text-[14px] tracking-wide text-c3">
-              <span className="w-28 shrink-0">PLAYER</span>
+              <span className="w-44 shrink-0">Name</span>
               <div className="flex gap-x-3">
                 {ROSTER_COLS.map((col) => (
                   <span
@@ -257,9 +256,9 @@ function RosterTable({ rows }: { rows: RosterSeasonRow[] }) {
               {rows.map((row) => (
                 <li
                   key={row.playerId}
-                  className="flex items-baseline gap-3 border-b border-line py-1.5 text-[16px]"
+                  className="flex items-baseline gap-3 border-b border-line py-1.5 text-[18px]"
                 >
-                  <span className="w-28 shrink-0 truncate whitespace-nowrap text-c3">
+                  <span className="w-44 shrink-0 truncate whitespace-nowrap text-c3">
                     {row.name}
                   </span>
                   <div className="flex gap-x-3 ">

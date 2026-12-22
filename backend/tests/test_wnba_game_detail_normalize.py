@@ -160,16 +160,48 @@ def test_normalize_includes_box_score_players():
     )
 
     assert detail.box_score is not None
-    assert detail.box_score.columns[0] == "MIN"
-    assert detail.box_score.columns[-1] == "+/-"
+    assert detail.box_score.columns == [
+        "MIN",
+        "PTS",
+        "REB",
+        "OREB",
+        "DREB",
+        "AST",
+        "STL",
+        "BLK",
+        "+/-",
+        "TOV",
+        "PF",
+        "FG",
+        "3P",
+        "FT",
+        "TS%",
+    ]
     assert detail.box_score.away[0].name == "Kayla Thornton"
     assert detail.box_score.away[0].did_not_play is False
-    assert detail.box_score.away[0].values[0] == "25"
-    assert detail.box_score.away[0].values[1] == "6"
+    assert detail.box_score.away[0].values == [
+        "25",
+        "6",
+        "8",
+        "4",
+        "4",
+        "2",
+        "0",
+        "0",
+        "+6",
+        "0",
+        "5",
+        "2-7",
+        "2-5",
+        "0-0",
+        "42.9",
+    ]
     assert detail.box_score.away[1].name == "Gabby Williams"
     assert detail.box_score.away[1].did_not_play is True
+    assert detail.box_score.away[1].values == [""] * 15
     assert detail.box_score.home[0].name == "Alyssa Thomas"
-    assert detail.box_score.home[0].values[-1] == "+4"
+    assert detail.box_score.home[0].values[-1] == "55.1"
+    assert detail.box_score.home[0].values[8] == "+4"
 
 
 def test_normalize_box_score_null_when_players_missing():

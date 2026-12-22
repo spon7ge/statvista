@@ -1,5 +1,5 @@
 const fieldClass =
-  "shell-box w-full px-3 py-2 text-[16px] text-c3 placeholder:text-muted";
+  "shell-box w-full px-3 py-2 text-[18px] text-c3 placeholder:text-muted";
 
 export function ContactForm() {
   return (

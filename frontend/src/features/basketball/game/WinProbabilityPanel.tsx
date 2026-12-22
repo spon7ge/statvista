@@ -50,7 +50,7 @@ export function WinProbabilityPanel({
     return (
       <GameSection className="!p-3" data-testid="wnba-game-flow">
         <h2 className="font-semibold text-c3">Game flow</h2>
-        <p className="mt-1.5 text-[16px] text-c3">
+        <p className="mt-1.5 text-[18px] text-c3">
           Win probability unavailable
         </p>
       </GameSection>
@@ -228,7 +228,7 @@ export function WinProbabilityPanel({
                   textAnchor={labelAnchor}
                   dominantBaseline="middle"
                   data-testid="wnba-game-flow-home-pct"
-                  style={{ fontSize: "16px", fontWeight: 600 }}
+                  style={{ fontSize: "18px", fontWeight: 600 }}
                 >
                   {detail.home.abbrev} {activePoint.homeWinPct}%
                 </text>
@@ -239,7 +239,7 @@ export function WinProbabilityPanel({
                   textAnchor={labelAnchor}
                   dominantBaseline="middle"
                   data-testid="wnba-game-flow-away-pct"
-                  style={{ fontSize: "16px", fontWeight: 600 }}
+                  style={{ fontSize: "18px", fontWeight: 600 }}
                 >
                   {detail.away.abbrev} {activePoint.awayWinPct}%
                 </text>
@@ -276,7 +276,7 @@ export function WinProbabilityPanel({
           />
         </div>
       ) : (
-        <p className="mt-1.5 text-[16px] text-c3">
+        <p className="mt-1.5 text-[18px] text-c3">
           Win probability unavailable
         </p>
       )}

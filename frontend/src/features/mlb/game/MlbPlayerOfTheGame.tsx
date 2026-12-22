@@ -62,7 +62,7 @@ export function MlbPlayerOfTheGame({ detail }: { detail: MlbGameDetailView }) {
         <div className="inline-block border-2 border-c4 px-3 py-1 text-[12px] font-extrabold tracking-wide text-c3">
           PLAYER OF THE GAME
         </div>
-        <div className="text-[16px] font-semibold text-c3">{potg.fullName}</div>
+        <div className="text-[18px] font-semibold text-c3">{potg.fullName}</div>
         {potg.teamAbbrev ? (
           <div className="flex items-center justify-center gap-1.5 text-[14px] text-c3">
             <span>{potg.teamAbbrev}</span>

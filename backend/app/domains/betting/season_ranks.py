@@ -56,9 +56,18 @@ _ROSTER_STRINGS = (
     "stl",
     "blk",
     "to",
+    "fgm",
+    "fga",
     "fg_pct",
+    "fg3m",
+    "fg3a",
     "fg3_pct",
+    "ftm",
+    "fta",
     "ft_pct",
+    "oreb",
+    "dreb",
+    "pf",
     "usg_pct",
     "efg_pct",
     "ts_pct",
@@ -94,6 +103,15 @@ _COUNTING = (
     ("blk", "BLK"),
     ("to", "TOV"),
     ("min", "MIN"),
+    ("fgm", "FGM"),
+    ("fga", "FGA"),
+    ("fg3m", "FG3M"),
+    ("fg3a", "FG3A"),
+    ("ftm", "FTM"),
+    ("fta", "FTA"),
+    ("oreb", "OREB"),
+    ("dreb", "DREB"),
+    ("pf", "PF"),
 )
 _SHOOTING = (
     ("fg_pct", "FGM", "FGA"),
@@ -201,8 +219,22 @@ def _fill_counting(
     games = len(rows)
     if games == 0:
         return
+    # Team ranks keep the original counting set. Player preview rows also
+    # need makes, attempts, rebound splits, fouls, and minutes.
+    player_only = {
+        "fgm",
+        "fga",
+        "fg3m",
+        "fg3a",
+        "ftm",
+        "fta",
+        "oreb",
+        "dreb",
+        "pf",
+        "min",
+    }
     for field, source in _COUNTING:
-        if field == "min" and not include_plus_minus:
+        if field in player_only and not include_plus_minus:
             continue
         total = _sum(rows, source)
         if total is None:

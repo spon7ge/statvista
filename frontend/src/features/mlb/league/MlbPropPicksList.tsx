@@ -117,7 +117,7 @@ function PlayerCard({
         {meta ? (
           <p className="mt-2 text-[14px] text-c3">{meta}</p>
         ) : null}
-        <p className="mt-1 text-[16px] font-semibold text-c3">
+        <p className="mt-1 text-[18px] font-semibold text-c3">
           {player.player_name}
         </p>
         <Link

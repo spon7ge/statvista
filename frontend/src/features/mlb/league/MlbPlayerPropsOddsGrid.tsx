@@ -64,7 +64,7 @@ export function MlbPlayerPropsOddsGrid({
             <tr key={row.stat} className="border-b border-line">
               <th scope="row" className="px-3 py-3 font-normal">
                 <div className="text-sm font-semibold text-c3">{row.stat}</div>
-                <div className="text-base font-bold text-c3">{row.line}</div>
+                <div className="text-[18px] font-bold text-c3">{row.line}</div>
               </th>
               {MLB_PLAYER_PROP_GRID_BOOKS.map((book) => (
                 <td key={book} className="px-3 py-3 align-top">

@@ -183,7 +183,7 @@ function PitcherCard({
         {stats.map((stat) => (
           <div key={stat.label} className="min-w-0 text-center">
             <p className="text-[14px] font-medium text-c3">{stat.label}</p>
-            <p className="mt-0.5 truncate text-[16px] font-medium text-c3">
+            <p className="mt-0.5 truncate text-[18px] font-medium text-c3">
               {stat.value}
             </p>
           </div>
@@ -210,10 +210,10 @@ function LineupTable({
   return (
     <div className="mt-4">
       {batters.length === 0 ? (
-        <p className="text-[16px] text-c3">No batters listed</p>
+        <p className="text-[18px] text-c3">No batters listed</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[360px] table-fixed text-left text-[16px]">
+          <table className="w-full min-w-[360px] table-fixed text-left text-[18px]">
             <thead>
               <tr className="border-b border-line text-[14px] text-c3">
                 <th className="w-7 py-1.5 pr-1 font-medium">#</th>
@@ -322,9 +322,9 @@ export function MlbProjectedLineups({
               </div>
             </div>
             {isPending ? (
-              <p className="text-[16px] text-c3">Loading lineups…</p>
+              <p className="text-[18px] text-c3">Loading lineups…</p>
             ) : !game ? (
-              <p className="text-[16px] text-c3">Lineups unavailable</p>
+              <p className="text-[18px] text-c3">Lineups unavailable</p>
             ) : (
               <LineupSideView
                 slateSide={game[side]}

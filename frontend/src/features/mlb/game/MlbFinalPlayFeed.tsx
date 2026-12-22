@@ -75,7 +75,7 @@ function StatcastMetrics({ play }: { play: MlbPlay }) {
   return (
     <div
       data-testid="mlb-play-ball-info"
-      className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[16px] text-c3"
+      className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[18px] text-c3"
     >
       {metrics.map((metric) => (
         <span key={metric} className="tabular-nums">
@@ -100,7 +100,7 @@ function PlayRow({
 
   return (
     <li className={isFirst ? "" : "border-t border-line pt-3"}>
-      <p className="text-[16px] text-c3">{play.text}</p>
+      <p className="text-[18px] text-c3">{play.text}</p>
       {event || batterSummary ? (
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {event ? (
@@ -115,7 +115,7 @@ function PlayRow({
           {batterSummary ? (
             <span
               data-testid="mlb-play-batter-summary"
-              className="text-[16px] text-c3"
+              className="text-[18px] text-c3"
             >
               {batterSummary}
             </span>
@@ -144,7 +144,7 @@ function HalfInningCard({
       style={{ backgroundColor: teamColor }}
     >
       <div className="bg-black/55 p-3">
-        <h3 className="text-[16px] font-medium uppercase tracking-wide text-c3">
+        <h3 className="text-[18px] font-medium uppercase tracking-wide text-c3">
           {title}
         </h3>
         <ul className="mt-3 space-y-3">
@@ -183,7 +183,7 @@ export function MlbFinalPlayFeed({
             type="button"
             onClick={() => setFilter("scoring")}
             aria-pressed={filter === "scoring"}
-            className={`rounded-full px-2 py-1 text-[16px] font-medium transition-colors ${
+            className={`rounded-full px-2 py-1 text-[18px] font-medium transition-colors ${
               filter === "scoring"
                 ? "bg-[var(--white)] text-c1"
                 : "text-c3 hover:text-c4"
@@ -195,7 +195,7 @@ export function MlbFinalPlayFeed({
             type="button"
             onClick={() => setFilter("all")}
             aria-pressed={filter === "all"}
-            className={`rounded-full px-2 py-1 text-[16px] font-medium transition-colors ${
+            className={`rounded-full px-2 py-1 text-[18px] font-medium transition-colors ${
               filter === "all"
                 ? "bg-[var(--white)] text-c1"
                 : "text-c3 hover:text-c4"
@@ -207,7 +207,7 @@ export function MlbFinalPlayFeed({
       </div>
 
       {plays.length === 0 ? (
-        <p className="text-[16px] text-c3">No plays available</p>
+        <p className="text-[18px] text-c3">No plays available</p>
       ) : (
         <ul className="space-y-2">
           {playGroups.map((group) => (

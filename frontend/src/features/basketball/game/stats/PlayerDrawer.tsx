@@ -57,7 +57,7 @@ export function PlayerDrawer() {
       aria-label="Player log"
     >
       <div className="flex items-center justify-between">
-        <h2 className="text-[16px] font-medium text-c3">
+        <h2 className="text-[18px] font-medium text-c3">
           {query.data?.name ?? slug}
           {query.data?.team_abbrev ? ` · ${query.data.team_abbrev}` : ""}
         </h2>

@@ -13,18 +13,19 @@ describe("BoxScore", () => {
             columns: [
               "MIN",
               "PTS",
-              "FG",
-              "3PT",
-              "FT",
               "REB",
-              "AST",
-              "TO",
-              "STL",
-              "BLK",
               "OREB",
               "DREB",
-              "PF",
+              "AST",
+              "STL",
+              "BLK",
               "+/-",
+              "TOV",
+              "PF",
+              "FG",
+              "3P",
+              "FT",
+              "TS%",
             ],
             away: [
               {
@@ -33,24 +34,25 @@ describe("BoxScore", () => {
                 values: [
                   "25",
                   "6",
-                  "2-7",
-                  "2-5",
-                  "0-0",
                   "8",
+                  "4",
+                  "4",
                   "2",
                   "0",
                   "0",
-                  "0",
-                  "4",
-                  "4",
-                  "5",
                   "+6",
+                  "0",
+                  "5",
+                  "2-7",
+                  "2-5",
+                  "0-0",
+                  "42.9",
                 ],
               },
               {
                 name: "Gabby Williams",
                 didNotPlay: true,
-                values: Array(14).fill(""),
+                values: Array(15).fill(""),
               },
             ],
             home: [
@@ -60,18 +62,19 @@ describe("BoxScore", () => {
                 values: [
                   "30",
                   "12",
+                  "7",
+                  "2",
+                  "5",
+                  "5",
+                  "1",
+                  "0",
+                  "+4",
+                  "2",
+                  "3",
                   "5-10",
                   "0-1",
                   "2-2",
-                  "7",
-                  "5",
-                  "2",
-                  "1",
-                  "0",
-                  "2",
-                  "5",
-                  "3",
-                  "+4",
+                  "55.1",
                 ],
               },
             ],
@@ -89,6 +92,13 @@ describe("BoxScore", () => {
     expect(screen.getByText("Alyssa Thomas")).toBeInTheDocument();
     expect(screen.getAllByText("MIN").length).toBeGreaterThan(0);
     expect(screen.getAllByText("+/-").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("TOV").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("3P").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("TS%").length).toBeGreaterThan(0);
+    const headers = screen.getAllByText("MIN")[0]?.parentElement;
+    expect(headers).toHaveTextContent(
+      "PlayerMINPTSREBOREBDREBASTSTLBLK+/-TOVPFFG3PFTTS%",
+    );
   });
 
   it("renders away and home in separate stacked GameSections", () => {
@@ -266,7 +276,7 @@ describe("BoxScore", () => {
           league: "nba",
           status: "final",
           boxScore: {
-            columns: ["MIN", "PTS", "FG", "3PT", "FT", "REB", "AST", "TO", "STL", "BLK", "OREB", "DREB", "PF", "+/-"],
+            columns: ["MIN", "PTS", "REB", "OREB", "DREB", "AST", "STL", "BLK", "+/-", "TOV", "PF", "FG", "3P", "FT", "TS%"],
             away: [
               {
                 name: "Jayson Tatum",

@@ -855,32 +855,75 @@ def _starters_from_summary(summary: dict, *, team_id: str) -> list[GameDetailSta
 _BOX_SCORE_COLUMNS = [
     "MIN",
     "PTS",
-    "FG",
-    "3PT",
-    "FT",
     "REB",
-    "AST",
-    "TO",
-    "STL",
-    "BLK",
     "OREB",
     "DREB",
-    "PF",
+    "AST",
+    "STL",
+    "BLK",
     "+/-",
+    "TOV",
+    "PF",
+    "FG",
+    "3P",
+    "FT",
+    "TS%",
 ]
+_BOX_SCORE_SOURCE = {
+    "TOV": ("TOV", "TO"),
+    "3P": ("3P", "3PT"),
+}
+
+
+def _stat_at(raw: list, label_index: dict[str, int], column: str) -> str:
+    for label in _BOX_SCORE_SOURCE.get(column, (column,)):
+        index = label_index.get(label)
+        if index is not None and index < len(raw):
+            return str(raw[index])
+    return ""
+
+
+def _made_attempts(value: str) -> tuple[float, float] | None:
+    if "-" not in value:
+        return None
+    made_s, att_s = value.split("-", 1)
+    try:
+        return float(made_s), float(att_s)
+    except ValueError:
+        return None
+
+
+def _true_shooting(pts: str, fg: str, ft: str) -> str:
+    try:
+        points = float(pts)
+    except ValueError:
+        return ""
+    fg_pair = _made_attempts(fg)
+    ft_pair = _made_attempts(ft)
+    if fg_pair is None or ft_pair is None:
+        return ""
+    _, fga = fg_pair
+    _, fta = ft_pair
+    denom = 2 * (fga + 0.44 * fta)
+    if denom <= 0:
+        return ""
+    return f"{(points / denom) * 100:.1f}"
 
 
 def _column_values(
     raw: list, label_index: dict[str, int], *, blank: bool
 ) -> list[str]:
-    values: list[str] = []
-    for column in _BOX_SCORE_COLUMNS:
-        index = label_index.get(column)
-        if blank or index is None or index >= len(raw):
-            values.append("")
-        else:
-            values.append(str(raw[index]))
-    return values
+    if blank:
+        return [""] * len(_BOX_SCORE_COLUMNS)
+    mapped = {
+        column: _stat_at(raw, label_index, column)
+        for column in _BOX_SCORE_COLUMNS
+        if column != "TS%"
+    }
+    return [
+        mapped[column] if column != "TS%" else _true_shooting(mapped["PTS"], mapped["FG"], mapped["FT"])
+        for column in _BOX_SCORE_COLUMNS
+    ]
 
 
 def _players_from_boxscore_block(

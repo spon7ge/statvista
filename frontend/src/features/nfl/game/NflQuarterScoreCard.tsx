@@ -15,7 +15,7 @@ function TeamMark({ team }: { team: NflGameDetailTeam }) {
           onError={() => setLogoFailed(true)}
         />
       ) : null}
-      <span className="font-sans text-[16px] font-semibold tracking-wide text-c3">
+      <span className="font-sans text-[18px] font-semibold tracking-wide text-c3">
         {team.abbrev}
       </span>
     </span>
@@ -34,7 +34,7 @@ export function NflQuarterScoreCard({ detail }: { detail: NflGameDetail }) {
   return (
     <GameSection className="!p-3" data-testid="nfl-quarter-score-card">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[12rem] border-collapse text-center text-[16px]">
+        <table className="w-full min-w-[12rem] border-collapse text-center text-[18px]">
           <thead>
             <tr className="text-c3">
               <th className="w-14 px-1 pb-2 text-left font-medium" scope="col" />

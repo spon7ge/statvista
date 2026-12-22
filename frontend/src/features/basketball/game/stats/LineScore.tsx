@@ -15,7 +15,7 @@ function TeamMark({ team }: { team: GameDetailTeam }) {
           onError={() => setLogoFailed(true)}
         />
       ) : null}
-      <span className="font-sans text-[16px] font-semibold tracking-wide text-c3">
+      <span className="font-sans text-[18px] font-semibold tracking-wide text-c3">
         {team.abbrev}
       </span>
     </span>
@@ -52,7 +52,7 @@ export function LineScore({ detail }: { detail: GameDetail }) {
   return (
     <div className="overflow-x-auto" data-testid="nba-line-score">
       <table
-        className="w-full min-w-[12rem] border-collapse text-center text-[16px]"
+        className="w-full min-w-[12rem] border-collapse text-center text-[18px]"
         data-testid="nba-quarter-score-table"
       >
         <thead>

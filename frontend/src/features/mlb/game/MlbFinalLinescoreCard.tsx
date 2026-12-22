@@ -12,7 +12,7 @@ function Decision({
   if (!player) return null;
 
   return (
-    <span className="text-[16px]">
+    <span className="text-[18px]">
       <span className="text-c3">{label}: </span>
       <span className="font-medium text-c3">{player}</span>
     </span>

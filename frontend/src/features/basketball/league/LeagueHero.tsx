@@ -63,7 +63,7 @@ export function LeagueHero({ league, dateEt }: LeagueHeroProps) {
             </time>
           </div>
           <h1 className="page-title">{content.title}</h1>
-          <p className="mt-3 max-w-xl text-[16px]">{content.blurb}</p>
+          <p className="mt-3 max-w-xl text-[18px]">{content.blurb}</p>
         </div>
 
         <div className="flex justify-center sm:justify-end">

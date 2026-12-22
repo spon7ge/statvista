@@ -138,14 +138,49 @@ def test_line_score_box_and_dnp_from_a_final_summary() -> None:
     assert starter.starter is True
     assert starter.espn_athlete_id == "4065648"
     assert starter.player_key == "jalen brunson"
-    assert starter.values[1] == "28"
+    assert detail.box_score.columns == [
+        "MIN",
+        "PTS",
+        "REB",
+        "OREB",
+        "DREB",
+        "AST",
+        "STL",
+        "BLK",
+        "+/-",
+        "TOV",
+        "PF",
+        "FG",
+        "3P",
+        "FT",
+        "TS%",
+    ]
+    assert starter.values == [
+        "32",
+        "28",
+        "8",
+        "2",
+        "6",
+        "4",
+        "1",
+        "0",
+        "+8",
+        "2",
+        "3",
+        "10-18",
+        "3-7",
+        "5-6",
+        "67.8",
+    ]
     dnp = detail.box_score.away[1]
     assert dnp.did_not_play is True
     assert dnp.dnp_reason == "Coach's Decision"
     assert dnp.player_key == "miles mcbride"
+    assert dnp.values == [""] * 15
     assert detail.box_score.away_totals is not None
     assert detail.box_score.away_totals[0] == "240"
     assert detail.box_score.away_totals[1] == "110"
+    assert detail.box_score.away_totals[-1] == ""
     assert detail.box_score.home_totals is None
 
 

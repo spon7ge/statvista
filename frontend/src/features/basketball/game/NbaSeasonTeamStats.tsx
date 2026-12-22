@@ -96,7 +96,7 @@ function TeamMark({
         align === "right" ? "justify-end" : ""
       }`}
     >
-      <span className="text-[16px] font-semibold text-c3">{team.abbrev}</span>
+      <span className="text-[18px] font-semibold text-c3">{team.abbrev}</span>
       {team.logoUrl ? (
         <img
           src={team.logoUrl}
@@ -139,7 +139,7 @@ function StatValue({
 }) {
   return (
     <div
-      className={`flex items-center gap-1.5 text-[16px] tabular-nums text-c3 ${
+      className={`flex items-center gap-1.5 text-[18px] tabular-nums text-c3 ${
         side === "home" ? "justify-end" : ""
       }`}
     >
@@ -200,7 +200,7 @@ export function NbaSeasonTeamStats({ detail }: { detail: GameDetail }) {
                 isLeader={winningSide === "away"}
                 color={detail.away.color}
               />
-              <span className="min-w-[4.5rem] text-center text-[16px] font-medium tracking-wide text-c3">
+              <span className="min-w-[4.5rem] text-center text-[18px] font-medium tracking-wide text-c3">
                 {stat.label}
               </span>
               <StatValue

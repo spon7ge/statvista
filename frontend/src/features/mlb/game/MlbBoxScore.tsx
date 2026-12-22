@@ -65,7 +65,7 @@ function TeamHeader({ team }: { team: MlbGameDetailTeam }) {
           className="size-6 object-contain"
         />
       ) : null}
-      <span className="text-[16px] font-semibold text-c3">
+      <span className="text-[18px] font-semibold text-c3">
         {team.abbrev}
       </span>
     </div>
@@ -169,7 +169,7 @@ function BatterTable({
         {batters.map((batter) => (
           <li
             key={`${team.id}-${batter.name}-${batter.order ?? ""}`}
-            className="flex items-baseline justify-between gap-2 border-b border-line py-1.5 text-[16px]"
+            className="flex items-baseline justify-between gap-2 border-b border-line py-1.5 text-[18px]"
           >
             <span className="min-w-0 flex-1 whitespace-nowrap text-c3">
               {batter.name}
@@ -223,7 +223,7 @@ function PitcherTable({
         {pitchers.map((pitcher) => (
           <li
             key={`${team.id}-${pitcher.name}`}
-            className="flex items-baseline justify-between gap-2 border-b border-line py-1.5 text-[16px]"
+            className="flex items-baseline justify-between gap-2 border-b border-line py-1.5 text-[18px]"
           >
             <span className="min-w-0 flex-1 whitespace-nowrap text-c3">
               {pitcher.name}
@@ -248,7 +248,7 @@ function PitcherTable({
           </li>
         ))}
         {totals ? (
-          <li className="flex items-baseline justify-between gap-2 border-t border-line pt-1.5 text-[16px] font-medium">
+          <li className="flex items-baseline justify-between gap-2 border-t border-line pt-1.5 text-[18px] font-medium">
             <span className="min-w-0 flex-1 text-c3">Totals</span>
             <div className="flex shrink-0 gap-x-0">
               {totalsValues(totals).map((value, index) => (

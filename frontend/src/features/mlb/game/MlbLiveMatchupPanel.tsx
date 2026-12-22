@@ -33,7 +33,7 @@ function PlayerHeadshot({
   if (!player?.headshotUrl || failed) {
     return (
       <div
-        className="flex size-20 shrink-0 items-center justify-center rounded-full bg-c2 text-base font-semibold text-c3"
+        className="flex size-20 shrink-0 items-center justify-center rounded-full bg-c2 text-[18px] font-semibold text-c3"
         data-testid={testId}
       >
         {player ? player.name.slice(0, 1).toUpperCase() : "?"}
@@ -117,7 +117,7 @@ function TeamLabel({
       }`}
     >
       {team.logoUrl ? <TeamLogo url={team.logoUrl} /> : null}
-      <span className="text-[16px] font-semibold text-c3">{label}</span>
+      <span className="text-[18px] font-semibold text-c3">{label}</span>
     </div>
   );
 }
@@ -133,13 +133,13 @@ function PlayerNameLine({
 }) {
   return (
     <p
-      className={`flex items-baseline gap-1.5 text-[16px] font-bold text-c3 ${
+      className={`flex items-baseline gap-1.5 text-[18px] font-bold text-c3 ${
         align === "right" ? "flex-row-reverse" : ""
       }`}
     >
       <span>{name}</span>
       {meta ? (
-        <span className="text-[16px] font-medium text-c3">{meta}</span>
+        <span className="text-[18px] font-medium text-c3">{meta}</span>
       ) : null}
     </p>
   );
@@ -154,7 +154,7 @@ export function MlbLiveMatchupPanel({
   if (!situation) {
     return (
       <GameSection className="!p-2.5">
-        <p className="text-[16px] text-c3">Matchup unavailable</p>
+        <p className="text-[18px] text-c3">Matchup unavailable</p>
       </GameSection>
     );
   }
@@ -207,11 +207,11 @@ export function MlbLiveMatchupPanel({
                 align="left"
               />
               {atBat.summary ? (
-                <p className="text-[16px] text-c3">{atBat.summary}</p>
+                <p className="text-[18px] text-c3">{atBat.summary}</p>
               ) : null}
             </>
           ) : (
-            <p className="text-[16px] text-c3">Batter TBD</p>
+            <p className="text-[18px] text-c3">Batter TBD</p>
           )}
         </div>
 
@@ -224,11 +224,11 @@ export function MlbLiveMatchupPanel({
                 align="right"
               />
               {pitcher.summary ? (
-                <p className="text-[16px] text-c3">{pitcher.summary}</p>
+                <p className="text-[18px] text-c3">{pitcher.summary}</p>
               ) : null}
             </>
           ) : (
-            <p className="text-[16px] text-c3">Pitcher TBD</p>
+            <p className="text-[18px] text-c3">Pitcher TBD</p>
           )}
         </div>
       </div>
