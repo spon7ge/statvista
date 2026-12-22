@@ -63,6 +63,14 @@ describe("AppSidebar", () => {
     expect(
       screen.getByRole("navigation", { name: "Primary" }).firstElementChild,
     ).toHaveClass("nav-panel");
+    const rail = screen.getByRole("link", { name: "statvista" }).parentElement;
+    expect(rail).toHaveClass("sidebar");
+    expect(rail?.querySelector(".nav-scroll")).toContainElement(
+      screen.getByRole("navigation", { name: "Primary" }),
+    );
+    expect(rail?.querySelector(".nav-scroll")).toContainElement(
+      screen.getByRole("navigation", { name: "Site" }),
+    );
     expect(screen.getByRole("link", { name: "Props" })).toHaveAttribute(
       "href",
       "/mlb/prop_picks",

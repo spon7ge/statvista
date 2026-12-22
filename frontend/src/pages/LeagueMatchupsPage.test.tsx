@@ -340,7 +340,7 @@ describe("LeagueMatchupsPage date nav", () => {
   it("reserves a 300px right rail on the Games page", () => {
     renderAt("/mlb/matchups");
     const section = screen.getByRole("heading", { name: "Games" }).closest("section");
-    expect(section).toHaveClass("sm:pl-2", "md:pr-0");
+    expect(section).toHaveClass("sm:pl-0", "md:pr-0");
     expect(section).not.toHaveClass("mx-auto", "md:pr-32");
     const rail = section?.parentElement?.parentElement?.querySelector(
       "[data-right-column]",

@@ -70,6 +70,10 @@ describe("HomeChromeLayout", () => {
     );
     expect(sidebar).toHaveClass("site-aside", "sticky", "top-0", "self-start");
     expect(sidebar).not.toHaveClass("border-r");
+    expect(sidebar?.querySelector(".sidebar")).toBeTruthy();
+    expect(
+      sidebar?.querySelector(".sidebar .nav-scroll .nav-panel"),
+    ).toBeTruthy();
     const root = container.firstElementChild;
     expect(root).toHaveClass("shell");
   });

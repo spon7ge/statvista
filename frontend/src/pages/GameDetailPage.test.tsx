@@ -139,7 +139,7 @@ describe("GameDetailPage", () => {
       "/wnba/matchups",
     );
     const shell = screen.getByRole("link", { name: /back/i }).parentElement;
-    expect(shell).toHaveClass("md:pr-0", "sm:pl-2");
+    expect(shell).toHaveClass("md:pr-0", "sm:pl-0");
     expect(shell).not.toHaveClass("md:pr-32");
     expect(
       shell?.parentElement?.parentElement?.querySelector("[data-right-column]"),
