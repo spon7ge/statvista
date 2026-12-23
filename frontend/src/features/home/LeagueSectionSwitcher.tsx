@@ -37,7 +37,11 @@ export function LeagueSectionSwitcher({ section }: LeagueSectionSwitcherProps) {
             src={league.icon}
             alt=""
             aria-hidden
-            className="size-4 shrink-0 object-contain"
+            className={
+              section === "Games"
+                ? "size-6 shrink-0 object-contain"
+                : "size-4 shrink-0 object-contain"
+            }
           />
         );
         if (!href) {
