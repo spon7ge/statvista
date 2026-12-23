@@ -4,7 +4,6 @@ import { useNbaKalshiPrediction } from "@/features/basketball/hooks/useNbaKalshi
 import type { ApiNbaKalshiPrediction } from "@/shared/lib/api";
 import kalshiLogo from "@/assets/kalshi-logo.svg";
 import { NBA_BOARD } from "./nbaGameLayout";
-import { predictionLineColors } from "@/features/nfl/game/nflPredictionColors";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
 
 const CHART = {
@@ -143,18 +142,25 @@ function dateLabels(
 
 function TeamMark({
   team,
-  color,
   testId,
 }: {
   team: GameDetailTeam;
-  color: string;
   testId: string;
 }) {
+  if (team.logoUrl) {
+    return (
+      <img
+        data-testid={testId}
+        src={team.logoUrl}
+        alt={team.name}
+        className="size-10 object-contain"
+      />
+    );
+  }
   return (
     <span
       data-testid={testId}
-      className="flex size-10 items-center justify-center rounded-full text-[11px] font-bold tracking-wide text-white"
-      style={{ backgroundColor: color }}
+      className="flex size-10 items-center justify-center text-[11px] font-bold tracking-wide text-c3"
     >
       {team.abbrev}
     </span>
@@ -236,16 +242,8 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
     );
   }
 
-  const colors = predictionLineColors({
-    away: {
-      color: detail.away.color,
-      alternateColor: detail.away.alternateColor ?? null,
-    },
-    home: {
-      color: detail.home.color,
-      alternateColor: detail.home.alternateColor ?? null,
-    },
-  });
+  const awayColor = detail.away.color;
+  const homeColor = detail.home.color;
   const timestamps = timeline.map((point) => point.ts);
   const minTs = Math.min(...timestamps);
   const maxTs = Math.max(...timestamps);
@@ -309,7 +307,7 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
           <polyline
             data-testid="nba-prediction-away-line"
             fill="none"
-            stroke={colors.awayStroke}
+            stroke={awayColor}
             strokeWidth={2.5}
             strokeLinejoin="round"
             strokeLinecap="round"
@@ -325,11 +323,10 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
           <polyline
             data-testid="nba-prediction-home-line"
             fill="none"
-            stroke={colors.homeStroke}
+            stroke={homeColor}
             strokeWidth={2.5}
             strokeLinejoin="round"
             strokeLinecap="round"
-            strokeDasharray={colors.homeDashed ? "6 4" : undefined}
             points={linePoints(
               timeline,
               "home_win_pct",
@@ -344,14 +341,14 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
             cx={lastX}
             cy={yForPct(last.away_win_pct, yMin, yMax)}
             r={4}
-            fill={colors.awayStroke}
+            fill={awayColor}
           />
           <circle
             data-testid="nba-prediction-home-dot"
             cx={lastX}
             cy={yForPct(last.home_win_pct, yMin, yMax)}
             r={4}
-            fill={colors.homeStroke}
+            fill={homeColor}
           />
           {labels.map((label) => (
             <text
@@ -370,12 +367,11 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
           <div className="flex flex-col items-center gap-1.5">
             <TeamMark
               team={detail.away}
-              color={colors.awayStroke}
               testId="nba-prediction-away-badge"
             />
             <p
               className="text-[22px] font-bold leading-none tabular-nums"
-              style={{ color: colors.awayStroke }}
+              style={{ color: awayColor }}
             >
               {`${awayPct}%`}
             </p>
@@ -386,13 +382,12 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
           <div className="flex flex-col items-center gap-1.5">
             <p
               className="text-[22px] font-bold leading-none tabular-nums"
-              style={{ color: colors.homeStroke }}
+              style={{ color: homeColor }}
             >
               {`${homePct}%`}
             </p>
             <TeamMark
               team={detail.home}
-              color={detail.home.color}
               testId="nba-prediction-home-badge"
             />
           </div>

@@ -41,7 +41,7 @@ function scheduledDetail() {
       score: null,
       color: "#CE1141",
       alternateColor: "#000000",
-      logoUrl: null,
+      logoUrl: "https://a.espncdn.com/i/teamlogos/nba/500/hou.png",
       record: "20-10",
       last10: "7-3",
     },
@@ -52,7 +52,7 @@ function scheduledDetail() {
       score: null,
       color: "#006BB6",
       alternateColor: "#E01234",
-      logoUrl: null,
+      logoUrl: "https://a.espncdn.com/i/teamlogos/nba/500/phi.png",
       record: "16-14",
       last10: "5-5",
     },
@@ -209,7 +209,10 @@ describe("NbaKalshiPrediction", () => {
     );
 
     expect(await screen.findByText("74%")).toBeInTheDocument();
-    expect(screen.getByText("HOU")).toBeInTheDocument();
+    expect(screen.getByTestId("nba-prediction-away-badge")).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nba/500/hou.png",
+    );
 
     rerender(
       <QueryClientProvider client={client}>
@@ -249,22 +252,42 @@ describe("NbaKalshiPrediction", () => {
     expect(screen.queryByText("74%")).not.toBeInTheDocument();
     expect(screen.queryByText("27%")).not.toBeInTheDocument();
     expect(screen.getByText("Loading predictions")).toBeInTheDocument();
-    expect(screen.queryByText("HOU")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("nba-prediction-away-badge"),
+    ).not.toBeInTheDocument();
   });
 
-  it("shows y-axis percent labels and team badges", async () => {
+  it("shows y-axis percent labels and team logos", async () => {
     fetchNbaKalshiPrediction.mockResolvedValue(predictionPayload());
     renderWithClient(<NbaKalshiPrediction detail={scheduledDetail()} />);
 
     expect(await screen.findByText("50%")).toBeInTheDocument();
-    expect(screen.getByTestId("nba-prediction-away-badge")).toHaveTextContent(
-      "HOU",
+    expect(screen.getByTestId("nba-prediction-away-badge")).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nba/500/hou.png",
     );
-    expect(screen.getByTestId("nba-prediction-home-badge")).toHaveTextContent(
-      "PHI",
+    expect(screen.getByTestId("nba-prediction-home-badge")).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nba/500/phi.png",
     );
+    expect(screen.queryByText("HOU")).not.toBeInTheDocument();
+    expect(screen.queryByText("PHI")).not.toBeInTheDocument();
     expect(screen.getByTestId("nba-prediction-away-dot")).toBeInTheDocument();
     expect(screen.getByTestId("nba-prediction-home-dot")).toBeInTheDocument();
+  });
+
+  it("draws prediction lines in the header team colors", async () => {
+    fetchNbaKalshiPrediction.mockResolvedValue(predictionPayload());
+    renderWithClient(<NbaKalshiPrediction detail={scheduledDetail()} />);
+
+    expect(await screen.findByTestId("nba-prediction-away-line")).toHaveAttribute(
+      "stroke",
+      "#CE1141",
+    );
+    expect(screen.getByTestId("nba-prediction-home-line")).toHaveAttribute(
+      "stroke",
+      "#006BB6",
+    );
   });
 
   it("keeps the last good chart if a later payload has an empty timeline", async () => {

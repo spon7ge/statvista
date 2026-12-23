@@ -40,7 +40,7 @@ function scheduledDetail() {
       score: null,
       color: "#021018",
       alternateColor: "#eb0028",
-      logoUrl: null,
+      logoUrl: "https://a.espncdn.com/i/teamlogos/nfl/500/hou.png",
       record: "5-9",
       last5: "2-3",
     },
@@ -51,7 +51,7 @@ function scheduledDetail() {
       score: null,
       color: "#06424d",
       alternateColor: "#000000",
-      logoUrl: null,
+      logoUrl: "https://a.espncdn.com/i/teamlogos/nfl/500/phi.png",
       record: "4-10",
       last5: "2-3",
     },
@@ -217,7 +217,10 @@ describe("NflKalshiPrediction", () => {
     );
 
     expect(await screen.findByText("74%")).toBeInTheDocument();
-    expect(screen.getByText("HOU")).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-prediction-away-badge")).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nfl/500/hou.png",
+    );
 
     rerender(
       <QueryClientProvider client={client}>
@@ -256,7 +259,9 @@ describe("NflKalshiPrediction", () => {
     expect(screen.queryByText("74%")).not.toBeInTheDocument();
     expect(screen.queryByText("27%")).not.toBeInTheDocument();
     expect(screen.getByText("Loading predictions")).toBeInTheDocument();
-    expect(screen.queryByText("HOU")).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId("nfl-prediction-away-badge"),
+    ).not.toBeInTheDocument();
   });
 
   it("plots only the last 3 days of the series", async () => {
@@ -297,19 +302,37 @@ describe("NflKalshiPrediction", () => {
     expect(screen.queryByText("5%")).not.toBeInTheDocument();
   });
 
-  it("shows y-axis percent labels and team badges", async () => {
+  it("shows y-axis percent labels and team logos", async () => {
     fetchNflKalshiPrediction.mockResolvedValue(predictionPayload());
     renderWithClient(<NflKalshiPrediction detail={scheduledDetail()} />);
 
     expect(await screen.findByText("50%")).toBeInTheDocument();
-    expect(screen.getByTestId("nfl-prediction-away-badge")).toHaveTextContent(
-      "HOU",
+    expect(screen.getByTestId("nfl-prediction-away-badge")).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nfl/500/hou.png",
     );
-    expect(screen.getByTestId("nfl-prediction-home-badge")).toHaveTextContent(
-      "PHI",
+    expect(screen.getByTestId("nfl-prediction-home-badge")).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nfl/500/phi.png",
     );
+    expect(screen.queryByText("HOU")).not.toBeInTheDocument();
+    expect(screen.queryByText("PHI")).not.toBeInTheDocument();
     expect(screen.getByTestId("nfl-prediction-away-dot")).toBeInTheDocument();
     expect(screen.getByTestId("nfl-prediction-home-dot")).toBeInTheDocument();
+  });
+
+  it("draws prediction lines in the header team colors", async () => {
+    fetchNflKalshiPrediction.mockResolvedValue(predictionPayload());
+    renderWithClient(<NflKalshiPrediction detail={scheduledDetail()} />);
+
+    expect(await screen.findByTestId("nfl-prediction-away-line")).toHaveAttribute(
+      "stroke",
+      "#021018",
+    );
+    expect(screen.getByTestId("nfl-prediction-home-line")).toHaveAttribute(
+      "stroke",
+      "#06424d",
+    );
   });
 
   it("keeps the last good chart if a later payload has an empty timeline", async () => {

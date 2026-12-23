@@ -125,7 +125,7 @@ describe("MlbGameOddsBoard", () => {
     expect(screen.getByText("PHI")).toBeInTheDocument();
   });
 
-  it("shows Lines as of the asOf time in the header without a sportsbook label", () => {
+  it("shows Odds as of the asOf time in the header without a sportsbook label", () => {
     render(
       <MlbGameOddsBoard
         detail={mlbScheduledDetail}
@@ -134,7 +134,8 @@ describe("MlbGameOddsBoard", () => {
     );
 
     const header = screen.getByRole("heading", { name: "Odds" }).parentElement;
-    expect(header?.textContent).toMatch(/Lines as of \d{1,2}:\d{2}\s[AP]M/);
+    expect(header?.textContent).toMatch(/Odds as of \d{1,2}:\d{2}\s[AP]M/);
+    expect(header?.textContent).not.toMatch(/Lines as of/);
     expect(header?.textContent).not.toMatch(/Pinnacle/);
     expect(screen.getByTestId("mlb-odds-book-pinnacle")).toBeInTheDocument();
   });

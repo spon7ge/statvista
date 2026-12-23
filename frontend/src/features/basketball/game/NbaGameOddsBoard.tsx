@@ -183,7 +183,7 @@ export function NbaGameOddsBoard({
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-semibold text-c3">Odds</h2>
         {asOf ? (
-          <p className="text-right text-xs text-c3">Lines as of {asOf}</p>
+          <p className="text-right text-xs text-muted">Odds as of {asOf}</p>
         ) : null}
       </div>
       {isPending ? (
