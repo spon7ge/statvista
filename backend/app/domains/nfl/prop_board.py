@@ -202,6 +202,7 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
                     market_label=_market_label(side, cluster.line, cluster.stat),
                     side=side,
                     line=cluster.line,
+                    game_id=profile.game_id if profile is not None else None,
                     game_start_at=starts.get(cluster.player_key),
                     anchor=anchor,
                     books=book_chips,

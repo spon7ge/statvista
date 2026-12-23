@@ -110,6 +110,7 @@ def test_load_indexes_the_player_and_the_next_unplayed_opponent(monkeypatch):
         return week
 
     monkeypatch.setattr(form, "load_nfl_table", read)
+    monkeypatch.setattr(form, "_today", lambda: "2026-12-18")
 
     context = load_hit_context()
 
@@ -117,8 +118,101 @@ def test_load_indexes_the_player_and_the_next_unplayed_opponent(monkeypatch):
     assert context.profiles["bo nix"].opponent == "LAC"
     assert context.profiles["bo nix"].home_away == "away"
     assert context.profiles["bo nix"].headshot_url == "https://example/nix.png"
+    assert context.profiles["bo nix"].game_id == "2026_15_DEN_LAC"
     assert [game["week"] for game in context.current["bo nix"]] == [14, 13]
     assert context.current["bo nix"][0]["date"] == "2026-12-13"
+
+
+def test_next_game_prefers_the_espn_id_when_the_schedule_has_one(monkeypatch):
+    week = pl.DataFrame(
+        {
+            "player_id": ["00-1"],
+            "player_display_name": ["Bo Nix"],
+            "headshot_url": ["https://example/nix.png"],
+            "season": [2026],
+            "week": [14],
+            "season_type": ["REG"],
+            "game_id": ["2026_14_DEN_NYJ"],
+            "team": ["DEN"],
+            "opponent_team": ["NYJ"],
+            "attempts": [30],
+            "passing_yards": [280],
+            "def_tackles_solo": [0],
+            "gameday": ["2026-12-13"],
+        }
+    )
+    previous = week.clear()
+    schedules = pl.DataFrame(
+        {
+            "game_id": ["2026_15_DEN_LAC"],
+            "espn": ["401873140"],
+            "gameday": ["2026-12-19"],
+            "home_team": ["LAC"],
+            "away_team": ["DEN"],
+            "home_score": [None],
+        }
+    )
+
+    def read(name: str, *, previous: bool = False):
+        if name == "schedules":
+            return schedules
+        if previous:
+            return previous
+        return week
+
+    monkeypatch.setattr(form, "load_nfl_table", read)
+    monkeypatch.setattr(form, "_today", lambda: "2026-12-18")
+
+    context = load_hit_context()
+
+    assert context.profiles["bo nix"].game_id == "401873140"
+
+
+def test_next_game_skips_a_past_schedule_row_with_no_score(monkeypatch):
+    week = pl.DataFrame(
+        {
+            "player_id": ["00-1"],
+            "player_display_name": ["C.J. Stroud"],
+            "headshot_url": ["https://example/stroud.png"],
+            "season": [2026],
+            "week": [15],
+            "season_type": ["REG"],
+            "game_id": ["2026_15_JAX_HOU"],
+            "team": ["HOU"],
+            "opponent_team": ["JAX"],
+            "attempts": [30],
+            "passing_yards": [280],
+            "def_tackles_solo": [0],
+            "gameday": ["2026-12-20"],
+        }
+    )
+    previous = week.clear()
+    schedules = pl.DataFrame(
+        {
+            "game_id": ["2026_15_JAX_HOU", "2026_16_HOU_PHI"],
+            "espn": ["401873132", "401873140"],
+            "gameday": ["2026-12-20", "2026-12-24"],
+            "home_team": ["HOU", "PHI"],
+            "away_team": ["JAX", "HOU"],
+            "home_score": [None, None],
+        }
+    )
+
+    def read(name: str, *, previous: bool = False):
+        if name == "schedules":
+            return schedules
+        if previous:
+            return previous
+        return week
+
+    monkeypatch.setattr(form, "load_nfl_table", read)
+    monkeypatch.setattr(form, "_today", lambda: "2026-12-22")
+
+    context = load_hit_context()
+
+    assert context.profiles["c.j. stroud"].opponent == "PHI"
+    assert context.profiles["c.j. stroud"].home_away == "away"
+    assert context.profiles["c.j. stroud"].game_id == "401873140"
 
 
 def test_l10_snapshot_is_the_newest_ten_values():

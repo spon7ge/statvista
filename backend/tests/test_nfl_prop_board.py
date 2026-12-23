@@ -101,7 +101,9 @@ async def test_board_fills_l5_through_h2h_from_this_season(monkeypatch):
             current={"bo nix": games},
             h2h={"bo nix": games},
             profiles={
-                "bo nix": PlayerProfile("DEN", "LAC", "away", "https://example/nix.png")
+                "bo nix": PlayerProfile(
+                    "DEN", "LAC", "away", "https://example/nix.png", "401873140"
+                )
             },
             unavailable=False,
         ),
@@ -114,6 +116,7 @@ async def test_board_fills_l5_through_h2h_from_this_season(monkeypatch):
     assert row.team_abbrev == "DEN"
     assert row.opponent_abbrev == "LAC"
     assert row.headshot_url == "https://example/nix.png"
+    assert row.game_id == "401873140"
     assert row.hits_l10 is not None and row.hits_l10.hits == 5 and row.hits_l10.n == 5
     assert [game.value for game in row.last10] == [300, 300, 300, 300, 300]
     assert row.season_avg == 300.0

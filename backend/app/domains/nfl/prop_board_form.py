@@ -10,7 +10,9 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from app.domains.betting.nfl_log_cache import load_nfl_table
 from app.domains.betting.player_match_keys import match_player_key
@@ -18,6 +20,7 @@ from app.domains.betting.player_match_keys import match_player_key
 logger = logging.getLogger(__name__)
 
 _WINDOWS: tuple[int, int, int] = (5, 10, 15)
+_ET = ZoneInfo("America/New_York")
 _SUFFIX = re.compile(r" (jr\.?|sr\.?|ii|iii|iv|v)$")
 
 _PLAYED_FIELDS = (
@@ -101,6 +104,7 @@ class PlayerProfile:
     opponent: str | None
     home_away: str | None
     headshot_url: str | None
+    game_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -366,7 +370,7 @@ def _index(
 
 def _profiles(
     current: dict[str, list[dict[str, Any]]],
-    next_game: dict[str, tuple[str, str]],
+    next_game: dict[str, tuple[str, str, str | None]],
 ) -> dict[str, PlayerProfile]:
     profiles: dict[str, PlayerProfile] = {}
     for key, games in current.items():
@@ -375,12 +379,13 @@ def _profiles(
         if latest is None:
             continue
         team = str(latest.get("team") or "") or None
-        opponent, home_away = next_game.get(team or "", (None, None))
+        opponent, home_away, game_id = next_game.get(team or "", (None, None, None))
         profiles[key] = PlayerProfile(
             team=team,
             opponent=opponent,
             home_away=home_away,
             headshot_url=latest.get("headshot_url"),
+            game_id=game_id,
         )
     return profiles
 
@@ -397,34 +402,56 @@ def _gamedays(frame: Any) -> dict[str, str]:
     return dates
 
 
-def _next_games(frame: Any) -> dict[str, tuple[str, str]]:
-    """Earliest unplayed game for each team: opponent abbrev and home/away."""
+def _next_games(frame: Any) -> dict[str, tuple[str, str, str | None]]:
+    """Earliest unplayed game for each team: opponent, home/away, and game id."""
     if frame is None:
         return {}
     needed = {"gameday", "home_team", "away_team", "home_score"}
     if not needed.issubset(set(frame.columns)):
         return {}
-    upcoming: dict[str, tuple[str, str, str]] = {}
-    for row in frame.select(["gameday", "home_team", "away_team", "home_score"]).iter_rows(named=True):
+    columns = ["gameday", "home_team", "away_team", "home_score"]
+    if "game_id" in frame.columns:
+        columns.append("game_id")
+    if "espn" in frame.columns:
+        columns.append("espn")
+    upcoming: dict[str, tuple[str, str, str, str | None]] = {}
+    for row in frame.select(columns).iter_rows(named=True):
         if row.get("home_score") is not None:
             continue
         day = str(row.get("gameday") or "")
         home = str(row.get("home_team") or "").strip().upper()
         away = str(row.get("away_team") or "").strip().upper()
-        if not day or not home or not away:
+        if not day or not home or not away or day < _today():
             continue
-        _keep_earliest(upcoming, home, day, away, "home")
-        _keep_earliest(upcoming, away, day, home, "away")
-    return {team: (opponent, side) for team, (_day, opponent, side) in upcoming.items()}
+        game_id = _schedule_game_id(row)
+        _keep_earliest(upcoming, home, day, away, "home", game_id)
+        _keep_earliest(upcoming, away, day, home, "away", game_id)
+    return {
+        team: (opponent, side, game_id)
+        for team, (_day, opponent, side, game_id) in upcoming.items()
+    }
+
+
+def _today() -> str:
+    return datetime.now(_ET).date().isoformat()
+
+
+def _schedule_game_id(row: dict[str, Any]) -> str | None:
+    espn = str(row.get("espn") or "").strip()
+    if espn:
+        return espn
+    game_id = str(row.get("game_id") or "").strip()
+    return game_id or None
 
 
 def _keep_earliest(
-    upcoming: dict[str, tuple[str, str, str]],
+    upcoming: dict[str, tuple[str, str, str, str | None]],
     team: str,
     day: str,
     opponent: str,
     side: str,
+    game_id: str | None,
 ) -> None:
     current = upcoming.get(team)
     if current is None or day < current[0]:
-        upcoming[team] = (day, opponent, side)
+        upcoming[team] = (day, opponent, side, game_id)
