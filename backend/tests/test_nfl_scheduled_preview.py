@@ -34,6 +34,14 @@ def _detail(payload: dict | None = None):
     )
 
 
+def test_scheduled_summary_maps_alternate_team_colors() -> None:
+    detail = _detail()
+    assert detail.away.color == "#021018"
+    assert detail.home.color == "#06424d"
+    assert detail.away.alternate_color == "#eb0028"
+    assert detail.home.alternate_color == "#000000"
+
+
 def test_scheduled_summary_maps_records_last_five_and_prediction() -> None:
     detail = _detail()
 

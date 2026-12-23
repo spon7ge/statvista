@@ -6,6 +6,7 @@ export type NflGameDetailTeam = {
   name: string;
   score: number | null;
   color: string;
+  alternateColor: string | null;
   logoUrl: string | null;
   record: string | null;
   last5: string | null;
@@ -174,6 +175,7 @@ export type NflGameDetail = {
   status: GameStatus;
   statusLabel: string;
   gameDate: string | null;
+  kickoff: string | null;
   venue: string | null;
   venueCity: string | null;
   venueState: string | null;

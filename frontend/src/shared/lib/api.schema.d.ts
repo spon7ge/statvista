@@ -364,6 +364,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nfl/games/{espn_event_id}/kalshi-prediction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nfl Kalshi Prediction */
+        get: operations["nfl_kalshi_prediction_api_nfl_games__espn_event_id__kalshi_prediction_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nfl/games/{espn_event_id}/team-preview": {
         parameters: {
             query?: never;
@@ -2702,6 +2719,8 @@ export interface components {
             game_leaders: components["schemas"]["NflGameLeaders"] | null;
             home: components["schemas"]["NflGameDetailTeam"];
             injuries: components["schemas"]["NflGameDetailInjuries"] | null;
+            /** Kickoff */
+            kickoff: string | null;
             /** Last Play Text */
             last_play_text: string | null;
             /**
@@ -2901,6 +2920,8 @@ export interface components {
         NflGameDetailTeam: {
             /** Abbrev */
             abbrev: string;
+            /** Alternate Color */
+            alternate_color: string | null;
             /** Color */
             color: string;
             /** Id */
@@ -2984,6 +3005,34 @@ export interface components {
         NflGameLeaders: {
             /** Leaders */
             leaders: components["schemas"]["NflGameLeaderCard"][];
+        };
+        /** NflKalshiPrediction */
+        NflKalshiPrediction: {
+            /** As Of */
+            as_of: string | null;
+            /** Away Win Pct */
+            away_win_pct: number | null;
+            /** Espn Event Id */
+            espn_event_id: string;
+            /** Home Win Pct */
+            home_win_pct: number | null;
+            /** Kickoff */
+            kickoff: string | null;
+            /** Source Label */
+            source_label: string;
+            /** Timeline */
+            timeline: components["schemas"]["NflKalshiPredictionPoint"][];
+            /** Unavailable Reason */
+            unavailable_reason: ("no_market" | "no_prices" | "kalshi_error" | "not_pregame") | null;
+        };
+        /** NflKalshiPredictionPoint */
+        NflKalshiPredictionPoint: {
+            /** Away Win Pct */
+            away_win_pct: number;
+            /** Home Win Pct */
+            home_win_pct: number;
+            /** Ts */
+            ts: number;
         };
         /** NflScoreboardDatesResponse */
         NflScoreboardDatesResponse: {
@@ -4725,6 +4774,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NflGameDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nfl_kalshi_prediction_api_nfl_games__espn_event_id__kalshi_prediction_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                espn_event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NflKalshiPrediction"];
                 };
             };
             /** @description Validation Error */

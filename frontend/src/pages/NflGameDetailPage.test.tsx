@@ -11,6 +11,7 @@ function apiPayload() {
     status: "live",
     status_label: "Q3 7:40",
     game_date: "2026-12-22",
+    kickoff: "2026-12-22T18:00:00Z",
     venue: "Arrowhead Stadium",
     venue_city: "Kansas City",
     venue_state: "MO",
@@ -22,6 +23,7 @@ function apiPayload() {
       name: "New England Patriots",
       score: 13,
       color: "#002a5c",
+      alternate_color: null,
       logo_url: null,
       record: "7-6",
     },
@@ -31,6 +33,7 @@ function apiPayload() {
       name: "Kansas City Chiefs",
       score: 14,
       color: "#e31837",
+      alternate_color: null,
       logo_url: null,
       record: "9-4",
     },
@@ -122,6 +125,24 @@ describe("NflGameDetailPage", () => {
           }),
         };
       }
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401873140",
+            source_label: "Kalshi",
+            kickoff: "2026-12-25T01:15:00Z",
+            as_of: "2026-12-22T21:21:00Z",
+            away_win_pct: 74,
+            home_win_pct: 26,
+            timeline: [
+              { ts: 1766000000, away_win_pct: 70, home_win_pct: 30 },
+              { ts: 1766003600, away_win_pct: 74, home_win_pct: 26 },
+            ],
+            unavailable_reason: null,
+          }),
+        };
+      }
       return {
         ok: true,
         json: async () => ({
@@ -129,6 +150,7 @@ describe("NflGameDetailPage", () => {
           espn_event_id: "401873140",
           status: "scheduled",
           status_label: "8:15 PM ET",
+          kickoff: "2026-12-25T01:15:00Z",
           away: {
             ...apiPayload().away,
             abbrev: "HOU",

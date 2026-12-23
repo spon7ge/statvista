@@ -7,6 +7,7 @@ import { buildNflGameDetailFixture } from "./testFixtures";
 import { NflPregameCenter } from "./NflPregameCenter";
 
 const fetchNflTeamPreview = vi.fn();
+const fetchNflKalshiPrediction = vi.fn();
 
 vi.mock("@/features/nfl/hooks/useNflOdds", () => ({
   useNflOdds: () => ({ data: null, isPending: false }),
@@ -17,6 +18,8 @@ vi.mock("@/shared/lib/api", async (importOriginal) => {
   return {
     ...actual,
     fetchNflTeamPreview: (...args: unknown[]) => fetchNflTeamPreview(...args),
+    fetchNflKalshiPrediction: (...args: unknown[]) =>
+      fetchNflKalshiPrediction(...args),
   };
 });
 
@@ -44,12 +47,14 @@ function scheduledDetail() {
     statusLabel: "8:15 PM ET",
     broadcast: "Prime Video",
     gameDate: "2026-12-24",
+    kickoff: "2026-12-25T01:15:00Z",
     away: {
       id: "34",
       abbrev: "HOU",
       name: "Houston Texans",
       score: null,
       color: "#021018",
+      alternateColor: null,
       logoUrl: null,
       record: "5-9",
       last5: "2-3",
@@ -60,6 +65,7 @@ function scheduledDetail() {
       name: "Philadelphia Eagles",
       score: null,
       color: "#06424d",
+      alternateColor: null,
       logoUrl: null,
       record: "4-10",
       last5: "2-3",
@@ -144,6 +150,20 @@ function scheduledDetail() {
 describe("NflPregameCenter", () => {
   beforeEach(() => {
     fetchNflTeamPreview.mockReset();
+    fetchNflKalshiPrediction.mockReset();
+    fetchNflKalshiPrediction.mockResolvedValue({
+      espn_event_id: "401873140",
+      source_label: "Kalshi",
+      kickoff: "2026-12-25T01:15:00Z",
+      as_of: "2026-12-22T21:21:00Z",
+      away_win_pct: 74,
+      home_win_pct: 26,
+      timeline: [
+        { ts: 1766000000, away_win_pct: 70, home_win_pct: 30 },
+        { ts: 1766003600, away_win_pct: 74, home_win_pct: 26 },
+      ],
+      unavailable_reason: null,
+    });
     fetchNflTeamPreview.mockResolvedValue({
       side: "away",
       team: {
@@ -192,7 +212,7 @@ describe("NflPregameCenter", () => {
     const gameInfo = within(boards).getByRole("heading", { name: "Game Info" });
     const odds = within(boards).getByRole("heading", { name: "Odds" });
     const prediction = within(boards).getByRole("heading", {
-      name: /Matchup prediction/i,
+      name: "Predictions",
     });
     const injuries = within(boards).getByRole("heading", {
       name: /Injury report/i,

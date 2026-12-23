@@ -262,12 +262,18 @@ def _team(
     last_5: str | None = None,
 ) -> NflGameDetailTeam:
     team = competitor.get("team") or {}
+    alternate_raw = team.get("alternateColor") if isinstance(team, dict) else None
     return NflGameDetailTeam(
         id=str(team.get("id") or ""),
         abbrev=str(team.get("abbreviation") or "").strip().upper(),
         name=str(team.get("displayName") or team.get("name") or ""),
         score=_score(competitor.get("score")),
         color=_color(team.get("color"), fallback),
+        alternate_color=(
+            _color(alternate_raw, "")
+            if str(alternate_raw or "").strip()
+            else None
+        ),
         logo_url=_logo_url(team if isinstance(team, dict) else {}),
         record=_espn_team_record(competitor),
         last_5=last_5,
@@ -329,6 +335,14 @@ def _game_date(comp: dict) -> str | None:
     except ValueError:
         return None
     return candidate
+
+
+def _kickoff(comp: dict) -> str | None:
+    raw = comp.get("date")
+    if not isinstance(raw, str):
+        return None
+    value = raw.strip()
+    return value or None
 
 
 def _broadcast(comp: dict) -> str | None:
@@ -1052,6 +1066,7 @@ def normalize_espn_summary(
         status=status,
         status_label=status_label,
         game_date=_game_date(comp),
+        kickoff=_kickoff(comp),
         venue=venue,
         venue_city=venue_city,
         venue_state=venue_state,

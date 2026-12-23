@@ -9,9 +9,11 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
 from app.domains.nfl import scoreboard as nfl_scoreboard
 from app.domains.nfl.game_detail import get_game_detail
+from app.domains.nfl.kalshi_prediction import get_kalshi_prediction
 from app.domains.nfl.odds import NflOddsResponse, get_today_odds
 from app.domains.nfl.prop_board import UnknownBoardBookError, get_nfl_prop_board
 from app.domains.nfl.schemas_game_detail import NflGameDetail
+from app.domains.nfl.schemas_kalshi_prediction import NflKalshiPrediction
 from app.domains.nfl.schemas_scoreboard import (
     NflScoreboardDatesResponse,
     NflScoreboardResponse,
@@ -67,6 +69,31 @@ async def nfl_game_detail(
         ) from exc
     except Exception as exc:
         logger.warning("NFL game detail unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="NFL game is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get(
+    "/nfl/games/{espn_event_id}/kalshi-prediction",
+    response_model=NflKalshiPrediction,
+)
+async def nfl_kalshi_prediction(
+    espn_event_id: str, response: Response
+) -> NflKalshiPrediction:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await get_kalshi_prediction(espn_event_id)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found",
+            headers=_NO_STORE,
+        ) from exc
+    except Exception as exc:
+        logger.warning("NFL Kalshi prediction unavailable: %s", exc)
         raise HTTPException(
             status_code=502,
             detail="NFL game is temporarily unavailable",

@@ -17,6 +17,7 @@ class NflGameDetailTeam(BaseModel):
     name: str
     score: int | None
     color: str
+    alternate_color: str | None = None
     logo_url: str | None = None
     record: str | None = None
     last_5: str | None = None
@@ -227,6 +228,7 @@ class NflGameDetail(BaseModel):
     status: GameStatus
     status_label: str
     game_date: str | None = None
+    kickoff: str | None = None
     venue: str | None = None
     venue_city: str | None = None
     venue_state: str | None = None

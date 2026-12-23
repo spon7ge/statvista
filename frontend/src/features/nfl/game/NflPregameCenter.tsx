@@ -6,7 +6,7 @@ import { NflGameInfo } from "./NflGameInfo";
 import { NflGameLeaders } from "./NflGameLeaders";
 import { NflGameOddsBoard } from "./NflGameOddsBoard";
 import { NflInjuryReport } from "./NflInjuryReport";
-import { NflMatchupPrediction } from "./NflMatchupPrediction";
+import { NflKalshiPrediction } from "./NflKalshiPrediction";
 import { NflPregameBroadcastHeader } from "./NflPregameBroadcastHeader";
 import { NflProjectedStarters } from "./NflProjectedStarters";
 import { NflSeasonTeamStats } from "./NflSeasonTeamStats";
@@ -74,7 +74,7 @@ export function NflPregameCenter({ detail }: { detail: NflGameDetail }) {
               boards={boards}
               isPending={oddsQuery.isPending}
             />
-            <NflMatchupPrediction detail={detail} />
+            <NflKalshiPrediction detail={detail} />
             <NflInjuryReport detail={detail} />
           </>
         )}
