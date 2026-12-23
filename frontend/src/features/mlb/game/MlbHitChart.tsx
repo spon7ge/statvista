@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import type { MlbGameDetailView, MlbHitPoint } from "../lib/types";
 
 type TeamFilter = "both" | "away" | "home";
@@ -311,7 +312,7 @@ export function MlbHitChart({ detail }: { detail: MlbGameDetailView }) {
       : detail.hitChart.filter((point) => point.team === filter);
 
   return (
-    <GameSection className="!p-3 min-w-0" data-testid="mlb-hit-chart">
+    <GameSection className={`${MLB_BOARD} min-w-0`} data-testid="mlb-hit-chart">
       <h2 className="font-semibold text-c3">Hit chart</h2>
 
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

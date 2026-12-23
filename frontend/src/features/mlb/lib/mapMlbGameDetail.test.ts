@@ -33,6 +33,8 @@ function buildApiDetail(
     },
     game_date: "2026-08-02",
     game_date_label: null,
+    start_time: "2026-08-02T23:10:00Z",
+    game_number: 1,
     decisions: null,
     team_stats: null,
     season_team_stats: null,
@@ -174,6 +176,8 @@ describe("mapMlbGameDetail", () => {
     expect(mapped.sources).toEqual(["statsapi", "espn"]);
     expect(mapped.statusLabel).toBe("Top 3rd");
     expect(mapped.gameDate).toBe("2026-08-02");
+    expect(mapped.startTime).toBe("2026-08-02T23:10:00Z");
+    expect(mapped.gameNumber).toBe(1);
     expect(mapped.away.name).toBe("Boston Red Sox");
     expect(mapped.away.logoUrl).toBe("https://example.com/bos.png");
     expect(mapped.home.logoUrl).toBeNull();

@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { useMlbGameDetail } from "@/features/mlb/hooks/useMlbGameDetail";
@@ -6,24 +6,47 @@ import { mapMlbGameDetail } from "@/features/mlb/lib/mapMlbGameDetail";
 import { MlbFinalCenter } from "@/features/mlb/game/MlbFinalCenter";
 import { MlbLiveCenter } from "@/features/mlb/game/MlbLiveCenter";
 import { MlbPregameCenter } from "@/features/mlb/game/MlbPregameCenter";
+import {
+  MLB_BOARD,
+  MLB_BOARDS,
+  MLB_GAME_WRAP,
+  MLB_HEADER_BANNER,
+  MLB_HEADER_TABS,
+  MLB_HEADER_TOP,
+} from "@/features/mlb/game/mlbGameLayout";
 import type { MlbGameDetailView } from "@/features/mlb/lib/types";
 import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
 
-const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+const PAGE_SHELL = `w-full space-y-[13px] py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+
+function BackLink() {
+  return (
+    <Link
+      to="/mlb/matchups"
+      className="inline-flex items-center gap-1 text-sm font-medium text-c3 no-underline transition-colors hover:text-c4"
+    >
+      ← Back
+    </Link>
+  );
+}
 
 function MlbGameDetailSkeleton() {
   return (
     <div className={PAGE_SHELL} aria-hidden>
-      <div className={GAME_SECTION_SURFACE}>
-        <span className="mb-3 block h-3 w-40 animate-pulse rounded bg-c2" />
-        <div className="space-y-3">
-          {[0, 1].map((row) => (
-            <div key={row} className="flex items-center justify-between gap-3">
-              <span className="h-4 w-40 animate-pulse rounded bg-c2" />
-              <span className="size-12 shrink-0 animate-pulse rounded bg-c2" />
-            </div>
-          ))}
+      <div className={MLB_GAME_WRAP}>
+        <div className={MLB_HEADER_TOP}>
+          <span className="shell-box block h-4 w-24 animate-pulse" />
+        </div>
+        <div className={MLB_HEADER_BANNER}>
+          <span className="shell-box block h-full w-full animate-pulse" />
+        </div>
+        <div className={MLB_HEADER_TABS}>
+          <span className="mx-auto my-[13px] block h-6 w-40 animate-pulse" />
+        </div>
+        <div className={MLB_BOARDS}>
+          <span className={`${MLB_BOARD} block h-80 animate-pulse`} />
+          <span className={`${MLB_BOARD} block h-80 animate-pulse`} />
         </div>
       </div>
     </div>
@@ -34,6 +57,7 @@ function UnableToLoadMlbGame() {
   return (
     <div className={PAGE_EMPTY}>
       <p className="text-sm text-c3">Unable to load game</p>
+      <BackLink />
     </div>
   );
 }
@@ -110,7 +134,10 @@ export function MlbGameDetailPage() {
 
   return (
     <GamesPageFrame>
-      <div className={PAGE_SHELL}>{body}</div>
+      <div className={PAGE_SHELL}>
+        <BackLink />
+        {body}
+      </div>
     </GamesPageFrame>
   );
 }

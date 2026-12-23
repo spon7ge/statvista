@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import { mlbTeamLogoUrl } from "../league/mlbTeamLogos";
 import type { MlbGameDetailView } from "../lib/types";
 
@@ -56,7 +57,7 @@ export function MlbPlayerOfTheGame({ detail }: { detail: MlbGameDetailView }) {
     : null;
 
   return (
-    <GameSection data-testid="mlb-player-of-the-game" className="w-full !p-3">
+    <GameSection data-testid="mlb-player-of-the-game" className={`w-full ${MLB_BOARD}`}>
       <div className="flex flex-col items-center gap-1 text-center">
         <PotgHeadshot url={potg.headshotUrl} lastName={potg.lastName} />
         <div className="inline-block border-2 border-c4 px-3 py-1 text-[12px] font-extrabold tracking-wide text-c3">

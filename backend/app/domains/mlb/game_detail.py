@@ -145,6 +145,29 @@ def _team_record(team: dict) -> str | None:
     return f"{wins}-{losses}"
 
 
+def _start_time(game_data: dict) -> str | None:
+    datetime_block = _as_dict(game_data.get("datetime"))
+    raw = datetime_block.get("dateTime") or datetime_block.get("dateTimeUTC")
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _game_number(game_data: dict) -> int | None:
+    raw = _as_dict(game_data.get("game")).get("gameNumber")
+    try:
+        number = int(raw)
+    except (TypeError, ValueError):
+        return None
+    return number if number in (1, 2) else None
+
+
 def _official_game_date(game_data: dict) -> str | None:
     datetime_block = _as_dict(game_data.get("datetime"))
     official_date = datetime_block.get("officialDate")
@@ -1045,6 +1068,8 @@ def normalize_mlb_live_feed(
         win_probability=None,
         game_date=_official_game_date(game_data),
         game_date_label=_game_date_label(game_data),
+        start_time=_start_time(game_data),
+        game_number=_game_number(game_data),
         decisions=_decisions(live_data),
         team_stats=_team_stats(boxscore),
         sources=["mlb_stats_api"],

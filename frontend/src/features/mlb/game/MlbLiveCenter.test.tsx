@@ -11,10 +11,10 @@ describe("MlbLiveCenter", () => {
 
     const root = screen.getByTestId("mlb-live-center");
     expect(root).toBeInTheDocument();
-    expect(screen.getByTestId("mlb-broadcast-header")).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-game-header-banner")).toBeInTheDocument();
 
     const summary = screen.getByRole("tabpanel", { name: /summary/i });
-    expect(summary).toHaveClass("lg:grid-cols-2");
+    expect(summary).toHaveClass("@[648px]/game:columns-2");
     const matchup = within(summary).getByTestId("mlb-live-matchup");
     const pitchZone = within(summary).getByTestId("mlb-pitch-zone");
     const playFeed = within(summary).getByTestId("mlb-final-play-feed");
@@ -23,6 +23,8 @@ describe("MlbLiveCenter", () => {
     const gameFlow = within(summary).getByTestId("mlb-game-flow");
     const hitChart = within(summary).getByTestId("mlb-hit-chart");
     const gameInfo = within(summary).getByTestId("mlb-game-info");
+    expect(matchup).toHaveClass("nba-board");
+    expect(pitchZone).toHaveClass("nba-board");
 
     expect(
       matchup.compareDocumentPosition(pitchZone) &

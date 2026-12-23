@@ -13,14 +13,14 @@ describe("MlbFinalBroadcastHeader", () => {
         onTabChange={vi.fn()}
       />,
     );
-    expect(screen.getByTestId("mlb-final-broadcast-header")).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-game-header-banner")).toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
     expect(screen.getByText("Final")).toBeInTheDocument();
     expect(screen.getByText("58-55")).toBeInTheDocument();
     expect(
       screen.getByText(String(mlbFinalDetail.away.score)),
     ).toBeInTheDocument();
-    expect(screen.getByLabelText(/share/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/share/i)).not.toBeInTheDocument();
   });
 
   it("renders Summary and Boxscore tabs under the score header", async () => {
@@ -34,14 +34,12 @@ describe("MlbFinalBroadcastHeader", () => {
       />,
     );
 
-    const header = screen.getByTestId("mlb-final-broadcast-header");
-    const scoreRow = header.querySelector(".grid.grid-cols-2");
+    const banner = screen.getByTestId("mlb-game-header-banner");
     const tablist = screen.getByRole("tablist", {
-      name: /final game details/i,
+      name: /game details/i,
     });
-    expect(scoreRow).toBeTruthy();
     expect(
-      scoreRow!.compareDocumentPosition(tablist) &
+      banner.compareDocumentPosition(tablist) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
 
@@ -76,9 +74,7 @@ describe("MlbFinalBroadcastHeader", () => {
 
     const awayLogo = screen.getByTestId("mlb-final-logo-away");
     const homeLogo = screen.getByTestId("mlb-final-logo-home");
-    expect(awayLogo).toHaveClass("justify-center");
-    expect(homeLogo).toHaveClass("justify-center");
-    expect(awayLogo.querySelector("img")).toHaveClass("size-28");
-    expect(homeLogo.querySelector("img")).toHaveClass("size-28");
+    expect(awayLogo.querySelector("img")).toHaveClass("h-[90px]");
+    expect(homeLogo.querySelector("img")).toHaveClass("h-[90px]");
   });
 });

@@ -11,12 +11,9 @@ describe("MlbFinalCenter", () => {
     const root = screen.getByTestId("mlb-final-center");
     expect(root).toBeInTheDocument();
 
+    expect(screen.getByTestId("mlb-game-header-banner")).toBeInTheDocument();
     expect(
-      screen.getByTestId("mlb-final-broadcast-header"),
-    ).toBeInTheDocument();
-    const header = screen.getByTestId("mlb-final-broadcast-header");
-    expect(
-      within(header).getByRole("tablist", { name: /final game details/i }),
+      screen.getByRole("tablist", { name: /game details/i }),
     ).toBeInTheDocument();
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
     expect(screen.getByTestId("mlb-final-play-feed")).toBeInTheDocument();
@@ -29,7 +26,7 @@ describe("MlbFinalCenter", () => {
     const summary = screen.getByRole("tabpanel", {
       name: /summary/i,
     });
-    expect(summary).toHaveClass("lg:grid-cols-2");
+    expect(summary).toHaveClass("@[648px]/game:columns-2");
     const teamStats = within(summary).getByTestId("mlb-final-team-stats");
     const gameFlow = within(summary).getByTestId("mlb-game-flow");
     const hitChart = within(summary).getByTestId("mlb-hit-chart");

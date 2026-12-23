@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import type { MlbGameDetailView, MlbPlay } from "../lib/types";
 
 type PlayFilter = "scoring" | "all";
@@ -172,7 +173,7 @@ export function MlbFinalPlayFeed({
   const playGroups = groupPlaysByHalfInning(plays);
 
   return (
-    <GameSection className="!p-3 h-fit self-start" data-testid="mlb-final-play-feed">
+    <GameSection className={`${MLB_BOARD} h-fit self-start`} data-testid="mlb-final-play-feed">
       <div className="mb-3 flex justify-center">
         <div
           className="flex rounded-full bg-c2 p-0.5"

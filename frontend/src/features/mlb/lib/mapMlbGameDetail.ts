@@ -226,6 +226,8 @@ export function mapMlbGameDetail(detail: ApiMlbGameDetail): MlbGameDetailView {
     statusLabel: detail.status_label,
     gameDate: detail.game_date ?? null,
     gameDateLabel: detail.game_date_label,
+    startTime: detail.start_time ?? null,
+    gameNumber: detail.game_number ?? null,
     venue: detail.venue,
     venueCity: detail.venue_city ?? null,
     venueState: detail.venue_state ?? null,

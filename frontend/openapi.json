@@ -1843,6 +1843,17 @@
               }
             ]
           },
+          "game_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Number"
+          },
           "hit_chart": {
             "default": [],
             "items": {
@@ -1946,6 +1957,17 @@
             },
             "title": "Sources",
             "type": "array"
+          },
+          "start_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time"
           },
           "status": {
             "enum": [
@@ -2057,6 +2079,8 @@
           "matchup_prediction",
           "game_date",
           "game_date_label",
+          "start_time",
+          "game_number",
           "decisions",
           "team_stats",
           "season_team_stats",
@@ -2628,6 +2652,121 @@
           "detail"
         ],
         "title": "MlbInjury",
+        "type": "object"
+      },
+      "MlbKalshiPrediction": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "away_win_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Win Pct"
+          },
+          "home_win_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Win Pct"
+          },
+          "kickoff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kickoff"
+          },
+          "mlb_game_pk": {
+            "title": "Mlb Game Pk",
+            "type": "string"
+          },
+          "source_label": {
+            "title": "Source Label",
+            "type": "string"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/MlbKalshiPredictionPoint"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_market",
+                  "no_prices",
+                  "kalshi_error",
+                  "not_pregame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "mlb_game_pk",
+          "source_label",
+          "kickoff",
+          "as_of",
+          "away_win_pct",
+          "home_win_pct",
+          "timeline",
+          "unavailable_reason"
+        ],
+        "title": "MlbKalshiPrediction",
+        "type": "object"
+      },
+      "MlbKalshiPredictionPoint": {
+        "properties": {
+          "away_win_pct": {
+            "title": "Away Win Pct",
+            "type": "number"
+          },
+          "home_win_pct": {
+            "title": "Home Win Pct",
+            "type": "number"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "away_win_pct",
+          "home_win_pct"
+        ],
+        "title": "MlbKalshiPredictionPoint",
         "type": "object"
       },
       "MlbLinescore": {
@@ -15399,6 +15538,48 @@
           }
         },
         "summary": "Mlb Game Detail",
+        "tags": [
+          "mlb"
+        ]
+      }
+    },
+    "/api/mlb/games/{game_pk}/kalshi-prediction": {
+      "get": {
+        "operationId": "mlb_kalshi_prediction_api_mlb_games__game_pk__kalshi_prediction_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "game_pk",
+            "required": true,
+            "schema": {
+              "title": "Game Pk",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MlbKalshiPrediction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mlb Kalshi Prediction",
         "tags": [
           "mlb"
         ]

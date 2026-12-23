@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import type {
   MlbGameDetailTeam,
   MlbGameDetailView,
@@ -105,7 +106,7 @@ export function MlbInjuryReport({ detail }: MlbInjuryReportProps) {
   return (
     <GameSection
       data-testid="mlb-injury-report"
-      className="w-full !p-3"
+      className={`w-full ${MLB_BOARD}`}
     >
       <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-x-3">
         <TeamMark team={detail.away} align="left" />

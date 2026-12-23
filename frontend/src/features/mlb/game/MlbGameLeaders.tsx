@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import { mlbTeamLogoUrl } from "../league/mlbTeamLogos";
 import type { MlbGameDetailView, MlbGameLeaderCard } from "../lib/types";
 
@@ -35,7 +36,7 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
   if (!payload?.leaders.length) return null;
 
   return (
-    <GameSection data-testid="mlb-game-leaders" className="w-full !p-3">
+    <GameSection data-testid="mlb-game-leaders" className={`w-full ${MLB_BOARD}`}>
       <h2 className="text-center font-semibold text-c3">
         Game Leaders
       </h2>

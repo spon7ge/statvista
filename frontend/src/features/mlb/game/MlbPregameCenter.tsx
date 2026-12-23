@@ -12,6 +12,7 @@ import { MlbProjectedLineups } from "./MlbProjectedLineups";
 import { MlbTeamPreview } from "./MlbTeamPreview";
 import { collectMlbOddsBookBoards } from "../lib/mlbOddsBoard";
 import type { MlbGameDetailView } from "../lib/types";
+import { MLB_GAME_WRAP, MLB_STACK } from "./mlbGameLayout";
 
 function sideComplete(side: ApiMlbLineupSide | undefined | null): boolean {
   return Boolean(side?.pitcher?.name) && side?.batters?.length === 9;
@@ -83,7 +84,7 @@ export function MlbPregameCenter({ detail }: { detail: MlbGameDetailView }) {
   const teamPreviewQuery = activeTab === "home" ? homePreview : awayPreview;
 
   return (
-    <div data-testid="mlb-pregame-center" className="space-y-4">
+    <div data-testid="mlb-pregame-center" className={MLB_GAME_WRAP}>
       <MlbPregameBroadcastHeader
         detail={detail}
         activeTab={activeTab}
@@ -93,6 +94,9 @@ export function MlbPregameCenter({ detail }: { detail: MlbGameDetailView }) {
         id={`mlb-pregame-${activeTab}-panel`}
         role="tabpanel"
         aria-labelledby={`mlb-pregame-${activeTab}-tab`}
+        className={
+          activeTab === "away" || activeTab === "home" ? MLB_STACK : undefined
+        }
       >
         {activeTab === "preview" ? (
           <MlbProjectedLineups

@@ -15,7 +15,7 @@ describe("MlbLiveBroadcastHeader", () => {
       />,
     );
 
-    expect(screen.getByTestId("mlb-broadcast-header")).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-game-header-banner")).toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
     expect(screen.getByText(mlbLiveDetail.statusLabel)).toBeInTheDocument();
     expect(
@@ -35,7 +35,7 @@ describe("MlbLiveBroadcastHeader", () => {
       "aria-selected",
       "false",
     );
-    expect(screen.getByRole("button", { name: /share/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /share/i })).not.toBeInTheDocument();
     expect(screen.queryByTestId("mlb-live-score-slab-away")).toHaveAttribute(
       "data-winner",
       "false",

@@ -13,9 +13,7 @@ describe("MlbPregameBroadcastHeader", () => {
         onTabChange={vi.fn()}
       />,
     );
-    expect(
-      screen.getByTestId("mlb-pregame-broadcast-header"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-game-header-banner")).toBeInTheDocument();
     expect(screen.getByText("Today 3:40 PM")).toBeInTheDocument();
     const tablist = screen.getByRole("tablist");
     expect(
@@ -52,8 +50,8 @@ describe("MlbPregameBroadcastHeader", () => {
       "font-bold",
     );
     expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
-    const header = screen.getByTestId("mlb-pregame-broadcast-header");
-    expect(header.firstElementChild).toHaveClass("justify-end");
+    expect(screen.getByTestId("mlb-game-header-meta")).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-pregame-slab-away")).toHaveClass("h-[90px]");
   });
 
   it("renders Preview and team-name tabs", async () => {

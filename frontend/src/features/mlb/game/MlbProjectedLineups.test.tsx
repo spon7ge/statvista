@@ -1,11 +1,38 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MlbProjectedLineups } from "./MlbProjectedLineups";
 import { mlbScheduledDetail } from "../lib/testFixtures";
 import type {
   ApiMlbLineupGame,
   ApiMlbLineupMatchupResponse,
 } from "@/shared/lib/api";
+
+vi.mock("@/shared/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/lib/api")>();
+  return {
+    ...actual,
+    fetchMlbKalshiPrediction: vi.fn().mockResolvedValue({
+      mlb_game_pk: "824999",
+      source_label: "Kalshi",
+      kickoff: "2026-08-04T19:40:00Z",
+      as_of: null,
+      away_win_pct: null,
+      home_win_pct: null,
+      timeline: [],
+      unavailable_reason: "no_market",
+    }),
+  };
+});
+
+function renderLineups(ui: React.ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
 
 const lineupGame: ApiMlbLineupGame = {
   away_abbrev: "WSH",
@@ -112,13 +139,13 @@ const enrichedMatchup: ApiMlbLineupMatchupResponse = {
 
 describe("MlbProjectedLineups", () => {
   it("renders the RotoWire title", () => {
-    render(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
+    renderLineups(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
     expect(
       screen.getByRole("heading", { name: /projected rotowire lineups/i }),
     ).toBeInTheDocument();
     expect(
       screen.getByTestId("mlb-preview-lineups-odds-grid"),
-    ).toHaveClass("lg:grid-cols-2");
+    ).toHaveClass("@[648px]/game:grid-cols-2");
     expect(
       screen.getByTestId("mlb-preview-lineups-odds-grid"),
     ).toContainElement(screen.getByTestId("mlb-preview-left-column"));
@@ -145,13 +172,13 @@ describe("MlbProjectedLineups", () => {
   });
 
   it("shows 'Lineups unavailable' when no matched game exists", () => {
-    render(<MlbProjectedLineups detail={mlbScheduledDetail} game={null} />);
+    renderLineups(<MlbProjectedLineups detail={mlbScheduledDetail} game={null} />);
     expect(screen.getByText("Lineups unavailable")).toBeInTheDocument();
     expect(screen.queryByText("CJ Abrams")).not.toBeInTheDocument();
   });
 
   it("shows a loading line instead of 'Lineups unavailable' while pending", () => {
-    render(
+    renderLineups(
       <MlbProjectedLineups detail={mlbScheduledDetail} game={null} isPending />,
     );
     expect(screen.getByText("Loading lineups…")).toBeInTheDocument();
@@ -159,7 +186,7 @@ describe("MlbProjectedLineups", () => {
   });
 
   it("renders the enriched pitcher season card and vs-pitcher table", () => {
-    render(
+    renderLineups(
       <MlbProjectedLineups
         detail={mlbScheduledDetail}
         game={lineupGame}
@@ -190,7 +217,7 @@ describe("MlbProjectedLineups", () => {
   });
 
   it("shows dashes when a batter has no vs-pitcher history", () => {
-    render(
+    renderLineups(
       <MlbProjectedLineups
         detail={mlbScheduledDetail}
         game={lineupGame}
@@ -217,7 +244,7 @@ describe("MlbProjectedLineups", () => {
       },
     };
 
-    render(
+    renderLineups(
       <MlbProjectedLineups
         detail={mlbScheduledDetail}
         game={lineupGame}
@@ -234,7 +261,7 @@ describe("MlbProjectedLineups", () => {
   });
 
   it("marks the selected lineup team with a white pill", () => {
-    render(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
+    renderLineups(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
 
     expect(screen.getByTestId("mlb-lineup-toggle-away")).toHaveClass(
       "bg-[var(--white)]",
@@ -256,7 +283,7 @@ describe("MlbProjectedLineups", () => {
   });
 
   it("defaults to the away side and renders the starter plus 9 batters", () => {
-    render(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
+    renderLineups(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
 
     expect(screen.getByTestId("mlb-lineup-toggle-away")).toHaveAttribute(
       "aria-pressed",
@@ -279,7 +306,7 @@ describe("MlbProjectedLineups", () => {
   });
 
   it("switches to the home side's starter and batters on toggle", () => {
-    render(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
+    renderLineups(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
 
     fireEvent.click(screen.getByTestId("mlb-lineup-toggle-home"));
 
@@ -299,7 +326,7 @@ describe("MlbProjectedLineups", () => {
   });
 
   it("switches enriched lineup with team toggle", () => {
-    render(
+    renderLineups(
       <MlbProjectedLineups
         detail={mlbScheduledDetail}
         game={lineupGame}
@@ -319,22 +346,17 @@ describe("MlbProjectedLineups", () => {
   });
 
   it("falls back to abbrev text toggles when team logos are missing", () => {
-    render(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
+    renderLineups(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
 
     expect(screen.getByTestId("mlb-lineup-toggle-away")).toHaveTextContent("WSH");
     expect(screen.getByTestId("mlb-lineup-toggle-home")).toHaveTextContent("PHI");
   });
 
-  it("renders Game Leaders after Matchup prediction in the right column", () => {
-    render(
+  it("renders Game Leaders under lineups in the left column", () => {
+    renderLineups(
       <MlbProjectedLineups
         detail={{
           ...mlbScheduledDetail,
-          matchupPrediction: {
-            awayWinPct: 59,
-            homeWinPct: 41,
-            sourceLabel: "ESPN game projection",
-          },
           gameLeaders: {
             leaders: [
               {
@@ -355,52 +377,46 @@ describe("MlbProjectedLineups", () => {
       />,
     );
 
-    const right = screen.getByTestId("mlb-preview-right-column");
-    const prediction = screen.getByTestId("mlb-matchup-prediction");
+    const left = screen.getByTestId("mlb-preview-left-column");
+    const lineups = screen.getByTestId("mlb-projected-lineups");
     const leaders = screen.getByTestId("mlb-game-leaders");
 
-    expect(right).toContainElement(leaders);
+    expect(left).toContainElement(leaders);
     expect(
-      prediction.compareDocumentPosition(leaders) &
+      lineups.compareDocumentPosition(leaders) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
-  it("renders Matchup prediction under Odds in the right column", () => {
-    render(
+  it("renders Predictions above Odds in the right column", () => {
+    renderLineups(
       <MlbProjectedLineups
-        detail={{
-          ...mlbScheduledDetail,
-          matchupPrediction: {
-            awayWinPct: 59,
-            homeWinPct: 41,
-            sourceLabel: "ESPN game projection",
-          },
-        }}
+        detail={mlbScheduledDetail}
         game={lineupGame}
       />,
     );
 
     const right = screen.getByTestId("mlb-preview-right-column");
-    expect(right).toContainElement(screen.getByTestId("mlb-matchup-prediction"));
+    expect(right).toContainElement(screen.getByTestId("mlb-kalshi-prediction"));
     expect(right).toContainElement(screen.getByTestId("mlb-game-odds-board"));
     expect(right).toContainElement(screen.getByText("Game Info"));
+    expect(screen.queryByTestId("mlb-matchup-prediction")).not.toBeInTheDocument();
     expect(
       screen
-        .getByTestId("mlb-game-odds-board")
-        .compareDocumentPosition(screen.getByTestId("mlb-matchup-prediction")) &
+        .getByTestId("mlb-kalshi-prediction")
+        .compareDocumentPosition(screen.getByTestId("mlb-game-odds-board")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
       screen
-        .getByTestId("mlb-matchup-prediction")
+        .getByTestId("mlb-game-odds-board")
         .compareDocumentPosition(screen.getByTestId("mlb-game-info")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 
   it("renders season stats and injuries under lineups when unavailable", () => {
-    render(
+    renderLineups(
       <MlbProjectedLineups
         detail={{
           ...mlbScheduledDetail,
@@ -448,6 +464,8 @@ describe("MlbProjectedLineups", () => {
     const left = screen.getByTestId("mlb-preview-left-column");
     expect(left).toContainElement(screen.getByTestId("mlb-projected-lineups"));
     expect(left).toContainElement(screen.getByTestId("mlb-season-team-stats"));
-    expect(left).toContainElement(screen.getByTestId("mlb-injury-report"));
+    expect(
+      screen.getByTestId("mlb-preview-right-column"),
+    ).toContainElement(screen.getByTestId("mlb-injury-report"));
   });
 });

@@ -20,10 +20,14 @@ const useMlbLineupMatchup = vi.fn(() => ({
 }));
 const useMlbOdds = vi.fn(() => ({ data: null as ApiMlbOddsResponse | null }));
 
+const fetchMlbKalshiPrediction = vi.fn();
+
 vi.mock("@/shared/lib/api", () => ({
   fetchMlbLineups: (...args: unknown[]) => fetchMlbLineups(...args),
   fetchMlbGameProps: (...args: unknown[]) => fetchMlbGameProps(...args),
   fetchMlbTeamPreview: (...args: unknown[]) => fetchMlbTeamPreview(...args),
+  fetchMlbKalshiPrediction: (...args: unknown[]) =>
+    fetchMlbKalshiPrediction(...args),
 }));
 
 vi.mock("@/features/mlb/hooks/useMlbLineupMatchup", () => ({
@@ -118,6 +122,17 @@ describe("MlbPregameCenter", () => {
     fetchMlbGameProps.mockResolvedValue(emptyGameProps);
     fetchMlbTeamPreview.mockReset();
     fetchMlbTeamPreview.mockResolvedValue(emptyTeamPreview);
+    fetchMlbKalshiPrediction.mockReset();
+    fetchMlbKalshiPrediction.mockResolvedValue({
+      mlb_game_pk: mlbScheduledDetail.mlbGamePk,
+      source_label: "Kalshi",
+      kickoff: mlbScheduledDetail.startTime,
+      as_of: null,
+      away_win_pct: null,
+      home_win_pct: null,
+      timeline: [],
+      unavailable_reason: "no_market",
+    });
     useMlbLineupMatchup.mockClear();
     useMlbLineupMatchup.mockReturnValue({ data: null });
     useMlbOdds.mockClear();
@@ -136,9 +151,7 @@ describe("MlbPregameCenter", () => {
     });
     renderWithClient(<MlbPregameCenter detail={mlbScheduledDetail} />);
     expect(screen.getByTestId("mlb-pregame-center")).toBeInTheDocument();
-    expect(
-      screen.getByTestId("mlb-pregame-broadcast-header"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-game-header-banner")).toBeInTheDocument();
     expect(screen.getByTestId("mlb-projected-lineups")).toBeInTheDocument();
     expect(useMlbOdds).toHaveBeenLastCalledWith({ enabled: true });
   });
@@ -399,6 +412,116 @@ describe("MlbPregameCenter", () => {
       side: "home",
     });
     expect(useMlbOdds).toHaveBeenLastCalledWith({ enabled: false });
+  });
+
+  it("stacks lineups, leaders, and team stats beside predictions, odds, injuries, and game info", () => {
+    fetchMlbLineups.mockResolvedValue({
+      date: mlbScheduledDetail.gameDate,
+      fetched_at: "2026-08-04T10:00:00-04:00",
+      source: "rotowire",
+      games: [],
+    });
+    renderWithClient(
+      <MlbPregameCenter
+        detail={{
+          ...mlbScheduledDetail,
+          gameLeaders: {
+            leaders: [
+              {
+                key: "hr",
+                label: "HR",
+                rank: 1,
+                value: "42",
+                playerId: "p1",
+                lastName: "Schwarber",
+                teamAbbrev: "PHI",
+                side: "home",
+                headshotUrl: null,
+              },
+            ],
+          },
+          seasonTeamStats: {
+            away: {
+              hr: 1,
+              r: 2,
+              h: 3,
+              avg: ".200",
+              obp: ".300",
+              slg: ".400",
+              era: "4.00",
+              so: 10,
+              bb: 5,
+              hrRank: null,
+              rRank: null,
+              hRank: null,
+              avgRank: null,
+              obpRank: null,
+              slgRank: null,
+              eraRank: null,
+              soRank: null,
+              bbRank: null,
+            },
+            home: {
+              hr: 2,
+              r: 3,
+              h: 4,
+              avg: ".250",
+              obp: ".350",
+              slg: ".450",
+              era: "3.50",
+              so: 12,
+              bb: 4,
+              hrRank: null,
+              rRank: null,
+              hRank: null,
+              avgRank: null,
+              obpRank: null,
+              slgRank: null,
+              eraRank: null,
+              soRank: null,
+              bbRank: null,
+            },
+          },
+          injuries: { away: [], home: [] },
+        }}
+      />,
+    );
+
+    const left = screen.getByTestId("mlb-preview-left-column");
+    const right = screen.getByTestId("mlb-preview-right-column");
+    const lineups = screen.getByTestId("mlb-projected-lineups");
+    const leaders = screen.getByRole("heading", { name: "Game Leaders" });
+    const teamStats = screen.getByRole("heading", { name: "Team Stats" });
+    const prediction = screen.getByRole("heading", { name: "Predictions" });
+    const odds = screen.getByRole("heading", { name: "Odds" });
+    const injuries = screen.getByRole("heading", { name: /Injur/i });
+    const gameInfo = screen.getByRole("heading", { name: "Game Info" });
+
+    expect(left).toContainElement(lineups);
+    expect(left).toContainElement(leaders);
+    expect(left).toContainElement(teamStats);
+    expect(right).toContainElement(prediction);
+    expect(right).toContainElement(odds);
+    expect(right).toContainElement(injuries);
+    expect(right).toContainElement(gameInfo);
+    expect(
+      lineups.compareDocumentPosition(leaders) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      leaders.compareDocumentPosition(teamStats) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      prediction.compareDocumentPosition(odds) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      odds.compareDocumentPosition(injuries) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      injuries.compareDocumentPosition(gameInfo) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.queryByTestId("mlb-matchup-prediction")).not.toBeInTheDocument();
   });
 
   it("does not offer a Props tab or fetch game props", async () => {

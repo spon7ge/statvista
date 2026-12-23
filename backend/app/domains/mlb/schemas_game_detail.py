@@ -424,6 +424,8 @@ class MlbGameDetail(BaseModel):
     matchup_prediction: MlbMatchupPrediction | None = None
     game_date: str | None = None
     game_date_label: str | None = None
+    start_time: str | None = None
+    game_number: int | None = None
     decisions: MlbDecisions | None = None
     team_stats: MlbTeamStatsPair | None = None
     season_team_stats: MlbSeasonTeamStatsPair | None = None

@@ -41,6 +41,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mlb/games/{game_pk}/kalshi-prediction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mlb Kalshi Prediction */
+        get: operations["mlb_kalshi_prediction_api_mlb_games__game_pk__kalshi_prediction_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mlb/games/{game_pk}/team-preview": {
         parameters: {
             query?: never;
@@ -1191,6 +1208,8 @@ export interface components {
             /** Game Date Label */
             game_date_label: string | null;
             game_leaders: components["schemas"]["MlbGameLeaders"] | null;
+            /** Game Number */
+            game_number: number | null;
             /**
              * Hit Chart
              * @default []
@@ -1223,6 +1242,8 @@ export interface components {
             situation: components["schemas"]["MlbSituation"] | null;
             /** Sources */
             sources: string[];
+            /** Start Time */
+            start_time: string | null;
             /**
              * Status
              * @enum {string}
@@ -1398,6 +1419,34 @@ export interface components {
             position: string | null;
             /** Status */
             status: string;
+        };
+        /** MlbKalshiPrediction */
+        MlbKalshiPrediction: {
+            /** As Of */
+            as_of: string | null;
+            /** Away Win Pct */
+            away_win_pct: number | null;
+            /** Home Win Pct */
+            home_win_pct: number | null;
+            /** Kickoff */
+            kickoff: string | null;
+            /** Mlb Game Pk */
+            mlb_game_pk: string;
+            /** Source Label */
+            source_label: string;
+            /** Timeline */
+            timeline: components["schemas"]["MlbKalshiPredictionPoint"][];
+            /** Unavailable Reason */
+            unavailable_reason: ("no_market" | "no_prices" | "kalshi_error" | "not_pregame") | null;
+        };
+        /** MlbKalshiPredictionPoint */
+        MlbKalshiPredictionPoint: {
+            /** Away Win Pct */
+            away_win_pct: number;
+            /** Home Win Pct */
+            home_win_pct: number;
+            /** Ts */
+            ts: number;
         };
         /** MlbLinescore */
         MlbLinescore: {
@@ -4312,6 +4361,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MlbGameDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mlb_kalshi_prediction_api_mlb_games__game_pk__kalshi_prediction_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_pk: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MlbKalshiPrediction"];
                 };
             };
             /** @description Validation Error */

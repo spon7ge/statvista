@@ -18,6 +18,7 @@ import {
   xForIndex,
   yForPct,
 } from "../lib/mlbWinProbabilityPaths";
+import { MLB_BOARD } from "./mlbGameLayout";
 
 export function MlbWinProbability({
   detail,
@@ -56,7 +57,7 @@ export function MlbWinProbability({
 
   if (!data) {
     return (
-      <GameSection className="!p-3" data-testid="mlb-game-flow">
+      <GameSection className={MLB_BOARD} data-testid="mlb-game-flow">
         <h2 className="font-semibold text-c3">Game flow</h2>
         <p className="mt-1.5 text-[18px] text-c3">
           Win probability unavailable
@@ -116,7 +117,7 @@ export function MlbWinProbability({
   const showTracker = Boolean(activePoint) && !atEnd;
 
   return (
-    <GameSection className="!p-3" data-testid="mlb-game-flow">
+    <GameSection className={MLB_BOARD} data-testid="mlb-game-flow">
       <h2 className="font-semibold text-c3">Game flow</h2>
 
       {points.length > 0 ? (

@@ -8,6 +8,7 @@ import {
   type MlbOddsBookBoardView,
 } from "../lib/mlbOddsBoard";
 import type { MlbGameDetailTeam, MlbGameDetailView } from "../lib/types";
+import { MLB_BOARD } from "./mlbGameLayout";
 
 type Props = {
   detail: Pick<MlbGameDetailView, "away" | "home">;
@@ -172,7 +173,7 @@ export function MlbGameOddsBoard({ detail, boards, isPending }: Props) {
   const hasMoreBooks = completeBoards.length > VISIBLE_ODDS_BOOKS;
 
   return (
-    <GameSection data-testid="mlb-game-odds-board">
+    <GameSection data-testid="mlb-game-odds-board" className={MLB_BOARD}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-semibold text-c3">Odds</h2>
         {asOf ? (

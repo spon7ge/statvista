@@ -1,5 +1,6 @@
 import { GameSection } from "@/shared/ui/GameSection";
 import type { MlbGameDetailTeam } from "../lib/types";
+import { MLB_BOARD_FLUSH } from "./mlbGameLayout";
 
 type TeamSide = "away" | "home";
 
@@ -181,7 +182,7 @@ export function MlbTeamStatsComparison({
   rows: MlbTeamStatsComparisonRow[];
 }) {
   return (
-    <GameSection data-testid={testId} className="w-full !p-0">
+    <GameSection data-testid={testId} className={`w-full ${MLB_BOARD_FLUSH}`}>
       <div className="relative flex justify-center py-[9px]">
         <TeamMark team={away} align="left" />
         <h2 className="whitespace-pre font-semibold text-c3">Team Stats</h2>

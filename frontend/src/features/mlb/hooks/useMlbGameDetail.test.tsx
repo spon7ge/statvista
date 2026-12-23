@@ -20,6 +20,8 @@ function mlbDetail(status: "live" | "final" | "scheduled") {
     status,
     status_label: status === "live" ? "Top 3rd" : status === "final" ? "Final" : "7:10 PM ET",
     venue: "Fenway Park",
+    start_time: "2026-08-02T23:10:00Z",
+    game_number: 1,
     away: {
       id: "111",
       abbrev: "BOS",

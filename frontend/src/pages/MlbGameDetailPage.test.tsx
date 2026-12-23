@@ -14,6 +14,8 @@ function mlbDetail(status: "live" | "final" | "scheduled", sources = ["statsapi"
     status_label:
       status === "live" ? "Top 3rd" : status === "final" ? "Final" : "7:10 PM ET",
     venue: "Fenway Park",
+    start_time: "2026-08-02T23:10:00Z",
+    game_number: 1,
     away: {
       id: "111",
       abbrev: "BOS",
@@ -110,7 +112,7 @@ describe("MlbGameDetailPage", () => {
     });
     renderPage();
     expect(await screen.findByTestId("mlb-live-center")).toBeInTheDocument();
-    expect(screen.getByTestId("mlb-broadcast-header")).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-game-header-banner")).toBeInTheDocument();
     expect(
       screen.getByRole("tablist", { name: /live game details/i }),
     ).toBeInTheDocument();
@@ -126,10 +128,12 @@ describe("MlbGameDetailPage", () => {
     ).not.toBeInTheDocument();
     expect(screen.getAllByText(/Top 3rd/i)).toHaveLength(1);
     expect(screen.getAllByText(/Fenway Park/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByRole("link", { name: /back/i })).not.toBeInTheDocument();
-    const liveShell = screen.getByTestId("mlb-live-center").parentElement;
-    expect(liveShell).toHaveClass("md:pr-0");
-    expect(liveShell).not.toHaveClass("md:pr-32");
+    expect(screen.getByRole("link", { name: /back/i })).toHaveAttribute(
+      "href",
+      "/mlb/matchups",
+    );
+    const liveShell = screen.getByTestId("mlb-live-center");
+    expect(liveShell).toHaveClass("@container/game");
     expect(document.querySelector("[data-right-column]")).toBeNull();
   });
 
@@ -147,13 +151,11 @@ describe("MlbGameDetailPage", () => {
     expect(await screen.findByTestId("mlb-pregame-center")).toBeInTheDocument();
     expect(screen.queryByText("Not live yet")).not.toBeInTheDocument();
     expect(screen.queryByTestId("mlb-live-center")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /back/i })).not.toBeInTheDocument();
-    expect(screen.getByTestId("mlb-pregame-center").parentElement).toHaveClass(
-      "md:pr-0",
+    expect(screen.getByRole("link", { name: /back/i })).toHaveAttribute(
+      "href",
+      "/mlb/matchups",
     );
-    expect(screen.getByTestId("mlb-pregame-center").parentElement).not.toHaveClass(
-      "md:pr-32",
-    );
+    expect(screen.getByTestId("mlb-pregame-center")).toHaveClass("@container/game");
   });
 
   it("shows final center for final MLB games", async () => {
@@ -170,13 +172,19 @@ describe("MlbGameDetailPage", () => {
     expect(
       screen.queryByText(/Data: MLB Stats API/i),
     ).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /back/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /back/i })).toHaveAttribute(
+      "href",
+      "/mlb/matchups",
+    );
   });
 
   it("shows Unable to load game when the MLB game request fails", async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 502 });
     renderPage();
     expect(await screen.findByText("Unable to load game")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /back/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /back/i })).toHaveAttribute(
+      "href",
+      "/mlb/matchups",
+    );
   });
 });

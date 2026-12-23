@@ -11,6 +11,7 @@ import type {
   MlbGameUmpires,
   MlbGameWeather,
 } from "../lib/types";
+import { MLB_BOARD } from "./mlbGameLayout";
 
 type MlbGameInfoProps = {
   detail: MlbGameDetailView;
@@ -71,7 +72,7 @@ export function MlbGameInfo({ detail }: MlbGameInfoProps) {
   const showUmpires = hasUmpires(detail.umpires);
 
   return (
-    <GameSection data-testid="mlb-game-info">
+    <GameSection data-testid="mlb-game-info" className={MLB_BOARD}>
       <h3 className="mb-[9px] font-semibold">Game Info</h3>
 
       <div className="space-y-[13px]">

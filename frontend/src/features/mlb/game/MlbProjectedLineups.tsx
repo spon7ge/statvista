@@ -11,9 +11,14 @@ import { MlbInjuryReport } from "./MlbInjuryReport";
 import { MlbGameOddsBoard } from "./MlbGameOddsBoard";
 import { MlbGameInfo } from "./MlbGameInfo";
 import { MlbGameLeaders } from "./MlbGameLeaders";
-import { MlbMatchupPrediction } from "./MlbMatchupPrediction";
+import { MlbKalshiPrediction } from "./MlbKalshiPrediction";
 import { MlbSeasonTeamStats } from "./MlbSeasonTeamStats";
 import type { MlbOddsBookBoardView } from "../lib/mlbOddsBoard";
+import {
+  MLB_BOARD,
+  MLB_PREVIEW_COLUMN,
+  MLB_PREVIEW_GRID,
+} from "./mlbGameLayout";
 
 type TeamSide = "away" | "home";
 type MatchupSide = NonNullable<ApiMlbLineupMatchupResponse["away"]>;
@@ -288,18 +293,17 @@ export function MlbProjectedLineups({
   const [side, setSide] = useState<TeamSide>("away");
 
   return (
-    <div className="space-y-4" data-testid="mlb-projected-lineups-stack">
+    <div data-testid="mlb-projected-lineups-stack">
       <div
         data-testid="mlb-preview-lineups-odds-grid"
-        className="grid items-start gap-4 lg:grid-cols-2"
+        className={MLB_PREVIEW_GRID}
       >
-        {/* Left column: Team Stats + Injuries share the lineups column width */}
         <div
           data-testid="mlb-preview-left-column"
-          className="min-w-0 space-y-4"
+          className={MLB_PREVIEW_COLUMN}
         >
           <GameSection
-            className="w-full !p-3"
+            className={`w-full ${MLB_BOARD}`}
             data-testid="mlb-projected-lineups"
           >
             <div className="mb-3 flex flex-col items-center gap-2">
@@ -332,21 +336,21 @@ export function MlbProjectedLineups({
               />
             )}
           </GameSection>
+          <MlbGameLeaders detail={detail} />
           <MlbSeasonTeamStats detail={detail} />
-          <MlbInjuryReport detail={detail} />
         </div>
         <div
           data-testid="mlb-preview-right-column"
-          className="min-w-0 space-y-4"
+          className={MLB_PREVIEW_COLUMN}
         >
+          <MlbKalshiPrediction detail={detail} />
           <MlbGameOddsBoard
             detail={detail}
             boards={oddsBoards}
             isPending={oddsPending}
           />
-          <MlbMatchupPrediction detail={detail} />
+          <MlbInjuryReport detail={detail} />
           <MlbGameInfo detail={detail} />
-          <MlbGameLeaders detail={detail} />
         </div>
       </div>
     </div>

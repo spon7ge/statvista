@@ -27,6 +27,7 @@ REQUIRED_MLB_PATHS = (
     "/api/mlb/scoreboard",
     "/api/mlb/odds/today",
     "/api/mlb/games/{game_pk}",
+    "/api/mlb/games/{game_pk}/kalshi-prediction",
     "/api/mlb/lineups",
     "/api/mlb/lineups/matchup",
     "/api/mlb/props/today",

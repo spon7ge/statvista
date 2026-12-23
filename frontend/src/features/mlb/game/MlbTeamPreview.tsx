@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ApiMlbTeamPreviewResponse } from "@/shared/lib/api";
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import { teamColor } from "../league/mlbTeamColors";
 
 type TeamLeaderCard = {
@@ -235,7 +236,7 @@ function TeamLeadersSection({
   if (leaders.length === 0) return null;
 
   return (
-    <GameSection className="w-full !p-3">
+    <GameSection className={`w-full ${MLB_BOARD}`}>
       <h2 className="text-center font-semibold text-c3">
         {title}
       </h2>
@@ -286,7 +287,7 @@ function SeasonTable({
   valuesFor: (index: number) => Array<string | number>;
 }) {
   return (
-    <GameSection className="w-full !p-3">
+    <GameSection className={`w-full ${MLB_BOARD}`}>
       <h2 className="font-semibold text-c3">{title}</h2>
       <div data-testid={testId} className="mt-2 overflow-x-auto">
         {rows.length === 0 ? (

@@ -273,6 +273,8 @@ export type MlbGameDetailView = {
   statusLabel: string;
   gameDate: string | null;
   gameDateLabel: string | null;
+  startTime: string | null;
+  gameNumber: number | null;
   venue: string | null;
   venueCity: string | null;
   venueState: string | null;

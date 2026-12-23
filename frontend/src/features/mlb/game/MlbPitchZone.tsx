@@ -1,5 +1,6 @@
 import strikeZoneUrl from "@/assets/strike-zone.svg";
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import type { MlbPitch, MlbSituation } from "../lib/types";
 
 // strike-zone.svg inner 3×3 grid (viewBox 0 0 982 412.9).
@@ -93,7 +94,7 @@ export function MlbPitchZone({ situation }: { situation: MlbSituation }) {
   const pitches = situation.pitches;
 
   return (
-    <GameSection className="!p-2.5" data-testid="mlb-pitch-zone">
+    <GameSection className={MLB_BOARD} data-testid="mlb-pitch-zone">
       <div className="flex justify-center">
         <svg
           viewBox="0 0 982 412.9"

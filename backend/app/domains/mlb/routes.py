@@ -7,6 +7,8 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.domains.mlb.game_detail import get_mlb_game_detail
+from app.domains.mlb.kalshi_prediction import get_kalshi_prediction
+from app.domains.mlb.schemas_kalshi_prediction import MlbKalshiPrediction
 from app.domains.mlb.lineup_matchup import get_mlb_lineup_matchup
 from app.domains.mlb.lineups import get_mlb_lineups
 from app.domains.mlb.odds import get_today_odds
@@ -150,6 +152,31 @@ async def mlb_game_detail(game_pk: str, response: Response) -> MlbGameDetail:
         raise HTTPException(
             status_code=502,
             detail="MLB game detail is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get(
+    "/mlb/games/{game_pk}/kalshi-prediction",
+    response_model=MlbKalshiPrediction,
+)
+async def mlb_kalshi_prediction(
+    game_pk: str, response: Response
+) -> MlbKalshiPrediction:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await get_kalshi_prediction(game_pk)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found",
+            headers=_NO_STORE,
+        ) from exc
+    except Exception as exc:
+        logger.warning("MLB Kalshi prediction unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="MLB game is temporarily unavailable",
             headers=_NO_STORE,
         ) from exc
 

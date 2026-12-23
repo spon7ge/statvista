@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import { MlbLinescore } from "./MlbLinescore";
 import type { MlbGameDetailView } from "../lib/types";
 
@@ -33,7 +34,7 @@ export function MlbFinalLinescoreCard({
 
   return (
     <GameSection
-      className="!p-3 space-y-3"
+      className={`${MLB_BOARD} space-y-3`}
       data-testid="mlb-final-linescore-card"
     >
       <MlbLinescore detail={detail} embedded />

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { MLB_BOARD } from "./mlbGameLayout";
 import { MlbBaseDiamond } from "./MlbBaseDiamond";
 import type {
   MlbBoxScore,
@@ -153,7 +154,7 @@ export function MlbLiveMatchupPanel({
   const situation = detail.situation;
   if (!situation) {
     return (
-      <GameSection className="!p-2.5">
+      <GameSection className={MLB_BOARD}>
         <p className="text-[18px] text-c3">Matchup unavailable</p>
       </GameSection>
     );
@@ -169,7 +170,7 @@ export function MlbLiveMatchupPanel({
       : null;
 
   return (
-    <GameSection className="!p-3" data-testid="mlb-live-matchup">
+    <GameSection className={MLB_BOARD} data-testid="mlb-live-matchup">
       <div className="flex items-center justify-between">
         <TeamLabel team={batting} label="Batting" align="left" />
         <TeamLabel team={pitching} label="Pitching" align="right" />
