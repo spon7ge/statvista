@@ -295,7 +295,9 @@ describe("WinProbabilityPanel", () => {
     expect(heading.closest("section")).toHaveClass(
       "game-section",
       "bg-c2",
-      "!p-3",
+      "nba-board",
+      "!px-[13px]",
+      "!py-[9px]",
     );
   });
 

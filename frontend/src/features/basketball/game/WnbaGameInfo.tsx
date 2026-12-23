@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { NBA_BOARD } from "./nbaGameLayout";
 import {
   GameInfoBroadcastIcon,
   GameInfoCalendarIcon,
@@ -107,7 +108,7 @@ export function WnbaGameInfo({ detail }: { detail: GameDetail }) {
   const showOfficials = hasOfficials(detail.officials);
 
   return (
-    <GameSection data-testid="wnba-game-info">
+    <GameSection data-testid="wnba-game-info" className={NBA_BOARD}>
       <h3 className="mb-[9px] font-semibold">Game Info</h3>
 
       <div className="space-y-[13px]">

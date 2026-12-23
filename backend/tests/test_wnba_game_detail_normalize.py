@@ -179,6 +179,7 @@ def test_normalize_includes_box_score_players():
     ]
     assert detail.box_score.away[0].name == "Kayla Thornton"
     assert detail.box_score.away[0].did_not_play is False
+    assert detail.box_score.away[0].starter is True
     assert detail.box_score.away[0].values == [
         "25",
         "6",
@@ -198,8 +199,11 @@ def test_normalize_includes_box_score_players():
     ]
     assert detail.box_score.away[1].name == "Gabby Williams"
     assert detail.box_score.away[1].did_not_play is True
+    assert detail.box_score.away[1].starter is False
+    assert detail.box_score.away[1].dnp_reason == "COACH'S DECISION"
     assert detail.box_score.away[1].values == [""] * 15
     assert detail.box_score.home[0].name == "Alyssa Thomas"
+    assert detail.box_score.home[0].starter is True
     assert detail.box_score.home[0].values[-1] == "55.1"
     assert detail.box_score.home[0].values[8] == "+4"
 

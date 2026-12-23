@@ -308,7 +308,7 @@ export function NflKalshiPrediction({ detail }: { detail: NflGameDetail }) {
             data-testid="nfl-prediction-away-line"
             fill="none"
             stroke={awayColor}
-            strokeWidth={2.5}
+            strokeWidth={3.5}
             strokeLinejoin="round"
             strokeLinecap="round"
             points={linePoints(
@@ -324,7 +324,7 @@ export function NflKalshiPrediction({ detail }: { detail: NflGameDetail }) {
             data-testid="nfl-prediction-home-line"
             fill="none"
             stroke={homeColor}
-            strokeWidth={2.5}
+            strokeWidth={3.5}
             strokeLinejoin="round"
             strokeLinecap="round"
             points={linePoints(

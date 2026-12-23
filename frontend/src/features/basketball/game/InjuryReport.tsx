@@ -78,7 +78,9 @@ export function InjuryReport({ detail }: InjuryReportProps) {
     <GameSection className={nbaBoardClass(detail.league, true)}>
       <h2
         className={`text-center font-semibold text-c3 ${
-          detail.league === "nba" ? "px-[13px] py-[9px]" : ""
+          detail.league === "nba" || detail.league === "wnba"
+            ? "px-[13px] py-[9px]"
+            : ""
         }`}
       >
         Injury report
@@ -86,7 +88,9 @@ export function InjuryReport({ detail }: InjuryReportProps) {
 
       <div
         className={`grid gap-6 md:grid-cols-2 ${
-          detail.league === "nba" ? "px-[13px] pb-[9px]" : "mt-4"
+          detail.league === "nba" || detail.league === "wnba"
+            ? "px-[13px] pb-[9px]"
+            : "mt-4"
         }`}
       >
         <InjuryColumn

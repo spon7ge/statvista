@@ -14,6 +14,7 @@ DEFAULT_OUT = REPO_ROOT / "frontend" / "openapi.json"
 REQUIRED_WNBA_PATHS = (
     "/api/wnba/scoreboard/today",
     "/api/wnba/games/{espn_event_id}",
+    "/api/wnba/games/{espn_event_id}/kalshi-prediction",
     "/api/wnba/games/{espn_event_id}/team-preview",
     "/api/wnba/odds/today",
     "/api/wnba/props/today",

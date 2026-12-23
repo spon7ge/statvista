@@ -8,6 +8,7 @@ import {
   type WnbaOddsBookBoardView,
 } from "../lib/wnbaOddsBoard";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
+import { NBA_BOARD } from "./nbaGameLayout";
 
 type Props = {
   detail: Pick<GameDetail, "away" | "home">;
@@ -172,7 +173,7 @@ export function WnbaGameOddsBoard({ detail, boards, isPending }: Props) {
   const hasMoreBooks = completeBoards.length > VISIBLE_ODDS_BOOKS;
 
   return (
-    <GameSection data-testid="wnba-game-odds-board">
+    <GameSection data-testid="wnba-game-odds-board" className={NBA_BOARD}>
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="font-semibold text-c3">Odds</h2>
         {asOf ? (

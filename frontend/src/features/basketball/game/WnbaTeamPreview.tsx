@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ApiWnbaTeamPreviewResponse } from "@/shared/lib/api";
 import { GameSection } from "@/shared/ui/GameSection";
+import { NBA_BOARD, NBA_BOARD_FLUSH } from "./nbaGameLayout";
 import { teamColor } from "../league/wnbaTeamColors";
 
 type TeamLeaderCard = {
@@ -195,11 +196,9 @@ function TeamLeadersSection({
   if (leaders.length === 0) return null;
 
   return (
-    <GameSection className="w-full !p-3">
-      <h2 className="text-center font-semibold text-c3">
-        Team Leaders
-      </h2>
-      <div className="mt-3 grid grid-cols-5 gap-2">
+    <GameSection className={`w-full ${NBA_BOARD}`}>
+      <h2 className="text-center font-semibold text-c3">Team Leaders</h2>
+      <div className="mt-3 grid grid-cols-2 gap-2 @[648px]/game:grid-cols-5">
         {leaders.map((card) => (
           <div
             key={card.key}
@@ -234,9 +233,9 @@ function TeamLeadersSection({
 
 function RosterTable({ rows }: { rows: RosterSeasonRow[] }) {
   return (
-    <GameSection className="w-full !p-3">
-      <h2 className="font-semibold text-c3">Season averages</h2>
-      <div data-testid="wnba-team-roster-table" className="mt-2 overflow-x-auto">
+    <GameSection className={`w-full ${NBA_BOARD_FLUSH}`}>
+      <h2 className="px-[13px] py-[9px] font-semibold text-c3">Season averages</h2>
+      <div data-testid="wnba-team-roster-table" className="overflow-x-auto px-[13px] pb-[9px]">
         {rows.length === 0 ? (
           <p className="text-[14px] text-c3">No season stats available</p>
         ) : (

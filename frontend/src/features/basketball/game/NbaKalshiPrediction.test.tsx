@@ -288,6 +288,14 @@ describe("NbaKalshiPrediction", () => {
       "stroke",
       "#006BB6",
     );
+    expect(screen.getByTestId("nba-prediction-away-line")).toHaveAttribute(
+      "stroke-width",
+      "3.5",
+    );
+    expect(screen.getByTestId("nba-prediction-home-line")).toHaveAttribute(
+      "stroke-width",
+      "3.5",
+    );
   });
 
   it("keeps the last good chart if a later payload has an empty timeline", async () => {

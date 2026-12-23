@@ -129,7 +129,9 @@ describe("ShotChart", () => {
     expect(screen.getByTestId("wnba-shot-chart")).toHaveClass(
       "game-section",
       "bg-c2",
-      "!p-3",
+      "nba-board",
+      "!px-[13px]",
+      "!py-[9px]",
     );
   });
 

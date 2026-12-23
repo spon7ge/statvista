@@ -255,6 +255,7 @@ class WnbaGameDetail(BaseModel):
     status_label: str
     venue: str | None
     game_date: str | None = None
+    kickoff: str | None = None
     broadcast: str | None = None
     venue_city: str | None = None
     venue_state: str | None = None

@@ -1,63 +1,76 @@
-import { useState } from "react";
 import type { GameDetail } from "../lib/types";
 import { BoxScore } from "./BoxScore";
-import { ShotChart } from "./ShotChart";
-import { WinProbabilityPanel } from "./WinProbabilityPanel";
-import {
-  WnbaBroadcastHeader,
-  type WnbaGameTab,
-} from "./WnbaBroadcastHeader";
+import { WnbaBroadcastHeader } from "./WnbaBroadcastHeader";
 import { WnbaGameInfo } from "./WnbaGameInfo";
 import { WnbaPlayFeed } from "./WnbaPlayFeed";
 import { WnbaQuarterScoreCard } from "./WnbaQuarterScoreCard";
 import { WnbaTeamStatsCard } from "./WnbaTeamStatsCard";
+import { ShotChart } from "./ShotChart";
 import { TopPerformers } from "./GameTopPerformers";
+import { NBA_BOARDS, NBA_HEADER_TABS } from "./nbaGameLayout";
+import { useGameTab } from "./stats/GameTabs";
+import { WinProbabilityPanel } from "./WinProbabilityPanel";
 
-/** Shared Summary|Box shell for live and final; wrappers set distinct test ids. */
 export function WnbaInGameCenter({
   detail,
-  testId,
 }: {
   detail: GameDetail;
-  testId: "wnba-live-center" | "wnba-final-center";
+  testId?: "wnba-live-center" | "wnba-final-center";
 }) {
-  const [activeTab, setActiveTab] = useState<WnbaGameTab>("summary");
-
+  const { tabs, active, select } = useGameTab(detail.status, {
+    away: detail.away.name,
+    home: detail.home.name,
+  });
   return (
-    <div data-testid={testId} className="space-y-4">
-      <WnbaBroadcastHeader
-        detail={detail}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-      />
-      {activeTab === "summary" ? (
+    <>
+      <WnbaBroadcastHeader detail={detail} />
+      <div data-testid="wnba-game-header-tabs" className={NBA_HEADER_TABS}>
         <div
-          id="wnba-summary-panel"
-          role="tabpanel"
-          aria-labelledby="wnba-summary-tab"
-          className="grid items-start gap-4 text-[18px] lg:grid-cols-2"
+          role="tablist"
+          aria-label="Game details"
+          className="flex items-center justify-center gap-1"
         >
-          <div data-testid="wnba-summary-main" className="space-y-4">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              id={`wnba-${tab.id}-tab`}
+              type="button"
+              role="tab"
+              aria-selected={active === tab.id}
+              aria-controls={`wnba-${tab.id}-panel`}
+              className={`border-b-2 px-5 py-3 text-[16px] font-medium transition-colors ${
+                active === tab.id
+                  ? "border-c4 text-c3"
+                  : "border-transparent text-c3 hover:text-c3"
+              }`}
+              onClick={() => select(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div
+        id={`wnba-${active}-panel`}
+        role="tabpanel"
+        aria-labelledby={`wnba-${active}-tab`}
+        data-testid="wnba-game-boards"
+        className={NBA_BOARDS}
+      >
+        {active === "summary" ? (
+          <>
             <ShotChart detail={detail} />
             <WnbaPlayFeed detail={detail} />
-          </div>
-          <div data-testid="wnba-summary-side" className="space-y-4">
             <WnbaQuarterScoreCard detail={detail} />
             <WinProbabilityPanel detail={detail} />
             <TopPerformers detail={detail} />
             <WnbaTeamStatsCard detail={detail} />
             <WnbaGameInfo detail={detail} />
-          </div>
-        </div>
-      ) : (
-        <div
-          id="wnba-box-panel"
-          role="tabpanel"
-          aria-labelledby="wnba-box-tab"
-        >
+          </>
+        ) : (
           <BoxScore detail={detail} />
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </>
   );
 }

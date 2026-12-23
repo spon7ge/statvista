@@ -1,84 +1,65 @@
-import { useState } from "react";
 import { useWnbaOdds } from "@/features/basketball/hooks/useWnbaOdds";
 import { useWnbaTeamPreview } from "@/features/basketball/hooks/useWnbaTeamPreview";
 import { collectWnbaOddsBookBoards } from "../lib/wnbaOddsBoard";
 import type { GameDetail } from "../lib/types";
 import { InjuryReport } from "./InjuryReport";
-import { MatchupPrediction } from "./MatchupPrediction";
-import { ProjectedStarters } from "./ProjectedStarters";
-import {
-  WnbaPregameBroadcastHeader,
-  type PregameTab,
-} from "./WnbaPregameBroadcastHeader";
+import { WnbaKalshiPrediction } from "./WnbaKalshiPrediction";
 import { WnbaGameInfo } from "./WnbaGameInfo";
 import { WnbaGameLeaders } from "./WnbaGameLeaders";
 import { WnbaGameOddsBoard } from "./WnbaGameOddsBoard";
+import { WnbaPregameBroadcastHeader } from "./WnbaPregameBroadcastHeader";
 import { WnbaSeasonTeamStats } from "./WnbaSeasonTeamStats";
 import { WnbaTeamPreview } from "./WnbaTeamPreview";
+import { ProjectedStarters } from "./ProjectedStarters";
+import {
+  NBA_PREVIEW_COLUMN,
+  NBA_PREVIEW_GRID,
+  NBA_STACK,
+} from "./nbaGameLayout";
+import { wnbaTeamName } from "../league/wnbaTeamNames";
+import { useGameTab } from "./stats/GameTabs";
 
-/** Scheduled game: pregame tabs + two-column Preview; Away/Home team preview. */
 export function WnbaPregameCenter({ detail }: { detail: GameDetail }) {
-  const [activeTab, setActiveTab] = useState<PregameTab>("preview");
+  const { tabs, active, select } = useGameTab(detail.status, {
+    away: wnbaTeamName(detail.away.abbrev, detail.away.name),
+    home: wnbaTeamName(detail.home.abbrev, detail.home.name),
+  });
   const oddsQuery = useWnbaOdds();
-
-  const oddsBoards = collectWnbaOddsBookBoards(
+  const boards = collectWnbaOddsBookBoards(
     oddsQuery.data,
     detail.away.abbrev,
     detail.home.abbrev,
   );
-
   const awayPreview = useWnbaTeamPreview({
     espnEventId: detail.espnEventId,
     side: "away",
-    enabled: activeTab === "away",
+    enabled: active === "away",
   });
   const homePreview = useWnbaTeamPreview({
     espnEventId: detail.espnEventId,
     side: "home",
-    enabled: activeTab === "home",
+    enabled: active === "home",
   });
-  const teamPreviewQuery = activeTab === "home" ? homePreview : awayPreview;
+  const teamPreviewQuery = active === "home" ? homePreview : awayPreview;
 
   return (
-    <div data-testid="wnba-pregame-center" className="space-y-4">
+    <>
       <WnbaPregameBroadcastHeader
         detail={detail}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+        tabs={tabs}
+        activeTab={active}
+        onTabChange={select}
       />
       <div
-        id={`wnba-pregame-${activeTab}-panel`}
+        id={`wnba-pregame-${active}-panel`}
         role="tabpanel"
-        aria-labelledby={`wnba-pregame-${activeTab}-tab`}
+        aria-labelledby={`wnba-pregame-${active}-tab`}
+        data-testid="wnba-game-boards"
+        className={
+          active === "away" || active === "home" ? NBA_STACK : undefined
+        }
       >
-        {activeTab === "preview" ? (
-          <div
-            data-testid="wnba-preview-lineups-odds-grid"
-            className="grid items-start gap-4 lg:grid-cols-2"
-          >
-            <div
-              data-testid="wnba-preview-left-column"
-              className="min-w-0 space-y-4"
-            >
-              <ProjectedStarters detail={detail} />
-              <WnbaGameLeaders detail={detail} />
-              <WnbaSeasonTeamStats detail={detail} />
-              <WnbaGameInfo detail={detail} />
-            </div>
-            <div
-              data-testid="wnba-preview-right-column"
-              className="min-w-0 space-y-4"
-            >
-              <WnbaGameOddsBoard
-                detail={detail}
-                boards={oddsBoards}
-                isPending={oddsQuery.isPending}
-              />
-              <MatchupPrediction detail={detail} />
-              <InjuryReport detail={detail} />
-            </div>
-          </div>
-        ) : activeTab === "away" || activeTab === "home" ? (
+        {active === "away" || active === "home" ? (
           <WnbaTeamPreview
             data={teamPreviewQuery.data ?? null}
             isPending={teamPreviewQuery.isPending}
@@ -86,8 +67,32 @@ export function WnbaPregameCenter({ detail }: { detail: GameDetail }) {
               teamPreviewQuery.isError ? "Failed to load team preview" : null
             }
           />
-        ) : null}
+        ) : (
+          <div className={NBA_PREVIEW_GRID}>
+            <div
+              data-testid="wnba-preview-left-column"
+              className={NBA_PREVIEW_COLUMN}
+            >
+              <ProjectedStarters detail={detail} />
+              <WnbaGameLeaders detail={detail} />
+              <WnbaSeasonTeamStats detail={detail} />
+            </div>
+            <div
+              data-testid="wnba-preview-right-column"
+              className={NBA_PREVIEW_COLUMN}
+            >
+              <WnbaKalshiPrediction detail={detail} />
+              <WnbaGameOddsBoard
+                detail={detail}
+                boards={boards}
+                isPending={oddsQuery.isPending}
+              />
+              <InjuryReport detail={detail} />
+              <WnbaGameInfo detail={detail} />
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }

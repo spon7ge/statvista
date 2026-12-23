@@ -228,7 +228,7 @@ describe("NbaPregameCenter", () => {
     expect(screen.getAllByRole("tablist")).toHaveLength(1);
   });
 
-  it("places Game Leaders above Team Stats and the prediction under Odds", () => {
+  it("places Predictions, Odds, Injury report, and Game Info in the right column", () => {
     const gameLeaders: GameDetailGameLeaders = {
       leaders: [
         {
@@ -267,26 +267,33 @@ describe("NbaPregameCenter", () => {
 
     renderWithClient(<NbaPregameCenter detail={detail} />);
 
-    const boards = screen.getByTestId("nba-game-boards");
-    const starters = within(boards).getByRole("heading", {
+    const left = screen.getByTestId("nba-preview-left-column");
+    const right = screen.getByTestId("nba-preview-right-column");
+    const starters = within(left).getByRole("heading", {
       name: /Projected starters/i,
     });
-    const leaders = within(boards).getByRole("heading", { name: "Game Leaders" });
-    const teamStats = within(boards).getByRole("heading", { name: "Team Stats" });
-    const gameInfo = within(boards).getByRole("heading", { name: "Game Info" });
-    const odds = within(boards).getByRole("heading", { name: "Odds" });
-    const prediction = within(boards).getByRole("heading", {
+    const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
+    const teamStats = within(left).getByRole("heading", { name: "Team Stats" });
+    const prediction = within(right).getByRole("heading", {
       name: "Predictions",
     });
-    const injuries = within(boards).getByRole("heading", {
+    const odds = within(right).getByRole("heading", { name: "Odds" });
+    const injuries = within(right).getByRole("heading", {
       name: /Injury report/i,
     });
+    const gameInfo = within(right).getByRole("heading", { name: "Game Info" });
 
     expect(follows(starters, leaders)).toBe(true);
     expect(follows(leaders, teamStats)).toBe(true);
-    expect(follows(teamStats, gameInfo)).toBe(true);
-    expect(follows(odds, prediction)).toBe(true);
-    expect(follows(prediction, injuries)).toBe(true);
+    expect(follows(prediction, odds)).toBe(true);
+    expect(follows(odds, injuries)).toBe(true);
+    expect(follows(injuries, gameInfo)).toBe(true);
+    expect(
+      within(left).queryByRole("heading", { name: "Predictions" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(right).queryByRole("heading", { name: "Team Stats" }),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId("nba-game-info")).toHaveClass(
       "nba-board",
       "break-inside-avoid-column",

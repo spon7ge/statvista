@@ -11,7 +11,12 @@ import { NflPregameBroadcastHeader } from "./NflPregameBroadcastHeader";
 import { NflProjectedStarters } from "./NflProjectedStarters";
 import { NflSeasonTeamStats } from "./NflSeasonTeamStats";
 import { NflTeamPreview } from "./NflTeamPreview";
-import { NFL_BOARD, NFL_BOARDS, NFL_STACK } from "./nflGameLayout";
+import {
+  NFL_BOARD,
+  NFL_PREVIEW_COLUMN,
+  NFL_PREVIEW_GRID,
+  NFL_STACK,
+} from "./nflGameLayout";
 import { nflTeamName } from "../league/nflTeamNames";
 import { useGameTab } from "@/features/basketball/game/stats/GameTabs";
 
@@ -52,7 +57,7 @@ export function NflPregameCenter({ detail }: { detail: NflGameDetail }) {
         aria-labelledby={`nfl-pregame-${active}-tab`}
         data-testid="nfl-game-boards"
         className={
-          active === "away" || active === "home" ? NFL_STACK : NFL_BOARDS
+          active === "away" || active === "home" ? NFL_STACK : undefined
         }
       >
         {active === "away" || active === "home" ? (
@@ -64,19 +69,29 @@ export function NflPregameCenter({ detail }: { detail: NflGameDetail }) {
             }
           />
         ) : (
-          <>
-            <NflProjectedStarters detail={detail} />
-            <NflGameLeaders detail={detail} />
-            <NflSeasonTeamStats detail={detail} />
-            <NflGameInfo detail={detail} className={NFL_BOARD} />
-            <NflGameOddsBoard
-              detail={detail}
-              boards={boards}
-              isPending={oddsQuery.isPending}
-            />
-            <NflKalshiPrediction detail={detail} />
-            <NflInjuryReport detail={detail} />
-          </>
+          <div className={NFL_PREVIEW_GRID}>
+            <div
+              data-testid="nfl-preview-left-column"
+              className={NFL_PREVIEW_COLUMN}
+            >
+              <NflProjectedStarters detail={detail} />
+              <NflGameLeaders detail={detail} />
+              <NflSeasonTeamStats detail={detail} />
+            </div>
+            <div
+              data-testid="nfl-preview-right-column"
+              className={NFL_PREVIEW_COLUMN}
+            >
+              <NflKalshiPrediction detail={detail} />
+              <NflGameOddsBoard
+                detail={detail}
+                boards={boards}
+                isPending={oddsQuery.isPending}
+              />
+              <NflInjuryReport detail={detail} />
+              <NflGameInfo detail={detail} className={NFL_BOARD} />
+            </div>
+          </div>
         )}
       </div>
     </>

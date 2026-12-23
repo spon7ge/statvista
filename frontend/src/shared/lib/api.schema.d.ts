@@ -534,6 +534,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wnba/games/{espn_event_id}/kalshi-prediction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wnba Kalshi Prediction */
+        get: operations["wnba_kalshi_prediction_api_wnba_games__espn_event_id__kalshi_prediction_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/wnba/games/{espn_event_id}/team-preview": {
         parameters: {
             query?: never;
@@ -3588,6 +3605,8 @@ export interface components {
             game_leaders?: components["schemas"]["WnbaGameLeaders"] | null;
             home: components["schemas"]["GameDetailTeam"];
             injuries: components["schemas"]["GameDetailInjuries"] | null;
+            /** Kickoff */
+            kickoff?: string | null;
             latest_play: components["schemas"]["GameDetailLatestPlay"] | null;
             /**
              * League
@@ -3697,6 +3716,34 @@ export interface components {
             espn_event_id: string;
             /** Home Abbrev */
             home_abbrev: string;
+        };
+        /** WnbaKalshiPrediction */
+        WnbaKalshiPrediction: {
+            /** As Of */
+            as_of: string | null;
+            /** Away Win Pct */
+            away_win_pct: number | null;
+            /** Espn Event Id */
+            espn_event_id: string;
+            /** Home Win Pct */
+            home_win_pct: number | null;
+            /** Kickoff */
+            kickoff: string | null;
+            /** Source Label */
+            source_label: string;
+            /** Timeline */
+            timeline: components["schemas"]["WnbaKalshiPredictionPoint"][];
+            /** Unavailable Reason */
+            unavailable_reason: ("no_market" | "no_prices" | "kalshi_error" | "not_pregame") | null;
+        };
+        /** WnbaKalshiPredictionPoint */
+        WnbaKalshiPredictionPoint: {
+            /** Away Win Pct */
+            away_win_pct: number;
+            /** Home Win Pct */
+            home_win_pct: number;
+            /** Ts */
+            ts: number;
         };
         /** WnbaOddsBoard */
         WnbaOddsBoard: {
@@ -5102,6 +5149,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WnbaGameDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wnba_kalshi_prediction_api_wnba_games__espn_event_id__kalshi_prediction_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                espn_event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WnbaKalshiPrediction"];
                 };
             };
             /** @description Validation Error */

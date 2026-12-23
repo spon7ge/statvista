@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { NBA_BOARD } from "./nbaGameLayout";
 import type { GameDetail, GameDetailGameLeaderCard } from "../lib/types";
 
 function GameLeaderHeadshot({ card }: { card: GameDetailGameLeaderCard }) {
@@ -34,7 +35,7 @@ export function WnbaGameLeaders({ detail }: { detail: GameDetail }) {
   if (!payload?.leaders.length) return null;
 
   return (
-    <GameSection data-testid="wnba-game-leaders" className="w-full !p-3">
+    <GameSection data-testid="wnba-game-leaders" className={`w-full ${NBA_BOARD}`}>
       <h2 className="text-center font-semibold text-c3">
         Game Leaders
       </h2>

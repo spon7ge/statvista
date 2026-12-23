@@ -1,52 +1,22 @@
 import { Link, useParams } from "react-router-dom";
 import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
-import { useGameDetail } from "@/features/basketball/hooks/useGameDetail";
-import { mapGameDetail } from "@/features/basketball/lib/mapGameDetail";
 import { WnbaFinalCenter } from "@/features/basketball/game/WnbaFinalCenter";
 import { WnbaLiveCenter } from "@/features/basketball/game/WnbaLiveCenter";
 import { WnbaPregameCenter } from "@/features/basketball/game/WnbaPregameCenter";
-import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
+import {
+  NBA_BOARD,
+  NBA_BOARDS,
+  NBA_GAME_WRAP,
+  NBA_HEADER_BANNER,
+  NBA_HEADER_TABS,
+  NBA_HEADER_TOP,
+} from "@/features/basketball/game/nbaGameLayout";
+import { useGameDetail } from "@/features/basketball/hooks/useGameDetail";
+import { mapGameDetail } from "@/features/basketball/lib/mapGameDetail";
 
-const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+const PAGE_SHELL = `w-full space-y-[13px] py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
-
-function GameDetailSkeleton() {
-  return (
-    <div className={PAGE_SHELL} aria-hidden>
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="h-4 w-16 animate-pulse rounded bg-c2" />
-          <span className="h-3 w-20 animate-pulse rounded bg-c2" />
-        </div>
-        <div className={GAME_SECTION_SURFACE}>
-          <span className="mb-3 block h-3 w-40 animate-pulse rounded bg-c2" />
-          <div className="space-y-3">
-            {[0, 1].map((row) => (
-              <div key={row} className="flex items-center justify-between gap-3">
-                <span className="h-4 w-40 animate-pulse rounded bg-c2" />
-                <span className="size-12 shrink-0 animate-pulse rounded bg-c2" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <span className="shell-box h-80 animate-pulse" />
-        <span className="shell-box h-80 animate-pulse" />
-      </div>
-    </div>
-  );
-}
-
-function UnableToLoadGame() {
-  return (
-    <div className={PAGE_EMPTY}>
-      <p className="text-sm text-c3">Unable to load game</p>
-      <BackLink />
-    </div>
-  );
-}
 
 function BackLink() {
   return (
@@ -59,6 +29,37 @@ function BackLink() {
   );
 }
 
+function Skeleton() {
+  return (
+    <div className={PAGE_SHELL} aria-hidden>
+      <div className={NBA_GAME_WRAP}>
+        <div className={NBA_HEADER_TOP}>
+          <span className="shell-box block h-4 w-24 animate-pulse" />
+        </div>
+        <div className={NBA_HEADER_BANNER}>
+          <span className="shell-box block h-full w-full animate-pulse" />
+        </div>
+        <div className={NBA_HEADER_TABS}>
+          <span className="mx-auto my-[13px] block h-6 w-40 animate-pulse" />
+        </div>
+        <div className={NBA_BOARDS}>
+          <span className={`${NBA_BOARD} block h-80 animate-pulse`} />
+          <span className={`${NBA_BOARD} block h-80 animate-pulse`} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function UnableToLoad() {
+  return (
+    <div className={PAGE_EMPTY}>
+      <p className="text-sm text-c3">Unable to load game</p>
+      <BackLink />
+    </div>
+  );
+}
+
 export function GameDetailPage() {
   const { espnEventId } = useParams<{ espnEventId: string }>();
   const { data, isLoading, hasNeverLoaded } = useGameDetail(espnEventId);
@@ -66,7 +67,7 @@ export function GameDetailPage() {
   if (hasNeverLoaded) {
     return (
       <GamesPageFrame>
-        <UnableToLoadGame />
+        <UnableToLoad />
       </GamesPageFrame>
     );
   }
@@ -74,7 +75,7 @@ export function GameDetailPage() {
   if (isLoading && !data) {
     return (
       <GamesPageFrame>
-        <GameDetailSkeleton />
+        <Skeleton />
       </GamesPageFrame>
     );
   }
@@ -82,28 +83,34 @@ export function GameDetailPage() {
   if (!data) {
     return (
       <GamesPageFrame>
-        <UnableToLoadGame />
+        <UnableToLoad />
       </GamesPageFrame>
     );
   }
 
   const detail = mapGameDetail(data);
-
-  let center;
-  if (detail.status === "scheduled") {
-    center = <WnbaPregameCenter detail={detail} />;
-  } else if (detail.status === "final") {
-    center = <WnbaFinalCenter detail={detail} />;
-  } else {
-    // live + halftime
-    center = <WnbaLiveCenter detail={detail} />;
-  }
+  const testId =
+    detail.status === "scheduled"
+      ? "wnba-pregame-center"
+      : detail.status === "final"
+        ? "wnba-final-center"
+        : "wnba-live-center";
+  const center =
+    detail.status === "scheduled" ? (
+      <WnbaPregameCenter detail={detail} />
+    ) : detail.status === "final" ? (
+      <WnbaFinalCenter detail={detail} />
+    ) : (
+      <WnbaLiveCenter detail={detail} />
+    );
 
   return (
     <GamesPageFrame>
       <div className={PAGE_SHELL}>
         <BackLink />
-        {center}
+        <div data-testid={testId} className={NBA_GAME_WRAP}>
+          {center}
+        </div>
       </div>
     </GamesPageFrame>
   );

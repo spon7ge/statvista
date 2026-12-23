@@ -4,6 +4,7 @@ import { WnbaPregameBroadcastHeader } from "./WnbaPregameBroadcastHeader";
 import { buildScheduledDetail } from "../lib/testFixtures";
 
 const detail = buildScheduledDetail({
+  broadcast: "ION",
   away: {
     id: "away1",
     abbrev: "MIN",
@@ -26,11 +27,18 @@ const detail = buildScheduledDetail({
   },
 });
 
+const tabs = [
+  { id: "preview", label: "Preview" },
+  { id: "away", label: "Lynx" },
+  { id: "home", label: "Tempo" },
+];
+
 describe("WnbaPregameBroadcastHeader", () => {
-  it("stacks bold team name, record, then last 10 on both slabs", () => {
+  it("stacks nickname, record, then last 10 on both slabs", () => {
     render(
       <WnbaPregameBroadcastHeader
         detail={detail}
+        tabs={tabs}
         activeTab="preview"
         onTabChange={() => {}}
       />,
@@ -39,7 +47,7 @@ describe("WnbaPregameBroadcastHeader", () => {
     const home = screen.getByTestId("wnba-pregame-slab-home");
     const awayRecord = within(away).getByText("22-8");
     const awayLast = within(away).getByText(/7-3 in Last 10/);
-    const awayName = within(away).getByText("Minnesota Lynx");
+    const awayName = within(away).getByText("Lynx");
     expect(
       awayName.compareDocumentPosition(awayRecord) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -51,13 +59,14 @@ describe("WnbaPregameBroadcastHeader", () => {
     expect(awayName).toHaveClass("font-bold");
     expect(within(home).getByText("15-14")).toBeInTheDocument();
     expect(within(home).getByText(/4-6 in Last 10/)).toBeInTheDocument();
-    expect(within(home).getByText("Toronto Tempo")).toHaveClass("font-bold");
+    expect(within(home).getByText("Tempo")).toHaveClass("font-bold");
   });
 
-  it("centers Preview Away Home tabs without Props", () => {
+  it("centers Preview Lynx Tempo tabs without Props", () => {
     render(
       <WnbaPregameBroadcastHeader
         detail={detail}
+        tabs={tabs}
         activeTab="preview"
         onTabChange={() => {}}
       />,
@@ -65,12 +74,8 @@ describe("WnbaPregameBroadcastHeader", () => {
     const tablist = screen.getByRole("tablist");
     expect(tablist).toHaveClass(/justify-center/);
     expect(screen.getByRole("tab", { name: "Preview" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("tab", { name: "Minnesota Lynx" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("tab", { name: "Toronto Tempo" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Lynx" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Tempo" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Props" })).not.toBeInTheDocument();
   });
 
@@ -82,6 +87,7 @@ describe("WnbaPregameBroadcastHeader", () => {
     render(
       <WnbaPregameBroadcastHeader
         detail={withoutForm}
+        tabs={tabs}
         activeTab="preview"
         onTabChange={vi.fn()}
       />,
@@ -90,24 +96,24 @@ describe("WnbaPregameBroadcastHeader", () => {
     expect(screen.queryByText("22-8")).not.toBeInTheDocument();
   });
 
-  it("puts Today and the start time on the far right and omits share", () => {
+  it("puts broadcast on the left and the start time on the far right", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-30T20:00:00Z"));
     render(
       <WnbaPregameBroadcastHeader
         detail={detail}
+        tabs={tabs}
         activeTab="preview"
         onTabChange={() => {}}
       />,
     );
-    const header = screen.getByTestId("wnba-pregame-broadcast-header");
-    const meta = header.firstElementChild as HTMLElement;
-    expect(meta).toHaveClass("justify-end");
+    const meta = screen.getByTestId("wnba-game-header-meta");
+    expect(within(meta).getByText("ION")).toBeInTheDocument();
     expect(within(meta).getByText("Today 7:00 PM")).toBeInTheDocument();
-    expect(within(meta).queryByText(detail.statusLabel)).not.toBeInTheDocument();
-    expect(
-      within(meta).queryByRole("button", { name: "Share" }),
-    ).not.toBeInTheDocument();
+    expect(meta).toHaveClass("h-[45px]", "rounded-t-[16px]");
+    expect(screen.getByTestId("wnba-game-header-banner")).toHaveClass(
+      "h-[90px]",
+    );
     vi.useRealTimers();
   });
 });

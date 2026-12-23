@@ -56,6 +56,7 @@ export type ApiNflTeamPreviewResponse = Schemas["NflTeamPreviewResponse"];
 export type ApiNflOddsResponse = Schemas["WnbaOddsResponse"];
 export type ApiNflKalshiPrediction = Schemas["NflKalshiPrediction"];
 export type ApiNbaKalshiPrediction = Schemas["NbaKalshiPrediction"];
+export type ApiWnbaKalshiPrediction = Schemas["WnbaKalshiPrediction"];
 
 export type WnbaTeamPreviewParams = {
   espnEventId: string;
@@ -385,6 +386,22 @@ export async function fetchNbaKalshiPrediction(
   );
   if (!res.ok) {
     throw new Error(`NBA Kalshi prediction request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchWnbaKalshiPrediction(
+  espnEventId: string,
+): Promise<ApiWnbaKalshiPrediction> {
+  const res = await fetch(
+    `${API_BASE}/api/wnba/games/${encodeURIComponent(espnEventId)}/kalshi-prediction`,
+    {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`WNBA Kalshi prediction request failed: ${res.status}`);
   }
   return res.json();
 }

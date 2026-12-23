@@ -1,9 +1,10 @@
 import { useState } from "react";
+import { formatWnbaGameDate } from "./WnbaGameInfo";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
+import { NBA_HEADER_BANNER, NBA_HEADER_TOP } from "./nbaGameLayout";
+import { slabInk } from "./WnbaPlayFeed";
 
-export type WnbaGameTab = "summary" | "boxscore";
-
-function TeamLogo({ url, className }: { url: string; className?: string }) {
+function TeamLogo({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);
   if (failed) return null;
   return (
@@ -11,20 +12,58 @@ function TeamLogo({ url, className }: { url: string; className?: string }) {
       src={url}
       alt=""
       role="presentation"
-      className={className ?? "size-24 shrink-0 object-contain"}
+      className="h-[90px] w-auto max-w-[140px] shrink-0 object-contain opacity-90"
       onError={() => setFailed(true)}
     />
   );
 }
 
-function resolveWinner(
+function winner(
   away: GameDetailTeam,
   home: GameDetailTeam,
 ): "away" | "home" | null {
-  if (away.score == null || home.score == null) return null;
-  if (away.score > home.score) return "away";
-  if (home.score > away.score) return "home";
-  return null;
+  if (away.score == null || home.score == null || away.score === home.score) {
+    return null;
+  }
+  return away.score > home.score ? "away" : "home";
+}
+
+function TeamMeta({
+  team,
+  side,
+  ink,
+}: {
+  team: GameDetailTeam;
+  side: "away" | "home";
+  ink: string;
+}) {
+  const record = team.record ? (
+    <span className={`text-[13px] font-bold tracking-wide ${ink}`}>{team.record}</span>
+  ) : null;
+  const abbrev = (
+    <span className={`text-[16px] font-bold tracking-wide ${ink}`}>{team.abbrev}</span>
+  );
+
+  return (
+    <span
+      data-testid={`wnba-score-meta-${side}`}
+      className="inline-flex items-baseline gap-1.5"
+    >
+      {side === "away" ? (
+        <>
+          {record}
+          {record ? " " : null}
+          {abbrev}
+        </>
+      ) : (
+        <>
+          {abbrev}
+          {record ? " " : null}
+          {record}
+        </>
+      )}
+    </span>
+  );
 }
 
 function ScoreSlab({
@@ -37,46 +76,33 @@ function ScoreSlab({
   isWinner: boolean;
 }) {
   const isAway = side === "away";
-
+  const ink = slabInk(team.color);
   return (
     <div
       data-testid={`wnba-score-slab-${side}`}
       data-winner={isWinner ? "true" : "false"}
-      className={`relative flex min-h-[8.5rem] flex-col justify-center px-5 py-5 ${
+      className={`relative flex h-[90px] min-w-0 flex-1 flex-col justify-center px-[13px] ${
         isAway ? "items-end text-right" : "items-start text-left"
       } ${isWinner ? "ring-2 ring-inset ring-c4" : ""}`}
       style={{ backgroundColor: team.color }}
     >
-      <div
-        className={`absolute inset-0 ${isWinner ? "bg-black/15" : "bg-black/35"}`}
-        aria-hidden
-      />
-
       {team.logoUrl ? (
         <div
-          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
+          className={`pointer-events-none absolute inset-y-0 z-10 flex items-center ${
+            isAway ? "left-0 pl-[13px]" : "right-0 pr-[13px]"
+          }`}
           data-testid={`wnba-logo-${side}`}
         >
-          <TeamLogo
-            url={team.logoUrl}
-            className="size-28 shrink-0 object-contain opacity-90 sm:size-32"
-          />
+          <TeamLogo url={team.logoUrl} />
         </div>
       ) : null}
-
       <div
-        className={`relative z-20 flex flex-col gap-1.5 ${
+        className={`relative z-20 flex flex-col gap-0.5 ${
           isAway ? "items-end" : "items-start"
         }`}
       >
-        <span className="text-sm font-bold tracking-wide text-c3">
-          {team.abbrev}
-        </span>
-        <span
-          className={`font-bold tabular-nums text-c3 ${
-            isWinner ? "text-6xl" : "text-5xl text-c3"
-          }`}
-        >
+        <TeamMeta team={team} side={side} ink={ink} />
+        <span className={`text-[28px] font-bold tabular-nums leading-none ${ink}`}>
           {team.score ?? "–"}
         </span>
       </div>
@@ -84,27 +110,21 @@ function ScoreSlab({
   );
 }
 
-export function WnbaBroadcastHeader({
-  detail,
-  activeTab,
-  onTabChange,
-}: {
-  detail: GameDetail;
-  /** Omit for pregame: status + slabs only, no Summary|Boxscore tabs. */
-  activeTab?: WnbaGameTab;
-  onTabChange?: (tab: WnbaGameTab) => void;
-}) {
-  const winner = resolveWinner(detail.away, detail.home);
+export function WnbaBroadcastHeader({ detail }: { detail: GameDetail }) {
+  const winningSide = winner(detail.away, detail.home);
   const inProgress =
     detail.status === "live" || detail.status === "halftime";
-  const showTabs = activeTab != null && onTabChange != null;
+  const left = detail.broadcast?.trim()
+    || (detail.gameDate ? formatWnbaGameDate(detail.gameDate) : null);
 
   return (
-    <div data-testid="wnba-broadcast-header" className="space-y-3">
-      {/* Status sits above slabs (venue lives in Game Info only). */}
-      <div className="flex items-center justify-center px-1 text-[14px]">
+    <>
+      <div data-testid="wnba-game-header-meta" className={NBA_HEADER_TOP}>
+        <span className="min-w-0 truncate text-[14px] font-medium text-c3">
+          {left}
+        </span>
         <span
-          className={`flex items-center gap-2 ${
+          className={`ml-auto flex shrink-0 items-center gap-2 text-[14px] ${
             inProgress ? "font-medium text-c4" : "font-medium text-c3"
           }`}
         >
@@ -117,46 +137,18 @@ export function WnbaBroadcastHeader({
           {detail.statusLabel}
         </span>
       </div>
-
-      <div className="grid grid-cols-2 overflow-hidden rounded">
+      <div data-testid="wnba-game-header-banner" className={NBA_HEADER_BANNER}>
         <ScoreSlab
           team={detail.away}
           side="away"
-          isWinner={winner === "away"}
+          isWinner={winningSide === "away"}
         />
         <ScoreSlab
           team={detail.home}
           side="home"
-          isWinner={winner === "home"}
+          isWinner={winningSide === "home"}
         />
       </div>
-
-      {showTabs ? (
-        <div
-          role="tablist"
-          aria-label="Game details"
-          className="flex items-center justify-center gap-1 border-b border-line"
-        >
-          {(["summary", "boxscore"] as const).map((tab) => (
-            <button
-              key={tab}
-              id={`wnba-${tab}-tab`}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab}
-              aria-controls={`wnba-${tab}-panel`}
-              className={`border-b-2 px-5 py-2 text-[18px] font-medium capitalize transition-colors ${
-                activeTab === tab
-                  ? "border-c4 text-c3"
-                  : "border-transparent text-c3 hover:text-c3"
-              }`}
-              onClick={() => onTabChange(tab)}
-            >
-              {tab === "summary" ? "Summary" : "Boxscore"}
-            </button>
-          ))}
-        </div>
-      ) : null}
-    </div>
+    </>
   );
 }

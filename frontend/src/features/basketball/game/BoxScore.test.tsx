@@ -83,13 +83,11 @@ describe("BoxScore", () => {
       />,
     );
 
-    expect(screen.getByText("GS")).toBeInTheDocument();
     expect(screen.getByText("Golden State Valkyries")).toBeInTheDocument();
-    expect(screen.getByText("PHX")).toBeInTheDocument();
     expect(screen.getByText("Kayla Thornton")).toBeInTheDocument();
-    expect(screen.getByText("Gabby Williams")).toBeInTheDocument();
-    expect(screen.getByText("DNP")).toBeInTheDocument();
-    expect(screen.getByText("Alyssa Thomas")).toBeInTheDocument();
+    expect(screen.getByText(/Gabby Williams/)).toBeInTheDocument();
+    expect(screen.getByText(/DNP/)).toBeInTheDocument();
+    expect(screen.getByTestId("wnba-box-team-home")).toHaveClass("hidden");
     expect(screen.getAllByText("MIN").length).toBeGreaterThan(0);
     expect(screen.getAllByText("+/-").length).toBeGreaterThan(0);
     expect(screen.getAllByText("TOV").length).toBeGreaterThan(0);
@@ -101,7 +99,8 @@ describe("BoxScore", () => {
     );
   });
 
-  it("renders away and home in separate stacked GameSections", () => {
+  it("shows one team box at a time with nickname toggles", async () => {
+    const user = userEvent.setup();
     render(
       <BoxScore
         detail={buildGameDetailFixture({
@@ -119,21 +118,19 @@ describe("BoxScore", () => {
     );
 
     const root = screen.getByTestId("wnba-box-score");
-    expect(root).toHaveClass("space-y-4");
+    expect(root).toHaveClass("space-y-3");
+    expect(screen.getByRole("button", { name: "Valkyries" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByTestId("wnba-box-team-away")).not.toHaveClass("hidden");
+    expect(screen.getByTestId("wnba-box-team-home")).toHaveClass("hidden");
+    expect(screen.getByText("Kayla Thornton")).toBeInTheDocument();
 
-    const away = screen.getByTestId("wnba-box-team-away");
-    const home = screen.getByTestId("wnba-box-team-home");
-    expect(away.tagName.toLowerCase()).toBe("section");
-    expect(home.tagName.toLowerCase()).toBe("section");
-    expect(away).toHaveClass("game-section", "bg-c2", "!p-3");
-    expect(home).toHaveClass("game-section", "bg-c2", "!p-3");
-    expect(away).not.toBe(home);
-    expect(
-      away.compareDocumentPosition(home) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-
-    expect(within(away).getByText("Kayla Thornton")).toBeInTheDocument();
-    expect(within(home).getByText("Alyssa Thomas")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mercury" }));
+    expect(screen.getByTestId("wnba-box-team-away")).toHaveClass("hidden");
+    expect(screen.getByTestId("wnba-box-team-home")).not.toHaveClass("hidden");
+    expect(screen.getByText("Alyssa Thomas")).toBeInTheDocument();
   });
 
   it("omits empty team card and still wraps the other", () => {
@@ -161,7 +158,7 @@ describe("BoxScore", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("wraps content in the quiet GameSection surface", () => {
+  it("wraps content in the NBA board surface", () => {
     render(
       <BoxScore
         detail={buildGameDetailFixture({
@@ -180,7 +177,7 @@ describe("BoxScore", () => {
       />,
     );
     const section = screen.getByTestId("wnba-box-team-away");
-    expect(section).toHaveClass("game-section", "bg-c2", "!p-3");
+    expect(section).toHaveClass("nba-board", "!p-0");
   });
 
   it("groups NBA starters, a collapsed DNP line, and totals", async () => {

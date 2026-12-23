@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import type {
   ApiWnbaGamePropsResponse,
   ApiWnbaOddsResponse,
@@ -18,6 +19,7 @@ const useWnbaOdds = vi.fn(() => ({
 
 const fetchWnbaGameProps = vi.fn();
 const fetchWnbaTeamPreview = vi.fn();
+const fetchWnbaKalshiPrediction = vi.fn();
 
 vi.mock("@/features/basketball/hooks/useWnbaOdds", () => ({
   useWnbaOdds: (...args: unknown[]) => useWnbaOdds(...args),
@@ -29,6 +31,8 @@ vi.mock("@/shared/lib/api", async (importOriginal) => {
     ...actual,
     fetchWnbaGameProps: (...args: unknown[]) => fetchWnbaGameProps(...args),
     fetchWnbaTeamPreview: (...args: unknown[]) => fetchWnbaTeamPreview(...args),
+    fetchWnbaKalshiPrediction: (...args: unknown[]) =>
+      fetchWnbaKalshiPrediction(...args),
   };
 });
 
@@ -186,7 +190,9 @@ function renderWithClient(ui: React.ReactElement) {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 
@@ -204,6 +210,20 @@ describe("WnbaPregameCenter", () => {
     fetchWnbaGameProps.mockResolvedValue(emptyGameProps);
     fetchWnbaTeamPreview.mockReset();
     fetchWnbaTeamPreview.mockResolvedValue(emptyTeamPreview);
+    fetchWnbaKalshiPrediction.mockReset();
+    fetchWnbaKalshiPrediction.mockResolvedValue({
+      espn_event_id: "401749001",
+      source_label: "Kalshi",
+      kickoff: "2026-07-30T23:00:00Z",
+      as_of: "2026-07-30T20:00:00Z",
+      away_win_pct: 62,
+      home_win_pct: 38,
+      timeline: [
+        { ts: 1753900000, away_win_pct: 60, home_win_pct: 40 },
+        { ts: 1753903600, away_win_pct: 62, home_win_pct: 38 },
+      ],
+      unavailable_reason: null,
+    });
   });
   afterEach(() => {
     vi.clearAllMocks();
@@ -212,56 +232,61 @@ describe("WnbaPregameCenter", () => {
   it("uses pregame broadcast header with Preview tab selected by default", () => {
     renderWithClient(<WnbaPregameCenter detail={scheduledWithPreview} />);
 
-    expect(screen.getByTestId("wnba-pregame-center")).toBeInTheDocument();
-    expect(
-      screen.getByTestId("wnba-pregame-broadcast-header"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("wnba-game-header-banner")).toBeInTheDocument();
     expect(screen.getByText("Jul 30 7:00 PM")).toBeInTheDocument();
     expect(
       screen.getByRole("tab", { name: "Preview" }),
     ).toHaveAttribute("aria-selected", "true");
     expect(screen.queryByRole("tab", { name: /summary/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: /^box$/i })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("wnba-game-header-tabs")).getByRole("tab", {
+        name: "Lynx",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("wnba-game-header-tabs")).getByRole("tab", {
+        name: "Tempo",
+      }),
+    ).toBeInTheDocument();
   });
 
-  it("renders two-column preview with approved section order", () => {
+  it("places Predictions, Odds, Injury report, and Game Info in the right column", () => {
     renderWithClient(<WnbaPregameCenter detail={scheduledWithPreview} />);
-
-    const grid = screen.getByTestId("wnba-preview-lineups-odds-grid");
-    expect(grid).toHaveClass("lg:grid-cols-2");
 
     const left = screen.getByTestId("wnba-preview-left-column");
     const right = screen.getByTestId("wnba-preview-right-column");
-    expect(grid).toContainElement(left);
-    expect(grid).toContainElement(right);
-
     const starters = within(left).getByRole("heading", {
       name: /Projected starters/i,
     });
     const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
     const teamStats = within(left).getByRole("heading", { name: "Team Stats" });
-    const gameInfo = within(left).getByRole("heading", { name: "Game Info" });
-
-    expect(follows(starters, leaders)).toBe(true);
-    expect(follows(leaders, teamStats)).toBe(true);
-    expect(follows(teamStats, gameInfo)).toBe(true);
-
-    const odds = within(right).getByRole("heading", { name: "Odds" });
     const prediction = within(right).getByRole("heading", {
-      name: /Matchup prediction/i,
+      name: "Predictions",
     });
+    const odds = within(right).getByRole("heading", { name: "Odds" });
     const injuries = within(right).getByRole("heading", {
       name: /Injury report/i,
     });
+    const gameInfo = within(right).getByRole("heading", { name: "Game Info" });
 
-    expect(follows(odds, prediction)).toBe(true);
-    expect(follows(prediction, injuries)).toBe(true);
+    expect(follows(starters, leaders)).toBe(true);
+    expect(follows(leaders, teamStats)).toBe(true);
+    expect(follows(prediction, odds)).toBe(true);
+    expect(follows(odds, injuries)).toBe(true);
+    expect(follows(injuries, gameInfo)).toBe(true);
     expect(
-      within(left).queryByRole("heading", { name: /Matchup prediction/i }),
+      within(left).queryByRole("heading", { name: "Predictions" }),
     ).not.toBeInTheDocument();
     expect(
       within(right).queryByRole("heading", { name: "Team Stats" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Matchup prediction/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId("wnba-game-info")).toHaveClass(
+      "nba-board",
+      "break-inside-avoid-column",
+    );
+    expect(screen.getByTestId("wnba-season-team-stats")).toHaveClass("!p-0");
 
     expect(screen.queryByText(/Season leaders/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Shot chart/i)).not.toBeInTheDocument();
@@ -292,9 +317,7 @@ describe("WnbaPregameCenter", () => {
     const user = userEvent.setup();
     renderWithClient(<WnbaPregameCenter detail={scheduledWithPreview} />);
 
-    await user.click(
-      screen.getByRole("tab", { name: scheduledWithPreview.away.name }),
-    );
+    await user.click(screen.getByRole("tab", { name: "Lynx" }));
 
     expect(await screen.findByTestId("wnba-team-preview")).toBeInTheDocument();
     expect(fetchWnbaTeamPreview).toHaveBeenCalledWith({
@@ -323,9 +346,7 @@ describe("WnbaPregameCenter", () => {
     const user = userEvent.setup();
     renderWithClient(<WnbaPregameCenter detail={scheduledWithPreview} />);
 
-    await user.click(
-      screen.getByRole("tab", { name: scheduledWithPreview.home.name }),
-    );
+    await user.click(screen.getByRole("tab", { name: "Tempo" }));
 
     expect(await screen.findByTestId("wnba-team-preview")).toBeInTheDocument();
     expect(fetchWnbaTeamPreview).toHaveBeenCalledWith({

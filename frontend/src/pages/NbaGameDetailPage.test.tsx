@@ -196,6 +196,6 @@ describe("NbaGameDetailPage", () => {
     expect(meta).toHaveClass("h-[45px]", "rounded-t-[16px]", "border-t");
     expect(banner).toHaveClass("sticky", "h-[90px]", "-mt-[13px]");
     expect(tabs).toHaveClass("rounded-b-[16px]", "border-b", "-mt-[13px]");
-    expect(boards).toHaveClass("space-y-[13px]", "@[648px]/game:columns-2");
+    expect(screen.getByTestId("nba-preview-right-column")).toBeInTheDocument();
   });
 });

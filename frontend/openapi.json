@@ -12327,6 +12327,17 @@
               }
             ]
           },
+          "kickoff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kickoff"
+          },
           "latest_play": {
             "anyOf": [
               {
@@ -12743,6 +12754,121 @@
           "error"
         ],
         "title": "WnbaGamePropsResponse",
+        "type": "object"
+      },
+      "WnbaKalshiPrediction": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "away_win_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Win Pct"
+          },
+          "espn_event_id": {
+            "title": "Espn Event Id",
+            "type": "string"
+          },
+          "home_win_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Win Pct"
+          },
+          "kickoff": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kickoff"
+          },
+          "source_label": {
+            "title": "Source Label",
+            "type": "string"
+          },
+          "timeline": {
+            "items": {
+              "$ref": "#/components/schemas/WnbaKalshiPredictionPoint"
+            },
+            "title": "Timeline",
+            "type": "array"
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_market",
+                  "no_prices",
+                  "kalshi_error",
+                  "not_pregame"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
+          }
+        },
+        "required": [
+          "espn_event_id",
+          "source_label",
+          "kickoff",
+          "as_of",
+          "away_win_pct",
+          "home_win_pct",
+          "timeline",
+          "unavailable_reason"
+        ],
+        "title": "WnbaKalshiPrediction",
+        "type": "object"
+      },
+      "WnbaKalshiPredictionPoint": {
+        "properties": {
+          "away_win_pct": {
+            "title": "Away Win Pct",
+            "type": "number"
+          },
+          "home_win_pct": {
+            "title": "Home Win Pct",
+            "type": "number"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ts",
+          "away_win_pct",
+          "home_win_pct"
+        ],
+        "title": "WnbaKalshiPredictionPoint",
         "type": "object"
       },
       "WnbaOddsBoard": {
@@ -16503,6 +16629,48 @@
           }
         },
         "summary": "Wnba Game Detail",
+        "tags": [
+          "wnba"
+        ]
+      }
+    },
+    "/api/wnba/games/{espn_event_id}/kalshi-prediction": {
+      "get": {
+        "operationId": "wnba_kalshi_prediction_api_wnba_games__espn_event_id__kalshi_prediction_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "espn_event_id",
+            "required": true,
+            "schema": {
+              "title": "Espn Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WnbaKalshiPrediction"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Wnba Kalshi Prediction",
         "tags": [
           "wnba"
         ]

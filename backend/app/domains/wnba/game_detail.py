@@ -846,10 +846,12 @@ def _column_values(raw: list, label_index: dict[str, int], *, blank: bool) -> li
     ]
 
 
-def _players_from_boxscore_block(block: dict) -> list[GameDetailBoxScorePlayer]:
+def _players_from_boxscore_block(
+    block: dict,
+) -> tuple[list[GameDetailBoxScorePlayer], list[str] | None]:
     stats_groups = block.get("statistics") or []
     if not stats_groups:
-        return []
+        return [], None
     group = stats_groups[0] if isinstance(stats_groups[0], dict) else {}
     labels = [str(label) for label in (group.get("labels") or group.get("names") or [])]
     label_index = {label: index for index, label in enumerate(labels)}
@@ -863,6 +865,8 @@ def _players_from_boxscore_block(block: dict) -> list[GameDetailBoxScorePlayer]:
         if not name:
             continue
         did_not_play = bool(row.get("didNotPlay"))
+        reason = str(row.get("reason") or "").strip() or None
+        athlete_id = str(athlete.get("id") or "").strip() or None
         raw_stats = row.get("stats") or []
         values = _column_values(
             list(raw_stats),
@@ -874,9 +878,18 @@ def _players_from_boxscore_block(block: dict) -> list[GameDetailBoxScorePlayer]:
                 name=name,
                 did_not_play=did_not_play,
                 values=values,
+                espn_athlete_id=athlete_id,
+                starter=bool(row.get("starter")),
+                dnp_reason=reason if did_not_play else None,
             )
         )
-    return players
+    totals_raw = group.get("totals")
+    totals = (
+        _column_values(list(totals_raw), label_index, blank=False)
+        if isinstance(totals_raw, list) and totals_raw
+        else None
+    )
+    return players, totals
 
 
 def _normalize_box_score(
@@ -886,19 +899,19 @@ def _normalize_box_score(
     if not isinstance(blocks, list) or not blocks:
         return None
 
-    by_team: dict[str, list[GameDetailBoxScorePlayer]] = {}
+    by_team: dict[str, tuple[list[GameDetailBoxScorePlayer], list[str] | None]] = {}
     for block in blocks:
         if not isinstance(block, dict):
             continue
         team_id = str((block.get("team") or {}).get("id") or "")
         if not team_id:
             continue
-        players = _players_from_boxscore_block(block)
+        players, totals = _players_from_boxscore_block(block)
         if players:
-            by_team[team_id] = players
+            by_team[team_id] = (players, totals)
 
-    away = by_team.get(away_id) or []
-    home = by_team.get(home_id) or []
+    away, away_totals = by_team.get(away_id, ([], None))
+    home, home_totals = by_team.get(home_id, ([], None))
     if not away and not home:
         return None
 
@@ -906,7 +919,17 @@ def _normalize_box_score(
         columns=list(_BOX_SCORE_COLUMNS),
         away=away,
         home=home,
+        away_totals=away_totals,
+        home_totals=home_totals,
     )
+
+
+def _kickoff(comp: dict) -> str | None:
+    raw = comp.get("date")
+    if not isinstance(raw, str):
+        return None
+    value = raw.strip()
+    return value or None
 
 
 def _competition_game_date(comp: dict) -> str | None:
@@ -1140,6 +1163,7 @@ def normalize_espn_summary(
         status_label=status_label,
         venue=str(venue) if venue else None,
         game_date=_competition_game_date(comp if isinstance(comp, dict) else {}),
+        kickoff=_kickoff(comp if isinstance(comp, dict) else {}),
         broadcast=_pick_broadcast(comp if isinstance(comp, dict) else {}),
         venue_city=venue_city,
         venue_state=venue_state,

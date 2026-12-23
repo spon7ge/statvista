@@ -124,9 +124,26 @@ describe("GameDetailPage", () => {
   });
 
   it("routes scheduled games to WnbaPregameCenter with starters", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => baseGameDetail(),
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401857099",
+            source_label: "Kalshi",
+            kickoff: "2026-07-30T23:00Z",
+            as_of: null,
+            away_win_pct: null,
+            home_win_pct: null,
+            timeline: [],
+            unavailable_reason: "no_market",
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => baseGameDetail(),
+      };
     });
 
     renderGameDetail("401857099");
@@ -145,23 +162,54 @@ describe("GameDetailPage", () => {
     expect(screen.queryByTestId("wnba-live-center")).not.toBeInTheDocument();
   });
 
-  it("scheduled panels use quiet surfaces instead of #141414", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => baseGameDetail(),
+  it("scheduled preview uses the NBA game wrap and Predictions board", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401857099",
+            source_label: "Kalshi",
+            kickoff: "2026-07-30T23:00Z",
+            as_of: null,
+            away_win_pct: null,
+            home_win_pct: null,
+            timeline: [],
+            unavailable_reason: "no_market",
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => baseGameDetail(),
+      };
     });
 
     renderGameDetail("401857099");
 
-    expect(await screen.findByText("Matchup prediction")).toBeInTheDocument();
-    expect(document.querySelector(".bg-\\[\\#141414\\]")).toBeNull();
-    expect(screen.getByText("Matchup prediction").closest("section")).toHaveClass(
-      "game-section",
-      "bg-c2",
+    const wrap = await screen.findByTestId("wnba-pregame-center");
+    expect(wrap).toHaveClass(
+      "@container/game",
+      "flex",
+      "w-full",
+      "flex-col",
+      "gap-[13px]",
     );
-    expect(
-      screen.getByText("Matchup prediction").closest("section"),
-    ).not.toHaveClass("border-line");
+    expect(await screen.findByRole("heading", { name: "Predictions" })).toBeInTheDocument();
+    expect(screen.queryByText("Matchup prediction")).not.toBeInTheDocument();
+    expect(document.querySelector(".bg-\\[\\#141414\\]")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Predictions" }).closest("section")).toHaveClass(
+      "nba-board",
+    );
+
+    const meta = screen.getByTestId("wnba-game-header-meta");
+    const banner = screen.getByTestId("wnba-game-header-banner");
+    const tabs = screen.getByTestId("wnba-game-header-tabs");
+    const boards = screen.getByTestId("wnba-game-boards");
+    expect(meta.parentElement).toBe(wrap);
+    expect(banner.parentElement).toBe(wrap);
+    expect(tabs.parentElement).toBe(wrap);
+    expect(boards.parentElement).toBe(wrap);
   });
 
   it("routes live games to WnbaLiveCenter", async () => {
@@ -177,7 +225,7 @@ describe("GameDetailPage", () => {
       "href",
       "/wnba/matchups",
     );
-    expect(screen.getByTestId("wnba-broadcast-header")).toBeInTheDocument();
+    expect(screen.getByTestId("wnba-game-header-banner")).toBeInTheDocument();
     expect(screen.getByText(/Shot chart/i)).toBeInTheDocument();
     expect(screen.queryByText(/Matchup prediction/i)).not.toBeInTheDocument();
     expect(screen.queryByTestId("wnba-pregame-center")).not.toBeInTheDocument();

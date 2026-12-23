@@ -15,6 +15,11 @@ export const NBA_HEADER_TABS =
 export const NBA_BOARDS =
   "gap-[13px] space-y-[13px] @[648px]/game:columns-2";
 
+export const NBA_PREVIEW_GRID =
+  "grid items-start gap-[13px] @[648px]/game:grid-cols-2";
+
+export const NBA_PREVIEW_COLUMN = "flex min-w-0 flex-col gap-[13px]";
+
 /** Team tabs keep leaders above season averages instead of splitting them across columns. */
 export const NBA_STACK = "flex flex-col gap-[13px]";
 
@@ -29,6 +34,6 @@ export function nbaBoardClass(
   flush = false,
   fallback = "",
 ): string {
-  if (league !== "nba") return fallback;
+  if (league !== "nba" && league !== "wnba") return fallback;
   return flush ? NBA_BOARD_FLUSH : NBA_BOARD;
 }

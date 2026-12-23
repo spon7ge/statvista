@@ -130,7 +130,7 @@ describe("WnbaTeamPreview", () => {
     expect(screen.queryByText("RTG")).not.toBeInTheDocument();
     expect(screen.queryByText("+/-")).not.toBeInTheDocument();
     const leadersGrid = screen.getByTestId("wnba-team-leader-card-ppg").parentElement;
-    expect(leadersGrid).toHaveClass("grid-cols-5");
+    expect(leadersGrid).toHaveClass("grid-cols-2", "@[648px]/game:grid-cols-5");
 
     const rosterTable = screen.getByTestId("wnba-team-roster-table");
     expect(rosterTable.className).toContain("overflow-x-auto");

@@ -11,7 +11,11 @@ import { NbaPregameBroadcastHeader } from "./NbaPregameBroadcastHeader";
 import { NbaSeasonTeamStats } from "./NbaSeasonTeamStats";
 import { NbaTeamPreview } from "./NbaTeamPreview";
 import { ProjectedStarters } from "./ProjectedStarters";
-import { NBA_BOARDS, NBA_STACK } from "./nbaGameLayout";
+import {
+  NBA_PREVIEW_COLUMN,
+  NBA_PREVIEW_GRID,
+  NBA_STACK,
+} from "./nbaGameLayout";
 import { nbaTeamName } from "../league/nbaTeamNames";
 import { useGameTab } from "./stats/GameTabs";
 
@@ -52,7 +56,7 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
         aria-labelledby={`nba-pregame-${active}-tab`}
         data-testid="nba-game-boards"
         className={
-          active === "away" || active === "home" ? NBA_STACK : NBA_BOARDS
+          active === "away" || active === "home" ? NBA_STACK : undefined
         }
       >
         {active === "away" || active === "home" ? (
@@ -64,19 +68,29 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
             }
           />
         ) : (
-          <>
-            <ProjectedStarters detail={detail} />
-            <NbaGameLeaders detail={detail} />
-            <NbaSeasonTeamStats detail={detail} />
-            <NbaGameInfo detail={detail} />
-            <NbaGameOddsBoard
-              detail={detail}
-              boards={boards}
-              isPending={oddsQuery.isPending}
-            />
-            <NbaKalshiPrediction detail={detail} />
-            <InjuryReport detail={detail} />
-          </>
+          <div className={NBA_PREVIEW_GRID}>
+            <div
+              data-testid="nba-preview-left-column"
+              className={NBA_PREVIEW_COLUMN}
+            >
+              <ProjectedStarters detail={detail} />
+              <NbaGameLeaders detail={detail} />
+              <NbaSeasonTeamStats detail={detail} />
+            </div>
+            <div
+              data-testid="nba-preview-right-column"
+              className={NBA_PREVIEW_COLUMN}
+            >
+              <NbaKalshiPrediction detail={detail} />
+              <NbaGameOddsBoard
+                detail={detail}
+                boards={boards}
+                isPending={oddsQuery.isPending}
+              />
+              <InjuryReport detail={detail} />
+              <NbaGameInfo detail={detail} />
+            </div>
+          </div>
         )}
       </div>
     </>

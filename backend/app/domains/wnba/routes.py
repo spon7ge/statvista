@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 
 from app.domains.wnba.game_detail import get_game_detail
 from app.domains.wnba.game_props import get_wnba_props_for_game
+from app.domains.wnba.kalshi_prediction import get_kalshi_prediction
 from app.domains.wnba.prop_board import UnknownBoardBookError, get_wnba_prop_board
 from app.domains.wnba.props import get_wnba_props_today
 from app.domains.wnba.schemas import (
@@ -16,6 +17,7 @@ from app.domains.wnba.schemas import (
     WnbaScoreboardResponse,
 )
 from app.domains.wnba.schemas_prop_picks import WnbaPropPicksResponse
+from app.domains.wnba.schemas_kalshi_prediction import WnbaKalshiPrediction
 from app.domains.wnba.schemas_team_preview import WnbaTeamPreviewResponse
 from app.domains.wnba.scoreboard import get_scoreboard_for_date, get_today_scoreboard
 from app.domains.wnba.team_preview import get_wnba_team_preview
@@ -82,6 +84,31 @@ async def wnba_game_detail(
         raise HTTPException(
             status_code=502,
             detail="WNBA game detail is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get(
+    "/wnba/games/{espn_event_id}/kalshi-prediction",
+    response_model=WnbaKalshiPrediction,
+)
+async def wnba_kalshi_prediction(
+    espn_event_id: str, response: Response
+) -> WnbaKalshiPrediction:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await get_kalshi_prediction(espn_event_id)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found",
+            headers=_NO_STORE,
+        ) from exc
+    except Exception as exc:
+        logger.warning("WNBA Kalshi prediction unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="WNBA game is temporarily unavailable",
             headers=_NO_STORE,
         ) from exc
 
