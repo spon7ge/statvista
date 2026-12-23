@@ -43,6 +43,7 @@ class GameDetailTeam(BaseModel):
     name: str
     score: int | None
     color: str
+    alternate_color: str | None = None
     logo_url: str | None = None
     record: str | None = None
     last_10: str | None = None

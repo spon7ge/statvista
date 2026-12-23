@@ -38,6 +38,7 @@ REQUIRED_NBA_PATHS = (
     "/api/nba/scoreboard/today",
     "/api/nba/scoreboard",
     "/api/nba/games/{espn_event_id}",
+    "/api/nba/games/{espn_event_id}/kalshi-prediction",
     "/api/nba/games/{espn_event_id}/team-preview",
     "/api/nba/games/{espn_event_id}/players",
     "/api/nba/players/{player_slug}/logs",

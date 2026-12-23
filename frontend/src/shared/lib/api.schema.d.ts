@@ -211,6 +211,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nba/games/{espn_event_id}/kalshi-prediction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nba Kalshi Prediction */
+        get: operations["nba_kalshi_prediction_api_nba_games__espn_event_id__kalshi_prediction_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nba/games/{espn_event_id}/players": {
         parameters: {
             query?: never;
@@ -866,6 +883,8 @@ export interface components {
         GameDetailTeam: {
             /** Abbrev */
             abbrev: string;
+            /** Alternate Color */
+            alternate_color: string | null;
             /** Color */
             color: string;
             /** Id */
@@ -2267,6 +2286,8 @@ export interface components {
             game_leaders?: components["schemas"]["NbaGameLeaders"] | null;
             home: components["schemas"]["GameDetailTeam"];
             injuries: components["schemas"]["GameDetailInjuries"] | null;
+            /** Kickoff */
+            kickoff?: string | null;
             latest_play: components["schemas"]["GameDetailLatestPlay"] | null;
             /**
              * League
@@ -2331,6 +2352,34 @@ export interface components {
         NbaGameLeaders: {
             /** Leaders */
             leaders: components["schemas"]["NbaGameLeaderCard"][];
+        };
+        /** NbaKalshiPrediction */
+        NbaKalshiPrediction: {
+            /** As Of */
+            as_of: string | null;
+            /** Away Win Pct */
+            away_win_pct: number | null;
+            /** Espn Event Id */
+            espn_event_id: string;
+            /** Home Win Pct */
+            home_win_pct: number | null;
+            /** Kickoff */
+            kickoff: string | null;
+            /** Source Label */
+            source_label: string;
+            /** Timeline */
+            timeline: components["schemas"]["NbaKalshiPredictionPoint"][];
+            /** Unavailable Reason */
+            unavailable_reason: ("no_market" | "no_prices" | "kalshi_error" | "not_pregame") | null;
+        };
+        /** NbaKalshiPredictionPoint */
+        NbaKalshiPredictionPoint: {
+            /** Away Win Pct */
+            away_win_pct: number;
+            /** Home Win Pct */
+            home_win_pct: number;
+            /** Ts */
+            ts: number;
         };
         /** NbaPropBoardBookChip */
         NbaPropBoardBookChip: {
@@ -4512,6 +4561,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NbaGameDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nba_kalshi_prediction_api_nba_games__espn_event_id__kalshi_prediction_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                espn_event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NbaKalshiPrediction"];
                 };
             };
             /** @description Validation Error */

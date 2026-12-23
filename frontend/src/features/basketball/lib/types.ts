@@ -8,6 +8,7 @@ export type GameDetailTeam = {
   record: string | null;
   last10: string | null;
   color: string;
+  alternateColor?: string | null;
   logoUrl: string | null;
 };
 
@@ -213,6 +214,7 @@ export type GameDetail = {
   statusLabel: string;
   venue: string | null;
   gameDate: string | null;
+  kickoff?: string | null;
   broadcast: string | null;
   venueCity: string | null;
   venueState: string | null;

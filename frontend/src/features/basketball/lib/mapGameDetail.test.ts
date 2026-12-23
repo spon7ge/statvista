@@ -121,6 +121,7 @@ describe("mapGameDetail", () => {
       statusLabel: "4:13 - 1st",
       venue: "Mortgage Matchup Center",
       gameDate: null,
+      kickoff: null,
       broadcast: null,
       venueCity: null,
       venueState: null,
@@ -133,6 +134,7 @@ describe("mapGameDetail", () => {
         record: null,
         last10: null,
         color: "#37004D",
+        alternateColor: null,
         logoUrl: "https://a.espncdn.com/i/teamlogos/wnba/500-dark/gs.png",
       },
       home: {
@@ -143,6 +145,7 @@ describe("mapGameDetail", () => {
         record: null,
         last10: null,
         color: "#201747",
+        alternateColor: null,
         logoUrl: "https://a.espncdn.com/i/teamlogos/wnba/500-dark/phx.png",
       },
       fgMade: 6,
@@ -371,6 +374,32 @@ describe("mapGameDetail", () => {
     expect(mapped.league).toBe("nba");
     expect(mapped.away.color).toBe("#552583");
     expect(mapped.home.color).toBe("#1D428A");
+  });
+
+  it("maps NBA kickoff and alternate team colors", () => {
+    const nbaDetail: ApiNbaGameDetail = {
+      ...buildApiDetail(),
+      league: "nba",
+      kickoff: "2026-12-24T00:30Z",
+      away: {
+        ...buildApiDetail().away,
+        abbrev: "HOU",
+        color: "#CE1141",
+        alternate_color: "#000000",
+      },
+      home: {
+        ...buildApiDetail().home,
+        abbrev: "PHI",
+        color: "#006BB6",
+        alternate_color: "#E01234",
+      },
+    };
+
+    const mapped = mapGameDetail(nbaDetail);
+
+    expect(mapped.kickoff).toBe("2026-12-24T00:30Z");
+    expect(mapped.away.alternateColor).toBe("#000000");
+    expect(mapped.home.alternateColor).toBe("#E01234");
   });
 
   it("maps null logo_url to null logoUrl", () => {

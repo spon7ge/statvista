@@ -40,6 +40,8 @@ function mapTeam(
     record: team.record ?? null,
     last10: team.last_10 ?? null,
     color,
+    alternateColor:
+      "alternate_color" in team ? (team.alternate_color ?? null) : null,
     logoUrl: team.logo_url,
   };
 }
@@ -122,6 +124,7 @@ export function mapGameDetail(detail: ApiBasketballGameDetail): GameDetail {
     statusLabel: detail.status_label,
     venue: detail.venue,
     gameDate: detail.game_date ?? null,
+    kickoff: "kickoff" in detail ? (detail.kickoff ?? null) : null,
     broadcast: detail.broadcast ?? null,
     venueCity: detail.venue_city ?? null,
     venueState: detail.venue_state ?? null,

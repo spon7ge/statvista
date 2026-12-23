@@ -3,7 +3,7 @@ import { useNbaTeamPreview } from "@/features/basketball/hooks/useNbaTeamPreview
 import { collectNbaOddsBookBoards } from "../lib/nbaOddsBoard";
 import type { GameDetail } from "../lib/types";
 import { InjuryReport } from "./InjuryReport";
-import { MatchupPrediction } from "./MatchupPrediction";
+import { NbaKalshiPrediction } from "./NbaKalshiPrediction";
 import { NbaGameInfo } from "./NbaGameInfo";
 import { NbaGameLeaders } from "./NbaGameLeaders";
 import { NbaGameOddsBoard } from "./NbaGameOddsBoard";
@@ -74,7 +74,7 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
               boards={boards}
               isPending={oddsQuery.isPending}
             />
-            <MatchupPrediction detail={detail} />
+            <NbaKalshiPrediction detail={detail} />
             <InjuryReport detail={detail} />
           </>
         )}

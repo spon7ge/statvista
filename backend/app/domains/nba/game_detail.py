@@ -1064,6 +1064,19 @@ def _competition_game_date(comp: dict) -> str | None:
     return candidate
 
 
+def _kickoff(comp: dict) -> str | None:
+    raw = comp.get("date")
+    if not isinstance(raw, str):
+        return None
+    value = raw.strip()
+    return value or None
+
+
+def _optional_hex_color(raw: str | None) -> str | None:
+    parsed = _hex_color(raw, "")
+    return parsed or None
+
+
 def _pick_broadcast(comp: dict) -> str | None:
     broadcasts = comp.get("broadcasts") or []
     if not isinstance(broadcasts, list):
@@ -1193,6 +1206,7 @@ def normalize_espn_summary(
             name=str(t.get("displayName") or ""),
             score=score if status != "scheduled" else None,
             color=color,
+            alternate_color=_optional_hex_color(t.get("alternateColor")),
             logo_url=_team_logo_url(t.get("logos")),
         )
 
@@ -1284,6 +1298,7 @@ def normalize_espn_summary(
         status_label=status_label,
         venue=str(venue) if venue else None,
         game_date=_competition_game_date(comp if isinstance(comp, dict) else {}),
+        kickoff=_kickoff(comp if isinstance(comp, dict) else {}),
         broadcast=_pick_broadcast(comp if isinstance(comp, dict) else {}),
         venue_city=venue_city,
         venue_state=venue_state,

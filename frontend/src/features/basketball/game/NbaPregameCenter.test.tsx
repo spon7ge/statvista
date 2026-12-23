@@ -11,6 +11,7 @@ import type {
 import { NbaPregameCenter } from "./NbaPregameCenter";
 
 const fetchNbaTeamPreview = vi.fn();
+const fetchNbaKalshiPrediction = vi.fn();
 
 vi.mock("@/features/basketball/hooks/useNbaOdds", () => ({
   useNbaOdds: () => ({ data: null, isPending: false }),
@@ -21,6 +22,8 @@ vi.mock("@/shared/lib/api", async (importOriginal) => {
   return {
     ...actual,
     fetchNbaTeamPreview: (...args: unknown[]) => fetchNbaTeamPreview(...args),
+    fetchNbaKalshiPrediction: (...args: unknown[]) =>
+      fetchNbaKalshiPrediction(...args),
   };
 });
 
@@ -148,6 +151,20 @@ function follows(earlier: HTMLElement, later: HTMLElement): boolean {
 describe("NbaPregameCenter", () => {
   beforeEach(() => {
     fetchNbaTeamPreview.mockReset();
+    fetchNbaKalshiPrediction.mockReset();
+    fetchNbaKalshiPrediction.mockResolvedValue({
+      espn_event_id: "401749001",
+      source_label: "Kalshi",
+      kickoff: "2026-12-24T00:30:00Z",
+      as_of: "2026-12-22T21:21:00Z",
+      away_win_pct: 62,
+      home_win_pct: 38,
+      timeline: [
+        { ts: 1766000000, away_win_pct: 60, home_win_pct: 40 },
+        { ts: 1766003600, away_win_pct: 62, home_win_pct: 38 },
+      ],
+      unavailable_reason: null,
+    });
     fetchNbaTeamPreview.mockResolvedValue({
       side: "away",
       team: {
@@ -259,7 +276,7 @@ describe("NbaPregameCenter", () => {
     const gameInfo = within(boards).getByRole("heading", { name: "Game Info" });
     const odds = within(boards).getByRole("heading", { name: "Odds" });
     const prediction = within(boards).getByRole("heading", {
-      name: /Matchup prediction/i,
+      name: "Predictions",
     });
     const injuries = within(boards).getByRole("heading", {
       name: /Injury report/i,

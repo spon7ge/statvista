@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from app.core.odds_api import get_closing_quotes
 from app.domains.nba.game_detail import get_game_detail, is_valid_espn_event_id
 from app.domains.nba.game_players import get_nba_game_players
+from app.domains.nba.kalshi_prediction import get_kalshi_prediction
 from app.domains.nba.player_logs import get_player_logs
 from app.domains.nba.odds import NbaOddsResponse, get_today_odds
 from app.domains.nba.prop_board import (
@@ -18,6 +19,7 @@ from app.domains.nba.prop_board import (
 )
 from app.domains.nba.schemas_closing import ClosingOutcome, ClosingResponse
 from app.domains.nba.schemas_game_detail import NbaGameDetail
+from app.domains.nba.schemas_kalshi_prediction import NbaKalshiPrediction
 from app.domains.nba.schemas_game_players import GamePlayersResponse
 from app.domains.nba.schemas_player_logs import PlayerLogsResponse
 from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
@@ -133,6 +135,31 @@ async def nba_game_detail(
         raise HTTPException(
             status_code=502,
             detail="NBA game detail is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get(
+    "/nba/games/{espn_event_id}/kalshi-prediction",
+    response_model=NbaKalshiPrediction,
+)
+async def nba_kalshi_prediction(
+    espn_event_id: str, response: Response
+) -> NbaKalshiPrediction:
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await get_kalshi_prediction(espn_event_id)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Game not found",
+            headers=_NO_STORE,
+        ) from exc
+    except Exception as exc:
+        logger.warning("NBA Kalshi prediction unavailable: %s", exc)
+        raise HTTPException(
+            status_code=502,
+            detail="NBA game is temporarily unavailable",
             headers=_NO_STORE,
         ) from exc
 

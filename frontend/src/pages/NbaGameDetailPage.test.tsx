@@ -62,6 +62,7 @@ function nbaGameDetail(status: "scheduled" | "live" | "halftime" | "final") {
     injuries: null,
     box_score: null,
     fetched_at: "",
+    kickoff: "2026-12-24T00:30Z",
   };
 }
 
@@ -78,9 +79,29 @@ describe("NbaGameDetailPage", () => {
   });
 
   it("routes scheduled NBA games to NbaPregameCenter", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => nbaGameDetail("scheduled"),
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401810001",
+            source_label: "Kalshi",
+            kickoff: "2026-12-24T00:30Z",
+            as_of: "2026-12-22T21:21:00Z",
+            away_win_pct: 54,
+            home_win_pct: 47,
+            timeline: [
+              { ts: 1766000000, away_win_pct: 52, home_win_pct: 49 },
+              { ts: 1766003600, away_win_pct: 54, home_win_pct: 47 },
+            ],
+            unavailable_reason: null,
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => nbaGameDetail("scheduled"),
+      };
     });
 
     renderGameDetail("401810001");
@@ -130,9 +151,26 @@ describe("NbaGameDetailPage", () => {
   });
 
   it("keeps the three header rows as direct children of the game wrap", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => nbaGameDetail("scheduled"),
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401810001",
+            source_label: "Kalshi",
+            kickoff: "2026-12-24T00:30Z",
+            as_of: null,
+            away_win_pct: null,
+            home_win_pct: null,
+            timeline: [],
+            unavailable_reason: "no_market",
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => nbaGameDetail("scheduled"),
+      };
     });
 
     renderGameDetail("401810001");
