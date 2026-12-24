@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   formatNflStat,
+  headerStatCells,
+  headerStatValue,
   lastFiveStatCells,
   overviewStatCells,
   positionStatLabels,
@@ -114,6 +116,39 @@ describe("nflPlayerStats", () => {
       "YDS",
       "TD",
     ]);
+  });
+
+  it("picks three position header stats", () => {
+    expect(headerStatCells("qb").map((cell) => cell.label)).toEqual([
+      "YDS/G",
+      "TD/G",
+      "RTG",
+    ]);
+    expect(headerStatCells("wr").map((cell) => cell.label)).toEqual([
+      "REC/G",
+      "YDS/G",
+      "TD/G",
+    ]);
+    expect(headerStatCells("rb").map((cell) => cell.label)).toEqual([
+      "YDS/G",
+      "TD/G",
+      "AVG",
+    ]);
+    expect(headerStatCells("def").map((cell) => cell.label)).toEqual([
+      "COMB/G",
+      "SACK/G",
+      "INT/G",
+    ]);
+    expect(headerStatCells("other")).toEqual([]);
+  });
+
+  it("turns counting header stats into per-game averages", () => {
+    const yds = headerStatCells("qb")[0];
+    const rtg = headerStatCells("qb")[2];
+    expect(headerStatValue({ gp: 16, pass_yds: 3600, rtg: 98.4 }, yds)).toBe(225);
+    expect(headerStatValue({ gp: 16, pass_yds: 3600, rtg: 98.4 }, rtg)).toBe(98.4);
+    expect(headerStatValue({ gp: 0, pass_yds: 3600 }, yds)).toBeNull();
+    expect(headerStatValue({ gp: 16, pass_yds: null }, yds)).toBeNull();
   });
 
   it("formats missing values as an em dash and rates to one decimal", () => {

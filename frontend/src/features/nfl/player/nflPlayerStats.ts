@@ -17,6 +17,13 @@ export type NflStatCell = {
   kind: NflStatKind;
 };
 
+export type NflHeaderStat = {
+  key: string;
+  label: string;
+  spoken: string;
+  perGame: boolean;
+};
+
 type Sample = Record<string, unknown> | null | undefined;
 
 const QB_BASE: NflStatCell[] = [
@@ -95,6 +102,50 @@ const RET_BASE: NflStatCell[] = [
 ];
 
 const GP_ONLY: NflStatCell[] = [{ key: "gp", label: "GP", kind: "count" }];
+
+const HEADER_STATS: Record<NflPositionGroup, NflHeaderStat[]> = {
+  qb: [
+    { key: "pass_yds", label: "YDS/G", spoken: "passing yards per game", perGame: true },
+    { key: "pass_td", label: "TD/G", spoken: "passing touchdowns per game", perGame: true },
+    { key: "rtg", label: "RTG", spoken: "passer rating", perGame: false },
+  ],
+  rb: [
+    { key: "rush_yds", label: "YDS/G", spoken: "rushing yards per game", perGame: true },
+    { key: "rush_td", label: "TD/G", spoken: "rushing touchdowns per game", perGame: true },
+    { key: "avg", label: "AVG", spoken: "yards per carry", perGame: false },
+  ],
+  wr: [
+    { key: "rec", label: "REC/G", spoken: "receptions per game", perGame: true },
+    { key: "rec_yds", label: "YDS/G", spoken: "receiving yards per game", perGame: true },
+    { key: "rec_td", label: "TD/G", spoken: "receiving touchdowns per game", perGame: true },
+  ],
+  te: [
+    { key: "rec", label: "REC/G", spoken: "receptions per game", perGame: true },
+    { key: "rec_yds", label: "YDS/G", spoken: "receiving yards per game", perGame: true },
+    { key: "rec_td", label: "TD/G", spoken: "receiving touchdowns per game", perGame: true },
+  ],
+  def: [
+    { key: "comb", label: "COMB/G", spoken: "combined tackles per game", perGame: true },
+    { key: "sack", label: "SACK/G", spoken: "sacks per game", perGame: true },
+    { key: "ints", label: "INT/G", spoken: "interceptions per game", perGame: true },
+  ],
+  k: [
+    { key: "fg_pct", label: "FG%", spoken: "field goal percentage", perGame: false },
+    { key: "fgm", label: "FGM/G", spoken: "field goals made per game", perGame: true },
+    { key: "pts", label: "PTS/G", spoken: "kicking points per game", perGame: true },
+  ],
+  p: [
+    { key: "avg", label: "AVG", spoken: "yards per punt", perGame: false },
+    { key: "punt_yds", label: "YDS/G", spoken: "punt yards per game", perGame: true },
+    { key: "punts", label: "P/G", spoken: "punts per game", perGame: true },
+  ],
+  ret: [
+    { key: "ret_yds", label: "YDS/G", spoken: "return yards per game", perGame: true },
+    { key: "ret", label: "RET/G", spoken: "returns per game", perGame: true },
+    { key: "ret_td", label: "TD/G", spoken: "return touchdowns per game", perGame: true },
+  ],
+  other: [],
+};
 
 function asGroup(group: string): NflPositionGroup {
   if (
@@ -261,4 +312,18 @@ export function sampleValue(sample: Sample, key: string): unknown {
   if (!sample) return null;
   if (key === "gp" && sample.gp == null) return 1;
   return sample[key];
+}
+
+export function headerStatCells(group: string): NflHeaderStat[] {
+  return HEADER_STATS[asGroup(group)];
+}
+
+export function headerStatValue(sample: Sample, stat: NflHeaderStat): number | null {
+  if (!sample) return null;
+  const raw = sample[stat.key];
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+  if (!stat.perGame) return raw;
+  const gp = sample.gp;
+  if (typeof gp !== "number" || gp <= 0) return null;
+  return raw / gp;
 }

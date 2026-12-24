@@ -206,6 +206,13 @@ async function waitForBoardSettled(client: QueryClient, book = "prizepicks") {
   });
 }
 
+async function profileHeader(name = "C.J. Stroud") {
+  const heading = await screen.findByRole("heading", { name });
+  const header = heading.closest("header");
+  expect(header).not.toBeNull();
+  return header as HTMLElement;
+}
+
 function renderPage(slug = "cj-stroud", search = "", status = 200) {
   fetchMock.mockResolvedValue(
     status === 200
@@ -296,6 +303,168 @@ describe("NflPlayerProfilePage", () => {
     expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
     expect(screen.getByText("2026")).toBeInTheDocument();
     expect(screen.getByText("2025")).toBeInTheDocument();
+  });
+
+  it("does not show a next-game vs or @ line in the header", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        next_game: {
+          opp: "PHI",
+          opp_name: "Philadelphia Eagles",
+          home_away: "away",
+          status: "live",
+        },
+      }),
+    });
+    mountPage("cj-stroud");
+    const header = await profileHeader();
+    expect(within(header).queryByText(/^(vs|@)\s/)).not.toBeInTheDocument();
+    expect(within(header).queryByText("vs Eagles")).not.toBeInTheDocument();
+    expect(within(header).queryByText("@ Eagles")).not.toBeInTheDocument();
+    expect(within(header).queryByRole("status", { name: "Live" })).not.toBeInTheDocument();
+  });
+
+  it("shows QB season averages and career changes in the header boxes", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        season: {
+          ...STROUD.season,
+          gp: 16,
+          pass_yds: 3600,
+          pass_td: 24,
+          rtg: 98.4,
+        },
+        career: {
+          ...STROUD.career,
+          gp: 50,
+          pass_yds: 11000,
+          pass_td: 20,
+          rtg: 96.2,
+        },
+      }),
+    });
+    mountPage("cj-stroud");
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.getByText("YDS/G")).toBeInTheDocument();
+    expect(boxes.getByText("TD/G")).toBeInTheDocument();
+    expect(boxes.getByText("RTG")).toBeInTheDocument();
+    expect(boxes.getByText("225.0")).toBeInTheDocument();
+    expect(boxes.getByText("1.5")).toBeInTheDocument();
+    expect(boxes.getByText("98.4")).toBeInTheDocument();
+    expect(
+      boxes.getByLabelText("225.0 passing yards per game, up 5.0 from career"),
+    ).toHaveTextContent("▲ 5.0");
+    expect(
+      boxes.getByLabelText("1.5 passing touchdowns per game, up 1.1 from career"),
+    ).toHaveTextContent("▲ 1.1");
+    expect(
+      boxes.getByLabelText("98.4 passer rating, up 2.2 from career"),
+    ).toHaveTextContent("▲ 2.2");
+    expect(boxes.getByText("This season vs career")).toBeInTheDocument();
+    expect(boxes.getByText("QB · #7")).toBeInTheDocument();
+  });
+
+  it("shows WR receiving averages in the header boxes", async () => {
+    renderPage("nico-collins");
+    const header = await profileHeader("Nico Collins");
+    const boxes = within(header);
+    expect(boxes.getByText("REC/G")).toBeInTheDocument();
+    expect(boxes.getByText("YDS/G")).toBeInTheDocument();
+    expect(boxes.getByText("TD/G")).toBeInTheDocument();
+    expect(boxes.getByText("5.0")).toBeInTheDocument();
+    expect(boxes.getByText("75.0")).toBeInTheDocument();
+    expect(boxes.getByText("0.5")).toBeInTheDocument();
+    expect(boxes.queryByText("YDS/G")?.textContent).toBe("YDS/G");
+    expect(boxes.queryByText("RTG")).not.toBeInTheDocument();
+  });
+
+  it("hides career changes for a rookie", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        bio: { ...STROUD.bio, experience_years: 0 },
+      }),
+    });
+    mountPage("cj-stroud");
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.getByText("225.0")).toBeInTheDocument();
+    expect(boxes.getByText("This season")).toBeInTheDocument();
+    expect(boxes.queryByText("This season vs career")).not.toBeInTheDocument();
+    expect(boxes.queryByText(/^[▲▼]/)).not.toBeInTheDocument();
+  });
+
+  it("shows career averages when the player has no season games", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        season: null,
+        games: [],
+      }),
+    });
+    mountPage("cj-stroud");
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.getByText("220.0")).toBeInTheDocument();
+    expect(boxes.getByText("Career")).toBeInTheDocument();
+    expect(boxes.queryByText("This season vs career")).not.toBeInTheDocument();
+  });
+
+  it("hides the header boxes when season and career stats are missing", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        season: null,
+        career: null,
+        games: [],
+        seasons: [],
+        splits: [],
+      }),
+    });
+    mountPage("cj-stroud");
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.queryByText("YDS/G")).not.toBeInTheDocument();
+    expect(boxes.queryByText("This season")).not.toBeInTheDocument();
+    expect(boxes.queryByText("Career")).not.toBeInTheDocument();
+    expect(boxes.queryByText("This season vs career")).not.toBeInTheDocument();
+  });
+
+  it("hides the header boxes when the position has no counting stats", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        name: "Laremy Tunsil",
+        slug: "laremy-tunsil",
+        position_group: "other",
+        bio: { ...STROUD.bio, position: "OT", jersey: "78" },
+        season: { label: "2026", gp: 16 },
+        career: { gp: 80 },
+        games: [],
+        seasons: [],
+        splits: [],
+      }),
+    });
+    mountPage("laremy-tunsil");
+    const header = await profileHeader("Laremy Tunsil");
+    expect(within(header).queryByText("This season")).not.toBeInTheDocument();
+    expect(within(header).queryByText("This season vs career")).not.toBeInTheDocument();
+    expect(within(header).getByText("OT · #78")).toBeInTheDocument();
   });
 
   it("shows Player not found on 404", async () => {

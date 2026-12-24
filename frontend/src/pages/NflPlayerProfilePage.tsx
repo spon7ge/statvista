@@ -15,10 +15,13 @@ import { nflTeamName } from "@/features/nfl/league/nflTeamNames";
 import {
   formatNflStat,
   hasCountingStats,
+  headerStatCells,
+  headerStatValue,
   lastFiveStatCells,
   overviewStatCells,
   sampleValue,
   tableStatCells,
+  type NflHeaderStat,
   type NflStatCell,
 } from "@/features/nfl/player/nflPlayerStats";
 import {
@@ -47,17 +50,138 @@ type Game = Profile["games"][number];
 type SeasonLine = Profile["seasons"][number];
 type SplitGroup = Profile["splits"][number];
 type ProfileTab = "overview" | "stats" | "splits";
-type NextGame = NonNullable<Profile["next_game"]>;
+type HeaderSample = NonNullable<Profile["season"]> | NonNullable<Profile["career"]>;
 
-function nextGameLabel(next: NextGame | null | undefined): string | null {
-  if (!next) return null;
-  const side = next.home_away === "home" ? "vs" : "@";
-  const opp = nflTeamName(next.opp, next.opp_name ?? next.opp);
-  return `${side} ${opp}`;
+function round1(value: number): number {
+  return Number(value.toFixed(1));
 }
 
-function nextGameLive(next: NextGame | null | undefined): boolean {
-  return next?.status === "live" || next?.status === "halftime";
+function headerStatPlan(profile: Profile): {
+  sample: HeaderSample;
+  caption: string;
+  compareCareer: boolean;
+} | null {
+  if (headerStatCells(profile.position_group).length === 0) return null;
+  const rookie = profile.bio?.experience_years === 0;
+  if (profile.season) {
+    const compareCareer = Boolean(profile.career) && !rookie;
+    return {
+      sample: profile.season,
+      caption: compareCareer ? "This season vs career" : "This season",
+      compareCareer,
+    };
+  }
+  if (profile.career) {
+    return { sample: profile.career, caption: "Career", compareCareer: false };
+  }
+  return null;
+}
+
+function headerPositionLine(bio: Profile["bio"]): string | null {
+  if (!bio) return null;
+  const parts = [
+    bio.position || null,
+    bio.jersey ? `#${bio.jersey}` : null,
+  ].filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+function HeaderStatBoxes({
+  profile,
+  ink,
+}: {
+  profile: Profile;
+  ink: string;
+}) {
+  const plan = headerStatPlan(profile);
+  if (!plan) return null;
+  return (
+    <div className="relative z-10 order-3 col-span-full w-full border-t border-line p-[13px] @min-[800px]/game:col-span-1 @min-[800px]/game:col-start-3 @min-[800px]/game:row-start-1 @min-[800px]/game:mr-[13px] @min-[800px]/game:w-[324px] @min-[800px]/game:shrink-0 @min-[800px]/game:self-center @min-[800px]/game:border-t-0 @min-[800px]/game:p-0">
+      <div className="flex gap-[9px]">
+        {headerStatCells(profile.position_group).map((stat) => (
+          <HeaderStatBox
+            key={stat.key}
+            stat={stat}
+            value={headerStatValue(plan.sample, stat)}
+            career={
+              plan.compareCareer ? headerStatValue(profile.career, stat) : undefined
+            }
+            compareCareer={plan.compareCareer}
+          />
+        ))}
+      </div>
+      <p className={`mt-[8px] text-center text-[14px] opacity-80 ${ink}`}>
+        {plan.caption}
+      </p>
+    </div>
+  );
+}
+
+function HeaderStatBox({
+  stat,
+  value,
+  career,
+  compareCareer,
+}: {
+  stat: NflHeaderStat;
+  value: number | null | undefined;
+  career: number | null | undefined;
+  compareCareer: boolean;
+}) {
+  const shown = oneDecimal(value);
+  const canCompare =
+    compareCareer &&
+    value != null &&
+    career != null &&
+    !Number.isNaN(value) &&
+    !Number.isNaN(career);
+  const delta = canCompare ? round1(round1(value) - round1(career)) : null;
+  const ariaLabel =
+    value == null || Number.isNaN(value)
+      ? `${stat.spoken} unavailable`
+      : delta == null
+        ? `${shown} ${stat.spoken}`
+        : delta > 0
+          ? `${shown} ${stat.spoken}, up ${oneDecimal(delta)} from career`
+          : delta < 0
+            ? `${shown} ${stat.spoken}, down ${oneDecimal(Math.abs(delta))} from career`
+            : `${shown} ${stat.spoken}, unchanged from career`;
+  return (
+    <div
+      aria-label={ariaLabel}
+      className="min-w-0 flex-1 rounded-[12px] bg-c2 px-[6px] py-[9px] text-center text-c3"
+    >
+      <div aria-hidden="true">
+        <div className="text-[14px] opacity-80">{stat.label}</div>
+        <div className="text-[26px] font-semibold tabular-nums">{shown}</div>
+        {delta != null ? (
+          <div
+            className={`text-[14px] tabular-nums ${
+              delta > 0
+                ? "text-emerald-300"
+                : delta < 0
+                  ? "text-rose-300"
+                  : "text-c3"
+            }`}
+          >
+            {delta > 0 ? (
+              <>
+                <span aria-hidden="true">▲</span>
+                {` ${oneDecimal(delta)}`}
+              </>
+            ) : delta < 0 ? (
+              <>
+                <span aria-hidden="true">▼</span>
+                {` ${oneDecimal(Math.abs(delta))}`}
+              </>
+            ) : (
+              "0.0"
+            )}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function seasonEmptyCopy(profile: Profile): string {
@@ -563,10 +687,10 @@ function ProfileBody({ profile }: { profile: Profile }) {
   const teamLabel = profile.team_abbrev
     ? nflTeamName(profile.team_abbrev, profile.team_name || profile.team_abbrev)
     : profile.team_name || "";
-  const nextGame = nextGameLabel(profile.next_game);
-  const liveGame = nextGameLive(profile.next_game);
   const latest = profile.games[0] ?? null;
   const bio = profile.bio;
+  const positionLine = headerPositionLine(bio);
+  const showBoxes = headerStatPlan(profile) != null;
   const seasonEmpty = seasonEmptyCopy(profile);
   const counting = hasCountingStats(profile.position_group);
   const gpCell = [{ key: "gp", label: "GP", kind: "count" as const }];
@@ -602,39 +726,39 @@ function ProfileBody({ profile }: { profile: Profile }) {
   return (
     <>
       <header
-        className={`relative overflow-clip rounded-[16px] border border-line ${ink} @max-[647px]/game:min-h-[220px] @min-[648px]/game:min-h-[157px]`}
+        className={`relative overflow-clip rounded-[16px] border border-line ${ink}`}
         style={{ backgroundColor: color }}
       >
-        <div className="flex min-h-[220px] flex-col items-center pb-[144px] @min-[648px]/game:min-h-[157px] @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:pb-0">
-          <Headshot
-            name={profile.name}
-            url={profile.headshot_url}
-            className="absolute bottom-0 left-1/2 h-[144px] w-[200px] -translate-x-1/2 object-cover object-top @min-[648px]/game:static @min-[648px]/game:ml-[13px] @min-[648px]/game:translate-x-0 @min-[648px]/game:self-end"
-          />
-          <div className="flex w-full min-w-0 flex-col items-center px-[13px] pt-[18px] @min-[648px]/game:ml-[13px] @min-[648px]/game:w-auto @min-[648px]/game:items-start @min-[648px]/game:px-0 @min-[648px]/game:pt-0 @min-[648px]/game:pr-[13px]">
-            <div className="flex w-full min-w-0 flex-col items-center @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:gap-[13px]">
-              <h1 className="text-center font-[family-name:var(--font-ui)] text-[36px] font-semibold leading-tight tracking-normal @min-[648px]/game:text-left">
-                {profile.name}
-              </h1>
-              {teamLabel ? (
-                <span className="absolute bottom-[13px] left-[13px] inline-flex h-[30px] items-center rounded-full bg-c3 px-[11px] text-[18px] text-c1 @min-[648px]/game:static">
-                  {teamLabel}
-                </span>
-              ) : null}
-            </div>
-            {nextGame ? (
-              <p className="mt-[4px] flex items-center justify-center gap-[8px] font-[family-name:var(--font-ui)] text-[18px] leading-tight tracking-normal @min-[648px]/game:justify-start">
-                <span>{nextGame}</span>
-                {liveGame ? (
-                  <span
-                    role="status"
-                    aria-label="Live"
-                    className="size-2 shrink-0 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none"
-                  />
+        <div
+          className={`relative z-10 grid grid-cols-1 @min-[648px]/game:max-[799px]/game:grid-cols-[auto_minmax(0,1fr)] @min-[648px]/game:max-[799px]/game:grid-rows-[157px_auto] @min-[800px]/game:h-[157px] @min-[800px]/game:grid-rows-[157px] ${
+            showBoxes
+              ? "@min-[800px]/game:grid-cols-[auto_minmax(0,1fr)_337px]"
+              : "@min-[800px]/game:grid-cols-[auto_minmax(0,1fr)]"
+          }`}
+        >
+          <div className="relative order-2 mx-auto h-[144px] w-[200px] @min-[648px]/game:order-1 @min-[648px]/game:col-start-1 @min-[648px]/game:row-start-1 @min-[648px]/game:ml-[13px] @min-[648px]/game:self-end">
+            <Headshot
+              name={profile.name}
+              url={profile.headshot_url}
+              className="relative z-10 block h-[144px] w-[200px] object-cover object-top"
+            />
+          </div>
+          <div className="relative z-10 order-1 flex min-w-0 flex-col items-center px-[13px] pt-[18px] @min-[648px]/game:order-2 @min-[648px]/game:col-start-2 @min-[648px]/game:row-start-1 @min-[648px]/game:items-start @min-[648px]/game:justify-center @min-[648px]/game:self-stretch @min-[648px]/game:py-0 @min-[648px]/game:pl-[13px] @min-[648px]/game:pr-[13px]">
+            <h1 className="w-full text-center font-[family-name:var(--font-ui)] text-[36px] font-semibold leading-[1.1] tracking-normal text-balance @min-[648px]/game:text-left">
+              {profile.name}
+            </h1>
+            {teamLabel || positionLine ? (
+              <div className="mt-[8px] flex items-center gap-[9px] text-[18px]">
+                {teamLabel ? (
+                  <span className="inline-flex h-[30px] items-center rounded-full bg-c3 px-[11px] text-[18px] text-c1">
+                    {teamLabel}
+                  </span>
                 ) : null}
-              </p>
+                {positionLine ? <span>{positionLine}</span> : null}
+              </div>
             ) : null}
           </div>
+          <HeaderStatBoxes profile={profile} ink={ink} />
         </div>
       </header>
 
