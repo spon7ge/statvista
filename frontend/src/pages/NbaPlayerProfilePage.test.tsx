@@ -237,6 +237,7 @@ describe("NbaPlayerProfilePage", () => {
     expect(header).not.toHaveClass("rounded-none");
     expect(header?.className).not.toMatch(/-mx-4/);
     expect(screen.getAllByText("Mavericks").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("status", { name: "Live" })).not.toBeInTheDocument();
     expect(screen.getByText("Position")).toBeInTheDocument();
     expect(screen.getByText("2026-27 Regular Season")).toBeInTheDocument();
     expect(screen.getByText("Career Regular Season")).toBeInTheDocument();
@@ -312,6 +313,56 @@ describe("NbaPlayerProfilePage", () => {
     expect(screen.getByText("Home")).toBeInTheDocument();
     expect(screen.getByText("Road")).toBeInTheDocument();
     expect(screen.getByText("29.4")).toBeInTheDocument();
+  });
+
+  it("shows the next game under the header name and team", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        next_game: {
+          opp: "SAC",
+          opp_name: "Sacramento Kings",
+          home_away: "home",
+          status: "scheduled",
+        },
+      }),
+    });
+    renderProfile();
+    const header = (await screen.findByRole("heading", { name: "Cooper Flagg" })).closest(
+      "header",
+    );
+    expect(header).not.toBeNull();
+    expect(within(header as HTMLElement).getByText("vs Kings")).toBeInTheDocument();
+    expect(within(header as HTMLElement).queryByRole("status", { name: "Live" })).not.toBeInTheDocument();
+  });
+
+  it("keeps vs/@ copy and shows a live dot when the next game is live", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        next_game: {
+          opp: "SAC",
+          opp_name: "Sacramento Kings",
+          home_away: "away",
+          status: "live",
+        },
+      }),
+    });
+    renderProfile();
+    const header = (await screen.findByRole("heading", { name: "Cooper Flagg" })).closest(
+      "header",
+    );
+    expect(within(header as HTMLElement).getByText("@ Kings")).toBeInTheDocument();
+    expect(
+      within(header as HTMLElement).queryByText(/currently playing/),
+    ).not.toBeInTheDocument();
+    expect(
+      within(header as HTMLElement).getByRole("status", { name: "Live" }),
+    ).toBeInTheDocument();
   });
 
   it("shows Rookie for zero years of experience", async () => {
@@ -409,7 +460,49 @@ describe("NbaPlayerProfilePage", () => {
     expect(within(box).getByText("26.7")).toBeInTheDocument();
     expect(within(box).getByText("Rebounds")).toBeInTheDocument();
     expect(within(box).getByText("6.5")).toBeInTheDocument();
-    expect(within(box).getAllByText("-137").length).toBeGreaterThan(0);
+    expect(within(box).getAllByText("O -137").length).toBeGreaterThan(0);
+    expect(within(box).getAllByText("U -137").length).toBeGreaterThan(0);
+  });
+
+  it("stacks over and under odds in the props box", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/props/board")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            as_of: "2099-01-01T00:00:00Z",
+            warnings: [],
+            rows: [
+              propRow({
+                stat: "points",
+                side: "over",
+                line: 25.5,
+                season_avg: 26.7,
+                anchor: {
+                  book: "prizepicks",
+                  american: -128,
+                  url: null,
+                  line: 25.5,
+                  devig_pct: null,
+                  over_american: -128,
+                  under_american: 100,
+                },
+              }),
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => FLAG };
+    });
+    renderProfile();
+    const props = await screen.findByRole("heading", { name: "Props" });
+    const box = props.closest("section") as HTMLElement;
+    const over = within(box).getByText("O -128");
+    const under = within(box).getByText("U +100");
+    expect(over.compareDocumentPosition(under) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(box).queryByText("O -128 / U +100")).not.toBeInTheDocument();
   });
 
   it("hides the props box when the player has no lines", async () => {
@@ -473,7 +566,8 @@ describe("NbaPlayerProfilePage", () => {
     expect(within(list).getByRole("option", { name: "PrizePicks" }).querySelector("svg")).not.toBeNull();
     await user.click(within(list).getByRole("option", { name: "DraftKings" }));
     expect(await within(box).findByText("25.5")).toBeInTheDocument();
-    expect(within(box).getByText("-110")).toBeInTheDocument();
+    expect(within(box).getByText("O -110")).toBeInTheDocument();
+    expect(within(box).getByText("U -110")).toBeInTheDocument();
     expect(within(box).getByRole("button", { name: "Bookmaker" })).toHaveTextContent(
       "DraftKings",
     );

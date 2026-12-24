@@ -40,6 +40,18 @@ type SeasonLine = Profile["seasons"][number];
 type SplitGroup = Profile["splits"][number];
 type SplitLine = SplitGroup["rows"][number];
 type ProfileTab = "overview" | "stats" | "splits";
+type NextGame = NonNullable<Profile["next_game"]>;
+
+function nextGameLabel(next: NextGame | null | undefined): string | null {
+  if (!next) return null;
+  const side = next.home_away === "home" ? "vs" : "@";
+  const opp = nbaTeamName(next.opp, next.opp_name ?? next.opp);
+  return `${side} ${opp}`;
+}
+
+function nextGameLive(next: NextGame | null | undefined): boolean {
+  return next?.status === "live" || next?.status === "halftime";
+}
 
 function BackLink() {
   const navigate = useNavigate();
@@ -390,22 +402,18 @@ function splitCell(row: SplitLine, key: (typeof SPLIT_COLUMNS)[number][0]): stri
   return oneDecimal(row[key]);
 }
 
-function propOdds(line: PlayerPropLine): string {
-  if (
-    line.overAmerican != null &&
-    line.underAmerican != null &&
-    line.overAmerican === line.underAmerican
-  ) {
-    return formatAmericanOdds(line.overAmerican);
-  }
-  const over =
-    line.overAmerican == null ? "—" : `O ${formatAmericanOdds(line.overAmerican)}`;
-  const under =
-    line.underAmerican == null ? "—" : `U ${formatAmericanOdds(line.underAmerican)}`;
+function PropOdds({ line }: { line: PlayerPropLine }) {
   if (line.overAmerican == null && line.underAmerican == null) return "—";
-  if (line.overAmerican == null) return under;
-  if (line.underAmerican == null) return over;
-  return `${over} / ${under}`;
+  return (
+    <span className="inline-flex flex-col items-end leading-tight">
+      {line.overAmerican != null ? (
+        <span>O {formatAmericanOdds(line.overAmerican)}</span>
+      ) : null}
+      {line.underAmerican != null ? (
+        <span>U {formatAmericanOdds(line.underAmerican)}</span>
+      ) : null}
+    </span>
+  );
 }
 
 function BookmakerMenu({
@@ -544,7 +552,7 @@ function PlayerPropsCard({ profile }: { profile: Profile }) {
                     {oneDecimal(line.line)}
                   </td>
                   <td className="px-[13px] py-[9px] text-right tabular-nums">
-                    {propOdds(line)}
+                    <PropOdds line={line} />
                   </td>
                   <td className="px-[13px] py-[9px] text-right tabular-nums">
                     {oneDecimal(line.avg)}
@@ -565,6 +573,8 @@ function ProfileBody({ profile }: { profile: Profile }) {
   const teamLabel =
     profile.team_name ||
     (profile.team_abbrev ? nbaTeamName(profile.team_abbrev, profile.team_abbrev) : "");
+  const nextGame = nextGameLabel(profile.next_game);
+  const liveGame = nextGameLive(profile.next_game);
   const latest = profile.games[0] ?? null;
   const bio = profile.bio;
   const [params, setParams] = useSearchParams();
@@ -582,23 +592,37 @@ function ProfileBody({ profile }: { profile: Profile }) {
   return (
     <>
       <header
-        className={`relative overflow-clip rounded-[16px] border border-line ${ink} @max-[647px]/game:min-h-[220px] @min-[648px]/game:h-[157px]`}
+        className={`relative overflow-clip rounded-[16px] border border-line ${ink} @max-[647px]/game:min-h-[220px] @min-[648px]/game:min-h-[157px]`}
         style={{ backgroundColor: color }}
       >
-        <div className="flex min-h-[220px] flex-col items-center pb-[144px] @min-[648px]/game:h-full @min-[648px]/game:min-h-0 @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:pb-0">
+        <div className="flex min-h-[220px] flex-col items-center pb-[144px] @min-[648px]/game:min-h-[157px] @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:pb-0">
           <Headshot
             name={profile.name}
             url={profile.headshot_url}
             className="absolute bottom-0 left-1/2 h-[144px] w-[200px] -translate-x-1/2 object-cover object-top @min-[648px]/game:static @min-[648px]/game:ml-[13px] @min-[648px]/game:translate-x-0 @min-[648px]/game:self-end"
           />
-          <div className="flex w-full min-w-0 flex-col items-center px-[13px] pt-[18px] @min-[648px]/game:ml-[13px] @min-[648px]/game:w-auto @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:gap-[13px] @min-[648px]/game:px-0 @min-[648px]/game:pt-0 @min-[648px]/game:pr-[13px]">
-            <h1 className="text-center font-[family-name:var(--font-ui)] text-[36px] font-semibold leading-tight tracking-normal @min-[648px]/game:text-left">
-              {profile.name}
-            </h1>
-            {teamLabel ? (
-              <span className="absolute bottom-[13px] left-[13px] inline-flex h-[30px] items-center rounded-full bg-c3 px-[11px] text-[18px] text-c1 @min-[648px]/game:static">
-                {teamLabel}
-              </span>
+          <div className="flex w-full min-w-0 flex-col items-center px-[13px] pt-[18px] @min-[648px]/game:ml-[13px] @min-[648px]/game:w-auto @min-[648px]/game:items-start @min-[648px]/game:px-0 @min-[648px]/game:pt-0 @min-[648px]/game:pr-[13px]">
+            <div className="flex w-full min-w-0 flex-col items-center @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:gap-[13px]">
+              <h1 className="text-center font-[family-name:var(--font-ui)] text-[36px] font-semibold leading-tight tracking-normal @min-[648px]/game:text-left">
+                {profile.name}
+              </h1>
+              {teamLabel ? (
+                <span className="absolute bottom-[13px] left-[13px] inline-flex h-[30px] items-center rounded-full bg-c3 px-[11px] text-[18px] text-c1 @min-[648px]/game:static">
+                  {teamLabel}
+                </span>
+              ) : null}
+            </div>
+            {nextGame ? (
+              <p className="mt-[4px] flex items-center justify-center gap-[8px] font-[family-name:var(--font-ui)] text-[18px] leading-tight tracking-normal @min-[648px]/game:justify-start">
+                <span>{nextGame}</span>
+                {liveGame ? (
+                  <span
+                    role="status"
+                    aria-label="Live"
+                    className="size-2 shrink-0 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none"
+                  />
+                ) : null}
+              </p>
             ) : null}
           </div>
         </div>

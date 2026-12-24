@@ -13,8 +13,29 @@ from app.domains.betting import season_log_cache as cache
 from app.domains.betting.season_log_index import clear_player_index_cache
 from app.domains.nba.player_profile import get_player_profile
 from app.domains.nba.routes import nba_player_profile
+from app.domains.nba.schemas_scoreboard import NbaGame, NbaScoreboardResponse, NbaTeam
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def _empty_scoreboard(monkeypatch):
+    async def empty_today():
+        return NbaScoreboardResponse(date="2026-12-23", games=[], fetched_at="2026-12-23T00:00:00")
+
+    async def empty_date(date_et: str):
+        return NbaScoreboardResponse(date=date_et, games=[], fetched_at="2026-12-23T00:00:00")
+
+    monkeypatch.setattr(
+        "app.domains.nba.player_profile.get_today_scoreboard",
+        empty_today,
+        raising=False,
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.player_profile.get_scoreboard_for_date",
+        empty_date,
+        raising=False,
+    )
 
 
 def _player_row(**overrides):
@@ -172,6 +193,15 @@ async def _espn_ok(monkeypatch, slug="cooper-flagg", espn_id="5041939", team="DA
     monkeypatch.setattr("app.domains.nba.player_slug.get_nba_player_index", fake_index)
     monkeypatch.setattr("app.domains.nba.player_profile.get_json", fake_json)
     monkeypatch.setattr("app.providers.espn.nba_roster.get_json", fake_json)
+
+    async def empty_today():
+        return NbaScoreboardResponse(date="2026-12-23", games=[], fetched_at="2026-12-23T00:00:00")
+
+    async def empty_date(date_et: str):
+        return NbaScoreboardResponse(date=date_et, games=[], fetched_at="2026-12-23T00:00:00")
+
+    monkeypatch.setattr("app.domains.nba.player_profile.get_today_scoreboard", empty_today)
+    monkeypatch.setattr("app.domains.nba.player_profile.get_scoreboard_for_date", empty_date)
 
 
 @pytest.mark.asyncio
@@ -437,6 +467,74 @@ async def test_flagg_career_matches_fixture_totals(monkeypatch):
     assert rookie.ppg == 21.0
     # 2025-26 totals: 1473 PTS, 1194 FGA, 342 FTA
     assert rookie.ts_pct == 54.8
+
+
+def _scoreboard_game(
+    away: str,
+    home: str,
+    status: str = "scheduled",
+) -> NbaGame:
+    return NbaGame(
+        id=f"{away}-{home}",
+        espn_event_id="401910185",
+        status=status,  # type: ignore[arg-type]
+        status_label=status,
+        away=NbaTeam(abbrev=away, name=away),
+        home=NbaTeam(abbrev=home, name=home),
+        start_time_et="7:00 PM ET",
+    )
+
+
+@pytest.mark.asyncio
+async def test_next_game_uses_live_scoreboard_match(monkeypatch):
+    await _espn_ok(monkeypatch)
+
+    async def today():
+        return NbaScoreboardResponse(
+            date="2026-12-23",
+            games=[_scoreboard_game("DAL", "SAC", "live")],
+            fetched_at="2026-12-23T00:00:00",
+        )
+
+    monkeypatch.setattr("app.domains.nba.player_profile.get_today_scoreboard", today)
+    profile = await get_player_profile("cooper-flagg")
+    assert profile.next_game is not None
+    assert profile.next_game.opp == "SAC"
+    assert profile.next_game.home_away == "away"
+    assert profile.next_game.status == "live"
+
+
+@pytest.mark.asyncio
+async def test_next_game_skips_final_and_matches_gs_to_gsw(monkeypatch):
+    await _espn_ok(monkeypatch)
+    monkeypatch.setattr(
+        "app.domains.nba.player_profile._team",
+        lambda *_args, **_kwargs: ("GS", "Warriors"),
+    )
+
+    async def today():
+        return NbaScoreboardResponse(
+            date="2026-12-23",
+            games=[_scoreboard_game("GSW", "LAL", "final")],
+            fetched_at="2026-12-23T00:00:00",
+        )
+
+    async def later(date_et: str):
+        games = [_scoreboard_game("PHX", "GSW", "scheduled")] if date_et == "2026-12-26" else []
+        return NbaScoreboardResponse(
+            date=date_et,
+            games=games,
+            fetched_at="2026-12-23T00:00:00",
+        )
+
+    monkeypatch.setattr("app.domains.nba.player_profile.get_today_scoreboard", today)
+    monkeypatch.setattr("app.domains.nba.player_profile.get_scoreboard_for_date", later)
+    monkeypatch.setattr("app.domains.nba.player_profile.slate_et_date", lambda: "2026-12-23")
+    profile = await get_player_profile("cooper-flagg")
+    assert profile.next_game is not None
+    assert profile.next_game.opp == "PHX"
+    assert profile.next_game.home_away == "home"
+    assert profile.next_game.status == "scheduled"
 
 
 @pytest.mark.asyncio
