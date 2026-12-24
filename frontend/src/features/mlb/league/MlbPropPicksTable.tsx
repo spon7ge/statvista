@@ -22,6 +22,10 @@ import { bookDisplayName } from "@/features/mlb/lib/mlbBookLabels";
 import { formatAmericanOdds } from "@/features/mlb/lib/mlbOddsBoard";
 import { mlbTeamLogoUrl } from "./mlbTeamLogos";
 import {
+  BoardSortButton,
+  boardColumnHint,
+} from "@/features/props/BoardSortButton";
+import {
   orderedBoardBooks,
   sortMlbPropBoardRows,
   type MlbPropBoardSort,
@@ -453,17 +457,16 @@ export function MlbPropPicksTable({
                       }`}
                       aria-sort={ariaSort}
                     >
-                      <button
-                        type="button"
+                      <BoardSortButton
+                        label={column.label}
+                        hint={boardColumnHint(column.key)}
                         onClick={() =>
                           onSort(column.key as MlbPropBoardSortKey)
                         }
                         className={`bg-transparent p-0 uppercase tracking-wide text-c3 hover:text-c4 ${
                           isHit ? "w-full text-center" : "text-left"
                         }`}
-                      >
-                        {column.label}
-                      </button>
+                      />
                     </th>
                   );
                 })}

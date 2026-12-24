@@ -22,6 +22,10 @@ import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
 import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
 import { wnbaTeamLogoUrl } from "./wnbaTeamLogos";
 import {
+  BoardSortButton,
+  boardColumnHint,
+} from "@/features/props/BoardSortButton";
+import {
   orderedWnbaBoardBooks,
   sortWnbaPropBoardRows,
   type WnbaPropBoardSort,
@@ -453,17 +457,16 @@ export function WnbaPropPicksTable({
                       }`}
                       aria-sort={ariaSort}
                     >
-                      <button
-                        type="button"
+                      <BoardSortButton
+                        label={column.label}
+                        hint={boardColumnHint(column.key)}
                         onClick={() =>
                           onSort(column.key as WnbaPropBoardSortKey)
                         }
                         className={`bg-transparent p-0 uppercase tracking-wide text-c3 hover:text-c4 ${
                           isHit ? "w-full text-center" : "text-left"
                         }`}
-                      >
-                        {column.label}
-                      </button>
+                      />
                     </th>
                   );
                 })}

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { ApiPropBoardRow } from "@/shared/lib/api";
 import { NbaPropPicksTable } from "./NbaPropPicksTable";
@@ -284,6 +285,28 @@ describe("NbaPropPicksTable", () => {
     expect(bovada?.parentElement).toHaveClass("size-3.5");
     expect(within(odds).queryByText("BOV")).not.toBeInTheDocument();
     expect(within(odds).getByText("-104")).toBeInTheDocument();
+  });
+
+  it("explains FP, IP, and AVG on hover", async () => {
+    const user = userEvent.setup();
+    render(<NbaPropPicksTable rows={[fixtureRow()]} />);
+
+    await user.hover(screen.getByRole("button", { name: "FP" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Fair Probability",
+    );
+
+    await user.unhover(screen.getByRole("button", { name: "FP" }));
+    await user.hover(screen.getByRole("button", { name: "IP" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Implied Probability",
+    );
+
+    await user.unhover(screen.getByRole("button", { name: "IP" }));
+    await user.hover(screen.getByRole("button", { name: "AVG" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Season average for this stat",
+    );
   });
 
   it("shows L10 as a percentage and the season average after IP", () => {

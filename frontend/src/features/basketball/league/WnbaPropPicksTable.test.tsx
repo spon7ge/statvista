@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { ApiWnbaPropBoardRow } from "@/shared/lib/api";
 import { WnbaPropPicksTable } from "./WnbaPropPicksTable";
@@ -78,6 +79,22 @@ describe("WnbaPropPicksTable", () => {
     expect(within(odds).getByText("-115")).toBeInTheDocument();
     expect(within(odds).queryByText("20.5")).not.toBeInTheDocument();
     expect(screen.queryByTestId("dfs-cell")).not.toBeInTheDocument();
+  });
+
+  it("explains FP and IP on hover", async () => {
+    const user = userEvent.setup();
+    render(<WnbaPropPicksTable rows={[fixtureRow()]} />);
+
+    await user.hover(screen.getByRole("button", { name: "FP" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Fair Probability",
+    );
+
+    await user.unhover(screen.getByRole("button", { name: "FP" }));
+    await user.hover(screen.getByRole("button", { name: "IP" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Implied Probability",
+    );
   });
 
   it("paints L5 through H2H as green, yellow, and red hit-rate boxes", () => {

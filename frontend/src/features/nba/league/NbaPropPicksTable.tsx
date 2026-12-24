@@ -24,6 +24,10 @@ import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
 import { nbaTeamLogoUrl } from "./nbaTeamLogos";
 import { PlayerNameButton } from "@/features/basketball/game/stats/openPlayer";
 import {
+  BoardSortButton,
+  boardColumnHint,
+} from "@/features/props/BoardSortButton";
+import {
   orderedNbaBoardBooks,
   sortNbaPropBoardRows,
   type NbaPropBoardSort,
@@ -488,17 +492,16 @@ export function NbaPropPicksTable({
                       }`}
                       aria-sort={ariaSort}
                     >
-                      <button
-                        type="button"
+                      <BoardSortButton
+                        label={column.label}
+                        hint={boardColumnHint(column.key)}
                         onClick={() =>
                           onSort(column.key as NbaPropBoardSortKey)
                         }
                         className={`bg-transparent p-0 uppercase tracking-wide text-c3 hover:text-c4 ${
                           isHit ? "w-full text-center" : "text-left"
                         }`}
-                      >
-                        {column.label}
-                      </button>
+                      />
                     </th>
                   );
                 })}

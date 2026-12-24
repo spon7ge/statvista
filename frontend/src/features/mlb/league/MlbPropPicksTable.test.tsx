@@ -92,6 +92,22 @@ describe("MlbPropPicksTable", () => {
     expect(screen.getByTestId("ip-cell")).toHaveTextContent("53%");
   });
 
+  it("explains FP and IP on hover", async () => {
+    const user = userEvent.setup();
+    render(<MlbPropPicksTable rows={[fixtureRow()]} />);
+
+    await user.hover(screen.getByRole("button", { name: "FP" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Fair Probability",
+    );
+
+    await user.unhover(screen.getByRole("button", { name: "FP" }));
+    await user.hover(screen.getByRole("button", { name: "IP" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Implied Probability",
+    );
+  });
+
   it("shows fair probability before implied probability", () => {
     render(<MlbPropPicksTable rows={[fixtureRow({ fair_pct: 48 })]} />);
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
