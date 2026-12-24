@@ -8,6 +8,7 @@ export type TopPerformerCard = {
   label: "Points" | "Rebounds" | "Assists";
   value: string;
   lastName: string;
+  fullName: string;
   side: "away" | "home";
   headshotUrl: string | null;
 };
@@ -58,6 +59,7 @@ export function selectTopPerformers(detail: GameDetail): TopPerformerCard[] {
       label: stat.label,
       value: String(best.value),
       lastName: lastName(best.player.name),
+      fullName: best.player.name,
       side: best.player.side,
       headshotUrl: headshotUrl(detail.league, best.player.espnAthleteId),
     });

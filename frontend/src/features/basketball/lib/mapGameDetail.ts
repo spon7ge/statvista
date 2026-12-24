@@ -109,6 +109,7 @@ function mapGameLeaders(
       value: leader.value,
       playerId: leader.player_id,
       lastName: leader.last_name,
+      name: "name" in leader ? leader.name : undefined,
       teamAbbrev: leader.team_abbrev,
       side: leader.side,
       headshotUrl: leader.headshot_url,

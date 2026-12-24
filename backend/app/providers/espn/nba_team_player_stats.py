@@ -318,6 +318,7 @@ def build_team_leaders(
                 value=display,
                 player_id=player_id,
                 last_name=last_name_from_full(row.name),
+                name=row.name,
                 headshot_url=row.headshot_url,
             )
         )

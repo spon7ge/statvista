@@ -162,6 +162,7 @@ async def _side(
                 value=str(row["value"]),
                 player_id=athlete.player_id,
                 last_name=athlete.last_name,
+                name=athlete.name,
                 headshot_url=athlete.headshot_url,
             )
         )

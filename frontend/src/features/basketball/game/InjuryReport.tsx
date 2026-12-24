@@ -5,6 +5,7 @@ import type {
   GameDetailInjury,
   GameDetailTeam,
 } from "../lib/types";
+import { PlayerNameText } from "./stats/openPlayer";
 
 type InjuryReportProps = {
   detail: GameDetail;
@@ -14,7 +15,7 @@ function InjuryRow({ injury }: { injury: GameDetailInjury }) {
   return (
     <li className="text-[18px] text-c3">
       <div className="flex items-baseline gap-1.5">
-        <span>{injury.name}</span>
+        <PlayerNameText name={injury.name} />
         {injury.position ? (
           <span className="text-c3">{injury.position}</span>
         ) : null}

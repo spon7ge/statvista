@@ -1,0 +1,233 @@
+{
+  "categories": [
+    {
+      "name": "averages",
+      "displayName": "Regular Season Averages",
+      "names": [
+        "gamesPlayed",
+        "gamesStarted",
+        "avgMinutes",
+        "avgFieldGoalsMade-avgFieldGoalsAttempted",
+        "fieldGoalPct",
+        "avgThreePointFieldGoalsMade-avgThreePointFieldGoalsAttempted",
+        "threePointFieldGoalPct",
+        "avgFreeThrowsMade-avgFreeThrowsAttempted",
+        "freeThrowPct",
+        "avgOffensiveRebounds",
+        "avgDefensiveRebounds",
+        "avgRebounds",
+        "avgAssists",
+        "avgBlocks",
+        "avgSteals",
+        "avgFouls",
+        "avgTurnovers",
+        "avgPoints"
+      ],
+      "labels": [
+        "GP",
+        "GS",
+        "MIN",
+        "FG",
+        "FG%",
+        "3PT",
+        "3P%",
+        "FT",
+        "FT%",
+        "OR",
+        "DR",
+        "REB",
+        "AST",
+        "BLK",
+        "STL",
+        "PF",
+        "TO",
+        "PTS"
+      ],
+      "statistics": [
+        {
+          "season": {
+            "year": 2026,
+            "displayName": "2025-26"
+          },
+          "teamSlug": "dallas-mavericks",
+          "teamId": "6",
+          "stats": [
+            "70",
+            "70",
+            "33.5",
+            "8.0-17.1",
+            "46.8",
+            "1.0-3.5",
+            "29.5",
+            "4.0-4.9",
+            "82.7",
+            "1.2",
+            "5.4",
+            "6.7",
+            "4.5",
+            "0.9",
+            "1.2",
+            "2.0",
+            "2.3",
+            "21.0"
+          ]
+        },
+        {
+          "season": {
+            "year": 2027,
+            "displayName": "2026-27"
+          },
+          "teamSlug": "dallas-mavericks",
+          "teamId": "6",
+          "stats": [
+            "27",
+            "27",
+            "35.1",
+            "9.0-18.3",
+            "48.9",
+            "1.6-5.1",
+            "30.7",
+            "7.2-8.2",
+            "87.8",
+            "1.4",
+            "5.4",
+            "6.9",
+            "7.7",
+            "1.0",
+            "2.1",
+            "2.4",
+            "3.5",
+            "26.7"
+          ]
+        }
+      ],
+      "totals": [
+        "97",
+        "97",
+        "33.9",
+        "8.3-17.4",
+        "47.4",
+        "1.2-3.9",
+        "29.9",
+        "4.9-5.8",
+        "84.8",
+        "1.3",
+        "5.4",
+        "6.7",
+        "5.4",
+        "0.9",
+        "1.5",
+        "2.1",
+        "2.6",
+        "22.6"
+      ]
+    },
+    {
+      "name": "totals",
+      "displayName": "Regular Season Totals",
+      "names": [
+        "fieldGoalsMade-fieldGoalsAttempted",
+        "fieldGoalPct",
+        "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+        "threePointFieldGoalPct",
+        "freeThrowsMade-freeThrowsAttempted",
+        "freeThrowPct",
+        "offensiveRebounds",
+        "defensiveRebounds",
+        "totalRebounds",
+        "assists",
+        "blocks",
+        "steals",
+        "fouls",
+        "turnovers",
+        "points"
+      ],
+      "labels": [
+        "FG",
+        "FG%",
+        "3PT",
+        "3P%",
+        "FT",
+        "FT%",
+        "OR",
+        "DR",
+        "REB",
+        "AST",
+        "BLK",
+        "STL",
+        "PF",
+        "TO",
+        "PTS"
+      ],
+      "statistics": [
+        {
+          "season": {
+            "year": 2026,
+            "displayName": "2025-26"
+          },
+          "teamSlug": "dallas-mavericks",
+          "teamId": "6",
+          "stats": [
+            "559-1194",
+            "46.8",
+            "72-244",
+            "29.5",
+            "283-342",
+            "82.7",
+            "86",
+            "380",
+            "466",
+            "316",
+            "64",
+            "84",
+            "142",
+            "161",
+            "1473"
+          ]
+        },
+        {
+          "season": {
+            "year": 2027,
+            "displayName": "2026-27"
+          },
+          "teamSlug": "dallas-mavericks",
+          "teamId": "6",
+          "stats": [
+            "242-495",
+            "48.9",
+            "42-137",
+            "30.7",
+            "195-222",
+            "87.8",
+            "39",
+            "147",
+            "186",
+            "207",
+            "28",
+            "58",
+            "65",
+            "95",
+            "721"
+          ]
+        }
+      ],
+      "totals": [
+        "801-1689",
+        "47.4",
+        "114-381",
+        "29.9",
+        "478-564",
+        "84.8",
+        "125",
+        "527",
+        "652",
+        "523",
+        "92",
+        "142",
+        "207",
+        "256",
+        "2194"
+      ]
+    }
+  ]
+}

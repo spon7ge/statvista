@@ -1,0 +1,191 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NbaPlayerProfilePage } from "./NbaPlayerProfilePage";
+
+const FLAG = {
+  name: "Cooper Flagg",
+  slug: "cooper-flagg",
+  team_abbrev: "DAL",
+  team_name: "Mavericks",
+  headshot_url: "https://a.espncdn.com/i/headshots/nba/players/full/5041939.png",
+  bio: {
+    position: "F",
+    jersey: "32",
+    birth_date: "2006-12-21",
+    age: 20,
+    height: "6'9\"",
+    weight: "205 lbs",
+    experience_years: 2,
+  },
+  season: {
+    label: "2026-27",
+    gp: 27,
+    ppg: 26.7,
+    rpg: 6.9,
+    apg: 7.7,
+    spg: 2.1,
+    bpg: 1.0,
+    mpg: 35.1,
+    fg_pct: 48.9,
+    fg3_pct: 30.7,
+    ft_pct: 87.8,
+    ts_pct: 60.8,
+  },
+  career: {
+    gp: 97,
+    ppg: 22.6,
+    rpg: 6.7,
+    apg: 5.4,
+    spg: 1.5,
+    bpg: 0.9,
+    mpg: 33.9,
+    fg_pct: 47.4,
+    fg3_pct: 29.9,
+    ft_pct: 84.8,
+    ts_pct: 56.6,
+  },
+  games: [
+    {
+      date: "2026-12-22",
+      home_away: "away",
+      opp: "GSW",
+      wl: "W",
+      team_score: 128,
+      opp_score: 118,
+      min: 37.19,
+      pts: 29,
+      reb: 8,
+      oreb: 3,
+      ast: 7,
+      stl: 1,
+      blk: 2,
+      plus_minus: 9,
+      tov: 4,
+      pf: 2,
+      fgm: 9,
+      fga: 17,
+      fg3m: 3,
+      fg3a: 7,
+      ftm: 8,
+      fta: 9,
+      ts_pct: 69.2,
+    },
+  ],
+};
+
+function renderProfile(slug = "cooper-flagg") {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/nba/players/${slug}`]}>
+        <Routes>
+          <Route
+            path="/nba/players/:playerSlug"
+            element={<NbaPlayerProfilePage />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe("NbaPlayerProfilePage", () => {
+  const fetchMock = vi.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders the five sections in order", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => FLAG });
+    renderProfile();
+    expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    expect(screen.getAllByText("Mavericks").length).toBeGreaterThan(0);
+    expect(screen.getByText("Position")).toBeInTheDocument();
+    expect(screen.getByText("2026-27 Regular Season")).toBeInTheDocument();
+    expect(screen.getByText("Career Regular Season")).toBeInTheDocument();
+    expect(screen.getByText("Latest Performance")).toBeInTheDocument();
+    expect(screen.getByText("Last 5 Games")).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading").map((node) => node.textContent);
+    expect(headings).toEqual([
+      "Cooper Flagg",
+      "2026-27 Regular Season",
+      "Career Regular Season",
+      "Latest Performance",
+      "Last 5 Games",
+    ]);
+    expect(screen.getByText("8 (3)")).toBeInTheDocument();
+    expect(screen.getByText("+9")).toBeInTheDocument();
+    expect(screen.getByText("9/17")).toBeInTheDocument();
+    expect(screen.getAllByText("W 128-118").length).toBeGreaterThan(0);
+    expect(screen.getByText("Tue, Dec 22")).toBeInTheDocument();
+    expect(screen.getByText("Dec 21, 2006")).toBeInTheDocument();
+    for (const title of [
+      "2026-27 Regular Season",
+      "Career Regular Season",
+      "Latest Performance",
+      "Last 5 Games",
+    ]) {
+      expect(screen.getByRole("heading", { name: title })).toHaveClass(
+        "font-[family-name:var(--font-ui)]",
+        "tracking-normal",
+      );
+    }
+  });
+
+  it("shows Rookie for zero years of experience", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        bio: { ...FLAG.bio, experience_years: 0 },
+      }),
+    });
+    renderProfile();
+    expect(await screen.findByText("Rookie")).toBeInTheDocument();
+  });
+
+  it("hides bio and keeps empty season and career cards", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        bio: null,
+        season: null,
+        career: null,
+        games: [],
+      }),
+    });
+    renderProfile();
+    expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    expect(screen.queryByText("Position")).not.toBeInTheDocument();
+    expect(screen.getAllByText("No games this season").length).toBeGreaterThan(0);
+    expect(screen.getByText("Career stats unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
+    expect(screen.getByText("Last 5 Games")).toBeInTheDocument();
+  });
+
+  it("shows Player not found on 404", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 404, json: async () => ({}) });
+    renderProfile("nobody-here");
+    expect(await screen.findByText("Player not found")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "← Back" })).toBeInTheDocument();
+  });
+
+  it("shows Unable to load player on other errors", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 502, json: async () => ({}) });
+    renderProfile();
+    expect(await screen.findByText("Unable to load player")).toBeInTheDocument();
+  });
+});

@@ -11,7 +11,8 @@ from fastapi.testclient import TestClient
 
 from app.domains.betting import season_log_cache as cache
 from app.domains.betting.season_log_index import clear_player_index_cache
-from app.domains.nba.player_logs import get_player_logs, player_key_from_slug
+from app.domains.nba.player_logs import get_player_logs
+from app.domains.nba.player_slug import player_slug
 from app.domains.nba.routes import nba_player_logs
 from app.main import app
 
@@ -61,9 +62,16 @@ def _isolate(monkeypatch, tmp_path):
     _write(tmp_path, "Luka Doncic", 33, "2026-12-16")
 
 
-def test_slug_round_trip(tmp_path):
-    assert player_key_from_slug("luka-doncic") == "luka doncic"
-    logs = get_player_logs("luka-doncic", 20)
+@pytest.mark.asyncio
+async def test_slug_round_trip(tmp_path, monkeypatch):
+    async def empty_index():
+        return {}
+
+    monkeypatch.setattr(
+        "app.domains.nba.player_slug.get_nba_player_index", empty_index
+    )
+    assert player_slug("Luka Doncic") == "luka-doncic"
+    logs = await get_player_logs("luka-doncic", 20)
     assert logs.player_key == "luka doncic"
     assert logs.games[0].pts == 33
     assert logs.games[0].opp == "LAL"
@@ -71,7 +79,13 @@ def test_slug_round_trip(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_unknown_player_is_404():
+async def test_unknown_player_is_404(monkeypatch):
+    async def empty_index():
+        return {}
+
+    monkeypatch.setattr(
+        "app.domains.nba.player_slug.get_nba_player_index", empty_index
+    )
     with pytest.raises(HTTPException) as exc:
         await nba_player_logs("nobody-here", Response(), limit=20)
     assert exc.value.status_code == 404

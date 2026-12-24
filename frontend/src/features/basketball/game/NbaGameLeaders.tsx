@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NBA_BOARD } from "./nbaGameLayout";
 import type { GameDetail, GameDetailGameLeaderCard } from "../lib/types";
+import { PlayerNameText } from "./stats/openPlayer";
 
 function GameLeaderHeadshot({ card }: { card: GameDetailGameLeaderCard }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -60,12 +61,12 @@ export function NbaGameLeaders({ detail }: { detail: GameDetail }) {
                   #{card.rank}
                 </span>
               ) : null}
-              <span
-                className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+              <PlayerNameText
+                name={card.lastName}
+                fullName={card.name}
                 title={card.lastName}
-              >
-                {card.lastName}
-              </span>
+                className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+              />
               <span
                 data-testid={`nba-game-leader-team-${card.key}`}
                 className="text-[12px] font-semibold uppercase tracking-wide text-c3"

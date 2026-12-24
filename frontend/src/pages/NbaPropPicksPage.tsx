@@ -16,7 +16,6 @@ import {
 } from "@/features/nba/league/filterNbaPropBoard";
 import { NBA_BOOK_CHIP_ORDER } from "@/features/nba/league/sortNbaPropBoard";
 import { OpenPlayerProvider } from "@/features/basketball/game/stats/openPlayer";
-import { PlayerDrawer } from "@/features/basketball/game/stats/PlayerDrawer";
 import {
   collectBoardBookCountOptions,
   defaultSelectedBookCounts,
@@ -144,7 +143,6 @@ export function NbaPropPicksPage() {
         />
       </section>
     </div>
-    <PlayerDrawer />
     </OpenPlayerProvider>
   );
 }

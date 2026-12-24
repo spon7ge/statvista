@@ -1,6 +1,7 @@
 import { GameSection } from "@/shared/ui/GameSection";
 import { nbaBoardClass } from "./nbaGameLayout";
 import type { GameDetail, GameDetailStarter, GameDetailTeam } from "../lib/types";
+import { PlayerNameText } from "./stats/openPlayer";
 
 type ProjectedStartersProps = {
   detail: GameDetail;
@@ -13,7 +14,10 @@ function StarterRow({ starter }: { starter: GameDetailStarter }) {
         {starter.jersey ? (
           <span className="shrink-0 text-c3">#{starter.jersey}</span>
         ) : null}
-        <span className="truncate font-medium text-c3">{starter.name}</span>
+        <PlayerNameText
+          name={starter.name}
+          className="truncate font-medium text-c3"
+        />
         {starter.gtd ? (
           <span className="shrink-0 rounded-full bg-red-600 px-1.5 py-0.5 text-[12px] font-semibold uppercase leading-none tracking-wide text-c3">
             GTD

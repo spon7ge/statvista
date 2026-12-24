@@ -1,54 +1,87 @@
 import { createContext, useContext, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { playerSlug } from "@/features/nba/playerSlug";
 
-export type OpenPlayer = (
-  name: string,
+const NbaPlayerLinksContext = createContext(false);
+
+export function OpenPlayerProvider({ children }: { children: ReactNode }) {
+  return (
+    <NbaPlayerLinksContext.Provider value={true}>
+      {children}
+    </NbaPlayerLinksContext.Provider>
+  );
+}
+
+const LINK_CLASS =
+  "truncate text-left font-medium text-c3 no-underline hover:text-c4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4";
+
+export function PlayerNameButton({
+  name,
+  fullName,
+  testId,
+}: {
+  name: string;
   extra?: {
     stat?: string;
     line?: number | null;
     opponent?: string;
     side?: string;
-  },
-) => void;
-
-export const OpenPlayerContext = createContext<OpenPlayer>(() => {});
-
-export function playerSlug(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, "-");
-}
-
-export function OpenPlayerProvider({ children }: { children: ReactNode }) {
-  const [params, setParams] = useSearchParams();
-  const open: OpenPlayer = (name, extra) => {
-    const next = new URLSearchParams(params);
-    next.set("player", playerSlug(name));
-    if (extra?.stat) next.set("stat", extra.stat);
-    if (extra?.line != null) next.set("line", String(extra.line));
-    if (extra?.opponent) next.set("opp", extra.opponent);
-    if (extra?.side) next.set("side", extra.side);
-    setParams(next);
   };
-  return <OpenPlayerContext.Provider value={open}>{children}</OpenPlayerContext.Provider>;
-}
-
-export function PlayerNameButton({
-  name,
-  extra,
-  testId,
-}: {
-  name: string;
-  extra?: Parameters<OpenPlayer>[1];
+  fullName?: string;
   testId?: string;
 }) {
-  const open = useContext(OpenPlayerContext);
+  const links = useContext(NbaPlayerLinksContext);
+  if (links) {
+    return (
+      <Link
+        to={`/nba/players/${playerSlug(fullName ?? name)}`}
+        data-testid={testId}
+        className={LINK_CLASS}
+      >
+        {name}
+      </Link>
+    );
+  }
   return (
     <button
       type="button"
       data-testid={testId}
       className="truncate text-left font-medium text-c3"
-      onClick={() => open(name, extra)}
     >
       {name}
     </button>
   );
 }
+
+/** Plain names on shared cards become NBA profile links only when the provider is present. */
+export function PlayerNameText({
+  name,
+  fullName,
+  className,
+  title,
+}: {
+  name: string;
+  fullName?: string;
+  className?: string;
+  title?: string;
+}) {
+  const links = useContext(NbaPlayerLinksContext);
+  if (!links) {
+    return (
+      <span className={className} title={title}>
+        {name}
+      </span>
+    );
+  }
+  return (
+    <Link
+      to={`/nba/players/${playerSlug(fullName ?? name)}`}
+      title={title}
+      className={`${className ?? ""} no-underline hover:text-c4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4`}
+    >
+      {name}
+    </Link>
+  );
+}
+
+export { playerSlug };

@@ -4,6 +4,7 @@ import { nbaBoardClass } from "./nbaGameLayout";
 import type { GameDetail } from "../lib/types";
 import { selectTopPerformers, type TopPerformerCard } from "./selectTopPerformers";
 import { slabInk } from "./WnbaPlayFeed";
+import { PlayerNameText } from "./stats/openPlayer";
 
 function PerformerHeadshot({
   card,
@@ -66,12 +67,12 @@ export function TopPerformers({ detail }: { detail: GameDetail }) {
               <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
                 {card.value}
               </span>
-              <span
-                className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+              <PlayerNameText
+                name={card.lastName}
+                fullName={card.fullName}
                 title={card.lastName}
-              >
-                {card.lastName}
-              </span>
+                className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+              />
               <span
                 data-testid={`${testIdPrefix}-team-${card.key}`}
                 className={`text-[12px] font-semibold uppercase tracking-wide ${ink}`}

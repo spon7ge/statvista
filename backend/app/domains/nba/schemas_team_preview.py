@@ -19,6 +19,7 @@ class NbaTeamLeaderCard(BaseModel):
     value: str
     player_id: str
     last_name: str
+    name: str
     headshot_url: str | None = None
 
 

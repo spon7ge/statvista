@@ -1,0 +1,29 @@
+{
+  "athlete": {
+    "id": "3945274",
+    "displayName": "Luka Doncic",
+    "jersey": "77",
+    "displayJersey": "#77",
+    "position": {
+      "abbreviation": "G",
+      "displayName": "Guard",
+      "name": "Guard"
+    },
+    "displayHeight": "6' 8\"",
+    "displayWeight": "230 lbs",
+    "displayDOB": "28/2/1999",
+    "age": 27,
+    "displayExperience": "9th Season",
+    "debutYear": 2018,
+    "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nba/players/full/3945274.png"
+    },
+    "team": {
+      "id": "13",
+      "abbreviation": "LAL",
+      "displayName": "Los Angeles Lakers",
+      "name": "Lakers",
+      "shortDisplayName": "Lakers"
+    }
+  }
+}

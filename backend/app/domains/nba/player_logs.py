@@ -8,20 +8,16 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.domains.betting.player_match_keys import match_player_key
 from app.domains.betting.season_log_cache import read_cached_logs, season_logs_status
 from app.domains.betting.season_log_index import cached_player_index
 from app.domains.nba.game_players import _float, _stats_as_of
+from app.domains.nba.player_slug import resolve_nba_player_key
 from app.domains.nba.prop_board_form import opponent_abbrev_from_split
 from app.domains.nba.schemas_player_logs import PlayerLogGame, PlayerLogsResponse
 
 
-def player_key_from_slug(slug: str) -> str:
-    return match_player_key(slug.replace("-", " "))
-
-
-def get_player_logs(slug: str, limit: int) -> PlayerLogsResponse:
-    key = player_key_from_slug(slug)
+async def get_player_logs(slug: str, limit: int) -> PlayerLogsResponse:
+    key, _index, _espn_ok = await resolve_nba_player_key(slug)
     if not key:
         raise LookupError("Player not found")
     logs = read_cached_logs("nba")

@@ -1,0 +1,17 @@
+{
+  "id": "5041939",
+  "displayName": "Cooper Flagg",
+  "jersey": "32",
+  "position": {
+    "abbreviation": "F"
+  },
+  "displayHeight": "6' 9\"",
+  "height": 81.0,
+  "displayWeight": "205 lbs",
+  "weight": 205.0,
+  "dateOfBirth": "2006-12-21T08:00Z",
+  "age": 20,
+  "experience": {
+    "years": 2
+  }
+}

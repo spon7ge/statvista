@@ -313,6 +313,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nba/players/{player_slug}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nba Player Profile */
+        get: operations["nba_player_profile_api_nba_players__player_slug__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nba/props/board": {
         parameters: {
             query?: never;
@@ -2400,6 +2417,8 @@ export interface components {
             label: string;
             /** Last Name */
             last_name: string;
+            /** Name */
+            name: string;
             /** Player Id */
             player_id: string;
             /** Rank */
@@ -2675,6 +2694,8 @@ export interface components {
             label: string;
             /** Last Name */
             last_name: string;
+            /** Name */
+            name: string;
             /** Player Id */
             player_id: string;
             /** Rank */
@@ -3451,6 +3472,142 @@ export interface components {
             stats_as_of: components["schemas"]["StatsAsOf"];
             /** Team Abbrev */
             team_abbrev: string | null;
+        };
+        /** PlayerProfileAverages */
+        PlayerProfileAverages: {
+            /** Apg */
+            apg: number | null;
+            /** Bpg */
+            bpg: number | null;
+            /** Fg3 Pct */
+            fg3_pct: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Ft Pct */
+            ft_pct: number | null;
+            /** Gp */
+            gp: number;
+            /** Mpg */
+            mpg: number | null;
+            /** Ppg */
+            ppg: number | null;
+            /** Rpg */
+            rpg: number | null;
+            /** Spg */
+            spg: number | null;
+            /** Ts Pct */
+            ts_pct: number | null;
+        };
+        /** PlayerProfileBio */
+        PlayerProfileBio: {
+            /** Age */
+            age: number | null;
+            /** Birth Date */
+            birth_date: string | null;
+            /** Experience Years */
+            experience_years: number | null;
+            /** Height */
+            height: string | null;
+            /** Jersey */
+            jersey: string | null;
+            /** Position */
+            position: string | null;
+            /** Weight */
+            weight: string | null;
+        };
+        /** PlayerProfileGame */
+        PlayerProfileGame: {
+            /** Ast */
+            ast: number | null;
+            /** Blk */
+            blk: number | null;
+            /** Date */
+            date: string;
+            /** Fg3A */
+            fg3a: number | null;
+            /** Fg3M */
+            fg3m: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Fta */
+            fta: number | null;
+            /** Ftm */
+            ftm: number | null;
+            /** Home Away */
+            home_away: ("away" | "home") | null;
+            /** Min */
+            min: number | null;
+            /** Opp */
+            opp: string | null;
+            /** Opp Score */
+            opp_score: number | null;
+            /** Oreb */
+            oreb: number | null;
+            /** Pf */
+            pf: number | null;
+            /** Plus Minus */
+            plus_minus: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Reb */
+            reb: number | null;
+            /** Stl */
+            stl: number | null;
+            /** Team Score */
+            team_score: number | null;
+            /** Tov */
+            tov: number | null;
+            /** Ts Pct */
+            ts_pct: number | null;
+            /** Wl */
+            wl: string | null;
+        };
+        /** PlayerProfileResponse */
+        PlayerProfileResponse: {
+            bio: components["schemas"]["PlayerProfileBio"] | null;
+            career: components["schemas"]["PlayerProfileAverages"] | null;
+            /** Games */
+            games: components["schemas"]["PlayerProfileGame"][];
+            /** Headshot Url */
+            headshot_url: string | null;
+            /** Name */
+            name: string;
+            season: components["schemas"]["PlayerProfileSeason"] | null;
+            /** Slug */
+            slug: string;
+            /** Team Abbrev */
+            team_abbrev: string | null;
+            /** Team Name */
+            team_name: string | null;
+        };
+        /** PlayerProfileSeason */
+        PlayerProfileSeason: {
+            /** Apg */
+            apg: number | null;
+            /** Bpg */
+            bpg: number | null;
+            /** Fg3 Pct */
+            fg3_pct: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Ft Pct */
+            ft_pct: number | null;
+            /** Gp */
+            gp: number;
+            /** Label */
+            label: string;
+            /** Mpg */
+            mpg: number | null;
+            /** Ppg */
+            ppg: number | null;
+            /** Rpg */
+            rpg: number | null;
+            /** Spg */
+            spg: number | null;
+            /** Ts Pct */
+            ts_pct: number | null;
         };
         /** StatLine */
         StatLine: {
@@ -4836,6 +4993,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlayerLogsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nba_player_profile_api_nba_players__player_slug__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlayerProfileResponse"];
                 };
             };
             /** @description Validation Error */

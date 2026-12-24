@@ -353,6 +353,7 @@ describe("NbaPregameCenter", () => {
           value: "32.5",
           player_id: "1",
           last_name: "Doncic",
+          name: "Luka Doncic",
           headshot_url: null,
         },
       ],

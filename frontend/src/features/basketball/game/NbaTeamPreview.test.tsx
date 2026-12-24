@@ -110,6 +110,7 @@ describe("NbaTeamPreview", () => {
               value: "1.4",
               player_id: "6",
               last_name: "Murray-Boyles",
+              name: "Collin Murray-Boyles",
               headshot_url: null,
             },
           ],

@@ -15,7 +15,6 @@ import {
 import { useNbaGameDetail } from "@/features/basketball/hooks/useNbaGameDetail";
 import { mapGameDetail } from "@/features/basketball/lib/mapGameDetail";
 import { OpenPlayerProvider } from "@/features/basketball/game/stats/openPlayer";
-import { PlayerDrawer } from "@/features/basketball/game/stats/PlayerDrawer";
 
 const PAGE_SHELL = `w-full space-y-[13px] py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
@@ -115,7 +114,6 @@ export function NbaGameDetailPage() {
           </div>
         </div>
       </GamesPageFrame>
-      <PlayerDrawer />
     </OpenPlayerProvider>
   );
 }

@@ -71,6 +71,7 @@ export type GameDetailGameLeaderCard = {
   value: string;
   playerId: string;
   lastName: string;
+  name?: string;
   teamAbbrev: string;
   side: "away" | "home";
   headshotUrl: string | null;

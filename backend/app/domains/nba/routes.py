@@ -12,6 +12,7 @@ from app.domains.nba.game_detail import get_game_detail, is_valid_espn_event_id
 from app.domains.nba.game_players import get_nba_game_players
 from app.domains.nba.kalshi_prediction import get_kalshi_prediction
 from app.domains.nba.player_logs import get_player_logs
+from app.domains.nba.player_profile import EspnUnavailable, get_player_profile
 from app.domains.nba.odds import NbaOddsResponse, get_today_odds
 from app.domains.nba.prop_board import (
     UnknownBoardBookError,
@@ -22,6 +23,7 @@ from app.domains.nba.schemas_game_detail import NbaGameDetail
 from app.domains.nba.schemas_kalshi_prediction import NbaKalshiPrediction
 from app.domains.nba.schemas_game_players import GamePlayersResponse
 from app.domains.nba.schemas_player_logs import PlayerLogsResponse
+from app.domains.nba.schemas_player_profile import PlayerProfileResponse
 from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
 from app.domains.nba.schemas_scoreboard import NbaScoreboardResponse
 from app.domains.nba.schemas_team_preview import NbaTeamPreviewResponse
@@ -164,6 +166,28 @@ async def nba_kalshi_prediction(
         ) from exc
 
 
+@router.get("/nba/players/{player_slug}/profile", response_model=PlayerProfileResponse)
+async def nba_player_profile(
+    player_slug: str,
+    response: Response,
+) -> PlayerProfileResponse:
+    response.headers["Cache-Control"] = "private, max-age=300"
+    try:
+        return await get_player_profile(player_slug)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Player not found",
+            headers=_NO_STORE,
+        ) from exc
+    except EspnUnavailable as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Player is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
 @router.get("/nba/players/{player_slug}/logs", response_model=PlayerLogsResponse)
 async def nba_player_logs(
     player_slug: str,
@@ -172,7 +196,7 @@ async def nba_player_logs(
 ) -> PlayerLogsResponse:
     response.headers["Cache-Control"] = "private, max-age=300"
     try:
-        return get_player_logs(player_slug, limit)
+        return await get_player_logs(player_slug, limit)
     except LookupError as exc:
         raise HTTPException(
             status_code=404,

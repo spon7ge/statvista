@@ -44,6 +44,7 @@ REQUIRED_NBA_PATHS = (
     "/api/nba/games/{espn_event_id}/team-preview",
     "/api/nba/games/{espn_event_id}/players",
     "/api/nba/players/{player_slug}/logs",
+    "/api/nba/players/{player_slug}/profile",
     "/api/nba/odds/today",
     "/api/nba/props/board",
     "/api/nba/quotes/closing",

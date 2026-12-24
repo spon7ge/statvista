@@ -1,0 +1,29 @@
+{
+  "athlete": {
+    "id": "5041939",
+    "displayName": "Cooper Flagg",
+    "jersey": "32",
+    "displayJersey": "#32",
+    "position": {
+      "abbreviation": "F",
+      "displayName": "Forward",
+      "name": "Forward"
+    },
+    "displayHeight": "6' 9\"",
+    "displayWeight": "205 lbs",
+    "displayDOB": "21/12/2006",
+    "age": 20,
+    "displayExperience": "2nd Season",
+    "debutYear": null,
+    "headshot": {
+      "href": "https://a.espncdn.com/i/headshots/nba/players/full/5041939.png"
+    },
+    "team": {
+      "id": "6",
+      "abbreviation": "DAL",
+      "displayName": "Dallas Mavericks",
+      "name": "Mavericks",
+      "shortDisplayName": "Mavericks"
+    }
+  }
+}

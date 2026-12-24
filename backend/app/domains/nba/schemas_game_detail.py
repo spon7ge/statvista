@@ -115,6 +115,7 @@ class NbaGameLeaderCard(BaseModel):
     value: str
     player_id: str
     last_name: str
+    name: str
     team_abbrev: str
     side: Literal["away", "home"]
     headshot_url: str | None = None

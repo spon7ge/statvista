@@ -1,0 +1,17 @@
+{
+  "id": "3945274",
+  "displayName": "Luka Doncic",
+  "jersey": "77",
+  "position": {
+    "abbreviation": "G"
+  },
+  "displayHeight": "6' 8\"",
+  "height": 80.0,
+  "displayWeight": "230 lbs",
+  "weight": 230.0,
+  "dateOfBirth": "1999-02-28T08:00Z",
+  "age": 27,
+  "experience": {
+    "years": 9
+  }
+}

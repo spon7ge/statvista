@@ -3,6 +3,7 @@ import type { ApiNbaTeamPreviewResponse } from "@/shared/lib/api";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NBA_BOARD, NBA_BOARD_FLUSH } from "./nbaGameLayout";
 import { resolveNbaTeamColor } from "../league/nbaTeamColors";
+import { PlayerNameText } from "./stats/openPlayer";
 
 type TeamLeaderCard = {
   key: "ppg" | "rpg" | "apg" | "bpg" | "spg";
@@ -11,6 +12,7 @@ type TeamLeaderCard = {
   value: string;
   playerId: string;
   lastName: string;
+  name?: string;
   headshotUrl: string | null;
 };
 
@@ -83,6 +85,7 @@ function mapLeader(
     value: card.value,
     playerId: card.player_id,
     lastName: card.last_name,
+    name: card.name,
     headshotUrl: card.headshot_url,
   };
 }
@@ -218,12 +221,12 @@ function TeamLeadersSection({
                 className="text-[14px] text-c3"
               >{`#${card.rank}`}</span>
             ) : null}
-            <span
-              className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+            <PlayerNameText
+              name={card.lastName}
+              fullName={card.name}
               title={card.lastName}
-            >
-              {card.lastName}
-            </span>
+              className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+            />
             <TeamLeaderHeadshot card={card} />
           </div>
         ))}
@@ -260,9 +263,10 @@ function RosterTable({ rows }: { rows: RosterSeasonRow[] }) {
                   key={row.playerId}
                   className="flex items-baseline gap-3 border-b border-line py-1.5 text-[18px]"
                 >
-                  <span className="w-44 shrink-0 truncate whitespace-nowrap text-c3">
-                    {row.name}
-                  </span>
+                  <PlayerNameText
+                    name={row.name}
+                    className="w-44 shrink-0 truncate whitespace-nowrap text-c3"
+                  />
                   <div className="flex gap-x-3 ">
                     {rosterValues(row).map((value, colIndex) => (
                       <span
