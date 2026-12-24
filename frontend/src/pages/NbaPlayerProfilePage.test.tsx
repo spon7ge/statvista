@@ -360,4 +360,184 @@ describe("NbaPlayerProfilePage", () => {
     renderProfile();
     expect(await screen.findByText("Unable to load player")).toBeInTheDocument();
   });
+
+  it("lists upcoming props under Career Regular Season", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/props/board")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            as_of: "2099-01-01T00:00:00Z",
+            warnings: [],
+            rows: [
+              propRow({ stat: "points", side: "over", line: 24.5, season_avg: 26.7 }),
+              propRow({
+                stat: "points",
+                side: "under",
+                line: 24.5,
+                season_avg: 26.7,
+                market_label: "Under 24.5 Points",
+              }),
+              propRow({
+                stat: "rebounds",
+                side: "over",
+                line: 6.5,
+                season_avg: 6.9,
+                market_label: "Over 6.5 Rebounds",
+              }),
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => FLAG };
+    });
+    renderProfile();
+    expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    const career = screen.getByRole("heading", { name: "Career Regular Season" });
+    const props = await screen.findByRole("heading", { name: "Props" });
+    expect(
+      career.compareDocumentPosition(props) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const box = props.closest("section") as HTMLElement;
+    expect(within(box).getByRole("button", { name: "Bookmaker" })).toHaveTextContent(
+      "PrizePicks",
+    );
+    expect(within(box).getByText("Points")).toBeInTheDocument();
+    expect(within(box).getByText("24.5")).toBeInTheDocument();
+    expect(within(box).getByText("26.7")).toBeInTheDocument();
+    expect(within(box).getByText("Rebounds")).toBeInTheDocument();
+    expect(within(box).getByText("6.5")).toBeInTheDocument();
+    expect(within(box).getAllByText("-137").length).toBeGreaterThan(0);
+  });
+
+  it("hides the props box when the player has no lines", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/props/board")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ as_of: "2099-01-01T00:00:00Z", warnings: [], rows: [] }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => FLAG };
+    });
+    renderProfile();
+    expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Props" })).not.toBeInTheDocument();
+  });
+
+  it("switches the props bookmaker", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/props/board")) {
+        const draftkings = url.includes("book=draftkings");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            as_of: "2099-01-01T00:00:00Z",
+            warnings: [],
+            rows: [
+              propRow({
+                stat: "points",
+                side: "over",
+                line: draftkings ? 25.5 : 24.5,
+                season_avg: 26.7,
+                anchor: {
+                  book: draftkings ? "draftkings" : "prizepicks",
+                  american: draftkings ? -110 : -137,
+                  url: null,
+                  line: draftkings ? 25.5 : 24.5,
+                  devig_pct: null,
+                  over_american: draftkings ? -110 : -137,
+                  under_american: draftkings ? -110 : -137,
+                },
+              }),
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => FLAG };
+    });
+    renderProfile();
+    const props = await screen.findByRole("heading", { name: "Props" });
+    const box = props.closest("section") as HTMLElement;
+    expect(within(box).getByText("24.5")).toBeInTheDocument();
+    await user.click(within(box).getByRole("button", { name: "Bookmaker" }));
+    const list = screen.getByRole("listbox", { name: "Bookmaker" });
+    expect(within(list).getByRole("option", { name: "DraftKings" }).querySelector("svg")).not.toBeNull();
+    expect(within(list).getByRole("option", { name: "PrizePicks" }).querySelector("svg")).not.toBeNull();
+    await user.click(within(list).getByRole("option", { name: "DraftKings" }));
+    expect(await within(box).findByText("25.5")).toBeInTheDocument();
+    expect(within(box).getByText("-110")).toBeInTheDocument();
+    expect(within(box).getByRole("button", { name: "Bookmaker" })).toHaveTextContent(
+      "DraftKings",
+    );
+  });
 });
+
+function propRow(
+  over: Partial<{
+    stat: string;
+    side: "over" | "under";
+    line: number;
+    season_avg: number;
+    market_label: string;
+    anchor: {
+      book: string;
+      american: number;
+      url: null;
+      line: number;
+      devig_pct: null;
+      over_american: number;
+      under_american: number;
+    };
+  }> = {},
+) {
+  const line = over.line ?? 24.5;
+  return {
+    player_name: "Cooper Flagg",
+    player_key: "cooper flagg",
+    headshot_url: null,
+    team_abbrev: "DAL",
+    opponent_abbrev: "SAC",
+    home_away: "away",
+    stat: over.stat ?? "points",
+    market_label: over.market_label ?? "Over 24.5 Points",
+    side: over.side ?? "over",
+    line,
+    game_id: "401910200",
+    game_start_at: "2099-12-24T03:00:00Z",
+    anchor: over.anchor ?? {
+      book: "prizepicks",
+      american: -137,
+      url: null,
+      line,
+      devig_pct: null,
+      over_american: -137,
+      under_american: -137,
+    },
+    books: [],
+    fair_pct: null,
+    ip_pct: 55,
+    opp_def_rank: null,
+    opp_def_label: null,
+    opp_pace_rank: null,
+    opp_pace_label: null,
+    hit_l5: null,
+    hit_l10: null,
+    hit_l15: null,
+    hit_h2h: null,
+    hits_l10: null,
+    hits_h2h: null,
+    last10: [],
+    season_avg: over.season_avg ?? 26.7,
+    l10_avg: null,
+    l10_span_days: null,
+    l10_missed: null,
+  };
+}

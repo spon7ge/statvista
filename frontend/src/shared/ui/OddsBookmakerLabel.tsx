@@ -26,16 +26,25 @@ const BOOK_ICONS: Record<string, string> = {
 type Props = {
   sportsbook: string;
   label: string;
-  testId: string;
+  testId?: string;
+  className?: string;
 };
 
-export function OddsBookmakerLabel({ sportsbook, label, testId }: Props) {
+export function OddsBookmakerLabel({
+  sportsbook,
+  label,
+  testId,
+  className,
+}: Props) {
   const icon = BOOK_ICONS[sportsbook.trim().toLowerCase()];
 
   return (
-    <p
+    <span
       data-testid={testId}
-      className="flex items-center justify-start gap-1.5 text-left text-sm font-bold text-c3"
+      className={
+        className ??
+        "flex items-center justify-start gap-1.5 text-left text-sm font-bold text-c3"
+      }
     >
       {icon ? (
         <span
@@ -45,6 +54,6 @@ export function OddsBookmakerLabel({ sportsbook, label, testId }: Props) {
         />
       ) : null}
       {label}
-    </p>
+    </span>
   );
 }

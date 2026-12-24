@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
@@ -7,7 +7,11 @@ import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
 import { resolveNbaTeamColor } from "@/features/basketball/league/nbaTeamColors";
 import { nbaTeamLogoUrl } from "@/features/nba/league/nbaTeamLogos";
 import { nbaTeamName } from "@/features/basketball/league/nbaTeamNames";
+import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
+import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
 import { useNbaPlayerProfile } from "@/features/nba/hooks/useNbaPlayerProfile";
+import { useNbaPropBoard } from "@/features/nba/hooks/useNbaPropBoard";
+import { NBA_BOOK_CHIP_ORDER } from "@/features/nba/league/sortNbaPropBoard";
 import {
   dash,
   formatBioDate,
@@ -15,7 +19,14 @@ import {
   formatLogDate,
   oneDecimal,
 } from "@/features/nba/player/nbaPlayerDates";
+import {
+  groupPlayerPropLines,
+  type PlayerPropLine,
+} from "@/features/nba/player/nbaPlayerProps";
 import type { ApiNbaPlayerProfile } from "@/shared/lib/api";
+import { excludeStartedPropRows, usePregameNow } from "@/shared/lib/pregameProps";
+import { IconChevron } from "@/shared/ui/Icons";
+import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
 
 const PAGE_SHELL = `w-full overflow-x-clip py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const COLUMN = `${NBA_GAME_WRAP} mx-auto w-full max-w-[860px]`;
@@ -379,6 +390,175 @@ function splitCell(row: SplitLine, key: (typeof SPLIT_COLUMNS)[number][0]): stri
   return oneDecimal(row[key]);
 }
 
+function propOdds(line: PlayerPropLine): string {
+  if (
+    line.overAmerican != null &&
+    line.underAmerican != null &&
+    line.overAmerican === line.underAmerican
+  ) {
+    return formatAmericanOdds(line.overAmerican);
+  }
+  const over =
+    line.overAmerican == null ? "—" : `O ${formatAmericanOdds(line.overAmerican)}`;
+  const under =
+    line.underAmerican == null ? "—" : `U ${formatAmericanOdds(line.underAmerican)}`;
+  if (line.overAmerican == null && line.underAmerican == null) return "—";
+  if (line.overAmerican == null) return under;
+  if (line.underAmerican == null) return over;
+  return `${over} / ${under}`;
+}
+
+function BookmakerMenu({
+  book,
+  onChange,
+}: {
+  book: string;
+  onChange: (next: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: MouseEvent) {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setOpen(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-label="Bookmaker"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex items-center gap-1.5 rounded-[16px] bg-c1 px-2.5 py-1.5 text-[18px] font-medium text-c3 transition-colors hover:text-c4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4"
+      >
+        <OddsBookmakerLabel
+          sportsbook={book}
+          label={bookDisplayName(book)}
+          className="flex items-center gap-1.5 text-[18px] font-medium text-c3"
+        />
+        <IconChevron className="size-3.5" />
+      </button>
+      {open ? (
+        <ul
+          id={listId}
+          role="listbox"
+          aria-label="Bookmaker"
+          className="absolute top-full right-0 z-20 mt-1.5 max-h-56 min-w-[12rem] overflow-y-auto rounded-[16px] border border-line bg-c1 py-0.5"
+        >
+          {NBA_BOOK_CHIP_ORDER.map((value) => {
+            const selected = value === book;
+            return (
+              <li key={value}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  className={`flex w-full items-center px-2.5 py-1.5 text-left text-[18px] text-c3 hover:bg-c2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4 ${
+                    selected ? "bg-c2" : ""
+                  }`}
+                  onClick={() => {
+                    onChange(value);
+                    setOpen(false);
+                  }}
+                >
+                  <OddsBookmakerLabel
+                    sportsbook={value}
+                    label={bookDisplayName(value)}
+                    className="flex items-center gap-1.5 text-[18px] font-medium text-c3"
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+function PlayerPropsCard({ profile }: { profile: Profile }) {
+  const [book, setBook] = useState("prizepicks");
+  const [hasLines, setHasLines] = useState(false);
+  const board = useNbaPropBoard(book);
+  const now = usePregameNow();
+  const lines = groupPlayerPropLines(
+    excludeStartedPropRows(board.data?.rows ?? [], now),
+    { name: profile.name, slug: profile.slug },
+  );
+
+  useEffect(() => {
+    setHasLines(false);
+    setBook("prizepicks");
+  }, [profile.slug]);
+
+  useEffect(() => {
+    if (lines.length > 0) setHasLines(true);
+  }, [lines.length]);
+
+  if (!hasLines && lines.length === 0) return null;
+
+  return (
+    <section className="relative z-10 rounded-[16px] border border-line bg-c2">
+      <div className="flex items-center justify-between gap-[13px] px-[13px] pt-[9px]">
+        <h2 className="font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
+          Props
+        </h2>
+        <div className="flex items-center gap-2 text-[14px] text-c3">
+          Bookmaker
+          <BookmakerMenu book={book} onChange={setBook} />
+        </div>
+      </div>
+      {lines.length === 0 ? (
+        <p className="px-[13px] py-[13px] text-[18px] text-c3">No lines</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead>
+              <tr className="text-[14px] text-c3 opacity-80">
+                <th className="px-[13px] py-[9px] font-medium">Prop</th>
+                <th className="px-[13px] py-[9px] text-right font-medium">Line</th>
+                <th className="px-[13px] py-[9px] text-right font-medium">Odds</th>
+                <th className="px-[13px] py-[9px] text-right font-medium">Avg</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((line) => (
+                <tr key={line.stat} className="border-t border-line text-[18px] text-c3">
+                  <td className="px-[13px] py-[9px]">{line.label}</td>
+                  <td className="px-[13px] py-[9px] text-right tabular-nums">
+                    {oneDecimal(line.line)}
+                  </td>
+                  <td className="px-[13px] py-[9px] text-right tabular-nums">
+                    {propOdds(line)}
+                  </td>
+                  <td className="px-[13px] py-[9px] text-right tabular-nums">
+                    {oneDecimal(line.avg)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
 function ProfileBody({ profile }: { profile: Profile }) {
   const color = resolveNbaTeamColor(profile.team_abbrev ?? "", "#1e1c16");
   const ink = slabInk(color);
@@ -479,6 +659,7 @@ function ProfileBody({ profile }: { profile: Profile }) {
             averages={profile.career}
             empty="Career stats unavailable"
           />
+          <PlayerPropsCard profile={profile} />
         </div>
         <div className="flex min-w-0 flex-col gap-[13px]">
           {latest ? (
