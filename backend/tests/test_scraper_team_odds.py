@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from app.core.scraper_team_odds import (
     SCRAPER_BOOKS,
@@ -15,6 +16,9 @@ from app.core.scraper_team_odds import (
     load_scraper_team_odds,
 )
 from app.domains.nba import odds as nba_odds
+from app.domains.nfl import odds as nfl_odds
+from app.domains.nfl.prop_stat_keys import canonical_nfl_stat_key
+from src.odds.propline import LEAGUES as PROPLINE_LEAGUES
 
 
 def _write(path: Path, payload: dict) -> None:
@@ -772,13 +776,20 @@ def test_api_quotes_become_book_boards(monkeypatch):
     assert (game.spread_team_abbrev, game.spread_line, game.total) == ("SAS", -3.5, 214.5)
 
 
-def test_nba_reads_the_api_only_when_switched_on(monkeypatch):
-    monkeypatch.setattr(nba_odds, "load_scraper_team_odds", lambda *_, **__: [])
+@pytest.mark.parametrize(("league", "module"), [("nba", nba_odds), ("nfl", nfl_odds)])
+def test_league_reads_the_api_only_when_switched_on(monkeypatch, league, module):
+    monkeypatch.setattr(module, "load_scraper_team_odds", lambda *_, **__: [])
     monkeypatch.setattr(
-        nba_odds, "load_api_team_odds", lambda _: (_ for _ in ()).throw(RuntimeError("api"))
+        module, "load_api_team_odds", lambda _: (_ for _ in ()).throw(RuntimeError("api"))
     )
-    for leagues, error in ((frozenset(), None), (frozenset({"nba"}), "api")):
-        nba_odds._cache.clear()
-        monkeypatch.setattr(nba_odds, "ODDS_PROPLINE_LEAGUES", leagues)
-        assert asyncio.run(nba_odds.get_today_odds()).error == error
-    nba_odds._cache.clear()
+    for leagues, error in ((frozenset(), None), (frozenset({league}), "api")):
+        module._cache.clear()
+        monkeypatch.setattr(module, "ODDS_PROPLINE_LEAGUES", leagues)
+        assert asyncio.run(module.get_today_odds()).error == error
+    module._cache.clear()
+
+
+def test_every_propline_nfl_stat_name_reaches_the_prop_board():
+    for names in PROPLINE_LEAGUES["nfl"].props.values():
+        assert len({canonical_nfl_stat_key(name) for name in names} - {None}) == 1, names
+        assert None not in {canonical_nfl_stat_key(name) for name in names}, names

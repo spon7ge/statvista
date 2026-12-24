@@ -96,9 +96,10 @@ def test_props_come_only_from_the_players_next_game():
         {"suspended_at": SEEN},
         {"period": "1h"},
         {"line_type": "milestone"},
+        {"line_type": "alternate"},
     ],
 )
-def test_props_that_are_not_open_full_game_lines_are_skipped(market: dict):
+def test_props_that_are_not_open_full_game_mains_are_skipped(market: dict):
     event = _event(
         "e1", NOW + timedelta(hours=3), {"fanduel": [_points("Jalen Brunson", 27.5, **market)]}
     )
@@ -154,3 +155,31 @@ def test_run_without_a_key_fails_and_makes_no_request(monkeypatch: pytest.Monkey
     monkeypatch.delenv("PROPLINE_API_KEY", raising=False)
     monkeypatch.setattr(propline, "fetch", lambda *_: pytest.fail("made a request"))
     assert propline.run("nba", dry_run=True) == 1
+
+
+def test_anytime_touchdowns_are_half_lines_however_the_book_lists_them():
+    def touchdown(*outcomes: dict) -> dict:
+        return {"key": "player_anytime_td", "line_type": "main", "outcomes": list(outcomes)}
+
+    books = {
+        "bovada": [touchdown(_outcome("AJ Dillon (PHI)", 825, description="AJ Dillon (PHI)"))],
+        "kalshi": [
+            touchdown(
+                _outcome("Yes", 1011, description="AJ Dillon"),
+                _outcome("No", -1329, description="AJ Dillon"),
+            )
+        ],
+        "novig": [touchdown(_outcome("Over", 900, 0.5, description="AJ Dillon"))],
+    }
+    boards = to_boards("nfl", [_event("e1", NOW + timedelta(hours=3), books)], now=NOW)
+    seen = {
+        (book, q.subject_name, q.market_raw, q.side, float(q.line), q.price_american)
+        for book, board in boards.items()
+        for q in board.quotes
+    }
+    assert seen == {
+        ("bovada", "AJ Dillon", "touchdowns", "over", 0.5, 825),
+        ("kalshi", "AJ Dillon", "touchdowns", "over", 0.5, 1011),
+        ("kalshi", "AJ Dillon", "touchdowns", "under", 0.5, -1329),
+        ("novig", "AJ Dillon", "touchdowns", "over", 0.5, 900),
+    }

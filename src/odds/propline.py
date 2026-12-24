@@ -18,10 +18,12 @@ from __future__ import annotations
 import argparse
 import logging
 import os
+import re
 import sys
 import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any
 
 import requests
@@ -63,6 +65,9 @@ _PRICING = {
 _NO_TEAM_LINES = frozenset({"prizepicks", "underdog"})
 _GAME_MARKETS = {"h2h": "moneyline", "spreads": "spread", "totals": "total"}
 
+# Bovada lists touchdown scorers as "AJ Dillon (PHI)".
+_TEAM_SUFFIX = re.compile(r"\s*\([A-Z]{2,3}\)$")
+
 # PropLine market -> (PrizePicks name, Underdog name, every other book's name).
 # Each name is the one that book's scraper stores, so stat lookups keep working.
 _BASKETBALL_PROPS = {
@@ -79,6 +84,48 @@ _BASKETBALL_PROPS = {
         "points_rebounds_assists",
     ),
 }
+# Every name here has to resolve in the backend's ``canonical_nfl_stat_key``.
+_FOOTBALL_PROPS = {
+    "player_pass_yds": ("Pass Yards", "passing_yards", "passing_yards"),
+    "player_pass_tds": ("Pass TDs", "passing_tds", "passing_touchdowns"),
+    "player_pass_attempts": ("Pass Attempts", "passing_attempts", "passing_attempts"),
+    "player_pass_completions": (
+        "Pass Completions",
+        "passing_completions",
+        "passing_completions",
+    ),
+    "player_pass_interceptions": ("Interceptions", "interceptions", "interceptions"),
+    "player_pass_rush_yds": (
+        "Pass+Rush Yards",
+        "passing_rushing_yards",
+        "passing_rushing_yards",
+    ),
+    "player_longest_completion": (
+        "Longest Completion",
+        "longest_completion",
+        "longest_completion",
+    ),
+    "player_rush_yds": ("Rush Yards", "rushing_yards", "rushing_yards"),
+    "player_rush_attempts": ("Rush Attempts", "rushing_attempts", "rushing_attempts"),
+    "player_rush_longest": ("Longest Rush", "longest_rush", "longest_rush"),
+    "player_receptions": ("Receptions", "receptions", "receptions"),
+    "player_reception_yds": ("Receiving Yards", "receiving_yards", "receiving_yards"),
+    "player_reception_longest": (
+        "Longest Reception",
+        "longest_reception",
+        "longest_reception",
+    ),
+    "player_rush_reception_yds": (
+        "Rush+Rec Yards",
+        "rushing_receiving_yards",
+        "rushing_receiving_yards",
+    ),
+    "player_anytime_td": ("Anytime TD", "anytime_td", "touchdowns"),
+    "player_kicking_points": ("Kicking Points", "kicking_points", "kicking_points"),
+    "player_field_goals_made": ("FG Made", "field_goals_made", "field_goals_made"),
+    "player_sacks": ("Sacks", "sacks", "sacks"),
+    "player_tackles_assists": ("Tackles+Assists", "tackles_assists", "tackles_assists"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +134,10 @@ class _League:
     props: dict[str, tuple[str, str, str]]
 
 
-LEAGUES = {"nba": _League("basketball_nba", _BASKETBALL_PROPS)}
+LEAGUES = {
+    "nba": _League("basketball_nba", _BASKETBALL_PROPS),
+    "nfl": _League("football_nfl", _FOOTBALL_PROPS),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -241,6 +291,16 @@ def _price_fields(book: str, outcome: dict[str, Any]) -> dict[str, Any]:
     return fields
 
 
+def _side_and_line(market: dict[str, Any], outcome: dict[str, Any]) -> tuple[str, Decimal | None]:
+    """Over or under and the line. A yes/no touchdown is the same bet as 0.5."""
+    side = str(outcome.get("name") or "").strip().lower()
+    line = _decimal(outcome.get("point"))
+    if market.get("key") == "player_anytime_td" and line is None:
+        # Some books answer yes or no, others list the scorer's name for yes.
+        return ("under" if side == "no" else "over"), Decimal("0.5")
+    return side, line
+
+
 def _prop_quotes(
     league: str,
     book: str,
@@ -251,8 +311,9 @@ def _prop_quotes(
     next_game: dict[str, str],
     scraped_at: datetime,
 ) -> list[NormalizedQuote]:
-    # "25+ points" ladders have no under and would share a key with the 24.5 line.
-    if market.get("line_type") == "milestone":
+    # The prop boards show main lines only. Alternates are most of the response,
+    # and each stored quote costs one statement per run.
+    if market.get("line_type") != "main":
         return []
     prizepicks_name, underdog_name, book_name = names
     market_raw = {"prizepicks": prizepicks_name, "underdog": underdog_name}.get(
@@ -260,16 +321,15 @@ def _prop_quotes(
     )
     quotes: list[NormalizedQuote] = []
     for outcome in market.get("outcomes") or []:
-        player = _text(outcome.get("description"))
-        line = _decimal(outcome.get("point"))
-        side = str(outcome.get("name") or "").strip().lower()
+        player = _TEAM_SUFFIX.sub("", _text(outcome.get("description")) or "")
+        side, line = _side_and_line(market, outcome)
         if not player or line is None or side not in {"over", "under"}:
             continue
         player_key = str(outcome.get("player_id") or player.casefold())
         if next_game.setdefault(player_key, str(event.get("id"))) != str(event.get("id")):
             continue
         variant = None
-        is_main: bool | None = market.get("line_type") == "main"
+        is_main: bool | None = True
         if book == "prizepicks":
             # One projection is one quote. PropLine repeats it as over and under.
             side = "pick"
