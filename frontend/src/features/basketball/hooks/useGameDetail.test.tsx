@@ -41,9 +41,24 @@ describe("useGameDetail", () => {
         fetched_at: "",
       }),
     });
-    const { result } = renderHook(() => useGameDetail("1"), { wrapper });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result } = renderHook(() => useGameDetail("1"), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.shouldPoll).toBe(true);
+    const query = client.getQueryCache().find({
+      queryKey: ["wnba", "game", "1"],
+    });
+    expect(query).toBeDefined();
+    const interval = query!.options.refetchInterval;
+    expect(
+      typeof interval === "function" ? interval(query!) : interval,
+    ).toBe(8_000);
   });
 
   it("disables polling for final games", async () => {

@@ -64,9 +64,24 @@ describe("useMlbGameDetail", () => {
       ok: true,
       json: async () => mlbDetail("live"),
     });
-    const { result } = renderHook(() => useMlbGameDetail("824971"), { wrapper });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const { result } = renderHook(() => useMlbGameDetail("824971"), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.shouldPoll).toBe(true);
+    const query = client.getQueryCache().find({
+      queryKey: ["mlb", "game", "824971"],
+    });
+    expect(query).toBeDefined();
+    const interval = query!.options.refetchInterval;
+    expect(
+      typeof interval === "function" ? interval(query!) : interval,
+    ).toBe(8_000);
   });
 
   it("disables polling for final MLB games", async () => {

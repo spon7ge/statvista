@@ -8,7 +8,7 @@ export function useGameDetail(espnEventId: string | undefined) {
     enabled: Boolean(espnEventId),
     refetchInterval: (q) => {
       const status = q.state.data?.status;
-      return status === "live" || status === "halftime" ? 18_000 : false;
+      return status === "live" || status === "halftime" ? 8_000 : false;
     },
   });
   const status = query.data?.status;

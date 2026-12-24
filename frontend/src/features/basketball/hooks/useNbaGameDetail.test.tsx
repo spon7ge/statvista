@@ -41,6 +41,14 @@ describe("useNbaGameDetail", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.shouldPoll).toBe(true);
+    const query = client.getQueryCache().find({
+      queryKey: ["nba", "game", "401810001"],
+    });
+    expect(query).toBeDefined();
+    const interval = query!.options.refetchInterval;
+    expect(
+      typeof interval === "function" ? interval(query!) : interval,
+    ).toBe(8_000);
     expect(
       client.getQueryCache().findAll({
         queryKey: ["nba", "game", "401810001"],

@@ -66,6 +66,8 @@ FALLBACK_AWAY_COLOR = "#7C3AED"
 FALLBACK_HOME_COLOR = "#EA580C"
 
 _cache: dict[str, dict] = {}
+_fetch_locks: dict[str, asyncio.Lock] = {}
+_fetch_locks_loop: asyncio.AbstractEventLoop | None = None
 
 _EVENT_ID_PATTERN = re.compile(r"^\d{6,12}$")
 _NOT_FOUND_CACHE_TTL_SECONDS = 45
@@ -81,6 +83,7 @@ _ESPN_NON_RESULT_LABELS = {
 
 def clear_game_detail_cache() -> None:
     _cache.clear()
+    _fetch_locks.clear()
 
 
 def is_valid_espn_event_id(espn_event_id: str) -> bool:
@@ -96,8 +99,29 @@ def _cache_not_found(espn_event_id: str, *, now: float) -> None:
 
 def cache_ttl_seconds(detail: NbaGameDetail) -> int:
     if detail.status in ("live", "halftime"):
-        return 15
+        return 6
     return 60
+
+
+def _fresh_cache_entry(espn_event_id: str) -> dict | None:
+    cached = _cache.get(espn_event_id)
+    if cached and cached["expires_at"] > time.time():
+        return cached
+    return None
+
+
+def _game_fetch_lock(espn_event_id: str) -> asyncio.Lock:
+    """One in-flight ESPN fetch per game. Recreated if the event loop changes."""
+    global _fetch_locks_loop
+    loop = asyncio.get_running_loop()
+    if _fetch_locks_loop is not loop:
+        _fetch_locks.clear()
+        _fetch_locks_loop = loop
+    lock = _fetch_locks.get(espn_event_id)
+    if lock is None:
+        lock = asyncio.Lock()
+        _fetch_locks[espn_event_id] = lock
+    return lock
 
 
 async def fetch_espn_summary(espn_event_id: str) -> dict:
@@ -139,14 +163,30 @@ def _is_not_found_payload(payload: dict) -> bool:
     return False
 
 
+def _cached_game_detail(espn_event_id: str) -> NbaGameDetail | None:
+    cached = _fresh_cache_entry(espn_event_id)
+    if cached is None:
+        return None
+    if cached.get("not_found"):
+        raise LookupError(espn_event_id)
+    return cached["response"]
+
+
 async def get_game_detail(espn_event_id: str) -> NbaGameDetail:
+    cached = _cached_game_detail(espn_event_id)
+    if cached is not None:
+        return cached
+
+    async with _game_fetch_lock(espn_event_id):
+        cached = _cached_game_detail(espn_event_id)
+        if cached is not None:
+            return cached
+        return await _refresh_game_detail(espn_event_id)
+
+
+async def _refresh_game_detail(espn_event_id: str) -> NbaGameDetail:
     now = time.time()
     cached = _cache.get(espn_event_id)
-    if cached and cached["expires_at"] > now:
-        if cached.get("not_found"):
-            raise LookupError(espn_event_id)
-        return cached["response"]
-
     # A stale positive cache entry is still usable as a stale-while-error
     # fallback below; a stale/expired negative entry is not.
     stale_fallback = cached if cached and not cached.get("not_found") else None

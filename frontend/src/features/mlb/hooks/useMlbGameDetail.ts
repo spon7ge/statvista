@@ -6,7 +6,7 @@ export function useMlbGameDetail(gamePk: string | undefined) {
     queryKey: ["mlb", "game", gamePk],
     queryFn: () => fetchMlbGameDetail(gamePk!),
     enabled: Boolean(gamePk),
-    refetchInterval: (q) => (q.state.data?.status === "live" ? 18_000 : false),
+    refetchInterval: (q) => (q.state.data?.status === "live" ? 8_000 : false),
   });
   return {
     ...query,
