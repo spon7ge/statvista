@@ -4,6 +4,7 @@ import { NflBoxScore } from "./NflBoxScore";
 import { NflBroadcastHeader } from "./NflBroadcastHeader";
 import { NflField } from "./NflField";
 import { NflGameInfo } from "./NflGameInfo";
+import { NflLineTracker } from "./NflLineTracker";
 import { NflPlayFeed } from "./NflPlayFeed";
 import { NflQuarterScoreCard } from "./NflQuarterScoreCard";
 import { NflTeamStatsCard } from "./NflTeamStatsCard";
@@ -44,6 +45,7 @@ export function NflLiveCenter({
                 {detail.winProbability?.timeline.length ? (
                   <WinProbabilityPanel detail={detail} />
                 ) : null}
+                <NflLineTracker detail={detail} />
                 <NflTopPerformers detail={detail} />
                 <NflTeamStatsCard detail={detail} />
                 <NflGameInfo detail={detail} />

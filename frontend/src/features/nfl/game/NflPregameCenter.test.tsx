@@ -13,6 +13,10 @@ vi.mock("@/features/nfl/hooks/useNflOdds", () => ({
   useNflOdds: () => ({ data: null, isPending: false }),
 }));
 
+vi.mock("@/features/nfl/hooks/useNflGameLines", () => ({
+  useNflGameLines: () => ({ data: null, isPending: false }),
+}));
+
 vi.mock("@/shared/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared/lib/api")>();
   return {

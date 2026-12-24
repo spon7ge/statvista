@@ -1,9 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildNflGameDetailFixture } from "./testFixtures";
 import { NflLiveCenter } from "./NflLiveCenter";
+
+vi.mock("@/features/nfl/hooks/useNflGameLines", () => ({
+  useNflGameLines: () => ({ data: { books: [] }, isPending: false }),
+}));
 
 describe("NflLiveCenter", () => {
   it("puts the field and feed on the left and the game rail on the right", () => {
@@ -42,7 +46,8 @@ describe("NflLiveCenter", () => {
     expect(screen.getByText(/Head Official/)).toBeInTheDocument();
     for (const [earlier, later] of [
       [quarter, winProb],
-      [winProb, performers],
+      [winProb, screen.getByTestId("nfl-line-tracker")],
+      [screen.getByTestId("nfl-line-tracker"), performers],
       [performers, teamStats],
       [teamStats, gameInfo],
     ] as const) {

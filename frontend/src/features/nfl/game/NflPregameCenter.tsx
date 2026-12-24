@@ -1,3 +1,4 @@
+import { useNflGameLines } from "@/features/nfl/hooks/useNflGameLines";
 import { useNflOdds } from "@/features/nfl/hooks/useNflOdds";
 import { useNflTeamPreview } from "@/features/nfl/hooks/useNflTeamPreview";
 import { collectNflOddsBookBoards } from "../lib/nflOddsBoard";
@@ -26,6 +27,7 @@ export function NflPregameCenter({ detail }: { detail: NflGameDetail }) {
     home: nflTeamName(detail.home.abbrev, detail.home.name),
   });
   const oddsQuery = useNflOdds();
+  const linesQuery = useNflGameLines(detail);
   const boards = collectNflOddsBookBoards(
     oddsQuery.data,
     detail.away.abbrev,
@@ -87,6 +89,7 @@ export function NflPregameCenter({ detail }: { detail: NflGameDetail }) {
                 detail={detail}
                 boards={boards}
                 isPending={oddsQuery.isPending}
+                lines={linesQuery.data?.books ?? null}
               />
               <NflInjuryReport detail={detail} />
               <NflGameInfo detail={detail} className={NFL_BOARD} />

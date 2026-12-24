@@ -1,9 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildNflGameDetailFixture } from "./testFixtures";
 import { NflFinalCenter } from "./NflFinalCenter";
+
+vi.mock("@/features/nfl/hooks/useNflGameLines", () => ({
+  useNflGameLines: () => ({ data: { books: [] }, isPending: false }),
+}));
 
 describe("NflFinalCenter", () => {
   it("renders the live summary shell under the final center", () => {
