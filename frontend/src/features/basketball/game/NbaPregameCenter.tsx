@@ -1,3 +1,4 @@
+import { useNbaGameLines } from "@/features/basketball/hooks/useNbaGameLines";
 import { useNbaOdds } from "@/features/basketball/hooks/useNbaOdds";
 import { useNbaTeamPreview } from "@/features/basketball/hooks/useNbaTeamPreview";
 import { collectNbaOddsBookBoards } from "../lib/nbaOddsBoard";
@@ -25,6 +26,7 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
     home: nbaTeamName(detail.home.abbrev, detail.home.name),
   });
   const oddsQuery = useNbaOdds();
+  const linesQuery = useNbaGameLines(detail);
   const boards = collectNbaOddsBookBoards(
     oddsQuery.data,
     detail.away.abbrev,
@@ -86,6 +88,7 @@ export function NbaPregameCenter({ detail }: { detail: GameDetail }) {
                 detail={detail}
                 boards={boards}
                 isPending={oddsQuery.isPending}
+                lines={linesQuery.data?.books ?? null}
               />
               <InjuryReport detail={detail} />
               <NbaGameInfo detail={detail} />

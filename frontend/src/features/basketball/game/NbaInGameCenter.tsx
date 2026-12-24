@@ -9,6 +9,7 @@ import { ShotChart } from "./ShotChart";
 import { TopPerformers } from "./GameTopPerformers";
 import { NBA_BOARDS, NBA_HEADER_TABS } from "./nbaGameLayout";
 import { useGameTab } from "./stats/GameTabs";
+import { NbaLineTracker } from "./NbaLineTracker";
 import { WinProbabilityPanel } from "./WinProbabilityPanel";
 
 export function NbaInGameCenter({
@@ -63,6 +64,7 @@ export function NbaInGameCenter({
             <NbaPlayFeed detail={detail} />
             <NbaQuarterScoreCard detail={detail} />
             <WinProbabilityPanel detail={detail} />
+            <NbaLineTracker detail={detail} />
             <TopPerformers detail={detail} />
             <NbaTeamStatsCard detail={detail} />
             <NbaGameInfo detail={detail} />

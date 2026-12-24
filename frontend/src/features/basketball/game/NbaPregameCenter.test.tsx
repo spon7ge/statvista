@@ -17,6 +17,10 @@ vi.mock("@/features/basketball/hooks/useNbaOdds", () => ({
   useNbaOdds: () => ({ data: null, isPending: false }),
 }));
 
+vi.mock("@/features/basketball/hooks/useNbaGameLines", () => ({
+  useNbaGameLines: () => ({ data: null, isPending: false }),
+}));
+
 vi.mock("@/shared/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared/lib/api")>();
   return {

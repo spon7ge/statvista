@@ -111,6 +111,7 @@ describe("NbaLiveCenter", () => {
       const playFeed = within(boards).getByTestId("nba-play-feed");
       const quarter = within(boards).getByTestId("nba-quarter-score-card");
       const winProb = within(boards).getByTestId("wnba-game-flow");
+      const tracker = within(boards).getByTestId("nba-line-tracker");
       const performers = within(boards).getByRole("heading", {
         name: "Top Performers",
       });
@@ -129,7 +130,8 @@ describe("NbaLiveCenter", () => {
         [shotChart, playFeed],
         [playFeed, quarter],
         [quarter, winProb],
-        [winProb, performers],
+        [winProb, tracker],
+        [tracker, performers],
         [performers, teamStats],
         [teamStats, gameInfo],
       ] as const) {

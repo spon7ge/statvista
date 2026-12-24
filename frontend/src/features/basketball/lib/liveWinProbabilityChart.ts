@@ -83,7 +83,7 @@ export function parseClockToSeconds(clock: string): number | null {
   return null;
 }
 
-function elapsedSeconds(
+export function elapsedSeconds(
   period: number,
   clock: string,
   quarterLen: number,

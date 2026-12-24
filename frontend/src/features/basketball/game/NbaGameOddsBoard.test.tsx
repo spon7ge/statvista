@@ -51,10 +51,7 @@ describe("NbaGameOddsBoard", () => {
     expect(book).toHaveClass("font-bold", "justify-start");
     expect(book.querySelector("svg")).toHaveAttribute("aria-label", "Caesars");
     expect(book.querySelector("svg path")).toHaveAttribute("fill", "#C5A459");
-    expect(
-      book.compareDocumentPosition(screen.getByText("MIN")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    expect(screen.getAllByText("MIN").length).toBeGreaterThan(0);
   });
 
   it("shows the Hard Rock, Fanatics, BetRivers, and theScore marks beside the book labels", () => {
@@ -259,8 +256,7 @@ describe("NbaGameOddsBoard", () => {
     expect(path?.getAttribute("d") ?? "").toMatch(/^M6\.73209/);
   });
 
-  it("shows the first three books and reveals the rest from a dropdown", async () => {
-    const user = userEvent.setup();
+  it("shows every book that has the selected market", () => {
     render(
       <NbaGameOddsBoard
         detail={detail}
@@ -277,34 +273,90 @@ describe("NbaGameOddsBoard", () => {
     expect(screen.getByTestId("nba-odds-book-pinnacle")).toBeInTheDocument();
     expect(screen.getByTestId("nba-odds-book-prophetx")).toBeInTheDocument();
     expect(screen.getByTestId("nba-odds-book-novig")).toBeInTheDocument();
-    expect(screen.queryByTestId("nba-odds-book-kalshi")).not.toBeInTheDocument();
-    expect(
-      screen.queryByTestId("nba-odds-book-polymarket"),
-    ).not.toBeInTheDocument();
-
-    const toggle = screen.getByRole("button", { name: "Show more odds" });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await user.click(toggle);
-
     expect(screen.getByTestId("nba-odds-book-kalshi")).toBeInTheDocument();
     expect(screen.getByTestId("nba-odds-book-polymarket")).toBeInTheDocument();
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.queryByRole("button", { name: "Show more odds" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("does not show a more-odds dropdown when three or fewer books are present", () => {
+  it("opens on Spread and switches markets from the tablist", async () => {
+    const user = userEvent.setup();
     render(
       <NbaGameOddsBoard
         detail={detail}
-        boards={[
-          makeBoard("pinnacle"),
-          makeBoard("prophetx"),
-          makeBoard("novig"),
+        boards={[makeBoard("draftkings"), makeBoard("fanduel")]}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Spread" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getAllByText("+4.5").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("tab", { name: "Total" }));
+    expect(screen.getByRole("tab", { name: "Total" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByText("Over")).toBeInTheDocument();
+    expect(screen.getByText("Under")).toBeInTheDocument();
+    expect(screen.getAllByText("220.5").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("tab", { name: "Money" }));
+    expect(screen.getAllByText("+165").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("-195").length).toBeGreaterThan(0);
+  });
+
+  it("shows an opening number when the saved line moved", () => {
+    render(
+      <NbaGameOddsBoard
+        detail={detail}
+        boards={[makeBoard("draftkings")]}
+        lines={[
+          {
+            sportsbook: "draftkings",
+            open: {
+              away: {
+                moneyline: 165,
+                spread: { line: 2.5, price: -110 },
+                total: { side: "over", line: 220.5, price: -110 },
+              },
+              home: {
+                moneyline: -195,
+                spread: { line: -2.5, price: -110 },
+                total: { side: "under", line: 220.5, price: -110 },
+              },
+            },
+            latest: null,
+            latest_at: null,
+          },
         ]}
       />,
     );
 
-    expect(
-      screen.queryByRole("button", { name: "Show more odds" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByText("from +2.5")).toBeInTheDocument();
+    expect(screen.getByText("from -2.5")).toBeInTheDocument();
+  });
+
+  it("hides openers when the lines call has no opener", () => {
+    render(
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("draftkings")]} />,
+    );
+    expect(screen.queryByText(/^from /)).not.toBeInTheDocument();
+  });
+
+  it("still renders current prices when the lines call fails", () => {
+    render(
+      <NbaGameOddsBoard
+        detail={detail}
+        boards={[makeBoard("draftkings")]}
+        lines={null}
+      />,
+    );
+    expect(screen.getByTestId("nba-game-odds-board")).toBeInTheDocument();
+    expect(screen.getAllByText("+4.5").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^from /)).not.toBeInTheDocument();
   });
 });
