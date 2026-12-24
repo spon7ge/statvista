@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import logging
 import re
-from datetime import date, timedelta
+from datetime import date
 from typing import Any
 
 from app.core.outbound_cache import get_json
-from app.domains.betting.basketball_advanced_stats import canonical_nba_abbrev
 from app.domains.betting.season_log_aggregates import (
     average_line,
     opponent_of,
@@ -31,17 +30,10 @@ from app.domains.nba.schemas_player_profile import (
     PlayerProfileAverages,
     PlayerProfileBio,
     PlayerProfileGame,
-    PlayerProfileNextGame,
     PlayerProfileResponse,
     PlayerProfileSeason,
     PlayerProfileSeasonLine,
 )
-from app.domains.nba.scoreboard import (
-    get_scoreboard_for_date,
-    get_today_scoreboard,
-    slate_et_date,
-)
-from app.domains.nba.schemas_scoreboard import NbaGame
 from app.providers.espn.nba_roster import (
     ESPN_ROSTER_URL,
     ESPN_TIMEOUT_SECONDS,
@@ -56,8 +48,6 @@ ESPN_ATHLETE_URL = (
     "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes/{id}"
 )
 BIO_TTL_SECONDS = 86400.0
-_NEXT_GAME_LOOKAHEAD_DAYS = 10
-_ACTIVE_GAME = {"scheduled", "live", "halftime"}
 CAREER_TTL_SECONDS = 21600.0
 ROSTER_TTL_SECONDS = 900.0
 _COMPETITIVE = {"Regular Season", "Playoffs"}
@@ -143,7 +133,6 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
         for row in rows
         if row.get("SEASON_TYPE") in _COMPETITIVE
     ][:5]
-    next_game = await _next_game(team_abbrev)
 
     return PlayerProfileResponse(
         name=name,
@@ -157,51 +146,7 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
         seasons=seasons,
         splits=splits,
         games=games,
-        next_game=next_game,
     )
-
-
-def _match_next_game(team_abbrev: str, games: list[NbaGame]) -> PlayerProfileNextGame | None:
-    want = canonical_nba_abbrev(team_abbrev)
-    for game in games:
-        if game.status not in _ACTIVE_GAME:
-            continue
-        if canonical_nba_abbrev(game.away.abbrev) == want:
-            return PlayerProfileNextGame(
-                opp=game.home.abbrev,
-                opp_name=game.home.name,
-                home_away="away",
-                status=game.status,  # type: ignore[arg-type]
-            )
-        if canonical_nba_abbrev(game.home.abbrev) == want:
-            return PlayerProfileNextGame(
-                opp=game.away.abbrev,
-                opp_name=game.away.name,
-                home_away="home",
-                status=game.status,  # type: ignore[arg-type]
-            )
-    return None
-
-
-async def _next_game(team_abbrev: str | None) -> PlayerProfileNextGame | None:
-    if not team_abbrev:
-        return None
-    try:
-        today = await get_today_scoreboard()
-        found = _match_next_game(team_abbrev, today.games)
-        if found is not None:
-            return found
-        start = date.fromisoformat(slate_et_date())
-        for offset in range(1, _NEXT_GAME_LOOKAHEAD_DAYS + 1):
-            day = (start + timedelta(days=offset)).isoformat()
-            board = await get_scoreboard_for_date(day)
-            found = _match_next_game(team_abbrev, board.games)
-            if found is not None:
-                return found
-    except Exception as exc:
-        logger.warning("NBA next game lookup failed for %s: %s", team_abbrev, exc)
-        return None
-    return None
 
 
 def _espn_entry(index: dict, key: str) -> dict | None:

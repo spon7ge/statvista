@@ -6,6 +6,7 @@ import { NBA_GAME_WRAP } from "@/features/basketball/game/nbaGameLayout";
 import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
 import { resolveNbaTeamColor } from "@/features/basketball/league/nbaTeamColors";
 import { nbaTeamLogoUrl } from "@/features/nba/league/nbaTeamLogos";
+import { NbaHeaderTeamLogo } from "@/features/nba/player/NbaHeaderTeamLogo";
 import { nbaTeamName } from "@/features/basketball/league/nbaTeamNames";
 import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
 import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
@@ -40,17 +41,146 @@ type SeasonLine = Profile["seasons"][number];
 type SplitGroup = Profile["splits"][number];
 type SplitLine = SplitGroup["rows"][number];
 type ProfileTab = "overview" | "stats" | "splits";
-type NextGame = NonNullable<Profile["next_game"]>;
+type HeaderStatKey = "ppg" | "rpg" | "apg";
 
-function nextGameLabel(next: NextGame | null | undefined): string | null {
-  if (!next) return null;
-  const side = next.home_away === "home" ? "vs" : "@";
-  const opp = nbaTeamName(next.opp, next.opp_name ?? next.opp);
-  return `${side} ${opp}`;
+const HEADER_STATS: { key: HeaderStatKey; label: string; spoken: string }[] = [
+  { key: "ppg", label: "PPG", spoken: "points per game" },
+  { key: "rpg", label: "RPG", spoken: "rebounds per game" },
+  { key: "apg", label: "APG", spoken: "assists per game" },
+];
+
+function round1(value: number): number {
+  return Number(value.toFixed(1));
 }
 
-function nextGameLive(next: NextGame | null | undefined): boolean {
-  return next?.status === "live" || next?.status === "halftime";
+function headerStatPlan(profile: Profile): {
+  averages: Averages | NonNullable<Profile["season"]>;
+  caption: string;
+  compareCareer: boolean;
+} | null {
+  const rookie = profile.bio?.experience_years === 0;
+  if (profile.season) {
+    const compareCareer = Boolean(profile.career) && !rookie;
+    return {
+      averages: profile.season,
+      caption: compareCareer ? "This season vs career" : "This season",
+      compareCareer,
+    };
+  }
+  if (profile.career) {
+    return { averages: profile.career, caption: "Career", compareCareer: false };
+  }
+  return null;
+}
+
+function headerPositionLine(bio: Profile["bio"]): string | null {
+  if (!bio) return null;
+  const parts = [
+    bio.position || null,
+    bio.jersey ? `#${bio.jersey}` : null,
+  ].filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+function HeaderStatBoxes({
+  profile,
+  ink,
+}: {
+  profile: Profile;
+  ink: string;
+}) {
+  const plan = headerStatPlan(profile);
+  if (!plan) return null;
+  return (
+    <div
+      className="relative z-10 order-3 col-span-full w-full border-t border-line p-[13px] @min-[800px]/game:col-span-1 @min-[800px]/game:col-start-3 @min-[800px]/game:row-start-1 @min-[800px]/game:mr-[13px] @min-[800px]/game:w-[262px] @min-[800px]/game:shrink-0 @min-[800px]/game:self-center @min-[800px]/game:border-t-0 @min-[800px]/game:p-0"
+    >
+      <div className="flex gap-[9px]">
+        {HEADER_STATS.map((stat) => (
+          <HeaderStatBox
+            key={stat.key}
+            label={stat.label}
+            spoken={stat.spoken}
+            value={plan.averages[stat.key]}
+            career={plan.compareCareer ? profile.career?.[stat.key] : undefined}
+            compareCareer={plan.compareCareer}
+          />
+        ))}
+      </div>
+      <p className={`mt-[8px] text-center text-[14px] opacity-80 ${ink}`}>
+        {plan.caption}
+      </p>
+    </div>
+  );
+}
+
+function HeaderStatBox({
+  label,
+  spoken,
+  value,
+  career,
+  compareCareer,
+}: {
+  label: string;
+  spoken: string;
+  value: number | null | undefined;
+  career: number | null | undefined;
+  compareCareer: boolean;
+}) {
+  const shown = oneDecimal(value);
+  const canCompare =
+    compareCareer &&
+    value != null &&
+    career != null &&
+    !Number.isNaN(value) &&
+    !Number.isNaN(career);
+  const delta = canCompare ? round1(round1(value) - round1(career)) : null;
+  const ariaLabel =
+    value == null || Number.isNaN(value)
+      ? `${spoken} unavailable`
+      : delta == null
+        ? `${shown} ${spoken}`
+        : delta > 0
+          ? `${shown} ${spoken}, up ${oneDecimal(delta)} from career`
+          : delta < 0
+            ? `${shown} ${spoken}, down ${oneDecimal(Math.abs(delta))} from career`
+            : `${shown} ${spoken}, unchanged from career`;
+  return (
+    <div
+      aria-label={ariaLabel}
+      className="min-w-0 flex-1 rounded-[12px] bg-c2 px-[6px] py-[9px] text-center text-c3"
+    >
+      <div aria-hidden="true">
+        <div className="text-[14px] opacity-80">{label}</div>
+        <div className="text-[26px] font-semibold tabular-nums">{shown}</div>
+        {delta != null ? (
+          <div
+            className={`text-[14px] tabular-nums ${
+              delta > 0
+                ? "text-emerald-300"
+                : delta < 0
+                  ? "text-rose-300"
+                  : "text-c3"
+            }`}
+          >
+            {delta > 0 ? (
+              <>
+                <span aria-hidden="true">▲</span>
+                {` ${oneDecimal(delta)}`}
+              </>
+            ) : delta < 0 ? (
+              <>
+                <span aria-hidden="true">▼</span>
+                {` ${oneDecimal(Math.abs(delta))}`}
+              </>
+            ) : (
+              "0.0"
+            )}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
 }
 
 function BackLink() {
@@ -573,10 +703,10 @@ function ProfileBody({ profile }: { profile: Profile }) {
   const teamLabel =
     profile.team_name ||
     (profile.team_abbrev ? nbaTeamName(profile.team_abbrev, profile.team_abbrev) : "");
-  const nextGame = nextGameLabel(profile.next_game);
-  const liveGame = nextGameLive(profile.next_game);
   const latest = profile.games[0] ?? null;
   const bio = profile.bio;
+  const positionLine = headerPositionLine(bio);
+  const showBoxes = headerStatPlan(profile) != null;
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
   const tab: ProfileTab =
@@ -592,39 +722,40 @@ function ProfileBody({ profile }: { profile: Profile }) {
   return (
     <>
       <header
-        className={`relative overflow-clip rounded-[16px] border border-line ${ink} @max-[647px]/game:min-h-[220px] @min-[648px]/game:min-h-[157px]`}
+        className={`relative overflow-clip rounded-[16px] border border-line ${ink}`}
         style={{ backgroundColor: color }}
       >
-        <div className="flex min-h-[220px] flex-col items-center pb-[144px] @min-[648px]/game:min-h-[157px] @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:pb-0">
-          <Headshot
-            name={profile.name}
-            url={profile.headshot_url}
-            className="absolute bottom-0 left-1/2 h-[144px] w-[200px] -translate-x-1/2 object-cover object-top @min-[648px]/game:static @min-[648px]/game:ml-[13px] @min-[648px]/game:translate-x-0 @min-[648px]/game:self-end"
-          />
-          <div className="flex w-full min-w-0 flex-col items-center px-[13px] pt-[18px] @min-[648px]/game:ml-[13px] @min-[648px]/game:w-auto @min-[648px]/game:items-start @min-[648px]/game:px-0 @min-[648px]/game:pt-0 @min-[648px]/game:pr-[13px]">
-            <div className="flex w-full min-w-0 flex-col items-center @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:gap-[13px]">
-              <h1 className="text-center font-[family-name:var(--font-ui)] text-[36px] font-semibold leading-tight tracking-normal @min-[648px]/game:text-left">
-                {profile.name}
-              </h1>
-              {teamLabel ? (
-                <span className="absolute bottom-[13px] left-[13px] inline-flex h-[30px] items-center rounded-full bg-c3 px-[11px] text-[18px] text-c1 @min-[648px]/game:static">
-                  {teamLabel}
-                </span>
-              ) : null}
-            </div>
-            {nextGame ? (
-              <p className="mt-[4px] flex items-center justify-center gap-[8px] font-[family-name:var(--font-ui)] text-[18px] leading-tight tracking-normal @min-[648px]/game:justify-start">
-                <span>{nextGame}</span>
-                {liveGame ? (
-                  <span
-                    role="status"
-                    aria-label="Live"
-                    className="size-2 shrink-0 animate-pulse rounded-full bg-red-600 motion-reduce:animate-none"
-                  />
+        <div
+          className={`relative z-10 grid grid-cols-1 @min-[648px]/game:max-[799px]/game:grid-cols-[auto_minmax(0,1fr)] @min-[648px]/game:max-[799px]/game:grid-rows-[157px_auto] @min-[800px]/game:h-[157px] @min-[800px]/game:grid-rows-[157px] ${
+            showBoxes
+              ? "@min-[800px]/game:grid-cols-[auto_minmax(0,1fr)_275px]"
+              : "@min-[800px]/game:grid-cols-[auto_minmax(0,1fr)]"
+          }`}
+        >
+          <div className="relative order-2 mx-auto h-[144px] w-[200px] @min-[648px]/game:order-1 @min-[648px]/game:col-start-1 @min-[648px]/game:row-start-1 @min-[648px]/game:ml-[13px] @min-[648px]/game:self-end">
+            <NbaHeaderTeamLogo teamAbbrev={profile.team_abbrev} />
+            <Headshot
+              name={profile.name}
+              url={profile.headshot_url}
+              className="relative z-10 block h-[144px] w-[200px] object-cover object-top"
+            />
+          </div>
+          <div className="relative z-10 order-1 flex min-w-0 flex-col items-center px-[13px] pt-[18px] @min-[648px]/game:order-2 @min-[648px]/game:col-start-2 @min-[648px]/game:row-start-1 @min-[648px]/game:items-start @min-[648px]/game:justify-center @min-[648px]/game:self-stretch @min-[648px]/game:py-0 @min-[648px]/game:pl-[13px] @min-[648px]/game:pr-[13px]">
+            <h1 className="w-full text-center font-[family-name:var(--font-ui)] text-[36px] font-semibold leading-[1.1] tracking-normal text-balance @min-[648px]/game:text-left">
+              {profile.name}
+            </h1>
+            {teamLabel || positionLine ? (
+              <div className="mt-[8px] flex items-center gap-[9px] text-[18px]">
+                {teamLabel ? (
+                  <span className="inline-flex h-[30px] items-center rounded-full bg-c3 px-[11px] text-[18px] text-c1">
+                    {teamLabel}
+                  </span>
                 ) : null}
-              </p>
+                {positionLine ? <span>{positionLine}</span> : null}
+              </div>
             ) : null}
           </div>
+          <HeaderStatBoxes profile={profile} ink={ink} />
         </div>
       </header>
 

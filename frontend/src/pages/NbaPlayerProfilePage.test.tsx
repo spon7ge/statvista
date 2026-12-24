@@ -192,6 +192,13 @@ const FLAG = {
   ],
 };
 
+async function profileHeader() {
+  const heading = await screen.findByRole("heading", { name: "Cooper Flagg" });
+  const header = heading.closest("header");
+  expect(header).not.toBeNull();
+  return header as HTMLElement;
+}
+
 function renderProfile(slug = "cooper-flagg") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -294,8 +301,10 @@ describe("NbaPlayerProfilePage", () => {
     expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
     expect(screen.getByText("2026-27")).toBeInTheDocument();
     expect(screen.getByText("2025-26")).toBeInTheDocument();
-    expect(screen.getByText("21.0")).toBeInTheDocument();
-    expect(screen.getByText("70")).toBeInTheDocument();
+    const stats = screen.getByRole("heading", { name: "Career averages" }).closest("section");
+    expect(stats).not.toBeNull();
+    expect(within(stats as HTMLElement).getByText("21.0")).toBeInTheDocument();
+    expect(within(stats as HTMLElement).getByText("70")).toBeInTheDocument();
   });
 
   it("shows season split tables on the Splits tab", async () => {
@@ -312,10 +321,12 @@ describe("NbaPlayerProfilePage", () => {
     expect(screen.getByRole("heading", { name: "Location" })).toBeInTheDocument();
     expect(screen.getByText("Home")).toBeInTheDocument();
     expect(screen.getByText("Road")).toBeInTheDocument();
-    expect(screen.getByText("29.4")).toBeInTheDocument();
+    const location = screen.getByRole("heading", { name: "Location" }).closest("section");
+    expect(location).not.toBeNull();
+    expect(within(location as HTMLElement).getByText("29.4")).toBeInTheDocument();
   });
 
-  it("shows the next game under the header name and team", async () => {
+  it("does not show a next-game vs or @ line in the header", async () => {
     fetchMock.mockResolvedValue({
       ok: true,
       status: 200,
@@ -325,44 +336,208 @@ describe("NbaPlayerProfilePage", () => {
           opp: "SAC",
           opp_name: "Sacramento Kings",
           home_away: "home",
-          status: "scheduled",
-        },
-      }),
-    });
-    renderProfile();
-    const header = (await screen.findByRole("heading", { name: "Cooper Flagg" })).closest(
-      "header",
-    );
-    expect(header).not.toBeNull();
-    expect(within(header as HTMLElement).getByText("vs Kings")).toBeInTheDocument();
-    expect(within(header as HTMLElement).queryByRole("status", { name: "Live" })).not.toBeInTheDocument();
-  });
-
-  it("keeps vs/@ copy and shows a live dot when the next game is live", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        ...FLAG,
-        next_game: {
-          opp: "SAC",
-          opp_name: "Sacramento Kings",
-          home_away: "away",
           status: "live",
         },
       }),
     });
     renderProfile();
-    const header = (await screen.findByRole("heading", { name: "Cooper Flagg" })).closest(
-      "header",
-    );
-    expect(within(header as HTMLElement).getByText("@ Kings")).toBeInTheDocument();
+    const header = await profileHeader();
+    expect(within(header).queryByText(/^(vs|@)\s/)).not.toBeInTheDocument();
+    expect(within(header).queryByText("vs Kings")).not.toBeInTheDocument();
+    expect(within(header).queryByText("@ Kings")).not.toBeInTheDocument();
+    expect(within(header).queryByRole("status", { name: "Live" })).not.toBeInTheDocument();
+  });
+
+  it("shows season averages and career changes in the header boxes", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        season: { ...FLAG.season, ppg: 21.3, rpg: 13.4, apg: 4.1 },
+        career: { ...FLAG.career, ppg: 22.7, rpg: 11.2, apg: 4.1 },
+      }),
+    });
+    renderProfile();
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.getByText("PPG")).toBeInTheDocument();
+    expect(boxes.getByText("RPG")).toBeInTheDocument();
+    expect(boxes.getByText("APG")).toBeInTheDocument();
+    expect(boxes.getByText("21.3")).toBeInTheDocument();
+    expect(boxes.getByText("13.4")).toBeInTheDocument();
+    expect(boxes.getByText("4.1")).toBeInTheDocument();
     expect(
-      within(header as HTMLElement).queryByText(/currently playing/),
-    ).not.toBeInTheDocument();
+      boxes.getByLabelText("21.3 points per game, down 1.4 from career"),
+    ).toHaveTextContent("▼ 1.4");
     expect(
-      within(header as HTMLElement).getByRole("status", { name: "Live" }),
-    ).toBeInTheDocument();
+      boxes.getByLabelText("13.4 rebounds per game, up 2.2 from career"),
+    ).toHaveTextContent("▲ 2.2");
+    expect(
+      boxes.getByLabelText("4.1 assists per game, unchanged from career"),
+    ).toHaveTextContent("0.0");
+    expect(boxes.getByText("This season vs career")).toBeInTheDocument();
+    expect(boxes.getByText("▼")).toHaveAttribute("aria-hidden", "true");
+    expect(boxes.getByText("▲")).toHaveAttribute("aria-hidden", "true");
+    expect(
+      boxes.getByLabelText("21.3 points per game, down 1.4 from career")
+        .firstElementChild,
+    ).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("hides career changes for a rookie", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        bio: { ...FLAG.bio, experience_years: 0 },
+      }),
+    });
+    renderProfile();
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.getByText("26.7")).toBeInTheDocument();
+    expect(boxes.getByText("6.9")).toBeInTheDocument();
+    expect(boxes.getByText("7.7")).toBeInTheDocument();
+    expect(boxes.getByText("This season")).toBeInTheDocument();
+    expect(boxes.queryByText("This season vs career")).not.toBeInTheDocument();
+    expect(boxes.queryByText(/^[▲▼]/)).not.toBeInTheDocument();
+  });
+
+  it("hides career changes when career averages are missing", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        career: null,
+      }),
+    });
+    renderProfile();
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.getByText("26.7")).toBeInTheDocument();
+    expect(boxes.getByText("This season")).toBeInTheDocument();
+    expect(boxes.queryByText("This season vs career")).not.toBeInTheDocument();
+    expect(boxes.queryByText(/^[▲▼]/)).not.toBeInTheDocument();
+  });
+
+  it("shows career averages when the player has no season games", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        season: null,
+        games: [],
+      }),
+    });
+    renderProfile();
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.getByText("22.6")).toBeInTheDocument();
+    expect(boxes.getByText("6.7")).toBeInTheDocument();
+    expect(boxes.getByText("5.4")).toBeInTheDocument();
+    expect(boxes.getByText("Career")).toBeInTheDocument();
+    expect(boxes.queryByText("This season vs career")).not.toBeInTheDocument();
+    expect(boxes.queryByText(/^[▲▼]/)).not.toBeInTheDocument();
+  });
+
+  it("hides the header boxes when season and career averages are missing", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        season: null,
+        career: null,
+        games: [],
+      }),
+    });
+    renderProfile();
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.queryByText("PPG")).not.toBeInTheDocument();
+    expect(boxes.queryByText("This season")).not.toBeInTheDocument();
+    expect(boxes.queryByText("Career")).not.toBeInTheDocument();
+    expect(boxes.queryByText("This season vs career")).not.toBeInTheDocument();
+  });
+
+  it("shows an em dash and no change when one header stat is missing", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        season: { ...FLAG.season, rpg: null },
+      }),
+    });
+    renderProfile();
+    const header = await profileHeader();
+    const boxes = within(header);
+    expect(boxes.getByText("26.7")).toBeInTheDocument();
+    expect(boxes.getByText("—")).toBeInTheDocument();
+    expect(boxes.getByText("7.7")).toBeInTheDocument();
+    expect(boxes.queryByLabelText(/rebounds per game, (up|down|unchanged)/)).not.toBeInTheDocument();
+    expect(boxes.getByLabelText("rebounds per game unavailable")).toBeInTheDocument();
+  });
+
+  it("omits a missing position or jersey from the header line", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        bio: { ...FLAG.bio, position: null },
+      }),
+    });
+    const { unmount } = renderProfile();
+    let header = await profileHeader();
+    expect(within(header).getByText("#32")).toBeInTheDocument();
+    expect(within(header).queryByText("F · #32")).not.toBeInTheDocument();
+    expect(within(header).queryByText(/·/)).not.toBeInTheDocument();
+    unmount();
+
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        bio: { ...FLAG.bio, jersey: null },
+      }),
+    });
+    renderProfile();
+    header = await profileHeader();
+    expect(within(header).getByText("F")).toBeInTheDocument();
+    expect(within(header).queryByText(/·/)).not.toBeInTheDocument();
+  });
+
+  it("shows only the team pill when bio is missing", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        bio: null,
+      }),
+    });
+    renderProfile();
+    const header = await profileHeader();
+    expect(within(header).getByText("Mavericks")).toBeInTheDocument();
+    expect(within(header).queryByText("F · #32")).not.toBeInTheDocument();
+    expect(within(header).queryByText("#32")).not.toBeInTheDocument();
+  });
+
+  it("puts the team pill and position on the same header row", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => FLAG });
+    renderProfile();
+    const header = await profileHeader();
+    const pill = within(header).getByText("Mavericks");
+    const meta = within(header).getByText("F · #32");
+    expect(pill.parentElement).toBe(meta.parentElement);
+    const name = within(header).getByRole("heading", { name: "Cooper Flagg" });
+    expect(name.parentElement).not.toBe(pill.parentElement);
   });
 
   it("shows Rookie for zero years of experience", async () => {

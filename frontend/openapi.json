@@ -14972,50 +14972,6 @@
         "title": "PlayerProfileGame",
         "type": "object"
       },
-      "PlayerProfileNextGame": {
-        "properties": {
-          "home_away": {
-            "enum": [
-              "home",
-              "away"
-            ],
-            "title": "Home Away",
-            "type": "string"
-          },
-          "opp": {
-            "title": "Opp",
-            "type": "string"
-          },
-          "opp_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Opp Name"
-          },
-          "status": {
-            "enum": [
-              "scheduled",
-              "live",
-              "halftime"
-            ],
-            "title": "Status",
-            "type": "string"
-          }
-        },
-        "required": [
-          "opp",
-          "opp_name",
-          "home_away",
-          "status"
-        ],
-        "title": "PlayerProfileNextGame",
-        "type": "object"
-      },
       "PlayerProfileResponse": {
         "properties": {
           "bio": {
@@ -15059,16 +15015,6 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "next_game": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PlayerProfileNextGame"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "season": {
             "anyOf": [
@@ -15132,8 +15078,7 @@
           "career",
           "seasons",
           "splits",
-          "games",
-          "next_game"
+          "games"
         ],
         "title": "PlayerProfileResponse",
         "type": "object"

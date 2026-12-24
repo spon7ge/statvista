@@ -4012,23 +4012,6 @@ export interface components {
             /** Wl */
             wl: string | null;
         };
-        /** PlayerProfileNextGame */
-        PlayerProfileNextGame: {
-            /**
-             * Home Away
-             * @enum {string}
-             */
-            home_away: "home" | "away";
-            /** Opp */
-            opp: string;
-            /** Opp Name */
-            opp_name: string | null;
-            /**
-             * Status
-             * @enum {string}
-             */
-            status: "scheduled" | "live" | "halftime";
-        };
         /** PlayerProfileResponse */
         PlayerProfileResponse: {
             bio: components["schemas"]["PlayerProfileBio"] | null;
@@ -4039,7 +4022,6 @@ export interface components {
             headshot_url: string | null;
             /** Name */
             name: string;
-            next_game: components["schemas"]["PlayerProfileNextGame"] | null;
             season: components["schemas"]["PlayerProfileSeason"] | null;
             /** Seasons */
             seasons: components["schemas"]["PlayerProfileSeasonLine"][];

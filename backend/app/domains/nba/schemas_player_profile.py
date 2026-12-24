@@ -108,15 +108,6 @@ class PlayerProfileGame(BaseModel):
     ts_pct: float | None = None
 
 
-class PlayerProfileNextGame(BaseModel):
-    model_config = _RESPONSE_CONFIG
-
-    opp: str
-    opp_name: str | None = None
-    home_away: Literal["home", "away"]
-    status: Literal["scheduled", "live", "halftime"]
-
-
 class PlayerProfileResponse(BaseModel):
     model_config = _RESPONSE_CONFIG
 
@@ -131,4 +122,3 @@ class PlayerProfileResponse(BaseModel):
     seasons: list[PlayerProfileSeasonLine] = Field(default_factory=list)
     splits: list[PlayerProfileSplitGroup] = Field(default_factory=list)
     games: list[PlayerProfileGame] = Field(default_factory=list)
-    next_game: PlayerProfileNextGame | None = None
