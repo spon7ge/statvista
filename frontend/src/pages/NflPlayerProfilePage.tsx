@@ -730,7 +730,7 @@ function ProfileBody({ profile }: { profile: Profile }) {
         style={{ backgroundColor: color }}
       >
         <div
-          className={`relative z-10 grid grid-cols-1 @min-[648px]/game:max-[799px]/game:grid-cols-[auto_minmax(0,1fr)] @min-[648px]/game:max-[799px]/game:grid-rows-[157px_auto] @min-[800px]/game:h-[157px] @min-[800px]/game:grid-rows-[157px] ${
+          className={`relative z-10 grid grid-cols-1 @min-[648px]/game:grid-cols-[max-content_minmax(0,1fr)] @min-[648px]/game:grid-rows-[157px_auto] @min-[800px]/game:h-[157px] @min-[800px]/game:grid-rows-[157px] ${
             showBoxes
               ? "@min-[800px]/game:grid-cols-[auto_minmax(0,1fr)_337px]"
               : "@min-[800px]/game:grid-cols-[auto_minmax(0,1fr)]"
