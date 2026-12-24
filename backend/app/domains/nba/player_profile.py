@@ -25,6 +25,7 @@ from app.domains.betting.season_log_cache import (
 from app.domains.betting.season_log_index import cached_player_index
 from app.domains.nba.game_players import _float
 from app.domains.nba.player_slug import player_slug, resolve_nba_player_key
+from app.domains.nba.player_splits import season_splits
 from app.domains.nba.schemas_player_profile import (
     PlayerProfileAverages,
     PlayerProfileBio,
@@ -126,6 +127,7 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
 
     regular = [row for row in rows if row.get("SEASON_TYPE") == "Regular Season"]
     season_line = _season(regular)
+    splits = season_splits(regular, season_label("nba"))
     games = [
         _game(row, logs.get("team_base") or [])
         for row in rows
@@ -142,6 +144,7 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
         season=season_line,
         career=career,
         seasons=seasons,
+        splits=splits,
         games=games,
     )
 

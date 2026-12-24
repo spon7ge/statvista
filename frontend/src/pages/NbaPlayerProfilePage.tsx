@@ -26,7 +26,9 @@ type Profile = ApiNbaPlayerProfile;
 type Game = Profile["games"][number];
 type Averages = NonNullable<Profile["career"]>;
 type SeasonLine = Profile["seasons"][number];
-type ProfileTab = "overview" | "stats";
+type SplitGroup = Profile["splits"][number];
+type SplitLine = SplitGroup["rows"][number];
+type ProfileTab = "overview" | "stats" | "splits";
 
 function BackLink() {
   const navigate = useNavigate();
@@ -186,6 +188,7 @@ function ProfileTabs({
         [
           ["overview", "Overview"],
           ["stats", "Stats"],
+          ["splits", "Splits"],
         ] as const
       ).map(([id, label]) => (
         <button
@@ -277,6 +280,105 @@ function SeasonStats({ seasons }: { seasons: SeasonLine[] }) {
   );
 }
 
+const SPLIT_COLUMNS = [
+  ["gp", "GP"],
+  ["mpg", "MIN"],
+  ["ppg", "PTS"],
+  ["rpg", "REB"],
+  ["apg", "AST"],
+  ["spg", "STL"],
+  ["bpg", "BLK"],
+  ["fgm", "FGM"],
+  ["fga", "FGA"],
+  ["fg_pct", "FG%"],
+  ["fg3m", "3PM"],
+  ["fg3a", "3PA"],
+  ["fg3_pct", "3P%"],
+  ["ftm", "FTM"],
+  ["fta", "FTA"],
+  ["ft_pct", "FT%"],
+  ["ts_pct", "TS%"],
+  ["oreb", "OREB"],
+  ["dreb", "DREB"],
+  ["tov", "TOV"],
+  ["pf", "PF"],
+] as const;
+
+function SplitTables({ splits }: { splits: SplitGroup[] }) {
+  if (splits.length === 0) {
+    return (
+      <section className="overflow-clip rounded-[16px] border border-line bg-c2 px-[13px] py-[9px]">
+        <h2 className="font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
+          Splits
+        </h2>
+        <p className="py-[13px] text-[18px] text-c3">No games this season</p>
+      </section>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-[13px]">
+      {splits.map((group) => (
+        <section
+          key={group.title}
+          className="overflow-clip rounded-[16px] border border-line bg-c2"
+        >
+          <h2 className="px-[13px] py-[9px] font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
+            {group.title}
+          </h2>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[1100px] border-collapse text-center text-[18px] text-c3">
+              <thead>
+                <tr className="border-b border-line">
+                  <th
+                    scope="col"
+                    className="px-[9px] py-[9px] text-left text-[14px] font-medium opacity-80"
+                  >
+                    <span className="sr-only">Split</span>
+                  </th>
+                  {SPLIT_COLUMNS.map(([key, label]) => (
+                    <th
+                      key={key}
+                      scope="col"
+                      className="px-[9px] py-[9px] text-[14px] font-medium opacity-80"
+                    >
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {group.rows.map((row) => (
+                  <tr
+                    key={row.label}
+                    className="border-b border-line last:border-b-0"
+                  >
+                    <th
+                      scope="row"
+                      className="whitespace-nowrap px-[9px] py-[9px] text-left text-[18px] font-medium"
+                    >
+                      {row.label}
+                    </th>
+                    {SPLIT_COLUMNS.map(([key]) => (
+                      <td key={key} className="px-[9px] py-[9px] tabular-nums">
+                        {splitCell(row, key)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function splitCell(row: SplitLine, key: (typeof SPLIT_COLUMNS)[number][0]): string {
+  if (key === "gp") return dash(row.gp);
+  return oneDecimal(row[key]);
+}
+
 function ProfileBody({ profile }: { profile: Profile }) {
   const color = resolveNbaTeamColor(profile.team_abbrev ?? "", "#1e1c16");
   const ink = slabInk(color);
@@ -286,7 +388,9 @@ function ProfileBody({ profile }: { profile: Profile }) {
   const latest = profile.games[0] ?? null;
   const bio = profile.bio;
   const [params, setParams] = useSearchParams();
-  const tab: ProfileTab = params.get("tab") === "stats" ? "stats" : "overview";
+  const requested = params.get("tab");
+  const tab: ProfileTab =
+    requested === "stats" || requested === "splits" ? requested : "overview";
 
   function selectTab(next: ProfileTab) {
     const search = new URLSearchParams(params);
@@ -324,6 +428,8 @@ function ProfileBody({ profile }: { profile: Profile }) {
 
       {tab === "stats" ? (
         <SeasonStats seasons={profile.seasons ?? []} />
+      ) : tab === "splits" ? (
+        <SplitTables splits={profile.splits ?? []} />
       ) : (
       <div className="grid grid-cols-1 gap-[13px] @min-[648px]/game:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-[13px]">

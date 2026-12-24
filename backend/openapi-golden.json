@@ -12149,6 +12149,13 @@
             "title": "Slug",
             "type": "string"
           },
+          "splits": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerProfileSplitGroup"
+            },
+            "title": "Splits",
+            "type": "array"
+          },
           "team_abbrev": {
             "anyOf": [
               {
@@ -12182,6 +12189,7 @@
           "season",
           "career",
           "seasons",
+          "splits",
           "games"
         ],
         "title": "PlayerProfileResponse",
@@ -12473,6 +12481,285 @@
           "team_abbrev"
         ],
         "title": "PlayerProfileSeasonLine",
+        "type": "object"
+      },
+      "PlayerProfileSplitGroup": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerProfileSplitLine"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "rows"
+        ],
+        "title": "PlayerProfileSplitGroup",
+        "type": "object"
+      },
+      "PlayerProfileSplitLine": {
+        "properties": {
+          "apg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apg"
+          },
+          "bpg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpg"
+          },
+          "dreb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dreb"
+          },
+          "fg3_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3 Pct"
+          },
+          "fg3a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3A"
+          },
+          "fg3m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3M"
+          },
+          "fg_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg Pct"
+          },
+          "fga": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fga"
+          },
+          "fgm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fgm"
+          },
+          "ft_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ft Pct"
+          },
+          "fta": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fta"
+          },
+          "ftm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ftm"
+          },
+          "gp": {
+            "title": "Gp",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mpg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mpg"
+          },
+          "oreb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oreb"
+          },
+          "pf": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pf"
+          },
+          "ppg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ppg"
+          },
+          "rpg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpg"
+          },
+          "spg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spg"
+          },
+          "tov": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tov"
+          },
+          "ts_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts Pct"
+          }
+        },
+        "required": [
+          "label",
+          "gp",
+          "mpg",
+          "ppg",
+          "rpg",
+          "apg",
+          "spg",
+          "bpg",
+          "fgm",
+          "fga",
+          "fg_pct",
+          "fg3m",
+          "fg3a",
+          "fg3_pct",
+          "ftm",
+          "fta",
+          "ft_pct",
+          "ts_pct",
+          "oreb",
+          "dreb",
+          "tov",
+          "pf"
+        ],
+        "title": "PlayerProfileSplitLine",
         "type": "object"
       },
       "StatLine": {

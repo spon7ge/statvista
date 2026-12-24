@@ -79,6 +79,90 @@ const FLAG = {
       ts_pct: 54.8,
     },
   ],
+  splits: [
+    {
+      title: "Overall",
+      rows: [
+        {
+          label: "2026-27",
+          gp: 27,
+          mpg: 35.1,
+          ppg: 26.7,
+          rpg: 6.9,
+          apg: 7.7,
+          spg: 2.1,
+          bpg: 1.0,
+          fgm: 9.0,
+          fga: 18.3,
+          fg_pct: 48.9,
+          fg3m: 1.6,
+          fg3a: 5.1,
+          fg3_pct: 30.7,
+          ftm: 7.2,
+          fta: 8.2,
+          ft_pct: 87.8,
+          ts_pct: 60.8,
+          oreb: 1.4,
+          dreb: 5.4,
+          tov: 3.5,
+          pf: 2.4,
+        },
+      ],
+    },
+    {
+      title: "Location",
+      rows: [
+        {
+          label: "Home",
+          gp: 14,
+          mpg: 35.9,
+          ppg: 29.4,
+          rpg: 7.0,
+          apg: 8.1,
+          spg: 2.3,
+          bpg: 0.9,
+          fgm: 10.0,
+          fga: 19.3,
+          fg_pct: 51.9,
+          fg3m: 1.7,
+          fg3a: 5.4,
+          fg3_pct: 31.6,
+          ftm: 7.6,
+          fta: 8.6,
+          ft_pct: 89.2,
+          ts_pct: 63.7,
+          oreb: 1.2,
+          dreb: 5.8,
+          tov: 3.7,
+          pf: 2.6,
+        },
+        {
+          label: "Road",
+          gp: 13,
+          mpg: 34.2,
+          ppg: 23.8,
+          rpg: 6.8,
+          apg: 7.2,
+          spg: 2.0,
+          bpg: 1.2,
+          fgm: 7.8,
+          fga: 17.3,
+          fg_pct: 45.3,
+          fg3m: 1.4,
+          fg3a: 4.7,
+          fg3_pct: 29.5,
+          ftm: 6.8,
+          fta: 7.8,
+          ft_pct: 86.3,
+          ts_pct: 57.4,
+          oreb: 1.7,
+          dreb: 5.1,
+          tov: 3.3,
+          pf: 2.2,
+        },
+      ],
+    },
+  ],
   games: [
     {
       date: "2026-12-22",
@@ -147,6 +231,7 @@ describe("NbaPlayerProfilePage", () => {
       "true",
     );
     expect(screen.getByRole("tab", { name: "Stats" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Splits" })).toBeInTheDocument();
     expect(screen.getAllByText("Mavericks").length).toBeGreaterThan(0);
     expect(screen.getByText("Position")).toBeInTheDocument();
     expect(screen.getByText("2026-27 Regular Season")).toBeInTheDocument();
@@ -206,6 +291,23 @@ describe("NbaPlayerProfilePage", () => {
     expect(screen.getByText("2025-26")).toBeInTheDocument();
     expect(screen.getByText("21.0")).toBeInTheDocument();
     expect(screen.getByText("70")).toBeInTheDocument();
+  });
+
+  it("shows season split tables on the Splits tab", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => FLAG });
+    renderProfile();
+    expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Splits" }));
+    expect(screen.getByRole("tab", { name: "Splits" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Location" })).toBeInTheDocument();
+    expect(screen.getByText("Home")).toBeInTheDocument();
+    expect(screen.getByText("Road")).toBeInTheDocument();
+    expect(screen.getByText("29.4")).toBeInTheDocument();
   });
 
   it("shows Rookie for zero years of experience", async () => {

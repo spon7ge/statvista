@@ -3579,6 +3579,8 @@ export interface components {
             seasons: components["schemas"]["PlayerProfileSeasonLine"][];
             /** Slug */
             slug: string;
+            /** Splits */
+            splits: components["schemas"]["PlayerProfileSplitGroup"][];
             /** Team Abbrev */
             team_abbrev: string | null;
             /** Team Name */
@@ -3637,6 +3639,60 @@ export interface components {
             spg: number | null;
             /** Team Abbrev */
             team_abbrev: string | null;
+            /** Ts Pct */
+            ts_pct: number | null;
+        };
+        /** PlayerProfileSplitGroup */
+        PlayerProfileSplitGroup: {
+            /** Rows */
+            rows: components["schemas"]["PlayerProfileSplitLine"][];
+            /** Title */
+            title: string;
+        };
+        /** PlayerProfileSplitLine */
+        PlayerProfileSplitLine: {
+            /** Apg */
+            apg: number | null;
+            /** Bpg */
+            bpg: number | null;
+            /** Dreb */
+            dreb: number | null;
+            /** Fg3 Pct */
+            fg3_pct: number | null;
+            /** Fg3A */
+            fg3a: number | null;
+            /** Fg3M */
+            fg3m: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Ft Pct */
+            ft_pct: number | null;
+            /** Fta */
+            fta: number | null;
+            /** Ftm */
+            ftm: number | null;
+            /** Gp */
+            gp: number;
+            /** Label */
+            label: string;
+            /** Mpg */
+            mpg: number | null;
+            /** Oreb */
+            oreb: number | null;
+            /** Pf */
+            pf: number | null;
+            /** Ppg */
+            ppg: number | null;
+            /** Rpg */
+            rpg: number | null;
+            /** Spg */
+            spg: number | null;
+            /** Tov */
+            tov: number | null;
             /** Ts Pct */
             ts_pct: number | null;
         };

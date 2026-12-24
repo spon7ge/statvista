@@ -31,6 +31,7 @@ def _player_row(**overrides):
         "PTS": 29,
         "REB": 8,
         "OREB": 3,
+        "DREB": 5,
         "AST": 7,
         "STL": 1,
         "BLK": 2,
@@ -104,6 +105,7 @@ def _isolate(monkeypatch, tmp_path):
                 PTS=48,
                 REB=7,
                 OREB=0,
+                DREB=7,
                 AST=8,
                 STL=1,
                 BLK=1,
@@ -185,6 +187,45 @@ async def test_season_averages_ignore_preseason_and_playoffs(monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_splits_use_regular_season_logs(monkeypatch):
+    await _espn_ok(monkeypatch)
+    profile = await get_player_profile("cooper-flagg")
+    groups = {group.title: group for group in profile.splits}
+    assert [group.title for group in profile.splits] == [
+        "Overall",
+        "Location",
+        "Result",
+        "Days Rest",
+        "Month",
+        "Conference",
+        "Division",
+        "Opponent",
+    ]
+    overall = groups["Overall"].rows[0]
+    assert overall.label == "2026-27"
+    assert overall.gp == 2
+    assert overall.ppg == 38.5
+    assert overall.fg_pct == 61.0
+    assert overall.ts_pct == 76.0
+    assert overall.dreb == 6.0
+    location = {row.label: row for row in groups["Location"].rows}
+    assert location["Home"].gp == 1
+    assert location["Home"].ppg == 48.0
+    assert location["Road"].gp == 1
+    assert location["Road"].ppg == 29.0
+    assert [row.label for row in groups["Result"].rows] == ["Wins"]
+    rest = {row.label: row.gp for row in groups["Days Rest"].rows}
+    assert rest == {"2": 1, "3+": 1}
+    assert [row.label for row in groups["Month"].rows] == ["December"]
+    conference = {row.label: row.gp for row in groups["Conference"].rows}
+    assert conference == {"Eastern": 1, "Western": 1}
+    division = {row.label: row.gp for row in groups["Division"].rows}
+    assert division == {"Central": 1, "Pacific": 1}
+    opponent = {row.label: row.ppg for row in groups["Opponent"].rows}
+    assert opponent == {"CHI": 48.0, "GSW": 29.0}
+
+
+@pytest.mark.asyncio
 async def test_percentages_come_from_totals_not_game_averages(monkeypatch):
     await _espn_ok(monkeypatch)
     profile = await get_player_profile("cooper-flagg")
@@ -252,6 +293,7 @@ async def test_espn_down_still_returns_season_and_games(monkeypatch):
     assert profile.seasons == []
     assert profile.season is not None
     assert profile.games
+    assert profile.splits
 
 
 @pytest.mark.asyncio
@@ -287,6 +329,7 @@ async def test_rostered_player_with_no_games(monkeypatch, tmp_path):
     profile = await get_player_profile("dereck-lively-ii")
     assert profile.season is None
     assert profile.games == []
+    assert profile.splits == []
     assert profile.name == "Dereck Lively II"
 
 

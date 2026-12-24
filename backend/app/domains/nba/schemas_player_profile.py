@@ -46,6 +46,40 @@ class PlayerProfileSeasonLine(PlayerProfileAverages):
     team_abbrev: str | None = None
 
 
+class PlayerProfileSplitLine(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    label: str
+    gp: int
+    mpg: float | None = None
+    ppg: float | None = None
+    rpg: float | None = None
+    apg: float | None = None
+    spg: float | None = None
+    bpg: float | None = None
+    fgm: float | None = None
+    fga: float | None = None
+    fg_pct: float | None = None
+    fg3m: float | None = None
+    fg3a: float | None = None
+    fg3_pct: float | None = None
+    ftm: float | None = None
+    fta: float | None = None
+    ft_pct: float | None = None
+    ts_pct: float | None = None
+    oreb: float | None = None
+    dreb: float | None = None
+    tov: float | None = None
+    pf: float | None = None
+
+
+class PlayerProfileSplitGroup(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    title: str
+    rows: list[PlayerProfileSplitLine] = Field(default_factory=list)
+
+
 class PlayerProfileGame(BaseModel):
     model_config = _RESPONSE_CONFIG
 
@@ -86,4 +120,5 @@ class PlayerProfileResponse(BaseModel):
     season: PlayerProfileSeason | None = None
     career: PlayerProfileAverages | None = None
     seasons: list[PlayerProfileSeasonLine] = Field(default_factory=list)
+    splits: list[PlayerProfileSplitGroup] = Field(default_factory=list)
     games: list[PlayerProfileGame] = Field(default_factory=list)
