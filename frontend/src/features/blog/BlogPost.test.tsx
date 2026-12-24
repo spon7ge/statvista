@@ -5,24 +5,33 @@ import { getPost } from "./posts";
 import { BlogPost } from "./BlogPost";
 
 describe("BlogPost", () => {
-  it("renders the post without an image block", () => {
-    const post = getPost("when-analytics-lie-2026-knicks")!;
+  it("renders headings, images, and the closing note", () => {
+    const post = getPost("how-much-is-a-hot-last-five-worth")!;
     render(
       <MemoryRouter>
         <BlogPost post={post} />
       </MemoryRouter>,
     );
     expect(
-      screen.getByRole("heading", { name: post.title }),
+      screen.getByRole("heading", { level: 1, name: post.title }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Playoff Analytics")).toBeInTheDocument();
+    expect(screen.getByText("Prop Research")).toBeInTheDocument();
     expect(screen.getByText(post.excerpt)).toBeInTheDocument();
     expect(screen.getByText(post.topics)).toBeInTheDocument();
-    expect(screen.getByText("Jun 18, 2026")).toBeInTheDocument();
-    const readTime = screen.getByText("8 min read");
+    expect(screen.getByText("Dec 23, 2026")).toBeInTheDocument();
+    const readTime = screen.getByText("6 min read");
     expect(readTime.className).toMatch(/rounded-full/);
     expect(readTime.className).toMatch(/bg-\[var\(--white\)\]/);
-    expect(screen.getByText(post.body[0])).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(7);
+    const images = screen.getAllByRole("img");
+    expect(images).toHaveLength(6);
+    for (const image of images) {
+      expect(image).toHaveAttribute("src");
+      expect(image.getAttribute("alt")).toBeTruthy();
+    }
+    expect(images[0]).toHaveAttribute("loading", "eager");
+    expect(images[1]).toHaveAttribute("loading", "lazy");
+    expect(screen.getByText(/not betting advice/i)).toBeInTheDocument();
     expect(screen.queryByText("LINES")).not.toBeInTheDocument();
     expect(document.querySelector("[aria-hidden]")).toBeNull();
     expect(screen.getByRole("link", { name: /back to blog/i })).toHaveAttribute(

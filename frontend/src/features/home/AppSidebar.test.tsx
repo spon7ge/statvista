@@ -133,7 +133,7 @@ describe("AppSidebar", () => {
       "page",
     );
     cleanup();
-    renderSidebar("/blog/when-analytics-lie-2026-knicks");
+    renderSidebar("/blog/how-much-is-a-hot-last-five-worth");
     expect(screen.getByRole("link", { name: "Blog" })).toHaveAttribute(
       "aria-current",
       "page",

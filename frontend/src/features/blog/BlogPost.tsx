@@ -1,5 +1,28 @@
 import { Link } from "react-router-dom";
-import { formatBlogDate, type BlogPost as BlogPostModel } from "./posts";
+import { formatBlogDate, type BlogBlock, type BlogPost as BlogPostModel } from "./posts";
+
+function Block({ block, eager }: { block: BlogBlock; eager: boolean }) {
+  if (typeof block === "string") return <p>{block}</p>;
+  switch (block.type) {
+    case "heading":
+      return <h2 className="pt-6 text-xl">{block.text}</h2>;
+    case "image":
+      return (
+        <img
+          src={block.src}
+          alt={block.alt}
+          width={block.width}
+          height={block.height}
+          loading={eager ? "eager" : "lazy"}
+          className="my-6 block h-auto w-full rounded-[16px]"
+        />
+      );
+    case "note":
+      return (
+        <p className="mt-10 border-t border-line pt-4 text-sm">{block.text}</p>
+      );
+  }
+}
 
 export function BlogPost({ post }: { post: BlogPostModel }) {
   return (
@@ -19,8 +42,8 @@ export function BlogPost({ post }: { post: BlogPostModel }) {
         </div>
       </header>
       <div className="space-y-4">
-        {post.body.map((paragraph) => (
-          <p key={paragraph.slice(0, 24)}>{paragraph}</p>
+        {post.body.map((block, index) => (
+          <Block key={index} block={block} eager={index === 0} />
         ))}
       </div>
       <p>

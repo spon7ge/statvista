@@ -99,7 +99,7 @@ describe("AppRouter", () => {
       screen.getByRole("heading", { name: /^blog$/i }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: /when analytics lie/i }),
+      screen.getByRole("link", { name: /hot last five/i }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", { name: /page not found/i }),
@@ -107,10 +107,10 @@ describe("AppRouter", () => {
   });
 
   it("renders a blog post at /blog/:slug", () => {
-    renderWithProviders(["/blog/when-analytics-lie-2026-knicks"]);
+    renderWithProviders(["/blog/how-much-is-a-hot-last-five-worth"]);
     expect(
       screen.getByRole("heading", {
-        name: /when analytics lie: how the 2026 knicks won it all/i,
+        name: /how much is a hot last five worth/i,
       }),
     ).toBeInTheDocument();
   });
