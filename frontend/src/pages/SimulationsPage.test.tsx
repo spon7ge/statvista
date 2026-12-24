@@ -19,8 +19,18 @@ const scoreboard = {
       start_time_et: "2026-12-24T19:00:00",
       venue: null,
       venue_city: null,
-      away: { id: "18", abbrev: "NYK", name: "New York Knicks" },
-      home: { id: "2", abbrev: "BOS", name: "Boston Celtics" },
+      away: {
+        id: "18",
+        abbrev: "NYK",
+        name: "New York Knicks",
+        logo_url: "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ny.png",
+      },
+      home: {
+        id: "2",
+        abbrev: "BOS",
+        name: "Boston Celtics",
+        logo_url: "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png",
+      },
     },
   ],
 };
@@ -272,10 +282,53 @@ describe("SimulationsPage", () => {
     expect(await screen.findByText("No upcoming games")).toBeInTheDocument();
   });
 
+  it("shows team logos and names on upcoming games", async () => {
+    renderPage();
+    const card = await screen.findByRole("button", {
+      name: /New York Knicks/,
+    });
+    expect(card).toHaveTextContent("Boston Celtics");
+    expect(card).not.toHaveTextContent("NYK");
+    const logos = card.querySelectorAll("img");
+    expect(logos).toHaveLength(2);
+    expect(logos[0]).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/ny.png",
+    );
+    expect(logos[1]).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/bos.png",
+    );
+  });
+
+  it("shows team logos and names in lineups, score, and box score", async () => {
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Lineups: projected" }));
+    expect(screen.getByText("New York")).toBeInTheDocument();
+    expect(screen.getByText("Boston")).toBeInTheDocument();
+    const lineupLogos = document.querySelectorAll(
+      '[aria-label="Set up the simulation"] img',
+    );
+    expect(lineupLogos.length).toBeGreaterThanOrEqual(2);
+
+    await user.click(screen.getByRole("button", { name: "Run 10,000 games" }));
+    const score = await screen.findByLabelText("Projected score");
+    expect(score).toHaveTextContent("New York");
+    expect(score).toHaveTextContent("Boston");
+    expect(score.querySelectorAll("img")).toHaveLength(2);
+
+    const box = screen.getByLabelText("Box score");
+    expect(within(box).getByRole("button", { name: /New York/ })).toBeInTheDocument();
+    expect(within(box).getByRole("button", { name: /Boston/ })).toBeInTheDocument();
+  });
+
   it("picks a game into the URL and runs a placeholder", async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole("button", { name: /NYK/ }));
+    await user.click(
+      await screen.findByRole("button", { name: /New York Knicks/ }),
+    );
     expect(screen.getByLabelText("location search")).toHaveTextContent(
       `game=${GAME_ID}`,
     );

@@ -9,6 +9,10 @@ import {
   gamesNbaTeamColor,
   resolveNbaTeamColor,
 } from "@/features/basketball/league/nbaTeamColors";
+import {
+  nbaTeamLogoUrl,
+  resolveNbaDisplayLogoUrl,
+} from "@/features/nba/league/nbaTeamLogos";
 import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
 import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
 import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
@@ -32,6 +36,7 @@ import {
 } from "@/shared/lib/api";
 import { shiftEtDate, slateEtDate } from "@/shared/lib/matchupSlateDate";
 import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
+import { TeamAbbrevAvatar } from "@/shared/ui/TeamAbbrevAvatar";
 
 const BOOK_KEY = "statvista.simulations.book";
 const MARKET_FILTERS = [
@@ -43,14 +48,41 @@ const MARKET_FILTERS = [
   { id: "threes", label: "Threes" },
 ] as const;
 
+type UpcomingTeam = {
+  abbrev: string;
+  name: string;
+  logoUrl: string | null;
+};
+
 type UpcomingGame = {
   id: string;
   start: string;
-  away: string;
-  home: string;
+  away: UpcomingTeam;
+  home: UpcomingTeam;
   date: string;
   spread: string | null;
 };
+
+/** ESPN scoreboard tricodes that differ from the logo table. */
+const ESPN_LOGO_ABBREV: Record<string, string> = {
+  GS: "GSW",
+  NO: "NOP",
+  NY: "NYK",
+  PHO: "PHX",
+  SA: "SAS",
+  UTAH: "UTA",
+  WSH: "WAS",
+};
+
+function simulationTeamLogoUrl(
+  abbrev: string,
+  logoUrl: string | null | undefined,
+): string | null {
+  const fromFeed = resolveNbaDisplayLogoUrl(abbrev, logoUrl ?? null);
+  if (fromFeed) return fromFeed;
+  const key = abbrev.trim().toUpperCase();
+  return nbaTeamLogoUrl(ESPN_LOGO_ABBREV[key] ?? key);
+}
 
 function rememberedBook(): string {
   try {
@@ -243,8 +275,22 @@ export function SimulationsPage() {
             upcoming.push({
               id,
               start: game.start_time_et,
-              away: game.away.abbrev,
-              home: game.home.abbrev,
+              away: {
+                abbrev: game.away.abbrev,
+                name: game.away.name,
+                logoUrl: simulationTeamLogoUrl(
+                  game.away.abbrev,
+                  game.away.logo_url,
+                ),
+              },
+              home: {
+                abbrev: game.home.abbrev,
+                name: game.home.name,
+                logoUrl: simulationTeamLogoUrl(
+                  game.home.abbrev,
+                  game.home.logo_url,
+                ),
+              },
               date,
               spread: marketLabel(oddsGame),
             });
@@ -486,23 +532,21 @@ export function SimulationsPage() {
                   }`}
                 >
                   <span className="text-[14px] text-c3/70">{formatTip(game.start)}</span>
-                  <span className="flex items-center gap-2 font-semibold">
-                    <span
-                      className="size-2.5 rounded-full"
-                      style={{
-                        background: gamesNbaTeamColor(game.away, "#f3ebda"),
-                      }}
+                  <span className="flex min-w-0 items-center gap-2 font-semibold">
+                    <TeamAbbrevAvatar
+                      abbrev={game.away.abbrev}
+                      logoUrl={game.away.logoUrl}
+                      sizeClassName="size-6"
                     />
-                    {game.away}
+                    <span className="min-w-0 truncate">{game.away.name}</span>
                   </span>
-                  <span className="flex items-center gap-2 font-semibold">
-                    <span
-                      className="size-2.5 rounded-full"
-                      style={{
-                        background: gamesNbaTeamColor(game.home, "#f3ebda"),
-                      }}
+                  <span className="flex min-w-0 items-center gap-2 font-semibold">
+                    <TeamAbbrevAvatar
+                      abbrev={game.home.abbrev}
+                      logoUrl={game.home.logoUrl}
+                      sizeClassName="size-6"
                     />
-                    {game.home}
+                    <span className="min-w-0 truncate">{game.home.name}</span>
                   </span>
                   {game.spread ? (
                     <span className="text-[14px] text-c3/70">{game.spread}</span>
@@ -580,14 +624,13 @@ export function SimulationsPage() {
                     return (
                       <div key={side}>
                         <div className="mb-1.5 flex items-center justify-between font-semibold">
-                          <span className="flex items-center gap-2">
-                            <span
-                              className="size-2.5 rounded-full"
-                              style={{
-                                background: gamesNbaTeamColor(team.abbrev, "#f3ebda"),
-                              }}
+                          <span className="flex min-w-0 items-center gap-2">
+                            <TeamAbbrevAvatar
+                              abbrev={team.abbrev}
+                              logoUrl={simulationTeamLogoUrl(team.abbrev, null)}
+                              sizeClassName="size-6"
                             />
-                            {team.name}
+                            <span className="truncate">{team.name}</span>
                           </span>
                           <span className="text-[14px] font-normal text-c3/70">
                             Minutes
@@ -795,6 +838,7 @@ export function SimulationsPage() {
                   <ScoreSlab
                     name={setup.away.name}
                     abbrev={setup.away.abbrev}
+                    logoUrl={simulationTeamLogoUrl(setup.away.abbrev, null)}
                     score={run.away_score}
                     win={run.away_win_pct}
                     align="end"
@@ -802,6 +846,7 @@ export function SimulationsPage() {
                   <ScoreSlab
                     name={setup.home.name}
                     abbrev={setup.home.abbrev}
+                    logoUrl={simulationTeamLogoUrl(setup.home.abbrev, null)}
                     score={run.home_score}
                     win={run.home_win_pct}
                     align="start"
@@ -861,11 +906,19 @@ export function SimulationsPage() {
                           type="button"
                           aria-pressed={boxTeam === side}
                           onClick={() => setBoxTeam(side)}
-                          className={`min-h-11 rounded-full px-4 font-semibold ${
+                          className={`flex min-h-11 items-center gap-2 rounded-full px-4 font-semibold ${
                             boxTeam === side ? "bg-c3 text-c1" : "bg-c1"
                           }`}
                         >
-                          {setup[side].abbrev}
+                          <TeamAbbrevAvatar
+                            abbrev={setup[side].abbrev}
+                            logoUrl={simulationTeamLogoUrl(
+                              setup[side].abbrev,
+                              null,
+                            )}
+                            sizeClassName="size-5"
+                          />
+                          {setup[side].name}
                         </button>
                       ))}
                     </div>
@@ -1205,12 +1258,14 @@ export function SimulationsPage() {
 function ScoreSlab({
   name,
   abbrev,
+  logoUrl,
   score,
   win,
   align,
 }: {
   name: string;
   abbrev: string;
+  logoUrl: string | null;
   score: number;
   win: number;
   align: "start" | "end";
@@ -1223,7 +1278,18 @@ function ScoreSlab({
       }`}
       style={{ background: color }}
     >
-      <span className="font-semibold">{name}</span>
+      <span
+        className={`flex items-center gap-2 font-semibold ${
+          align === "end" ? "flex-row-reverse" : ""
+        }`}
+      >
+        <TeamAbbrevAvatar
+          abbrev={abbrev}
+          logoUrl={logoUrl}
+          sizeClassName="size-7"
+        />
+        {name}
+      </span>
       <span className="text-[44px] font-semibold leading-none tabular-nums min-[720px]:text-[62px]">
         {Math.round(score)}
       </span>
