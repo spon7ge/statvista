@@ -32,16 +32,16 @@ def test_nba_props_board_route_returns_200_when_book_is_omitted(monkeypatch):
     assert seen["book"] is None
 
 
-def test_nba_props_board_route_rejects_betmgm(monkeypatch):
+def test_nba_props_board_route_rejects_caesars(monkeypatch):
     async def fake(book: str | None = None, game_id: str | None = None) -> NbaPropBoardResponse:
         raise UnknownBoardBookError(book or "")
 
     monkeypatch.setattr(routes, "get_nba_prop_board", fake, raising=False)
 
-    response = client.get("/api/nba/props/board?book=betmgm")
+    response = client.get("/api/nba/props/board?book=caesars")
 
     assert response.status_code == 422
-    assert response.json()["detail"] == "unknown book: betmgm"
+    assert response.json()["detail"] == "unknown book: caesars"
     assert response.headers["cache-control"] == "no-store"
 
 

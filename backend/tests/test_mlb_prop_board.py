@@ -4,8 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.domains.mlb import routes
-from app.domains.mlb.prop_board import collect_board_quotes, get_mlb_prop_board
+from app.domains.mlb.prop_board import collect_board_quotes, get_mlb_prop_board, resolve_board_book
 from app.domains.mlb.prop_board_cluster import (
+    BOOK_CHIP_ORDER,
     BoardQuote,
     cluster_quotes,
     consensus_fair_pct,
@@ -80,6 +81,13 @@ def test_mlb_props_board_route_passes_book(monkeypatch):
     res = client.get("/api/mlb/props/board?book=draftkings")
     assert res.status_code == 200
     assert seen["book"] == "draftkings"
+
+
+def test_mlb_board_includes_propline_sportsbooks():
+    assert "hardrock" in BOOK_CHIP_ORDER
+    assert "fliff" in BOOK_CHIP_ORDER
+    assert "caesars" not in BOOK_CHIP_ORDER
+    assert resolve_board_book("betmgm") == "betmgm"
 
 
 def test_mlb_props_board_route_rejects_unknown_book(monkeypatch):
@@ -574,6 +582,10 @@ def test_collect_board_quotes_mains_and_dfs_skip_unknown(monkeypatch):
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_pinnacle", _empty)
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_draftkings", _empty)
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_fanduel", _empty)
+    monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_kalshi", _empty)
+    monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_polymarket", _empty)
+    monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_bovada", _empty)
+    monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_book_prop", _empty)
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_prizepicks", lambda *a, **k: pp)
     monkeypatch.setattr("app.domains.mlb.prop_board.fetch_latest_underdog", lambda *a, **k: ud)
 

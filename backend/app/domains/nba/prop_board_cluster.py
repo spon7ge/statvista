@@ -19,6 +19,24 @@ BOOK_CHIP_ORDER = (
     "prizepicks",
     "underdog",
 )
+NBA_BOOK_CHIP_ORDER = (
+    "prophetx",
+    "novig",
+    "pinnacle",
+    "draftkings",
+    "fanduel",
+    "kalshi",
+    "polymarket",
+    "bovada",
+    "hardrock",
+    "fanatics",
+    "betmgm",
+    "betrivers",
+    "thescore",
+    "fliff",
+    "prizepicks",
+    "underdog",
+)
 DFS_CHIP_ORDER = ("prizepicks", "underdog")
 SPORTSBOOK_CHIP_ORDER = tuple(
     book for book in BOOK_CHIP_ORDER if book not in DFS_CHIP_ORDER

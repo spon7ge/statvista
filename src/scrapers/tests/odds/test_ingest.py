@@ -270,6 +270,23 @@ def test_partial_does_not_remove_and_empty_does_not_replace(
     assert monkey_empty == raw
 
 
+def test_clear_league_removes_live_quotes(ingest_db, redis_server: _RedisServer) -> None:
+    from src.odds.ingest import clear_league
+
+    _publish([_quote()], scraped_at=_WHEN)
+    assert clear_league("nba", scraped_at=_WHEN + timedelta(minutes=1))
+    with ingest_db.connect() as conn:
+        live = conn.execute(
+            text("SELECT count(*) FROM odds.quote_current WHERE removed_at IS NULL")
+        ).scalar_one()
+    assert live == 0
+    import redis
+
+    client = redis.Redis.from_url(redis_server.url, decode_responses=True)
+    assert client.get("odds:v1:board:nba:prop:draftkings") is None
+    assert not client.sismember("odds:v1:boards:nba", "prop:draftkings")
+
+
 def test_out_of_order_run_is_rejected(ingest_db) -> None:
     _publish([_quote()], scraped_at=_WHEN)
     result = _publish([_quote(price_american=-200)], scraped_at=_WHEN - timedelta(hours=1))

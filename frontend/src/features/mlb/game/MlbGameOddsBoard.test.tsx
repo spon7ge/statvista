@@ -62,7 +62,7 @@ describe("MlbGameOddsBoard", () => {
     const book = screen.getByTestId("mlb-odds-book-caesars");
     expect(book).toHaveTextContent("Caesars");
     expect(book).toHaveClass("font-bold", "justify-start");
-    expect(book.querySelector("svg")).toBeNull();
+    expect(book.querySelector("svg")).toHaveAttribute("aria-label", "Caesars");
     expect(
       book.compareDocumentPosition(screen.getByText("WSH")) &
         Node.DOCUMENT_POSITION_FOLLOWING,

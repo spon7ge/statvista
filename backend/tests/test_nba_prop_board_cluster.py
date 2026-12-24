@@ -1,5 +1,5 @@
 from app.domains.nba.prop_board_cluster import (
-    BOOK_CHIP_ORDER,
+    NBA_BOOK_CHIP_ORDER as BOOK_CHIP_ORDER,
     BoardQuote,
     cluster_quotes,
     consensus_fair_pct,
@@ -19,10 +19,16 @@ def test_nba_book_chip_order_is_the_scraped_books():
         "kalshi",
         "polymarket",
         "bovada",
+        "hardrock",
+        "fanatics",
+        "betmgm",
+        "betrivers",
+        "thescore",
+        "fliff",
         "prizepicks",
         "underdog",
     )
-    assert "betmgm" not in BOOK_CHIP_ORDER
+    assert "caesars" not in BOOK_CHIP_ORDER
 
 
 def test_fair_pct_averages_no_vig_of_two_sided_books():

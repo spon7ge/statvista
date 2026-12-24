@@ -36,7 +36,7 @@ def test_nfl_props_board_200_is_uncached(client):
 
 
 def test_nfl_props_board_unknown_book_is_422(client):
-    res = client.get("/api/nfl/props/board?book=betmgm")
+    res = client.get("/api/nfl/props/board?book=caesars")
     assert res.status_code == 422
-    assert res.json()["detail"] == "unknown book: betmgm"
+    assert res.json()["detail"] == "unknown book: caesars"
     assert res.headers["cache-control"] == "no-store"

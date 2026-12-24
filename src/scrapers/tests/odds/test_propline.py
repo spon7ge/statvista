@@ -146,15 +146,112 @@ def test_enabled_leagues_reads_the_setting(monkeypatch: pytest.MonkeyPatch):
     assert enabled_leagues() == frozenset()
     monkeypatch.setenv("ODDS_PROPLINE_LEAGUES", " NBA ,")
     assert enabled_leagues() == {"nba"}
+    monkeypatch.setenv("ODDS_PROPLINE_LEAGUES", "nba,mlb,wnba,nfl")
+    assert enabled_leagues() == {"nba", "mlb", "wnba", "nfl"}
     monkeypatch.setenv("ODDS_PROPLINE_LEAGUES", "nba,cricket")
     with pytest.raises(ValueError, match="cricket"):
         enabled_leagues()
+
+
+def test_requested_books_include_the_extra_sportsbooks_propline_offers():
+    assert {
+        "hardrock",
+        "fanatics",
+        "betmgm",
+        "betrivers",
+        "thescorebet",
+        "fliff",
+    } <= set(propline._BOOKS)
+    assert "caesars" not in propline._BOOKS
+
+
+def test_extra_sportsbooks_keep_main_game_lines_and_skip_caesars():
+    spread = {
+        "key": "spreads",
+        "line_type": "main",
+        "outcomes": [
+            _outcome("San Antonio Spurs", -110, -3.5, side="away"),
+            _outcome("New York Knicks", -110, 3.5, side="home"),
+        ],
+    }
+    books = {
+        "hardrock": [spread],
+        "fanatics": [spread],
+        "betmgm": [spread],
+        "betrivers": [spread],
+        "thescorebet": [spread],
+        "fliff": [spread],
+        "caesars": [spread],
+    }
+    boards = to_boards("nba", [_event("e1", NOW + timedelta(hours=3), books)], now=NOW)
+    assert set(boards) == {
+        "hardrock",
+        "fanatics",
+        "betmgm",
+        "betrivers",
+        "thescore",
+        "fliff",
+    }
+    assert {q.book for q in boards["thescore"].quotes} == {"thescore"}
+    assert [(q.market_raw, q.side, float(q.line)) for q in boards["hardrock"].quotes] == [
+        ("spread", "away", -3.5),
+        ("spread", "home", 3.5),
+    ]
+
+
+def test_mlb_hits_use_the_sportsbook_stat_name():
+    hits = {
+        "key": "batter_hits",
+        "line_type": "main",
+        "outcomes": [
+            _outcome("Over", -115, 1.5, description="Aaron Judge"),
+            _outcome("Under", -105, 1.5, description="Aaron Judge"),
+        ],
+    }
+    event = {
+        "id": "mlb1",
+        "commence_time": (NOW + timedelta(hours=3)).isoformat(),
+        "away_team": "Boston Red Sox",
+        "home_team": "New York Yankees",
+        "bookmakers": [{"key": "fanduel", "last_update": SEEN, "markets": [hits]}],
+    }
+    quotes = to_boards("mlb", [event], now=NOW)["fanduel"].quotes
+    assert {q.market_raw for q in quotes} == {"hits"}
+    assert {q.league for q in quotes} == {"mlb"}
 
 
 def test_run_without_a_key_fails_and_makes_no_request(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("PROPLINE_API_KEY", raising=False)
     monkeypatch.setattr(propline, "fetch", lambda *_: pytest.fail("made a request"))
     assert propline.run("nba", dry_run=True) == 1
+
+
+def test_run_succeeds_when_the_league_has_no_upcoming_games(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("PROPLINE_API_KEY", "test-key")
+    monkeypatch.setattr(propline, "fetch", lambda *_: [])
+    monkeypatch.setattr(
+        "src.odds.ingest.clear_league",
+        lambda *_args, **_kwargs: pytest.fail("dry run cleared boards"),
+    )
+    assert propline.run("mlb", dry_run=True) == 0
+    assert propline.run("wnba", dry_run=True) == 0
+
+
+def test_run_clears_leftover_boards_when_the_league_has_no_upcoming_games(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    monkeypatch.setenv("PROPLINE_API_KEY", "test-key")
+    monkeypatch.setattr(propline, "fetch", lambda *_: [])
+    monkeypatch.setattr("src.odds.ingest.ingest_enabled", lambda: True)
+    cleared: list[str] = []
+
+    def _clear(league: str, *, scraped_at):
+        cleared.append(league)
+        return True
+
+    monkeypatch.setattr("src.odds.ingest.clear_league", _clear)
+    assert propline.run("wnba") == 0
+    assert cleared == ["wnba"]
 
 
 def test_anytime_touchdowns_are_half_lines_however_the_book_lists_them():

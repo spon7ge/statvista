@@ -181,7 +181,7 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 | `ODDS_WRITE_DB` | off | Set to `1` to upsert snapshots. Leave unset until the database is ready. |
 | `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
 | `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle` | Names skipped each cycle |
-| `ODDS_PROPLINE_LEAGUES` | blank | Leagues that read PropLine in place of their scrapers. `nba` and `nfl` are supported. Recreate `odds` and `api` after changing it. |
+| `ODDS_PROPLINE_LEAGUES` | blank | Leagues that read PropLine in place of their scrapers. `nba`, `nfl`, `mlb`, and `wnba` are supported. Recreate `odds` and `api` after changing it. |
 | `PROPLINE_API_KEY` | required with `ODDS_PROPLINE_LEAGUES` | PropLine key. The job fails closed without it. |
 | `ODDS_SCRAPE_ENABLED` | `1` | `0`, `false`, `no`, or `off` leaves the worker idle. Changing it needs a container recreate. |
 | `ODDS_INTERVAL_SECONDS` | `600` | Sleep between cycles |
@@ -200,11 +200,11 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 
 ### PropLine in place of the scrapers
 
-Set `ODDS_PROPLINE_LEAGUES=nba,nfl` and `PROPLINE_API_KEY` in `.env`, then run `docker compose up -d --force-recreate odds api`. Each cycle makes one PropLine request per league and stores every book from it. Those leagues' scrapers do not run, including the PrizePicks and Pinnacle ones, so stop any copy of those running on the host. NBA and NFL team lines then come from the odds API and not from `data/props/{book}/{league}/team`.
+Set `ODDS_PROPLINE_LEAGUES=nba,nfl,mlb,wnba` and `PROPLINE_API_KEY` in `.env`, then run `docker compose up -d --force-recreate odds api`. Each cycle makes one PropLine request per league and stores every book from it. Those leagues' scrapers do not run, including the PrizePicks and Pinnacle ones, so stop any copy of those running on the host. Team lines then come from the odds API and not from `data/props/{book}/{league}/team`. Caesars is skipped on plans that do not return it.
 
 To go back, blank `ODDS_PROPLINE_LEAGUES` and recreate the same two services.
 
-One request per league per cycle is at most 288 a day for NBA and NFL at the default interval. The free plan allows 1,000. Only main lines are stored. Alternate lines and PrizePicks demons and goblins are skipped.
+One request per league per cycle is at most 576 a day for NBA, NFL, MLB, and WNBA at the default interval. The free plan allows 1,000. Only main lines are stored. Alternate lines and PrizePicks demons and goblins are skipped.
 
 To see what a run would store without saving it:
 

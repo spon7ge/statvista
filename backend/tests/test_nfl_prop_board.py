@@ -196,9 +196,13 @@ def _game(week: int, stat: str, value: int, opponent: str = "LAC") -> dict:
     }
 
 
-def test_betmgm_is_unknown_book():
+def test_betmgm_is_a_board_book():
+    assert resolve_board_book("betmgm") == "betmgm"
+
+
+def test_caesars_is_unknown_book():
     with pytest.raises(UnknownBoardBookError):
-        resolve_board_book("betmgm")
+        resolve_board_book("caesars")
 
 
 def test_polymarket_is_a_board_book():
@@ -257,6 +261,10 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
         "app.domains.nfl.prop_board.fetch_latest_underdog",
         lambda league: calls.append(("underdog", league)) or [],
     )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.fetch_latest_book_prop",
+        lambda league, book: rows_for(book, "market_type")(league),
+    )
 
     quotes, starts = collect_board_quotes()
 
@@ -269,6 +277,12 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
         ("kalshi", "nfl"),
         ("polymarket", "nfl"),
         ("bovada", "nfl"),
+        ("hardrock", "nfl"),
+        ("fanatics", "nfl"),
+        ("betmgm", "nfl"),
+        ("betrivers", "nfl"),
+        ("thescore", "nfl"),
+        ("fliff", "nfl"),
         ("prizepicks", "nfl"),
         ("underdog", "nfl"),
     ]
@@ -281,6 +295,12 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
         "kalshi",
         "polymarket",
         "bovada",
+        "hardrock",
+        "fanatics",
+        "betmgm",
+        "betrivers",
+        "thescore",
+        "fliff",
         "prizepicks",
     }
     assert {quote.stat for quote in quotes} == {"passing_yards"}

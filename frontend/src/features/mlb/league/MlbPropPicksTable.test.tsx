@@ -711,4 +711,22 @@ describe("MlbPropPicksTable", () => {
     expect(within(odds).getByText("-110")).toBeInTheDocument();
   });
 
+  it("shows the Bovada mark in the odds column", () => {
+    render(
+      <MlbPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [{ book: "bovada", american: -104, url: null }],
+          }),
+        ]}
+      />,
+    );
+    const odds = screen.getByTestId("odds-cell");
+    const bovada = odds.querySelector('svg[aria-label="Bovada"]');
+    expect(bovada).toBeTruthy();
+    expect(bovada?.querySelector("path")).toHaveAttribute("fill", "#CE2029");
+    expect(within(odds).queryByText("BOV")).not.toBeInTheDocument();
+    expect(within(odds).getByText("-104")).toBeInTheDocument();
+  });
+
 });

@@ -49,11 +49,53 @@ describe("NbaGameOddsBoard", () => {
     const book = screen.getByTestId("nba-odds-book-caesars");
     expect(book).toHaveTextContent("Caesars");
     expect(book).toHaveClass("font-bold", "justify-start");
-    expect(book.querySelector("svg")).toBeNull();
+    expect(book.querySelector("svg")).toHaveAttribute("aria-label", "Caesars");
     expect(
       book.compareDocumentPosition(screen.getByText("MIN")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("shows the Hard Rock, Fanatics, BetRivers, and theScore marks beside the book labels", () => {
+    const { rerender } = render(
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("hardrock")]} />,
+    );
+    const hardrock = screen.getByTestId("nba-odds-book-hardrock");
+    expect(hardrock).toHaveTextContent("Hard Rock Bet");
+    expect(hardrock.querySelector("svg")).toHaveAttribute(
+      "aria-label",
+      "HARDROCK",
+    );
+
+    rerender(
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("fanatics")]} />,
+    );
+    const fanatics = screen.getByTestId("nba-odds-book-fanatics");
+    expect(fanatics).toHaveTextContent("Fanatics");
+    expect(fanatics.querySelector("svg")).toHaveAttribute(
+      "aria-label",
+      "FANATICS",
+    );
+
+    rerender(
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("betrivers")]} />,
+    );
+    const betrivers = screen.getByTestId("nba-odds-book-betrivers");
+    expect(betrivers).toHaveTextContent("BetRivers");
+    expect(betrivers.querySelector("svg")).toHaveAttribute(
+      "aria-label",
+      "BETRIVERS",
+    );
+
+    rerender(
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("thescore")]} />,
+    );
+    const thescore = screen.getByTestId("nba-odds-book-thescore");
+    expect(thescore).toHaveTextContent("theScore Bet");
+    expect(thescore.querySelector("svg")).toHaveAttribute(
+      "aria-label",
+      "THESCOREBET",
+    );
   });
 
   it("shows the Bovada mark beside the bold top-left Bovada label", () => {
@@ -63,10 +105,11 @@ describe("NbaGameOddsBoard", () => {
 
     const book = screen.getByTestId("nba-odds-book-bovada");
     expect(book).toHaveTextContent("Bovada");
-    expect(book.querySelector("svg")).toHaveAttribute("viewBox", "0 0 16 16");
+    expect(book.querySelector("svg")).toHaveAttribute("viewBox", "0 0 56 56");
+    expect(book.querySelector("svg")).toHaveAttribute("aria-label", "Bovada");
     const path = book.querySelector("svg path");
-    expect(path).toHaveAttribute("fill", "#EE3536");
-    expect(path?.getAttribute("d") ?? "").toMatch(/^M11\.9394/);
+    expect(path).toHaveAttribute("fill", "#CE2029");
+    expect(path?.getAttribute("d") ?? "").toMatch(/^M37\.0968/);
   });
 
   it("shows the Pinnacle mark beside the bold top-left Pinnacle label", () => {

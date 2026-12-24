@@ -39,6 +39,13 @@ const SPORTSBOOK_LABELS: Record<string, string> = {
   prophetx: "ProphetX",
   kalshi: "Kalshi",
   polymarket: "Polymarket",
+  bovada: "Bovada",
+  hardrock: "Hard Rock Bet",
+  fanatics: "Fanatics",
+  betmgm: "BetMGM",
+  betrivers: "BetRivers",
+  thescore: "theScore Bet",
+  fliff: "Fliff",
 };
 
 const VISIBLE_ODDS_BOOKS = 3;

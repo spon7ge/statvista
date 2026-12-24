@@ -1,13 +1,20 @@
-"""MLB matchup odds from scraper snapshots: Pinnacle, ProphetX, and Novig."""
+"""MLB matchup odds from scraper snapshots, or from the odds API.
+
+The odds API is the source when ``ODDS_PROPLINE_LEAGUES`` includes ``mlb``,
+because those runs write no snapshot files.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from app.core.config import ODDS_PROPLINE_LEAGUES
+from app.core.scraper_team_odds import load_api_team_odds
 from app.domains.mlb.schemas import (
     MlbOddsBoard,
     MlbOddsBoardLine,
@@ -22,6 +29,7 @@ from app.core.odds_snapshots import (
     fetch_latest_pinnacle_team,
     fetch_latest_prophetx_team,
 )
+from app.schemas.odds import WnbaOddsGame
 
 logger = logging.getLogger(__name__)
 
@@ -352,6 +360,24 @@ def _response_sportsbook(games: list[MlbOddsGame]) -> str:
     return "fanduel"
 
 
+def _mlb_game_from_api(game: WnbaOddsGame) -> MlbOddsGame:
+    data = game.model_dump()
+    data.pop("away_moneyline", None)
+    data.pop("home_moneyline", None)
+    return MlbOddsGame.model_validate(data)
+
+
+def load_scraper_team_odds() -> list[MlbOddsGame]:
+    """Pinnacle, ProphetX, and Novig boards from the snapshot files."""
+    pin_rows = fetch_latest_pinnacle_team("mlb")
+    pin_games = normalize_pinnacle_team_rows(pin_rows)
+    px_rows = fetch_latest_prophetx_team("mlb")
+    px_games = normalize_team_odds_rows(px_rows, sportsbook="prophetx")
+    novig_rows = fetch_latest_novig_team("mlb")
+    novig_games = normalize_team_odds_rows(novig_rows, sportsbook="novig")
+    return collect_book_boards(px_games, novig_games, pin_games)
+
+
 async def get_today_odds() -> MlbOddsResponse:
     now = time.monotonic()
     cached = _cache.get("response")
@@ -360,14 +386,21 @@ async def get_today_odds() -> MlbOddsResponse:
         return cached
 
     try:
-        pin_rows = fetch_latest_pinnacle_team("mlb")
-        pin_games = normalize_pinnacle_team_rows(pin_rows)
-        px_rows = fetch_latest_prophetx_team("mlb")
-        px_games = normalize_team_odds_rows(px_rows, sportsbook="prophetx")
-        novig_rows = fetch_latest_novig_team("mlb")
-        novig_games = normalize_team_odds_rows(novig_rows, sportsbook="novig")
-        games = merge_odds_by_priority(pin_games, px_games, novig_games)
-        book_boards = collect_book_boards(px_games, novig_games, pin_games)
+        if "mlb" in ODDS_PROPLINE_LEAGUES:
+            book_boards = [
+                _mlb_game_from_api(game)
+                for game in await asyncio.to_thread(load_api_team_odds, "mlb")
+            ]
+            games = book_boards
+        else:
+            pin_rows = fetch_latest_pinnacle_team("mlb")
+            pin_games = normalize_pinnacle_team_rows(pin_rows)
+            px_rows = fetch_latest_prophetx_team("mlb")
+            px_games = normalize_team_odds_rows(px_rows, sportsbook="prophetx")
+            novig_rows = fetch_latest_novig_team("mlb")
+            novig_games = normalize_team_odds_rows(novig_rows, sportsbook="novig")
+            games = merge_odds_by_priority(pin_games, px_games, novig_games)
+            book_boards = load_scraper_team_odds()
 
         response = MlbOddsResponse(
             as_of=_utcnow_iso(),

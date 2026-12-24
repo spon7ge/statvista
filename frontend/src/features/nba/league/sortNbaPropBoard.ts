@@ -39,6 +39,12 @@ export const NBA_BOOK_CHIP_ORDER = [
   "kalshi",
   "polymarket",
   "bovada",
+  "hardrock",
+  "fanatics",
+  "betmgm",
+  "betrivers",
+  "thescore",
+  "fliff",
   "prizepicks",
   "underdog",
 ] as const;

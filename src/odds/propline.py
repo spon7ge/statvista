@@ -53,6 +53,12 @@ _BOOKS = {
     "kalshi": "kalshi",
     "polymarket_us": "polymarket",
     "bovada": "bovada",
+    "hardrock": "hardrock",
+    "fanatics": "fanatics",
+    "betmgm": "betmgm",
+    "betrivers": "betrivers",
+    "thescorebet": "thescore",
+    "fliff": "fliff",
 }
 _PRICING = {
     "prizepicks": "pickem",
@@ -126,6 +132,29 @@ _FOOTBALL_PROPS = {
     "player_sacks": ("Sacks", "sacks", "sacks"),
     "player_tackles_assists": ("Tackles+Assists", "tackles_assists", "tackles_assists"),
 }
+# Every name here has to resolve in ``canonical_stat_key_from_sharp_mlb``.
+_BASEBALL_PROPS = {
+    "batter_hits": ("Hits", "hits", "hits"),
+    "batter_home_runs": ("Home Runs", "home_runs", "home_runs"),
+    "batter_rbis": ("RBIs", "rbis", "rbis"),
+    "batter_total_bases": ("Total Bases", "total_bases", "total_bases"),
+    "batter_stolen_bases": ("Stolen Bases", "stolen_bases", "stolen_bases"),
+    "batter_walks": ("Walks", "walks", "walks"),
+    "batter_singles": ("Singles", "singles", "singles"),
+    "batter_doubles": ("Doubles", "doubles", "doubles"),
+    "batter_runs": ("Runs", "runs", "runs"),
+    "batter_hits_runs_rbis": ("Hits+Runs+RBIs", "hits_runs_rbis", "hits_runs_rbis"),
+    "batter_strikeouts": ("Hitter Strikeouts", "batter_strikeouts", "batter_strikeouts"),
+    "pitcher_strikeouts": ("Pitcher Strikeouts", "strikeouts", "pitcher_strikeouts"),
+    "pitcher_hits_allowed": ("Hits Allowed", "hits_allowed", "hits_allowed"),
+    "pitcher_walks": ("Walks Allowed", "walks_allowed", "walks_allowed"),
+    "pitcher_earned_runs": (
+        "Earned Runs Allowed",
+        "earned_runs_allowed",
+        "earned_runs_allowed",
+    ),
+    "pitcher_outs": ("Pitching Outs", "pitch_outs", "pitching_outs"),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +166,8 @@ class _League:
 LEAGUES = {
     "nba": _League("basketball_nba", _BASKETBALL_PROPS),
     "nfl": _League("football_nfl", _FOOTBALL_PROPS),
+    "mlb": _League("baseball_mlb", _BASEBALL_PROPS),
+    "wnba": _League("basketball_wnba", _BASKETBALL_PROPS),
 }
 
 
@@ -427,7 +458,22 @@ def run(league: str, *, dry_run: bool = False) -> int:
         logger.error("propline fetch failed league=%s: %s", league, exc)
         return 1
     fetched = time.perf_counter()
-    boards = to_boards(league, events, now=datetime.now(timezone.utc))
+    now = datetime.now(timezone.utc)
+    if not upcoming_events(events, now):
+        logger.info(
+            "propline %s: 0 books, 0 quotes; fetch %.2fs, convert 0.00s, save 0.00s",
+            league,
+            fetched - started,
+        )
+        if dry_run:
+            return 0
+        from src.odds.ingest import clear_league
+
+        if not clear_league(league, scraped_at=now):
+            logger.error("propline clear failed league=%s", league)
+            return 1
+        return 0
+    boards = to_boards(league, events, now=now)
     converted = time.perf_counter()
 
     failed: list[str] = []
@@ -453,7 +499,9 @@ def run(league: str, *, dry_run: bool = False) -> int:
     )
     if failed:
         logger.error("propline publish failed for %s", ", ".join(failed))
-    return 1 if failed or not boards else 0
+    # An offseason league can list no upcoming games. That is a successful empty
+    # pull, not a scrape failure.
+    return 1 if failed else 0
 
 
 def main(argv: list[str] | None = None) -> int:

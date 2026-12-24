@@ -19,6 +19,8 @@ import pandas as pd
 
 from app.core.config import DATA_DIR
 from app.core.odds_api import get_quotes
+from app.core.wnba_abbrevs import abbrev_from_team_name as wnba_abbrev
+from app.domains.mlb.team_names import abbrev_from_team_name as mlb_abbrev
 from app.schemas.odds import (
     WnbaOddsBoard,
     WnbaOddsBoardLine,
@@ -345,8 +347,13 @@ def nfl_abbrev(label: str | None) -> str | None:
 
 
 def _abbrev_for_league(league: str, label: str | None) -> str | None:
-    if league.strip().lower() == "nfl":
+    name = league.strip().lower()
+    if name == "nfl":
         return nfl_abbrev(label)
+    if name == "mlb":
+        return mlb_abbrev(label)
+    if name == "wnba":
+        return wnba_abbrev(label)
     return nba_abbrev(label)
 
 
@@ -476,11 +483,12 @@ def load_api_team_odds(league: str) -> list[WnbaOddsGame]:
         _store_quote(bucket, market, row, away, home, league=league_name)
 
     games: list[WnbaOddsGame] = []
-    for sportsbook, _folder in SCRAPER_BOOKS:
+    preferred = [book for book, _folder in SCRAPER_BOOKS if book != "prizepicks"]
+    preferred += ["hardrock", "fanatics", "betmgm", "betrivers", "thescore", "fliff"]
+    extra = sorted(book for book in by_book if book not in preferred and book != "prizepicks")
+    for sportsbook in (*preferred, *extra):
         # PropLine has no PrizePicks team lines, so any here are left over from
         # the last scraper run and nothing will update them.
-        if sportsbook == "prizepicks":
-            continue
         for (away, home), bucket in by_book.get(sportsbook, {}).items():
             _select_main_lines(bucket, away, home)
             game = _game_from_bucket(sportsbook, away, home, bucket)

@@ -245,7 +245,8 @@ def test_merge_collapses_az_and_ari_aliases():
 
 
 @pytest.fixture(autouse=True)
-def clear_cache():
+def clear_cache(monkeypatch):
+    monkeypatch.setattr(svc, "ODDS_PROPLINE_LEAGUES", frozenset())
     svc._cache.clear()
     yield
     svc._cache.clear()

@@ -106,7 +106,7 @@ describe("NbaPropPicksPage", () => {
     await user.click(
       within(filters).getByRole("button", { name: "Bookmaker (PrizePicks)" }),
     );
-    expect(screen.getAllByRole("option")).toHaveLength(10);
+    expect(screen.getAllByRole("option")).toHaveLength(16);
     for (const book of [
       "ProphetX",
       "Novig",
@@ -116,12 +116,18 @@ describe("NbaPropPicksPage", () => {
       "Kalshi",
       "Polymarket",
       "Bovada",
+      "Hard Rock Bet",
+      "Fanatics",
+      "BetMGM",
+      "BetRivers",
+      "theScore Bet",
+      "Fliff",
       "PrizePicks",
       "Underdog",
     ]) {
       expect(screen.getByRole("option", { name: book })).toBeInTheDocument();
     }
-    expect(screen.queryByRole("option", { name: "BetMGM" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Caesars" })).not.toBeInTheDocument();
   });
 
   it("sets the book query parameter when DraftKings is chosen", async () => {

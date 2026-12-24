@@ -159,9 +159,13 @@ async def test_odds_failure_returns_an_empty_board(monkeypatch):
     assert board.warnings == ["odds_unavailable"]
 
 
-def test_betmgm_is_unknown_book():
+def test_betmgm_is_a_board_book():
+    assert resolve_board_book("betmgm") == "betmgm"
+
+
+def test_caesars_is_unknown_book():
     with pytest.raises(UnknownBoardBookError):
-        resolve_board_book("betmgm")
+        resolve_board_book("caesars")
 
 
 def test_polymarket_is_a_board_book():
@@ -211,6 +215,10 @@ def test_collect_board_quotes_loads_every_scraped_nba_book(monkeypatch):
         "app.domains.nba.prop_board.fetch_latest_underdog",
         lambda league: calls.append(("underdog", league)) or [],
     )
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.fetch_latest_book_prop",
+        lambda league, book: rows_for(book, "market_type")(league),
+    )
 
     quotes = collect_board_quotes()
 
@@ -223,6 +231,12 @@ def test_collect_board_quotes_loads_every_scraped_nba_book(monkeypatch):
         ("kalshi", "nba"),
         ("polymarket", "nba"),
         ("bovada", "nba"),
+        ("hardrock", "nba"),
+        ("fanatics", "nba"),
+        ("betmgm", "nba"),
+        ("betrivers", "nba"),
+        ("thescore", "nba"),
+        ("fliff", "nba"),
         ("prizepicks", "nba"),
         ("underdog", "nba"),
     ]
@@ -235,6 +249,12 @@ def test_collect_board_quotes_loads_every_scraped_nba_book(monkeypatch):
         "kalshi",
         "polymarket",
         "bovada",
+        "hardrock",
+        "fanatics",
+        "betmgm",
+        "betrivers",
+        "thescore",
+        "fliff",
     }
     assert not hasattr(collect_board_quotes, "warnings")
 

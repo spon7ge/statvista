@@ -15,8 +15,11 @@ from app.core.scraper_team_odds import (
     load_api_team_odds,
     load_scraper_team_odds,
 )
+from app.domains.mlb import odds as mlb_odds
 from app.domains.nba import odds as nba_odds
 from app.domains.nfl import odds as nfl_odds
+from app.providers.pinnacle import team_odds as wnba_odds
+from app.domains.mlb.prop_stat_keys import canonical_stat_key_from_sharp_mlb
 from app.domains.nfl.prop_stat_keys import canonical_nfl_stat_key
 from src.odds.propline import LEAGUES as PROPLINE_LEAGUES
 
@@ -26,6 +29,8 @@ def snapshot_files_for_every_league(monkeypatch):
     """A developer's .env can switch leagues to PropLine. Start with it off."""
     monkeypatch.setattr(nba_odds, "ODDS_PROPLINE_LEAGUES", frozenset())
     monkeypatch.setattr(nfl_odds, "ODDS_PROPLINE_LEAGUES", frozenset())
+    monkeypatch.setattr(mlb_odds, "ODDS_PROPLINE_LEAGUES", frozenset())
+    monkeypatch.setattr(wnba_odds, "ODDS_PROPLINE_LEAGUES", frozenset())
 
 
 def _write(path: Path, payload: dict) -> None:
@@ -784,7 +789,64 @@ def test_api_quotes_become_book_boards(monkeypatch):
     assert (game.spread_team_abbrev, game.spread_line, game.total) == ("SAS", -3.5, 214.5)
 
 
-@pytest.mark.parametrize(("league", "module"), [("nba", nba_odds), ("nfl", nfl_odds)])
+def test_api_quotes_keep_extra_propline_books(monkeypatch):
+    quotes = [
+        _api_quote("hardrock", "moneyline", "away", None, -120),
+        _api_quote("hardrock", "moneyline", "home", None, 100),
+        _api_quote("thescore", "moneyline", "away", None, -118),
+        _api_quote("thescore", "moneyline", "home", None, -102),
+        _api_quote("caesars", "moneyline", "away", None, -115),
+        _api_quote("caesars", "moneyline", "home", None, -105),
+    ]
+    monkeypatch.setattr("app.core.scraper_team_odds.get_quotes", lambda *_: quotes)
+
+    games = load_api_team_odds("nba")
+
+    assert [game.sportsbook for game in games] == ["hardrock", "thescore", "caesars"]
+
+
+def test_api_quotes_map_mlb_and_wnba_team_names(monkeypatch):
+    mlb = [
+        {
+            **_api_quote("fanduel", "moneyline", "away", None, -130),
+            "away_team": "Boston Red Sox",
+            "home_team": "New York Yankees",
+            "team": "Boston Red Sox",
+        },
+        {
+            **_api_quote("fanduel", "moneyline", "home", None, 110),
+            "away_team": "Boston Red Sox",
+            "home_team": "New York Yankees",
+            "team": "New York Yankees",
+        },
+    ]
+    wnba = [
+        {
+            **_api_quote("fanduel", "moneyline", "away", None, -140),
+            "away_team": "Las Vegas Aces",
+            "home_team": "Atlanta Dream",
+            "team": "Las Vegas Aces",
+        },
+        {
+            **_api_quote("fanduel", "moneyline", "home", None, 120),
+            "away_team": "Las Vegas Aces",
+            "home_team": "Atlanta Dream",
+            "team": "Atlanta Dream",
+        },
+    ]
+    monkeypatch.setattr("app.core.scraper_team_odds.get_quotes", lambda league, *_: mlb if league == "mlb" else wnba)
+
+    mlb_games = load_api_team_odds("mlb")
+    wnba_games = load_api_team_odds("wnba")
+
+    assert (mlb_games[0].away_abbrev, mlb_games[0].home_abbrev) == ("BOS", "NYY")
+    assert (wnba_games[0].away_abbrev, wnba_games[0].home_abbrev) == ("LVA", "ATL")
+
+
+@pytest.mark.parametrize(
+    ("league", "module"),
+    [("nba", nba_odds), ("nfl", nfl_odds), ("mlb", mlb_odds), ("wnba", wnba_odds)],
+)
 def test_league_reads_the_api_only_when_switched_on(monkeypatch, league, module):
     monkeypatch.setattr(module, "load_scraper_team_odds", lambda *_, **__: [])
     monkeypatch.setattr(
@@ -801,3 +863,19 @@ def test_every_propline_nfl_stat_name_reaches_the_prop_board():
     for names in PROPLINE_LEAGUES["nfl"].props.values():
         assert len({canonical_nfl_stat_key(name) for name in names} - {None}) == 1, names
         assert None not in {canonical_nfl_stat_key(name) for name in names}, names
+
+
+def test_every_propline_mlb_stat_name_reaches_the_prop_board():
+    from app.domains.mlb.prop_stat_keys import (
+        canonical_stat_key_from_pp_mlb,
+        canonical_stat_key_from_ud_mlb,
+    )
+
+    for prizepicks_name, underdog_name, book_name in PROPLINE_LEAGUES["mlb"].props.values():
+        keys = {
+            canonical_stat_key_from_pp_mlb(prizepicks_name),
+            canonical_stat_key_from_ud_mlb(underdog_name),
+            canonical_stat_key_from_sharp_mlb(book_name),
+        }
+        assert None not in keys, (prizepicks_name, underdog_name, book_name)
+        assert len(keys) == 1, (prizepicks_name, underdog_name, book_name, keys)

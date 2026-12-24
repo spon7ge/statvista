@@ -12,10 +12,14 @@ from typing import Any, Literal
 import httpx
 
 from app.core.odds_snapshots import (
+    fetch_latest_book_prop,
+    fetch_latest_bovada,
     fetch_latest_draftkings,
     fetch_latest_fanduel,
+    fetch_latest_kalshi,
     fetch_latest_novig,
     fetch_latest_pinnacle,
+    fetch_latest_polymarket,
     fetch_latest_prizepicks,
     fetch_latest_prophetx,
     fetch_latest_underdog,
@@ -130,8 +134,28 @@ def collect_board_quotes() -> list[BoardQuote]:
         ("pinnacle", fetch_latest_pinnacle),
         ("draftkings", fetch_latest_draftkings),
         ("fanduel", fetch_latest_fanduel),
+        ("kalshi", fetch_latest_kalshi),
+        ("polymarket", fetch_latest_polymarket),
+        ("bovada", fetch_latest_bovada),
     ):
-        rows = fetcher("mlb")
+        rows = (
+            fetcher("mlb", mains_only=True)
+            if book == "polymarket"
+            else fetcher("mlb")
+        )
+        _remember_names(names, rows)
+        quotes.extend(
+            _quotes_from_mains(
+                book,
+                _main_from_snapshot_rows(
+                    rows, player_field="player_name", stat_field="market_type"
+                ),
+                names,
+            )
+        )
+
+    for book in ("hardrock", "fanatics", "betmgm", "betrivers", "thescore", "fliff"):
+        rows = fetch_latest_book_prop("mlb", book)
         _remember_names(names, rows)
         quotes.extend(
             _quotes_from_mains(

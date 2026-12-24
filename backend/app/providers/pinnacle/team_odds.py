@@ -1,7 +1,12 @@
-"""WNBA matchup odds from scraper snapshots: Pinnacle, ProphetX, and Novig."""
+"""WNBA matchup odds from scraper snapshots, or from the odds API.
+
+The odds API is the source when ``ODDS_PROPLINE_LEAGUES`` includes ``wnba``,
+because those runs write no snapshot files.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import datetime, timezone
@@ -16,11 +21,13 @@ from app.schemas.odds import (
     WnbaOddsGame,
     WnbaOddsResponse,
 )
+from app.core.config import ODDS_PROPLINE_LEAGUES
 from app.core.odds_snapshots import (
     fetch_latest_novig_team,
     fetch_latest_pinnacle_team,
     fetch_latest_prophetx_team,
 )
+from app.core.scraper_team_odds import load_api_team_odds
 from app.core.wnba_abbrevs import abbrev_from_team_name, canonical_abbrev
 
 logger = logging.getLogger(__name__)
@@ -361,6 +368,24 @@ def _safe_normalize_source(
         return []
 
 
+def load_scraper_team_odds() -> list[WnbaOddsGame]:
+    """Pinnacle, ProphetX, and Novig boards from the snapshot files."""
+    try:
+        pin_rows = fetch_latest_pinnacle_team("wnba")
+        pin_games = normalize_pinnacle_team_rows(pin_rows)
+    except Exception:
+        logger.warning("WNBA pinnacle team odds unavailable", exc_info=True)
+        pin_games = []
+
+    px_games = _safe_normalize_source(
+        fetch_latest_prophetx_team, league="wnba", sportsbook="prophetx"
+    )
+    novig_games = _safe_normalize_source(
+        fetch_latest_novig_team, league="wnba", sportsbook="novig"
+    )
+    return collect_book_boards(px_games, novig_games, pin_games)
+
+
 async def get_today_odds() -> WnbaOddsResponse:
     now = time.monotonic()
     cached = _cache.get("response")
@@ -369,21 +394,10 @@ async def get_today_odds() -> WnbaOddsResponse:
         return cached
 
     try:
-        try:
-            pin_rows = fetch_latest_pinnacle_team("wnba")
-            pin_games = normalize_pinnacle_team_rows(pin_rows)
-        except Exception:
-            logger.warning("WNBA pinnacle team odds unavailable", exc_info=True)
-            pin_games = []
-
-        px_games = _safe_normalize_source(
-            fetch_latest_prophetx_team, league="wnba", sportsbook="prophetx"
-        )
-        novig_games = _safe_normalize_source(
-            fetch_latest_novig_team, league="wnba", sportsbook="novig"
-        )
-
-        book_boards = collect_book_boards(px_games, novig_games, pin_games)
+        if "wnba" in ODDS_PROPLINE_LEAGUES:
+            book_boards = await asyncio.to_thread(load_api_team_odds, "wnba")
+        else:
+            book_boards = load_scraper_team_odds()
         games = book_boards
 
         response = WnbaOddsResponse(

@@ -93,6 +93,56 @@ def publish(
         return None
 
 
+def clear_league(league: str, *, scraped_at: datetime) -> bool:
+    """Drop a league's live quotes after PropLine lists no upcoming games.
+
+    Empty publishes leave the last board in place, so a leftover scraper board
+    would otherwise stay visible through the rest of the slate.
+    """
+    if not ingest_enabled():
+        logger.error("ODDS_INGEST_ENABLED is off, so %s boards were not cleared", league)
+        return False
+    engine = _engine()
+    if engine is None:
+        logger.error("odds clear league=%s failed: Postgres is unavailable", league)
+        return False
+    run_id = str(uuid.uuid4())
+    boards: set[tuple[str, str]] = set()
+    try:
+        with engine.begin() as conn:
+            rows = list(
+                conn.execute(
+                    text(
+                        """
+                        SELECT quote_id, kind, book
+                        FROM odds.quote_current
+                        WHERE league = :league AND removed_at IS NULL
+                        """
+                    ),
+                    {"league": league},
+                ).mappings()
+            )
+            for row in rows:
+                boards.add((str(row["kind"]), str(row["book"])))
+                conn.execute(
+                    text(
+                        """
+                        UPDATE odds.quote_current
+                        SET removed_at = :scraped_at, changed_at = :scraped_at
+                        WHERE quote_id = :quote_id
+                        """
+                    ),
+                    {"scraped_at": scraped_at, "quote_id": row["quote_id"]},
+                )
+                _insert_history_removed(conn, row, scraped_at, run_id)
+    except Exception:
+        logger.exception("odds clear league=%s failed", league)
+        return False
+    _clear_redis_league(league, boards)
+    logger.info("odds clear league=%s boards=%s quotes=%s", league, len(boards), len(rows))
+    return True
+
+
 def maintain() -> int:
     """Delete quote history older than ``ODDS_HISTORY_RETENTION_DAYS`` (365)."""
     days = _retention_days()
@@ -998,6 +1048,24 @@ def _engine() -> Engine | None:
     except Exception:
         logger.exception("history_gap engine unavailable")
         return None
+
+
+def _clear_redis_league(league: str, boards: set[tuple[str, str]]) -> None:
+    client = _redis_client()
+    if client is None:
+        return
+    prefix = os.environ.get("ODDS_REDIS_PREFIX", "odds:v1:")
+    try:
+        members = client.smembers(f"{prefix}boards:{league}") or set()
+        for member in members:
+            if isinstance(member, str) and ":" in member:
+                kind, book = member.split(":", 1)
+                boards.add((kind, book))
+        for kind, book in boards:
+            client.delete(f"{prefix}board:{league}:{kind}:{book}")
+            client.srem(f"{prefix}boards:{league}", f"{kind}:{book}")
+    except Exception:
+        logger.exception("odds clear redis failed league=%s", league)
 
 
 def _redis_client() -> Any | None:

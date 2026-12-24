@@ -3,15 +3,20 @@ import { createPortal } from "react-dom";
 import { IconChevron } from "@/shared/ui/Icons";
 import type { ApiMlbPropBoardRow } from "@/shared/lib/api";
 import betMgmIcon from "@/assets/betmgm-icon.svg?raw";
+import betRiversIcon from "@/assets/betrivers-icon.svg?raw";
+import bovadaIcon from "@/assets/bovada-odds-icon.svg?raw";
 import caesarsIcon from "@/assets/caesars-icon.svg?raw";
 import draftKingsIcon from "@/assets/draftkings-odds-icon.svg?raw";
 import fanDuelIcon from "@/assets/fanduel-odds-icon.svg?raw";
+import fanaticsIcon from "@/assets/fanatics-icon.svg?raw";
 import fliffIcon from "@/assets/fliff-icon.svg?raw";
+import hardrockIcon from "@/assets/hardrock-icon.svg?raw";
 import kalshiIcon from "@/assets/kalshi-odds-icon.svg?raw";
 import novigIcon from "@/assets/novig-odds-icon.svg?raw";
 import pinnacleIcon from "@/assets/pinnacle-icon.svg?raw";
 import prizePicksIcon from "@/assets/prizepicks-odds-icon.svg?raw";
 import prophetXIcon from "@/assets/prophetx-odds-icon.svg?raw";
+import theScoreIcon from "@/assets/thescore-icon.svg?raw";
 import underdogIcon from "@/assets/underdog-odds-icon.svg?raw";
 import { bookDisplayName } from "@/features/mlb/lib/mlbBookLabels";
 import { formatAmericanOdds } from "@/features/mlb/lib/mlbOddsBoard";
@@ -30,15 +35,20 @@ const PRIZEPICKS_AMERICAN = -137;
 // `fliff` is the board key for fliff-icon.svg.
 const BOOK_SVGS: Record<string, string> = {
   betmgm: betMgmIcon,
+  betrivers: betRiversIcon,
+  bovada: bovadaIcon,
   caesars: caesarsIcon,
   draftkings: draftKingsIcon,
   fanduel: fanDuelIcon,
+  fanatics: fanaticsIcon,
   fliff: fliffIcon,
+  hardrock: hardrockIcon,
   kalshi: kalshiIcon,
   novig: novigIcon,
   pinnacle: pinnacleIcon,
   prizepicks: prizePicksIcon,
   prophetx: prophetXIcon,
+  thescore: theScoreIcon,
   underdog: underdogIcon,
 };
 
@@ -51,6 +61,12 @@ const BOOK_SHORT: Record<string, string> = {
   caesars: "CZR",
   bet365: "365",
   kalshi: "KAL",
+  polymarket: "POL",
+  bovada: "BOV",
+  hardrock: "HR",
+  fanatics: "FAN",
+  betrivers: "BR",
+  thescore: "SCR",
   fliff: "FLF",
   prizepicks: "PP",
   underdog: "UD",

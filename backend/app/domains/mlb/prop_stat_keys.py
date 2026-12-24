@@ -50,6 +50,7 @@ _UD_ALIASES: dict[str, str] = {
     "total_bases": "total_bases",
     "walks": "walks",
     "walks_allowed": "walks_allowed",
+    "earned_runs_allowed": "earned_runs_allowed",
 }
 
 # ProphetX ``stat_name`` already emits bare canonical names (see

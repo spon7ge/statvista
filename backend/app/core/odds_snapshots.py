@@ -217,6 +217,15 @@ def fetch_latest_bovada(league: str = "nba") -> list[dict]:
     )
 
 
+def fetch_latest_book_prop(league: str, book: str) -> list[dict]:
+    """Return one sportsbook's player props from the odds API."""
+    from app.core.odds_api import legacy_rows
+
+    return legacy_rows(
+        _normalized_league(league, "nba"), book=book, kind="prop", shape="book_prop"
+    )
+
+
 def fetch_latest_parlay_api_odds(league: str = "mlb") -> list[dict]:
     """Return latest-per-identity Parlay sportsbook odds for *league*.
 

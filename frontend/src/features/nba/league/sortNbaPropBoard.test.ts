@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ApiPropBoardRow } from "@/shared/lib/api";
 import {
   BOOK_CHIP_ORDER,
+  NBA_BOOK_CHIP_ORDER,
   compareNbaPropBoardDefault,
   sortNbaPropBoardRows,
 } from "./sortNbaPropBoard";
@@ -46,6 +47,29 @@ describe("BOOK_CHIP_ORDER", () => {
     expect(BOOK_CHIP_ORDER.indexOf("polymarket")).toBeGreaterThan(
       BOOK_CHIP_ORDER.indexOf("kalshi"),
     );
+  });
+
+  it("keeps tennis on the scraped books and adds the PropLine sportsbooks for NBA", () => {
+    expect(BOOK_CHIP_ORDER).not.toContain("betmgm");
+    expect(NBA_BOOK_CHIP_ORDER).toEqual([
+      "prophetx",
+      "novig",
+      "pinnacle",
+      "draftkings",
+      "fanduel",
+      "kalshi",
+      "polymarket",
+      "bovada",
+      "hardrock",
+      "fanatics",
+      "betmgm",
+      "betrivers",
+      "thescore",
+      "fliff",
+      "prizepicks",
+      "underdog",
+    ]);
+    expect(NBA_BOOK_CHIP_ORDER).not.toContain("caesars");
   });
 });
 

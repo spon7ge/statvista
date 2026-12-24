@@ -4,8 +4,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.domains.wnba import routes
-from app.domains.wnba.prop_board import collect_board_quotes, get_wnba_prop_board
+from app.domains.wnba.prop_board import (
+    collect_board_quotes,
+    get_wnba_prop_board,
+    resolve_board_book,
+)
 from app.domains.wnba.prop_board_cluster import (
+    BOOK_CHIP_ORDER,
     BoardQuote,
     cluster_quotes,
     consensus_fair_pct,
@@ -83,6 +88,13 @@ def test_wnba_props_board_route_passes_book(monkeypatch):
     res = client.get("/api/wnba/props/board?book=draftkings")
     assert res.status_code == 200
     assert seen["book"] == "draftkings"
+
+
+def test_wnba_board_includes_propline_sportsbooks():
+    assert "hardrock" in BOOK_CHIP_ORDER
+    assert "fliff" in BOOK_CHIP_ORDER
+    assert "caesars" not in BOOK_CHIP_ORDER
+    assert resolve_board_book("betmgm") == "betmgm"
 
 
 def test_wnba_props_board_route_rejects_unknown_book(monkeypatch):
@@ -531,6 +543,18 @@ def test_collect_board_quotes_maps_wnba_stats_and_skips_unknown(monkeypatch):
     )
     monkeypatch.setattr(
         "app.domains.wnba.prop_board.fetch_latest_fanduel", _empty
+    )
+    monkeypatch.setattr(
+        "app.domains.wnba.prop_board.fetch_latest_kalshi", _empty
+    )
+    monkeypatch.setattr(
+        "app.domains.wnba.prop_board.fetch_latest_polymarket", _empty
+    )
+    monkeypatch.setattr(
+        "app.domains.wnba.prop_board.fetch_latest_bovada", _empty
+    )
+    monkeypatch.setattr(
+        "app.domains.wnba.prop_board.fetch_latest_book_prop", _empty
     )
     monkeypatch.setattr(
         "app.domains.wnba.prop_board.fetch_latest_prizepicks", lambda *a, **k: pp

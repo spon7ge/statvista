@@ -27,6 +27,13 @@ BOOKS = frozenset(
         "kalshi",
         "polymarket",
         "bovada",
+        "hardrock",
+        "fanatics",
+        "betmgm",
+        "betrivers",
+        "thescore",
+        "fliff",
+        "caesars",
     }
 )
 LEAGUES = frozenset({"mlb", "nba", "wnba", "nfl", "tennis"})

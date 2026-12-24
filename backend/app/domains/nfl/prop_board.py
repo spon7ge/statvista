@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.odds_snapshots import (
+    fetch_latest_book_prop,
     fetch_latest_bovada,
     fetch_latest_draftkings,
     fetch_latest_fanduel,
@@ -28,7 +29,7 @@ from app.domains.betting.player_match_keys import lookup_keys, match_player_key
 from app.domains.betting.pregame_props import prop_still_upcoming
 from app.domains.betting.prop_stat_keys import display_stat_label
 from app.domains.nba.prop_board_cluster import (
-    BOOK_CHIP_ORDER,
+    NBA_BOOK_CHIP_ORDER as BOOK_CHIP_ORDER,
     BoardQuote,
     Cluster,
     cluster_quotes,
@@ -120,6 +121,23 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
             if book == "polymarket"
             else fetcher("nfl")
         )
+        _remember_names(names, rows)
+        _remember_starts(starts, rows)
+        quotes.extend(
+            _quotes_from_mains(
+                book,
+                _main_from_snapshot_rows(
+                    rows,
+                    player_field="player_name",
+                    stat_field="market_type",
+                    canonicalize=canonical_nfl_stat_key,
+                ),
+                names,
+            )
+        )
+
+    for book in ("hardrock", "fanatics", "betmgm", "betrivers", "thescore", "fliff"):
+        rows = fetch_latest_book_prop("nfl", book)
         _remember_names(names, rows)
         _remember_starts(starts, rows)
         quotes.extend(

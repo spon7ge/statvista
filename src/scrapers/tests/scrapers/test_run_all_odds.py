@@ -440,6 +440,12 @@ def test_propline_league_runs_one_job_in_place_of_its_scrapers(monkeypatch: pyte
     assert [j for j in after if j.league != "nba"] == [j for j in before if j.league != "nba"]
 
 
+def test_mlb_and_wnba_propline_jobs_replace_their_scrapers(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("ODDS_PROPLINE_LEAGUES", "mlb,wnba")
+    assert [j.name for j in resolve_jobs(league="mlb")] == ["mlb_propline"]
+    assert [j.name for j in resolve_jobs(league="wnba")] == ["wnba_propline"]
+
+
 def test_propline_job_passes_its_league_and_writes_no_files(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("ODDS_PROPLINE_LEAGUES", "nba")
     commands: list[list[str]] = []

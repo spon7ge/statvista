@@ -206,6 +206,70 @@ describe("NbaPropPicksTable", () => {
     expect(within(odds).getByText("-110")).toBeInTheDocument();
   });
 
+  it("shows Hard Rock, Fanatics, BetRivers, and theScore marks in the odds column", () => {
+    const { rerender } = render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [
+              { book: "hardrock", american: -110, url: null, line: 27.5 },
+              { book: "fanatics", american: -105, url: null, line: 27.5 },
+            ],
+          }),
+        ]}
+      />,
+    );
+    let odds = screen.getByTestId("odds-cell");
+    expect(odds.querySelector('svg[aria-label="HARDROCK"]')).toBeTruthy();
+    expect(odds.querySelector('svg[aria-label="FANATICS"]')).toBeTruthy();
+    expect(within(odds).queryByText("HR")).not.toBeInTheDocument();
+    expect(within(odds).queryByText("FAN")).not.toBeInTheDocument();
+
+    rerender(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [
+              { book: "betrivers", american: -108, url: null, line: 27.5 },
+              { book: "thescore", american: -112, url: null, line: 27.5 },
+              { book: "fliff", american: -102, url: null, line: 27.5 },
+            ],
+          }),
+        ]}
+      />,
+    );
+    odds = screen.getByTestId("odds-cell");
+    expect(odds.querySelector('svg[aria-label="BETRIVERS"]')).toBeTruthy();
+    expect(odds.querySelector('svg[aria-label="THESCOREBET"]')).toBeTruthy();
+    expect(odds.querySelector('svg[aria-label="Fliff"]')).toBeTruthy();
+    expect(within(odds).queryByText("BR")).not.toBeInTheDocument();
+    expect(within(odds).queryByText("SCR")).not.toBeInTheDocument();
+    expect(within(odds).queryByText("FLF")).not.toBeInTheDocument();
+  });
+
+  it("shows the Bovada mark in the odds column", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            books: [{ book: "bovada", american: -104, url: null, line: 27.5 }],
+          }),
+        ]}
+      />,
+    );
+    const odds = screen.getByTestId("odds-cell");
+    const bovada = odds.querySelector('svg[aria-label="Bovada"]');
+    expect(bovada).toBeTruthy();
+    expect(bovada).toHaveAttribute("viewBox", "0 0 56 56");
+    expect(bovada?.querySelector("path")).toHaveAttribute("fill", "#CE2029");
+    expect(bovada?.querySelector("path")?.getAttribute("d") ?? "").toMatch(
+      /^M37\.0968/,
+    );
+    expect(bovada?.parentElement).toHaveClass("size-3.5");
+    expect(within(odds).queryByText("BOV")).not.toBeInTheDocument();
+    expect(within(odds).getByText("-104")).toBeInTheDocument();
+  });
+
   it("shows ML in the line cell when the line is null", () => {
     render(
       <NbaPropPicksTable

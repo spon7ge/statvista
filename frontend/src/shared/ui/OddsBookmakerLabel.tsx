@@ -1,6 +1,13 @@
+import betMgmIcon from "@/assets/betmgm-icon.svg?raw";
+import betRiversIcon from "@/assets/betrivers-icon.svg?raw";
 import bovadaIcon from "@/assets/bovada-odds-icon.svg?raw";
+import caesarsIcon from "@/assets/caesars-icon.svg?raw";
 import draftKingsIcon from "@/assets/draftkings-odds-icon.svg?raw";
 import fanDuelIcon from "@/assets/fanduel-odds-icon.svg?raw";
+import fanaticsIcon from "@/assets/fanatics-icon.svg?raw";
+import fliffIcon from "@/assets/fliff-icon.svg?raw";
+import hardrockIcon from "@/assets/hardrock-icon.svg?raw";
+import theScoreIcon from "@/assets/thescore-icon.svg?raw";
 import kalshiIcon from "@/assets/kalshi-odds-icon.svg?raw";
 import novigIcon from "@/assets/novig-odds-icon.svg?raw";
 import pinnacleIcon from "@/assets/pinnacle-icon.svg?raw";
@@ -11,8 +18,15 @@ import underdogIcon from "@/assets/underdog-odds-icon.svg?raw";
 
 /** Books with a mark. Others stay text until an icon is added. */
 const BOOK_ICONS: Record<string, string> = {
+  betmgm: betMgmIcon,
+  betrivers: betRiversIcon,
   bovada: bovadaIcon,
+  caesars: caesarsIcon,
   draftkings: draftKingsIcon,
+  fanatics: fanaticsIcon,
+  fliff: fliffIcon,
+  hardrock: hardrockIcon,
+  thescore: theScoreIcon,
   fanduel: fanDuelIcon,
   kalshi: kalshiIcon,
   novig: novigIcon,

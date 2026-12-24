@@ -11,6 +11,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.odds_snapshots import (
+    fetch_latest_book_prop,
     fetch_latest_bovada,
     fetch_latest_draftkings,
     fetch_latest_fanduel,
@@ -44,7 +45,7 @@ from app.domains.betting.prop_stat_keys import (
     display_stat_label,
 )
 from app.domains.nba.prop_board_cluster import (
-    BOOK_CHIP_ORDER,
+    NBA_BOOK_CHIP_ORDER as BOOK_CHIP_ORDER,
     BoardQuote,
     Cluster,
     cluster_quotes,
@@ -148,6 +149,21 @@ def collect_board_quotes() -> list[BoardQuote]:
             if book == "polymarket"
             else fetcher("nba")
         )
+        _remember_names(names, rows)
+        quotes.extend(
+            _quotes_from_mains(
+                book,
+                _main_from_snapshot_rows(
+                    rows,
+                    player_field="player_name",
+                    stat_field="market_type",
+                ),
+                names,
+            )
+        )
+
+    for book in ("hardrock", "fanatics", "betmgm", "betrivers", "thescore", "fliff"):
+        rows = fetch_latest_book_prop("nba", book)
         _remember_names(names, rows)
         quotes.extend(
             _quotes_from_mains(
