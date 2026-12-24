@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 
 from app.core.config import DATA_DIR
+from app.core.odds_api import get_quotes
 from app.schemas.odds import (
     WnbaOddsBoard,
     WnbaOddsBoardLine,
@@ -429,6 +430,58 @@ def load_scraper_team_odds(
                 league_name,
                 exc_info=True,
             )
+    return games
+
+
+def load_api_team_odds(league: str) -> list[WnbaOddsGame]:
+    """Full-game boards from the odds API, for leagues with no snapshot files.
+
+    Same games and book order as ``load_scraper_team_odds``.
+    """
+    league_name = league.strip().lower()
+    by_book: dict[str, dict[tuple[str, str], dict[str, Any]]] = {}
+    # Soonest first, so a rematch later in the week does not replace the next game.
+    quotes = sorted(
+        (quote for quote in get_quotes(league_name, "game") if quote.get("is_main")),
+        key=lambda quote: str(quote.get("start_time") or ""),
+    )
+    for quote in quotes:
+        market = quote.get("market_raw")
+        if market not in {"moneyline", "spread", "total"}:
+            continue
+        away = _abbrev_for_league(league_name, quote.get("away_team"))
+        home = _abbrev_for_league(league_name, quote.get("home_team"))
+        if not away or not home or away == home:
+            continue
+        start = quote.get("start_time")
+        bucket = by_book.setdefault(str(quote.get("book")), {}).setdefault(
+            (away, home),
+            {
+                "start": start,
+                "money": {},
+                "spread": {},
+                "total": {},
+                "spread_quotes": [],
+                "total_quotes": [],
+            },
+        )
+        if start != bucket["start"]:
+            continue
+        row = {
+            "american": quote.get("price_american"),
+            "line": quote.get("line"),
+            "side": quote.get("side"),
+            "team": quote.get("team"),
+        }
+        _store_quote(bucket, market, row, away, home, league=league_name)
+
+    games: list[WnbaOddsGame] = []
+    for sportsbook, _folder in SCRAPER_BOOKS:
+        for (away, home), bucket in by_book.get(sportsbook, {}).items():
+            _select_main_lines(bucket, away, home)
+            game = _game_from_bucket(sportsbook, away, home, bucket)
+            if game is not None:
+                games.append(game)
     return games
 
 

@@ -1,14 +1,19 @@
-"""NBA matchup odds from scraper team snapshots. No external odds API."""
+"""NBA matchup odds from scraper team snapshots, or from the odds API.
+
+The odds API is the source when ``ODDS_PROPLINE_LEAGUES`` includes ``nba``,
+because those runs write no snapshot files.
+"""
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from app.core.config import DATA_DIR
-from app.core.scraper_team_odds import load_scraper_team_odds
+from app.core.config import DATA_DIR, ODDS_PROPLINE_LEAGUES
+from app.core.scraper_team_odds import load_api_team_odds, load_scraper_team_odds
 from app.schemas.odds import WnbaOddsResponse
 
 logger = logging.getLogger(__name__)
@@ -36,7 +41,10 @@ async def get_today_odds() -> NbaOddsResponse:
         return cached
 
     try:
-        boards = load_scraper_team_odds("nba", root=SNAPSHOT_ROOT)
+        if "nba" in ODDS_PROPLINE_LEAGUES:
+            boards = await asyncio.to_thread(load_api_team_odds, "nba")
+        else:
+            boards = load_scraper_team_odds("nba", root=SNAPSHOT_ROOT)
         sportsbook = boards[0].sportsbook if boards and boards[0].sportsbook else ""
         response = NbaOddsResponse(
             as_of=_utcnow_iso(),

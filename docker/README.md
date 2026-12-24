@@ -181,6 +181,8 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 | `ODDS_WRITE_DB` | off | Set to `1` to upsert snapshots. Leave unset until the database is ready. |
 | `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
 | `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle` | Names skipped each cycle |
+| `ODDS_PROPLINE_LEAGUES` | blank | Leagues that read PropLine in place of their scrapers. Only `nba` is supported. Recreate `odds` and `api` after changing it. |
+| `PROPLINE_API_KEY` | required with `ODDS_PROPLINE_LEAGUES` | PropLine key. The job fails closed without it. |
 | `ODDS_SCRAPE_ENABLED` | `1` | `0`, `false`, `no`, or `off` leaves the worker idle. Changing it needs a container recreate. |
 | `ODDS_INTERVAL_SECONDS` | `600` | Sleep between cycles |
 | `REDIS_PASSWORD` | required | Redis auth. No default. Encode `@`, `/`, and `#` in `REDIS_URL`. |
@@ -195,6 +197,20 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 | `ODDS_API_URL` | `http://127.0.0.1:8100` | Where the backend reads quotes. |
 | `ODDS_API_TIMEOUT_SECONDS` | `3` | Backend timeout for an odds API call. |
 | `POLYMARKET_API_KEY` | required for Polymarket jobs | NBA, NFL, and tennis Polymarket scrapers. Missing key fails those jobs closed. |
+
+### PropLine in place of the scrapers
+
+Set `ODDS_PROPLINE_LEAGUES=nba` and `PROPLINE_API_KEY` in `.env`, then run `docker compose up -d --force-recreate odds api`. Each cycle makes one PropLine request for the league and stores every book from it. The league's scrapers do not run, including the PrizePicks and Pinnacle ones, so stop any copy of those running on the host. NBA team lines then come from the odds API and not from `data/props/{book}/nba/team`.
+
+To go back, blank `ODDS_PROPLINE_LEAGUES` and recreate the same two services.
+
+One request per league per cycle is 144 a day at the default interval. The free plan allows 1,000.
+
+To see what a run would store without saving it:
+
+```bash
+python -m src.odds.propline --league nba --dry-run
+```
 
 One-shot (no loop):
 

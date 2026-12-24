@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 
@@ -10,6 +11,7 @@ import pandas as pd
 from app.core.scraper_team_odds import (
     SCRAPER_BOOKS,
     games_from_payload,
+    load_api_team_odds,
     load_scraper_team_odds,
 )
 from app.domains.nba import odds as nba_odds
@@ -724,3 +726,59 @@ def test_polymarket_picks_balanced_main_spread_and_total(tmp_path: Path):
     assert game.board.away.total is not None
     assert game.board.away.total.line == 36.5
     assert game.board.away.total.price == -108
+
+
+def _api_quote(book: str, market: str, side: str, line, price: int, **extra) -> dict:
+    away, home = "San Antonio Spurs", "New York Knicks"
+    return {
+        "book": book,
+        "market_raw": market,
+        "side": side,
+        "line": line,
+        "price_american": price,
+        "is_main": True,
+        "team": {"away": away, "home": home}.get(side),
+        "away_team": away,
+        "home_team": home,
+        "start_time": "2026-12-25T17:00:00+00:00",
+        **extra,
+    }
+
+
+def test_api_quotes_become_book_boards(monkeypatch):
+    quotes = [
+        _api_quote("fanduel", "moneyline", "away", None, -156),
+        _api_quote("pinnacle", "moneyline", "away", None, -156),
+        _api_quote("pinnacle", "moneyline", "home", None, 138),
+        _api_quote("pinnacle", "spread", "away", -3.5, -108),
+        _api_quote("pinnacle", "spread", "home", 3.5, -112),
+        _api_quote("pinnacle", "total", "over", 214.5, -110),
+        _api_quote("pinnacle", "total", "under", 214.5, -110),
+        # None of these belong on the board.
+        _api_quote("pinnacle", "team_total", "over", 110.5, -110),
+        _api_quote("pinnacle", "spread", "away", -9.5, 300, is_main=False),
+        _api_quote(
+            "pinnacle", "moneyline", "away", None, 500, start_time="2026-12-29T17:00:00+00:00"
+        ),
+    ]
+    monkeypatch.setattr("app.core.scraper_team_odds.get_quotes", lambda *_: quotes)
+
+    games = load_api_team_odds("nba")
+
+    assert [game.sportsbook for game in games] == ["pinnacle", "fanduel"]
+    game = games[0]
+    assert (game.away_abbrev, game.home_abbrev, game.game_date) == ("SAS", "NYK", "2026-12-25")
+    assert (game.away_moneyline, game.home_moneyline) == (-156, 138)
+    assert (game.spread_team_abbrev, game.spread_line, game.total) == ("SAS", -3.5, 214.5)
+
+
+def test_nba_reads_the_api_only_when_switched_on(monkeypatch):
+    monkeypatch.setattr(nba_odds, "load_scraper_team_odds", lambda *_, **__: [])
+    monkeypatch.setattr(
+        nba_odds, "load_api_team_odds", lambda _: (_ for _ in ()).throw(RuntimeError("api"))
+    )
+    for leagues, error in ((frozenset(), None), (frozenset({"nba"}), "api")):
+        nba_odds._cache.clear()
+        monkeypatch.setattr(nba_odds, "ODDS_PROPLINE_LEAGUES", leagues)
+        assert asyncio.run(nba_odds.get_today_odds()).error == error
+    nba_odds._cache.clear()
