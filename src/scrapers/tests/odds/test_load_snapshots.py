@@ -172,7 +172,7 @@ def test_load_prizepicks_nfl_stays_on_disk(mock_upsert):
     mock_upsert.assert_not_called()
 
 
-def test_load_prizepicks_tennis_publishes_without_a_legacy_table(monkeypatch, mock_upsert):
+def test_load_prizepicks_tennis_is_skipped(monkeypatch, mock_upsert):
     monkeypatch.setenv("ODDS_INGEST_ENABLED", "1")
     seen = []
 
@@ -187,7 +187,7 @@ def test_load_prizepicks_tennis_publishes_without_a_legacy_table(monkeypatch, mo
         scraped_at=SCRAPED,
     )
     assert count == 0
-    assert seen == [("tennis", "prizepicks", 1, ("prop",))]
+    assert seen == []
     mock_upsert.assert_not_called()
 
 

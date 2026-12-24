@@ -107,10 +107,8 @@ export function compareNbaPropBoardDefault(
 }
 
 const BOARD_SIDE_ORDER: Record<string, number> = {
-  win: 0,
-  cover: 1,
-  over: 2,
-  under: 3,
+  over: 0,
+  under: 1,
 };
 
 function compareBoardSide(a: string, b: string): number {

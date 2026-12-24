@@ -20,7 +20,6 @@ from src.odds.normalize.mappers import (
     kalshi_props_to_quotes,
     kalshi_team_to_quotes,
     polymarket_props_to_quotes,
-    polymarket_team_to_quotes,
     pinnacle_prop_rows_to_quotes,
     pinnacle_team_rows_to_quotes,
     prizepicks_rows_to_quotes,
@@ -229,75 +228,6 @@ def test_kalshi_mapper_stores_the_ask() -> None:
     assert spread.price_prob == Decimal("0.48")
 
 
-def _tennis_team_game(markets: dict) -> dict:
-    return {
-        "event_id": "swiatek-opponent",
-        "name": "Iga Swiatek vs Opponent",
-        "scheduled": "2099-01-01T18:00:00+00:00",
-        "team_markets": markets,
-    }
-
-
-def test_kalshi_team_rewrites_set_unit_spread_and_keeps_games_spread() -> None:
-    quotes = kalshi_team_to_quotes(
-        [
-            _tennis_team_game(
-                {
-                    "spread": [
-                        {
-                            "name": "Iga Swiatek",
-                            "line": -1.5,
-                            "american": -110,
-                            "unit": "sets",
-                        },
-                        {
-                            "name": "Iga Swiatek",
-                            "line": -3.5,
-                            "american": -105,
-                            "unit": "games",
-                        },
-                    ]
-                }
-            )
-        ],
-        league="tennis",
-        scraped_at=_WHEN,
-    )
-    by_line = {quote.line: quote.market_raw for quote in quotes}
-    assert by_line[Decimal("-1.5")] == "set_spread"
-    assert by_line[Decimal("-3.5")] == "spread"
-
-
-def test_polymarket_team_rewrites_set_unit_total_and_keeps_games_total() -> None:
-    quotes = polymarket_team_to_quotes(
-        [
-            _tennis_team_game(
-                {
-                    "total": [
-                        {
-                            "name": "Over",
-                            "line": 2.5,
-                            "american": -110,
-                            "unit": "sets",
-                        },
-                        {
-                            "name": "Over",
-                            "line": 22.5,
-                            "american": -105,
-                            "unit": "games",
-                        },
-                    ]
-                }
-            )
-        ],
-        league="tennis",
-        scraped_at=_WHEN,
-    )
-    by_line = {quote.line: quote.market_raw for quote in quotes}
-    assert by_line[Decimal("2.5")] == "total_sets"
-    assert by_line[Decimal("22.5")] == "total"
-
-
 def test_polymarket_mapper_stores_the_ask() -> None:
     quotes = polymarket_props_to_quotes(
         [
@@ -482,11 +412,11 @@ def test_whole_number_float_american_price_is_kept() -> None:
     assert quote.price_american == 150
 
 
-def test_finalize_board_accepts_tennis() -> None:
+def test_finalize_board_rejects_retired_tennis() -> None:
     quote = _quote(league="tennis", market_raw="aces", side="over")
     partner = _quote(league="tennis", market_raw="aces", side="under")
-    board = finalize_board([quote, partner])
-    assert {row.league for row in board} == {"tennis"}
+    with pytest.raises(ValueError, match="unknown league"):
+        finalize_board([quote, partner])
 
 
 def test_finalize_board_keeps_an_explicit_main_flag() -> None:
@@ -496,40 +426,40 @@ def test_finalize_board_keeps_an_explicit_main_flag() -> None:
     assert [quote.is_main for quote in board] == [False, False]
 
 
-def test_tennis_vs_event_maps_moneyline_spread_and_total():
+def test_vs_event_maps_moneyline_spread_and_total():
     when = datetime(2026, 12, 20, 22, 0, tzinfo=timezone.utc)
     quotes = team_line_rows_to_quotes(
         [
             {
                 "market": "moneyline",
-                "event_name": "Ichino Horikawa vs Ayana Yaguchi",
+                "event_name": "Boston Celtics vs New York Knicks",
                 "start_time": "2026-12-21T01:00:00Z",
-                "side": "Ichino Horikawa",
+                "side": "Boston Celtics",
                 "line": None,
                 "american": -120,
             },
             {
                 "market": "spread",
-                "event_name": "Ichino Horikawa vs Ayana Yaguchi",
+                "event_name": "Boston Celtics vs New York Knicks",
                 "start_time": "2026-12-21T01:00:00Z",
-                "side": "Ayana Yaguchi",
+                "side": "New York Knicks",
                 "line": 1.5,
                 "american": -185,
             },
             {
                 "market": "total",
-                "event_name": "Ichino Horikawa vs Ayana Yaguchi",
+                "event_name": "Boston Celtics vs New York Knicks",
                 "start_time": "2026-12-21T01:00:00Z",
                 "side": "over",
-                "line": 21.5,
+                "line": 221.5,
                 "american": -110,
             },
         ],
         book="draftkings",
-        league="tennis",
+        league="nba",
         scraped_at=when,
     )
     by_market = {(quote.market_raw, quote.side, quote.subject_name) for quote in quotes}
-    assert ("moneyline", "away", "Ichino Horikawa") in by_market
-    assert ("spread", "home", "Ayana Yaguchi") in by_market
+    assert ("moneyline", "away", "Boston Celtics") in by_market
+    assert ("spread", "home", "New York Knicks") in by_market
     assert ("total", "over", None) in by_market

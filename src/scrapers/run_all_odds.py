@@ -1,4 +1,4 @@
-"""Run WNBA, NBA, MLB, NFL, and tennis odds/props scrapers.
+"""Run WNBA, NBA, MLB, and NFL odds/props scrapers.
 
 Snapshots land in ``data/props/{book}/{league}/props`` and
 ``data/props/{book}/{league}/team``.
@@ -29,8 +29,8 @@ from typing import Literal
 from src.odds.propline import LEAGUES as PROPLINE_LEAGUES
 from src.odds.propline import enabled_leagues
 
-League = Literal["wnba", "nba", "mlb", "nfl", "tennis", "all"]
-Sport = Literal["wnba", "nba", "mlb", "nfl", "tennis"]
+League = Literal["wnba", "nba", "mlb", "nfl", "all"]
+Sport = Literal["wnba", "nba", "mlb", "nfl"]
 
 # Job-name book token -> on-disk folder and the env var that scrapers read.
 _BOOK_FOLDERS = {
@@ -52,7 +52,6 @@ _BOOK_OUTPUT_ENV = {
 _KALSHI_OUTPUT_ENV = {
     "nba": "KALSHI_OUTPUT_DIR",
     "nfl": "KALSHI_NFL_OUTPUT_DIR",
-    "tennis": "KALSHI_TENNIS_OUTPUT_DIR",
 }
 
 
@@ -106,15 +105,6 @@ SCRAPER_JOBS: tuple[ScraperJob, ...] = (
     ScraperJob("nfl_polymarket", "nfl", "src.scrapers.nfl.nfl_polymarket"),
     ScraperJob("nfl_pinnacle", "nfl", "src.scrapers.nfl.nfl_pinnacle"),
     ScraperJob("nfl_prizepick", "nfl", "src.scrapers.nfl.nfl_prizepick"),
-    ScraperJob("tennis_novig", "tennis", "src.scrapers.tennis.tennis_novig"),
-    ScraperJob("tennis_prophetx", "tennis", "src.scrapers.tennis.tennis_prophetx"),
-    ScraperJob("tennis_underdog", "tennis", "src.scrapers.tennis.tennis_underdog"),
-    ScraperJob("tennis_draftking", "tennis", "src.scrapers.tennis.tennis_draftking"),
-    ScraperJob("tennis_fanduel", "tennis", "src.scrapers.tennis.tennis_fanduel"),
-    ScraperJob("tennis_kalshi", "tennis", "src.scrapers.tennis.tennis_kalshi"),
-    ScraperJob("tennis_polymarket", "tennis", "src.scrapers.tennis.tennis_polymarket"),
-    ScraperJob("tennis_pinnacle", "tennis", "src.scrapers.tennis.tennis_pinnacle"),
-    ScraperJob("tennis_prizepick", "tennis", "src.scrapers.tennis.tennis_prizepick"),
 )
 
 # One request covers every book, so one job stands in for the whole league.
@@ -283,11 +273,11 @@ def _parse_only(raw: str | None) -> list[str] | None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Run WNBA, NBA, MLB, NFL, and tennis odds/props scrapers.",
+        description="Run WNBA, NBA, MLB, and NFL odds/props scrapers.",
     )
     parser.add_argument(
         "--league",
-        choices=("wnba", "nba", "mlb", "nfl", "tennis", "all"),
+        choices=("wnba", "nba", "mlb", "nfl", "all"),
         default="all",
         help="Which league scrapers to run (default: all)",
     )

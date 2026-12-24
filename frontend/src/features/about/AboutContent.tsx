@@ -15,7 +15,7 @@ export function AboutContent() {
           matchup, statvista makes the process faster and more accessible.
         </p>
         <p>
-          Covering MLB, NBA, WNBA, NFL, and tennis, statvista provides access to
+          Covering MLB, NBA, WNBA, and NFL, statvista provides access to
           daily game schedules, individual game pages, player statistics, and
           historical performance across L5, L10, L15, and head-to-head
           matchups.

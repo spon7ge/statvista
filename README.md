@@ -1,10 +1,8 @@
 # statvista
 
-statvista is a research site for **MLB**, **WNBA**, **NBA**, **NFL**, and **tennis**. It shows today’s games and a prop board: one book’s line next to the other books on that same number, with implied probability and recent hit rates (L5, L10, L15, and head-to-head).
+statvista is a research site for **MLB**, **WNBA**, **NBA**, and **NFL**. It shows today’s games and a prop board: one book’s line next to the other books on that same number, with implied probability and recent hit rates (L5, L10, L15, and head-to-head).
 
-MLB, WNBA, and NBA have a games slate and a game page. NFL and tennis are props only.
-
-Tennis L5, L10, L15, and head-to-head read the match archive in `tml-data/` at the repo root. That folder is local and not committed. The same files are what a later tennis games slate will use.
+MLB, WNBA, and NBA have a games slate and a game page. NFL is props only.
 
 **Status:** Not publicly deployed. Run it locally.
 

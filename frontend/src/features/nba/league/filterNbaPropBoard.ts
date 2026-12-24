@@ -2,7 +2,6 @@ import type { ApiPropBoardRow } from "@/shared/lib/api";
 import { rowMatchesBookCounts } from "@/features/props/boardBookCount";
 
 export type NbaPropBoardSide = "over" | "under";
-export type TennisPropBoardSide = "win" | "cover" | "over" | "under";
 export type NbaHitRateWindow = "l5" | "l10" | "l15";
 
 export type NbaPropBoardFilterSelection = {
@@ -18,16 +17,7 @@ export type NbaPropositionOption = { value: string; label: string };
 
 const LINE_PREFIX = /^(Over|Under)\s+\d+(?:\.\d+)?\s+/i;
 
-const TENNIS_MARKET_LABELS: Record<string, string> = {
-  moneyline: "Moneyline",
-  games_spread: "Games Spread",
-  total_games: "Total Games",
-  games_won: "Games Won",
-};
-
 export function propositionLabelFromMarket(marketLabel: string, stat: string): string {
-  const tennisLabel = TENNIS_MARKET_LABELS[stat];
-  if (tennisLabel) return tennisLabel;
   const stripped = marketLabel.replace(LINE_PREFIX, "").trim();
   if (stripped) return stripped;
   return stat.replaceAll("_", " ").replace(/\b\w/g, (ch) => ch.toUpperCase());

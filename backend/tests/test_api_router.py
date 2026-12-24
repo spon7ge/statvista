@@ -16,6 +16,7 @@ _REMOVED_PATHS = (
     "/api/mlb/futures",
     "/api/mlb/standings",
     "/api/mlb/leaders",
+    "/api/tennis/props/board",
     "/api/wnba/futures",
     "/api/wnba/standings",
     "/api/wnba/leaders",
@@ -39,7 +40,6 @@ def test_api_router_assembles_health_and_domain_routes() -> None:
     assert "/api/nfl/games/{espn_event_id}" in route_paths
     assert "/api/nfl/games/{espn_event_id}/team-preview" in route_paths
     assert "/api/nfl/odds/today" in route_paths
-    assert "/api/tennis/props/board" in route_paths
     assert "/api/wnba/odds/today" in route_paths
     for path in _REMOVED_PATHS:
         assert path not in route_paths

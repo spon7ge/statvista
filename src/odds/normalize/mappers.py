@@ -348,7 +348,7 @@ def kalshi_team_to_quotes(
                     continue
                 side, subject = built
                 market, subject = _total_identity(
-                    _set_unit_market(str(market_name), row.get("unit")),
+                    str(market_name),
                     side,
                     subject or row.get("name"),
                 )
@@ -623,18 +623,6 @@ def _real_team(team: Any) -> str | None:
     if text.lower().startswith(("over", "under")):
         return None
     return text
-
-
-def _set_unit_market(market: str, unit: Any) -> str:
-    """Tennis set handicaps must not ingest as games spreads or totals."""
-    if str(unit or "").strip().lower() not in {"set", "sets"}:
-        return market
-    key = slug(market)
-    if key == "spread":
-        return "set_spread"
-    if key == "total":
-        return "total_sets"
-    return market
 
 
 def _total_identity(market: str, side: str, team: Any) -> tuple[str, str | None]:

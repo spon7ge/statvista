@@ -164,13 +164,17 @@ DEFAULT_SNAPSHOT_MINUTES = 30
 
 
 _ODDS_WRITE_OFF_LOGGED = False
-_FILE_ONLY_LEAGUES = frozenset({"nba", "nfl", "tennis"})
+_FILE_ONLY_LEAGUES = frozenset({"nba", "nfl"})
 _FILE_ONLY_LOGGED: set[str] = set()
 
 
 def _file_only_league(league: str) -> bool:
-    """NBA, NFL, and tennis snapshots stay on disk. They are not upserted."""
+    """NBA and NFL snapshots stay on disk. They are not upserted."""
+    from src.odds.normalize.schema import LEAGUES
+
     lg = (league or "").strip().lower()
+    if lg not in LEAGUES:
+        return True
     if lg not in _FILE_ONLY_LEAGUES:
         return False
     if lg not in _FILE_ONLY_LOGGED:
@@ -205,8 +209,13 @@ def _publish_ingest(
     """
     try:
         from src.odds.ingest import ingest_enabled, publish
+        from src.odds.normalize.schema import LEAGUES
 
         if not ingest_enabled():
+            return
+        league_norm = str(league or "").strip().lower()
+        if league_norm not in LEAGUES:
+            logger.error("odds ingest skipped league=%s book=%s", league, book)
             return
         publish(
             league,

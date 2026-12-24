@@ -208,8 +208,6 @@ export type NbaPropPicksFiltersProps = {
   tone?: FilterTone;
   /** Filters on the left, search on the right. */
   layout?: "inline" | "split";
-  /** Defaults to Over/Under. Tennis passes Win/Cover/Over/Under. */
-  sideOptions?: FilterOption[];
   /** Book treated as the unfiltered default. NBA stays on PrizePicks. */
   defaultBook?: string;
 };
@@ -236,7 +234,6 @@ export function NbaPropPicksFilters({
   onHitRateChange,
   tone = "default",
   layout = "inline",
-  sideOptions = SIDE_OPTIONS,
   defaultBook = "prizepicks",
 }: NbaPropPicksFiltersProps) {
   const selectedBook = [...selectedBooks][0];
@@ -304,7 +301,7 @@ export function NbaPropPicksFilters({
     <MultiSelectFilter
       label="Over/Under"
       tone={tone}
-      options={sideOptions}
+      options={SIDE_OPTIONS}
       selected={selectedSides}
       onChange={onSidesChange ?? (() => {})}
     />

@@ -36,7 +36,7 @@ BOOKS = frozenset(
         "caesars",
     }
 )
-LEAGUES = frozenset({"mlb", "nba", "wnba", "nfl", "tennis"})
+LEAGUES = frozenset({"mlb", "nba", "wnba", "nfl"})
 SIDES = frozenset({"over", "under", "pick", "home", "away"})
 PRICING = frozenset(
     {"american", "exchange", "dfs_multiplier", "pickem", "probability"}

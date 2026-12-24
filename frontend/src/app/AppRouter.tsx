@@ -10,7 +10,6 @@ import { NbaPlayerProfilePage } from "@/pages/NbaPlayerProfilePage";
 import { NbaPropPicksPage } from "@/pages/NbaPropPicksPage";
 import { NflGameDetailPage } from "@/pages/NflGameDetailPage";
 import { NflPropPicksPage } from "@/pages/NflPropPicksPage";
-import { TennisPropPicksPage } from "@/pages/TennisPropPicksPage";
 import { AboutPage } from "@/pages/AboutPage";
 import { SimulationsPage } from "@/pages/SimulationsPage";
 import { ContactPage } from "@/pages/ContactPage";
@@ -46,11 +45,6 @@ export function AppRouter() {
         <Route
           path="/nba/players/:playerSlug"
           element={<NbaPlayerProfilePage />}
-        />
-        <Route path="/tennis/prop_picks" element={<TennisPropPicksPage />} />
-        <Route
-          path="/tennis/prop_picks/player/:playerSlug"
-          element={<Navigate to="/tennis/prop_picks" replace />}
         />
         <Route
           path="/nfl/matchups"

@@ -244,7 +244,7 @@ def _publish_writer(
 ) -> None:
     try:
         league_norm = str(league or "").strip().lower()
-        if league_norm not in {"mlb", "nba", "wnba", "nfl", "tennis"}:
+        if league_norm not in {"mlb", "nba", "wnba", "nfl"}:
             logger.error("odds ingest skipped league=%s book=%s", league, book)
             return
         when = _parse_scraped_at(fetched_at)

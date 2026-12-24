@@ -9,13 +9,13 @@ import {
 
 function row(over: Partial<ApiPropBoardRow>): ApiPropBoardRow {
   return {
-    player_name: "Iga Swiatek",
+    player_name: "Jayson Tatum",
     headshot_url: null,
-    opponent_abbrev: "Aryna Sabalenka",
-    stat: "moneyline",
-    market_label: "Moneyline",
-    side: "win",
-    line: null,
+    opponent_abbrev: "NYK",
+    stat: "points",
+    market_label: "Over 27.5 Points",
+    side: "over",
+    line: 27.5,
     game_start_at: "2026-10-23T23:30:00Z",
     anchor: {
       book: "draftkings",
@@ -42,14 +42,14 @@ function row(over: Partial<ApiPropBoardRow>): ApiPropBoardRow {
 }
 
 describe("BOOK_CHIP_ORDER", () => {
-  it("includes Polymarket so NFL and tennis props can select that book", () => {
+  it("includes Polymarket so NFL props can select that book", () => {
     expect(BOOK_CHIP_ORDER).toContain("polymarket");
     expect(BOOK_CHIP_ORDER.indexOf("polymarket")).toBeGreaterThan(
       BOOK_CHIP_ORDER.indexOf("kalshi"),
     );
   });
 
-  it("keeps tennis on the scraped books and adds the PropLine sportsbooks for NBA", () => {
+  it("keeps scraped books separate from the PropLine sportsbooks for NBA", () => {
     expect(BOOK_CHIP_ORDER).not.toContain("betmgm");
     expect(NBA_BOOK_CHIP_ORDER).toEqual([
       "prophetx",
@@ -74,23 +74,6 @@ describe("BOOK_CHIP_ORDER", () => {
 });
 
 describe("compareNbaPropBoardDefault", () => {
-  it("orders tennis sides win, cover, over, under and stays antisymmetric", () => {
-    const win = row({ side: "win", stat: "moneyline", line: null });
-    const cover = row({
-      side: "cover",
-      stat: "moneyline",
-      market_label: "Games -3.5",
-      line: -3.5,
-    });
-
-    expect(compareNbaPropBoardDefault(win, cover)).toBeLessThan(0);
-    expect(compareNbaPropBoardDefault(cover, win)).toBeGreaterThan(0);
-    expect(
-      compareNbaPropBoardDefault(win, cover) +
-        compareNbaPropBoardDefault(cover, win),
-    ).toBe(0);
-  });
-
   it("keeps NBA over rows ahead of under rows", () => {
     const over = row({
       player_name: "Jayson Tatum",
@@ -126,20 +109,4 @@ describe("sortNbaPropBoardRows", () => {
     ).toEqual(["Zed", "Ann", "Mia"]);
   });
 
-  it("sorts mixed tennis sides without depending on input order", () => {
-    const cover = row({
-      side: "cover",
-      stat: "moneyline",
-      market_label: "Games -3.5",
-      line: -3.5,
-    });
-    const win = row({ side: "win", stat: "moneyline", line: null });
-
-    expect(
-      sortNbaPropBoardRows([cover, win], null).map((item) => item.side),
-    ).toEqual(["win", "cover"]);
-    expect(
-      sortNbaPropBoardRows([win, cover], null).map((item) => item.side),
-    ).toEqual(["win", "cover"]);
-  });
 });

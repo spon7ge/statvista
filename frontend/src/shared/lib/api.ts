@@ -47,9 +47,7 @@ export type ApiWnbaGamePropsResponse = Schemas["WnbaGamePropsResponse"];
 export type ApiNbaPropBoardBookChip = Schemas["NbaPropBoardBookChip"];
 export type ApiNbaPropBoardRow = Schemas["NbaPropBoardRow"];
 export type ApiNbaPropBoardResponse = Schemas["NbaPropBoardResponse"];
-export type ApiTennisPropBoardRow = Schemas["TennisPropBoardRow"];
-export type ApiTennisPropBoardResponse = Schemas["TennisPropBoardResponse"];
-export type ApiPropBoardRow = ApiNbaPropBoardRow | ApiTennisPropBoardRow;
+export type ApiPropBoardRow = ApiNbaPropBoardRow;
 
 export type ApiWnbaTeamPreviewResponse = Schemas["WnbaTeamPreviewResponse"];
 export type ApiNbaTeamPreviewResponse = Schemas["NbaTeamPreviewResponse"];
@@ -248,20 +246,6 @@ export async function fetchWnbaPropBoard(
   });
   if (!res.ok) {
     throw new Error(`WNBA prop board request failed: ${res.status}`);
-  }
-  return res.json();
-}
-
-export async function fetchTennisPropBoard(
-  book = "draftkings",
-): Promise<ApiTennisPropBoardResponse> {
-  const qs = new URLSearchParams({ book });
-  const res = await fetch(`${API_BASE}/api/tennis/props/board?${qs}`, {
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  });
-  if (!res.ok) {
-    throw new Error(`Tennis prop board request failed: ${res.status}`);
   }
   return res.json();
 }

@@ -421,68 +421,18 @@ describe("AppRouter", () => {
     );
   });
 
-  it("renders tennis prop picks at /tennis/prop_picks", async () => {
-    fetchMock.mockImplementation(async (input: RequestInfo) => {
-      const url = String(input);
-      if (url.includes("/api/tennis/props/board")) {
-        return {
-          ok: true,
-          json: async () => ({
-            as_of: "now",
-            warnings: [],
-            rows: [],
-          }),
-        };
-      }
-      return {
-        ok: true,
-        json: async () => ({ date: "2026-10-16", fetched_at: "", games: [] }),
-      };
-    });
-
+  it("renders not found for retired tennis prop routes", () => {
     renderWithProviders(["/tennis/prop_picks"]);
-
     expect(
-      await screen.findByRole("heading", { name: "Props" }),
+      screen.getByRole("heading", { name: /page not found/i }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("No board yet")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Tennis" }),
-    ).toHaveAttribute("aria-current", "page");
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/tennis/props/board?book=draftkings",
-      expect.objectContaining({ cache: "no-store" }),
-    );
   });
 
-  it("redirects tennis player prop URLs to the research board", async () => {
-    fetchMock.mockImplementation(async (input: RequestInfo) => {
-      const url = String(input);
-      if (url.includes("/api/tennis/props/board")) {
-        return {
-          ok: true,
-          json: async () => ({
-            as_of: "now",
-            warnings: [],
-            rows: [],
-          }),
-        };
-      }
-      return {
-        ok: true,
-        json: async () => ({ date: "2026-10-16", fetched_at: "", games: [] }),
-      };
-    });
-
-    renderWithProviders(["/tennis/prop_picks/player/iga-swiatek?book=draftkings"]);
-
+  it("renders not found for retired tennis player prop URLs", () => {
+    renderWithProviders(["/tennis/prop_picks/player/iga-swiatek"]);
     expect(
-      await screen.findByRole("heading", { name: "Props" }),
+      screen.getByRole("heading", { name: /page not found/i }),
     ).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/tennis/props/board?book=draftkings",
-      expect.objectContaining({ cache: "no-store" }),
-    );
   });
 
   it("redirects NFL player prop URLs to the research board", async () => {

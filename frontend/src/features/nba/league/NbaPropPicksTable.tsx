@@ -529,7 +529,7 @@ export function NbaPropPicksTable({
                           : formatAmericanOdds(displayAmerican);
                       return (
                         <div className="flex flex-col gap-0.5">
-                          <span>{row.line == null ? "ML" : row.line}</span>
+                          <span>{row.line}</span>
                           <span className="inline-flex items-center gap-1">
                             <BookMark
                               book={row.anchor.book}

@@ -4,11 +4,9 @@ import type { LeagueSlug } from "@/shared/lib/types";
 
 const MLB_LOGO = "https://a.espncdn.com/i/teamlogos/leagues/500/mlb.png";
 const NFL_LOGO = "https://a.espncdn.com/i/teamlogos/leagues/500/nfl.png";
-const TENNIS_LOGO =
-  "https://a.espncdn.com/combiner/i?img=/redesign/assets/img/icons/ESPN-icon-tennis.png&w=80&h=80&transparent=true";
 
-/** Leagues with a props board. NFL has props and a matchups slate. Tennis has props and no matchups slate. */
-export type PropsLeagueSlug = LeagueSlug | "tennis";
+/** Leagues with a props board. NFL has props and a matchups slate. */
+export type PropsLeagueSlug = LeagueSlug;
 
 /** First screen after joining: MLB matchups (NBA/WNBA via league pills). */
 export const LANDING_HREF = "/mlb/matchups";
@@ -37,20 +35,12 @@ export function orderedNavLeagues(): NavLeague[] {
   });
 }
 
-const TENNIS_PROPS_LEAGUE: NavLeague = {
-  id: "tennis",
-  label: "Tennis",
-  icon: TENNIS_LOGO,
-  href: "/tennis/prop_picks",
-};
-
-/** Props pills: matchup leagues, then tennis. */
+/** Props pills: the same leagues that have a matchups slate. */
 export function orderedPropsLeagues(): NavLeague[] {
-  return [...orderedNavLeagues(), TENNIS_PROPS_LEAGUE];
+  return orderedNavLeagues();
 }
 
 export function activeLeagueFromPath(pathname: string): PropsLeagueSlug | null {
-  if (pathname.startsWith("/tennis")) return "tennis";
   if (pathname.startsWith("/nfl")) return "nfl";
   if (pathname.startsWith("/nba")) return "nba";
   if (pathname.startsWith("/wnba") || pathname.startsWith("/games/")) {
@@ -61,10 +51,6 @@ export function activeLeagueFromPath(pathname: string): PropsLeagueSlug | null {
 }
 
 export function sectionHref(league: PropsLeagueSlug, item: string): string | null {
-  if (league === "tennis") {
-    if (item === "Props") return `/${league}/prop_picks`;
-    return null;
-  }
   if (item === "Games") return `/${league}/matchups`;
   if (item === "Props") return `/${league}/prop_picks`;
   return null;
@@ -89,6 +75,6 @@ export function homePropsHref(pathname: string): string {
 /** Sidebar Games shortcut: current league's slate, else MLB. */
 export function homeMatchupsHref(pathname: string): string {
   const league = activeLeagueFromPath(pathname);
-  if (!league || league === "tennis") return DEFAULT_MATCHUPS_HREF;
+  if (!league) return DEFAULT_MATCHUPS_HREF;
   return sectionHref(league, "Games") ?? DEFAULT_MATCHUPS_HREF;
 }

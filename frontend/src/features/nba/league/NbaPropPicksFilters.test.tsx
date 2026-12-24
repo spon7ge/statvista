@@ -31,7 +31,7 @@ describe("NbaPropPicksFilters", () => {
     expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
   });
 
-  it("shows tennis side options and treats DraftKings as the default book", async () => {
+  it("treats DraftKings as the default book when asked", async () => {
     const user = userEvent.setup();
     render(
       <NbaPropPicksFilters
@@ -42,12 +42,6 @@ describe("NbaPropPicksFilters", () => {
         onSidesChange={vi.fn()}
         books={books}
         selectedBooks={new Set(["draftkings"])}
-        sideOptions={[
-          { value: "win", label: "Win" },
-          { value: "cover", label: "Cover" },
-          { value: "over", label: "Over" },
-          { value: "under", label: "Under" },
-        ]}
         defaultBook="draftkings"
       />,
     );
@@ -55,9 +49,8 @@ describe("NbaPropPicksFilters", () => {
     expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Over/Under" }));
     const list = screen.getByRole("listbox", { name: "Over/Under" });
-    expect(within(list).getByRole("option", { name: "Win" })).toBeInTheDocument();
-    expect(within(list).getByRole("option", { name: "Cover" })).toBeInTheDocument();
     expect(within(list).getByRole("option", { name: "Over" })).toBeInTheDocument();
     expect(within(list).getByRole("option", { name: "Under" })).toBeInTheDocument();
+    expect(within(list).queryByRole("option", { name: "Win" })).not.toBeInTheDocument();
   });
 });

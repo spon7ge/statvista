@@ -18,7 +18,7 @@ describe("AboutContent", () => {
     expect(screen.getAllByText(/NBA/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/WNBA/).length).toBeGreaterThan(0);
     expect(screen.getByText(/NFL/)).toBeInTheDocument();
-    expect(screen.getByText(/tennis/i)).toBeInTheDocument();
+    expect(screen.queryByText(/tennis/i)).not.toBeInTheDocument();
     expect(screen.getByText(/hit rates/i)).toBeInTheDocument();
     expect(
       screen.getByText(/compare player prop lines across sportsbooks/i),

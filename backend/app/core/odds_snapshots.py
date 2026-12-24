@@ -390,18 +390,6 @@ def _fetch_player_prop_snapshot(
         return []
 
 
-def fetch_latest_game(book: str, league: str = "tennis") -> list[dict]:
-    """Return full-game quotes for one book. Tennis moneylines live here."""
-    from app.core.odds_api import legacy_rows
-
-    return legacy_rows(
-        _normalized_league(league, "tennis"),
-        book=book,
-        kind="game",
-        shape="exchange_team",
-    )
-
-
 def fetch_latest_pinnacle_team(league: str = "wnba") -> list[dict]:
     """Return full-game (period=0, non-alternate) team rows from latest snapshot."""
     from app.core.odds_api import legacy_rows

@@ -55,8 +55,6 @@ services:
         condition: service_healthy
     volumes:
       - ./data/cache:/app/data/cache
-      # Tennis hit rates read this archive. It is local and not copied into the image.
-      - ./tml-data:/app/tml-data:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/api/health"]
       interval: 30s
@@ -155,7 +153,7 @@ services:
         required: false
     environment:
       ODDS_LEAGUE: ${ODDS_LEAGUE:-all}
-      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle}
+      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle}
       # Leagues listed here use one PropLine job in place of their scrapers.
       ODDS_PROPLINE_LEAGUES: ${ODDS_PROPLINE_LEAGUES:-}
       ODDS_SCRAPE_ENABLED: ${ODDS_SCRAPE_ENABLED:-1}

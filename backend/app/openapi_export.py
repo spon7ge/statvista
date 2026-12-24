@@ -61,14 +61,11 @@ REQUIRED_NFL_PATHS = (
     "/api/nfl/odds/today",
 )
 
-REQUIRED_TENNIS_PATHS = ("/api/tennis/props/board",)
-
 REQUIRED_FRONTEND_PATHS = (
     REQUIRED_WNBA_PATHS
     + REQUIRED_MLB_PATHS
     + REQUIRED_NBA_PATHS
     + REQUIRED_NFL_PATHS
-    + REQUIRED_TENNIS_PATHS
 )
 
 

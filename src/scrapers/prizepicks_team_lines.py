@@ -25,7 +25,6 @@ _SPORT_SLUGS = {
     "NFL": "nfl",
     "MLB": "mlb",
     "WNBA": "wnba",
-    "TENNIS": "tennis",
 }
 _PAGE_URL = "https://www.prizepicks.com/sport/{slug}"
 _HEADERS = {

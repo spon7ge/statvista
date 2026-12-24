@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from src.odds import ingest
 
 
-def test_publish_writer_accepts_tennis(monkeypatch):
+def test_publish_writer_skips_retired_tennis(monkeypatch, caplog):
     seen: list[str] = []
 
     def fake_publish(league, book, quotes, **_kwargs):
@@ -19,7 +19,8 @@ def test_publish_writer_accepts_tennis(monkeypatch):
         kinds=("game",),
         build=lambda _when: [],
     )
-    assert seen == ["tennis"]
+    assert seen == []
+    assert "odds ingest skipped league=tennis" in caplog.text
 
 
 def test_publish_writer_still_skips_unknown_league(monkeypatch, caplog):

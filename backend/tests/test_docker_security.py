@@ -314,15 +314,15 @@ def test_compose_odds_exclude_matches_image_default() -> None:
     assert image_default is not None
     assert compose_default == image_default
     assert "nfl_prizepick" in (image_default or "")
-    assert "tennis_prizepick" in (image_default or "")
+    assert "tennis_prizepick" not in (image_default or "")
     for name in (
         "nba_pinnacle",
         "bball_pinnacle",
         "mlb_pinnacle",
         "nfl_pinnacle",
-        "tennis_pinnacle",
     ):
         assert name in (image_default or "")
+    assert "tennis_pinnacle" not in (image_default or "")
 
 
 def _service_block(text: str, name: str) -> str:
@@ -404,10 +404,10 @@ def test_nginx_sets_cache_gzip_and_security_headers() -> None:
     assert "X-Forwarded-Proto $scheme" not in text
 
 
-def test_api_mounts_the_tennis_match_archive_read_only() -> None:
-    """Tennis L5/L10/H2H read tml-data. The image does not copy that folder."""
+def test_api_does_not_mount_the_retired_tennis_match_archive() -> None:
+    """Tennis is gone, so the API no longer needs the local tml-data archive."""
     block = _service_block((ROOT / "docker-compose.yml").read_text(), "api")
-    assert "./tml-data:/app/tml-data:ro" in block
+    assert "./tml-data:/app/tml-data:ro" not in block
 
 
 def test_entrypoints_tell_the_host_to_chown_bind_mounts() -> None:

@@ -89,10 +89,8 @@ test -f .env || cp .env.docker.example .env
 # Add POLYMARKET_API_KEY, KALSHI_API_KEY_ID, and KALSHI_PRIVATE_KEY if those books should fill.
 chmod 600 .env
 
-mkdir -p data/cache data/cache/season_logs data/props tml-data
+mkdir -p data/cache data/cache/season_logs data/props
 sudo chown -R 1000:1000 data/cache data/props
-# Tennis L5/L10/H2H need the local archive. From your PC:
-#   rsync -az tml-data/ user@vps:/opt/statvista/tml-data/
 # stats.nba.com often blocks datacenter IPs. Copy a good pull if the VPS cannot fetch:
 #   rsync -az data/cache/season_logs/ user@vps:/opt/statvista/data/cache/season_logs/
 
@@ -152,12 +150,10 @@ python -m src.scrapers.nba.nba_prizepick
 python -m src.scrapers.mlb.mlb_prizepick
 python -m src.scrapers.wnba.wnba_prizepick
 python -m src.scrapers.nfl.nfl_prizepick
-python -m src.scrapers.tennis.tennis_prizepick
 python -m src.scrapers.nba.nba_pinnacle
 python -m src.scrapers.wnba.wnba_pinnacle
 python -m src.scrapers.mlb.mlb_pinnacle
 python -m src.scrapers.nfl.nfl_pinnacle
-python -m src.scrapers.tennis.tennis_pinnacle
 ```
 
 Apply the odds store once before the first ingest. Safe to re-run:
@@ -170,17 +166,17 @@ That uses `DATABASE_URL` or `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_
 
 ## Odds worker
 
-Default command is a loop. NBA and NFL Kalshi (`nba_kalshi`, `nfl_kalshi`) run with the other HTTP books and write `data/props/kalshi/{league}/props`. NBA, NFL, and tennis Polymarket (`nba_polymarket`, `nfl_polymarket`, `tennis_polymarket`) write `data/props/polymarket/{league}/props` and `.../team`. Those jobs need `POLYMARKET_API_KEY` in the repo-root `.env` and fail closed without it.
+Default command is a loop. NBA and NFL Kalshi (`nba_kalshi`, `nfl_kalshi`) run with the other HTTP books and write `data/props/kalshi/{league}/props`. NBA and NFL Polymarket (`nba_polymarket`, `nfl_polymarket`) write `data/props/polymarket/{league}/props` and `.../team`. Those jobs need `POLYMARKET_API_KEY` in the repo-root `.env` and fail closed without it.
 
 ```text
-python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle
+python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle
 ```
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `ODDS_WRITE_DB` | off | Set to `1` to upsert snapshots. Leave unset until the database is ready. |
 | `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
-| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle` | Names skipped each cycle |
+| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle` | Names skipped each cycle |
 | `ODDS_PROPLINE_LEAGUES` | blank | Leagues that read PropLine in place of their scrapers. `nba`, `nfl`, `mlb`, and `wnba` are supported. Recreate `odds` and `api` after changing it. |
 | `PROPLINE_API_KEY` | required with `ODDS_PROPLINE_LEAGUES` | PropLine key. The job fails closed without it. |
 | `ODDS_SCRAPE_ENABLED` | `1` | `0`, `false`, `no`, or `off` leaves the worker idle. Changing it needs a container recreate. |
@@ -196,7 +192,7 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 | `ODDS_API_PORT` | `8100` | Host port, bound to 127.0.0.1. |
 | `ODDS_API_URL` | `http://127.0.0.1:8100` | Where the backend reads quotes. |
 | `ODDS_API_TIMEOUT_SECONDS` | `3` | Backend timeout for an odds API call. |
-| `POLYMARKET_API_KEY` | required for Polymarket jobs | NBA, NFL, and tennis Polymarket scrapers. Missing key fails those jobs closed. |
+| `POLYMARKET_API_KEY` | required for Polymarket jobs | NBA and NFL Polymarket scrapers. Missing key fails those jobs closed. |
 
 ### PropLine in place of the scrapers
 
@@ -215,7 +211,7 @@ python -m src.odds.propline --league nba --dry-run
 One-shot (no loop):
 
 ```bash
-docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,tennis_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle,tennis_pinnacle
+docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle
 ```
 
 ## Season logs

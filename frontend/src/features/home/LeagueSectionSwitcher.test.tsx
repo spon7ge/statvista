@@ -50,10 +50,9 @@ describe("LeagueSectionSwitcher", () => {
       "href",
       "/nfl/prop_picks",
     );
-    expect(within(leagues).getByRole("link", { name: "Tennis" })).toHaveAttribute(
-      "href",
-      "/tennis/prop_picks",
-    );
+    expect(
+      within(leagues).queryByRole("link", { name: "Tennis" }),
+    ).not.toBeInTheDocument();
   });
 
   it("marks NFL current on the NFL board", () => {

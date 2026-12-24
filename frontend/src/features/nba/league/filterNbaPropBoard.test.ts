@@ -47,18 +47,17 @@ describe("filterNbaPropBoardRows", () => {
     ).toEqual(["Jaylen Brown"]);
   });
 
-  it("keeps tennis win and cover rows when those sides are selected", () => {
+  it("keeps over rows when that side is selected", () => {
     const rows = [
-      row({ player_name: "Iga Swiatek", side: "win" }),
-      row({ player_name: "Aryna Sabalenka", side: "cover" }),
-      row({ player_name: "Coco Gauff", side: "over" }),
+      row({ player_name: "Jayson Tatum", side: "over" }),
+      row({ player_name: "Jaylen Brown", side: "under" }),
     ];
     expect(
       filterNbaPropBoardRows(rows, {
         query: "",
-        sides: new Set(["win", "cover"]),
+        sides: new Set(["over"]),
       }).map((r) => r.player_name),
-    ).toEqual(["Iga Swiatek", "Aryna Sabalenka"]);
+    ).toEqual(["Jayson Tatum"]);
   });
 });
 
@@ -69,42 +68,18 @@ describe("collectNbaBoardPropositionOptions", () => {
     ]);
   });
 
-  it("labels tennis markets from the spec, not the first handicap", () => {
+  it("labels remaining markets from the stripped market label", () => {
     const rows = [
       row({
-        player_name: "Iga Swiatek",
-        stat: "games_spread",
-        market_label: "Games -3.5",
-        side: "cover",
-        line: -3.5,
-      }),
-      row({
-        player_name: "Iga Swiatek",
-        stat: "moneyline",
-        market_label: "Moneyline",
-        side: "win",
-        line: null,
-      }),
-      row({
-        player_name: "Iga Swiatek",
-        stat: "total_games",
-        market_label: "Over 22.5 Total Games",
+        player_name: "Jayson Tatum",
+        stat: "rebounds",
+        market_label: "Over 8.5 Rebounds",
         side: "over",
-        line: 22.5,
-      }),
-      row({
-        player_name: "Iga Swiatek",
-        stat: "games_won",
-        market_label: "Over 12.5 Games Won",
-        side: "over",
-        line: 12.5,
+        line: 8.5,
       }),
     ];
     expect(collectNbaBoardPropositionOptions(rows)).toEqual([
-      { value: "games_spread", label: "Games Spread" },
-      { value: "games_won", label: "Games Won" },
-      { value: "moneyline", label: "Moneyline" },
-      { value: "total_games", label: "Total Games" },
+      { value: "rebounds", label: "Rebounds" },
     ]);
   });
 });

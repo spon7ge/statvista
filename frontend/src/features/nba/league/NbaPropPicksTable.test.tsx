@@ -99,9 +99,9 @@ describe("NbaPropPicksTable", () => {
       <NbaPropPicksTable
         rows={[
           fixtureRow({
-            player_name: "Jannik Sinner",
+            player_name: "Jayson Tatum",
             headshot_url:
-              "https://a.espncdn.com/i/headshots/tennis/players/full/3623.png",
+              "https://a.espncdn.com/i/headshots/nba/players/full/4065648.png",
           }),
         ]}
       />,
@@ -110,7 +110,7 @@ describe("NbaPropPicksTable", () => {
     const image = icon.querySelector("img");
     expect(image).toHaveAttribute(
       "src",
-      "https://a.espncdn.com/i/headshots/tennis/players/full/3623.png",
+      "https://a.espncdn.com/i/headshots/nba/players/full/4065648.png",
     );
     fireEvent.error(image!);
     expect(icon).toHaveTextContent("J");
@@ -284,43 +284,6 @@ describe("NbaPropPicksTable", () => {
     expect(bovada?.parentElement).toHaveClass("size-3.5");
     expect(within(odds).queryByText("BOV")).not.toBeInTheDocument();
     expect(within(odds).getByText("-104")).toBeInTheDocument();
-  });
-
-  it("shows ML in the line cell when the line is null", () => {
-    render(
-      <NbaPropPicksTable
-        rows={[
-          fixtureRow({
-            player_name: "Iga Swiatek",
-            stat: "moneyline",
-            market_label: "Moneyline",
-            side: "win",
-            line: null,
-            last10: [
-              {
-                date: "2026-12-01",
-                opp: null,
-                home_away: null,
-                value: 1,
-                min: null,
-                low_min: false,
-              },
-              {
-                date: "2026-11-28",
-                opp: null,
-                home_away: null,
-                value: 0,
-                min: null,
-                low_min: false,
-              },
-            ],
-          }),
-        ]}
-      />,
-    );
-    const lineCell = screen.getByTestId("line-cell");
-    expect(lineCell).toHaveTextContent("ML");
-    expect(lineCell).not.toHaveTextContent("null");
   });
 
   it("shows L10 as a percentage and the season average after IP", () => {
