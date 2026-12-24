@@ -9,6 +9,8 @@ from pydantic import ValidationError
 
 from app.core.odds_api import get_closing_quotes
 from app.domains.nba.game_detail import get_game_detail, is_valid_espn_event_id
+from app.domains.nba.odds_lines import get_nba_odds_lines
+from app.domains.nba.schemas_odds_lines import NbaOddsLinesResponse
 from app.domains.nba.game_players import get_nba_game_players
 from app.domains.nba.kalshi_prediction import get_kalshi_prediction
 from app.domains.nba.player_logs import get_player_logs
@@ -41,6 +43,17 @@ _NO_STORE = {"Cache-Control": "no-store"}
 async def nba_odds_today(response: Response) -> NbaOddsResponse:
     response.headers["Cache-Control"] = "no-store"
     return await get_today_odds()
+
+
+@router.get("/nba/odds/lines", response_model=NbaOddsLinesResponse)
+async def nba_odds_lines(
+    response: Response,
+    date: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    away: str = Query(..., min_length=2, max_length=4),
+    home: str = Query(..., min_length=2, max_length=4),
+) -> NbaOddsLinesResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(get_nba_odds_lines, date, away, home)
 
 
 @router.get("/nba/props/board", response_model=NbaPropBoardResponse)

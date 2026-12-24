@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from typing import Literal
@@ -10,7 +11,9 @@ from app.domains.nba.schemas_prop_board import NbaPropBoardResponse
 from app.domains.nfl import scoreboard as nfl_scoreboard
 from app.domains.nfl.game_detail import get_game_detail
 from app.domains.nfl.kalshi_prediction import get_kalshi_prediction
+from app.domains.nba.schemas_odds_lines import NbaOddsLinesResponse
 from app.domains.nfl.odds import NflOddsResponse, get_today_odds
+from app.domains.nfl.odds_lines import get_nfl_odds_lines
 from app.domains.nfl.player_profile import EspnUnavailable, get_player_profile
 from app.domains.nfl.prop_board import UnknownBoardBookError, get_nfl_prop_board
 from app.domains.nfl.schemas_player_profile import NflPlayerProfileResponse
@@ -38,6 +41,17 @@ _NO_STORE = {"Cache-Control": "no-store"}
 async def nfl_odds_today(response: Response) -> NflOddsResponse:
     response.headers["Cache-Control"] = "no-store"
     return await get_today_odds()
+
+
+@router.get("/nfl/odds/lines", response_model=NbaOddsLinesResponse)
+async def nfl_odds_lines(
+    response: Response,
+    date: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    away: str = Query(..., min_length=2, max_length=4),
+    home: str = Query(..., min_length=2, max_length=4),
+) -> NbaOddsLinesResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(get_nfl_odds_lines, date, away, home)
 
 
 @router.get("/nfl/props/board", response_model=NbaPropBoardResponse)

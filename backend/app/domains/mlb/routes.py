@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import date as Date
 from typing import Literal
@@ -12,6 +13,8 @@ from app.domains.mlb.schemas_kalshi_prediction import MlbKalshiPrediction
 from app.domains.mlb.lineup_matchup import get_mlb_lineup_matchup
 from app.domains.mlb.lineups import get_mlb_lineups
 from app.domains.mlb.odds import get_today_odds
+from app.domains.mlb.odds_lines import get_mlb_odds_lines
+from app.domains.nba.schemas_odds_lines import NbaOddsLinesResponse
 from app.domains.mlb.game_props import get_mlb_props_for_game
 from app.domains.mlb.prop_board import UnknownBoardBookError, get_mlb_prop_board
 from app.domains.mlb.props import get_mlb_props_today
@@ -77,6 +80,17 @@ async def mlb_scoreboard_today(response: Response) -> MlbScoreboardResponse:
 async def mlb_odds_today(response: Response) -> MlbOddsResponse:
     response.headers["Cache-Control"] = "no-store"
     return await get_today_odds()
+
+
+@router.get("/mlb/odds/lines", response_model=NbaOddsLinesResponse)
+async def mlb_odds_lines(
+    response: Response,
+    date: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
+    away: str = Query(..., min_length=2, max_length=4),
+    home: str = Query(..., min_length=2, max_length=4),
+) -> NbaOddsLinesResponse:
+    response.headers["Cache-Control"] = "no-store"
+    return await asyncio.to_thread(get_mlb_odds_lines, date, away, home)
 
 
 @router.get("/mlb/props/today", response_model=MlbPropsResponse)

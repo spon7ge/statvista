@@ -26,6 +26,7 @@ REQUIRED_MLB_PATHS = (
     "/api/mlb/scoreboard/today",
     "/api/mlb/scoreboard",
     "/api/mlb/odds/today",
+    "/api/mlb/odds/lines",
     "/api/mlb/games/{game_pk}",
     "/api/mlb/games/{game_pk}/kalshi-prediction",
     "/api/mlb/lineups",
@@ -46,6 +47,7 @@ REQUIRED_NBA_PATHS = (
     "/api/nba/players/{player_slug}/logs",
     "/api/nba/players/{player_slug}/profile",
     "/api/nba/odds/today",
+    "/api/nba/odds/lines",
     "/api/nba/props/board",
     "/api/nba/quotes/closing",
 )
@@ -59,6 +61,7 @@ REQUIRED_NFL_PATHS = (
     "/api/nfl/games/{espn_event_id}/team-preview",
     "/api/nfl/games/{espn_event_id}/kalshi-prediction",
     "/api/nfl/odds/today",
+    "/api/nfl/odds/lines",
     "/api/nfl/players/{player_slug}/profile",
 )
 
