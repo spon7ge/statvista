@@ -1,4 +1,5 @@
 import type { ApiNbaGameDetail, ApiWnbaGameDetail } from "@/shared/lib/api";
+import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
 import { resolveNbaTeamColor } from "../league/nbaTeamColors";
 import { resolveWnbaTeamColor } from "../league/wnbaTeamColors";
 import type {
@@ -27,10 +28,12 @@ function mapTeam(
   team: ApiBasketballGameDetail["away"],
   league: ApiBasketballGameDetail["league"],
 ) {
-  const color =
+  const primary =
     league === "nba"
       ? resolveNbaTeamColor(team.abbrev, team.color)
       : resolveWnbaTeamColor(team.abbrev, team.color);
+  const alternateColor =
+    "alternate_color" in team ? (team.alternate_color ?? null) : null;
 
   return {
     id: team.id,
@@ -39,9 +42,8 @@ function mapTeam(
     score: team.score,
     record: team.record ?? null,
     last10: team.last_10 ?? null,
-    color,
-    alternateColor:
-      "alternate_color" in team ? (team.alternate_color ?? null) : null,
+    color: brighterTeamColor(primary, alternateColor),
+    alternateColor,
     logoUrl: team.logo_url,
   };
 }

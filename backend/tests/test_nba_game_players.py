@@ -169,6 +169,19 @@ async def test_missing_log_file_is_200_with_a_warning():
 
 
 @pytest.mark.asyncio
+async def test_players_tab_leaders_use_profile_headshot_url(tmp_path):
+    _write_logs(tmp_path)
+    body = await get_nba_game_players("401810001")
+    leaders = body.away.leaders
+    assert leaders
+    assert all(
+        card.headshot_url
+        == f"https://a.espncdn.com/i/headshots/nba/players/full/{card.player_id}.png"
+        for card in leaders
+    )
+
+
+@pytest.mark.asyncio
 async def test_players_do_not_call_stats_or_espn_core(monkeypatch):
     calls: list[str] = []
 

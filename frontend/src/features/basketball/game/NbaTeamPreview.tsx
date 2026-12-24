@@ -2,8 +2,9 @@ import { useState } from "react";
 import type { ApiNbaTeamPreviewResponse } from "@/shared/lib/api";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NBA_BOARD, NBA_BOARD_FLUSH } from "./nbaGameLayout";
-import { resolveNbaTeamColor } from "../league/nbaTeamColors";
+import { gamesNbaTeamColor } from "../league/nbaTeamColors";
 import { PlayerNameText } from "./stats/openPlayer";
+import { slabInk } from "./WnbaPlayFeed";
 
 type TeamLeaderCard = {
   key: "ppg" | "rpg" | "apg" | "bpg" | "spg";
@@ -167,25 +168,28 @@ function TeamLeaderHeadshot({ card }: { card: TeamLeaderCard }) {
   const showImg = Boolean(card.headshotUrl) && !imgFailed;
   const initial = (card.lastName.trim()[0] ?? "?").toUpperCase();
 
-  if (showImg) {
-    return (
-      <img
-        src={card.headshotUrl!}
-        alt=""
-        data-testid={`nba-team-leader-headshot-${card.key}`}
-        className="mt-2 size-14 rounded-full bg-c2 object-cover"
-        onError={() => setImgFailed(true)}
-      />
-    );
-  }
-
   return (
-    <span
-      data-testid={`nba-team-leader-headshot-fallback-${card.key}`}
-      className="mt-2 flex size-14 items-center justify-center rounded-full bg-c2 text-lg font-semibold text-c3"
+    <div
+      data-testid={`nba-team-leader-photo-${card.key}`}
+      className="flex min-h-0 w-full items-end justify-center"
     >
-      {initial}
-    </span>
+      {showImg ? (
+        <img
+          src={card.headshotUrl!}
+          alt=""
+          data-testid={`nba-team-leader-headshot-${card.key}`}
+          className="h-full w-full object-cover object-bottom"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <span
+          data-testid={`nba-team-leader-headshot-fallback-${card.key}`}
+          className="flex h-full w-full items-end justify-center pb-2 text-2xl font-semibold text-c3"
+        >
+          {initial}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -197,6 +201,7 @@ function TeamLeadersSection({
   accentColor: string;
 }) {
   if (leaders.length === 0) return null;
+  const ink = slabInk(accentColor);
 
   return (
     <GameSection className={`w-full ${NBA_BOARD}`}>
@@ -206,27 +211,29 @@ function TeamLeadersSection({
           <div
             key={card.key}
             data-testid={`nba-team-leader-card-${card.key}`}
-            className="flex min-w-0 flex-col items-center rounded p-2 text-center"
+            className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded text-center"
             style={{ backgroundColor: accentColor }}
           >
-            <span className="text-[14px] font-semibold tracking-wide text-c3">
-              {card.label}
-            </span>
-            <span className="mt-1 text-[20px] font-semibold tabular-nums text-c3">
-              {card.value}
-            </span>
-            {card.rank != null ? (
-              <span
-                data-testid={`nba-team-leader-rank-${card.key}`}
-                className="text-[14px] text-c3"
-              >{`#${card.rank}`}</span>
-            ) : null}
-            <PlayerNameText
-              name={card.lastName}
-              fullName={card.name}
-              title={card.lastName}
-              className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
-            />
+            <div className="flex flex-col items-center px-2 pt-2">
+              <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
+                {card.label}
+              </span>
+              <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
+                {card.value}
+              </span>
+              {card.rank != null ? (
+                <span
+                  data-testid={`nba-team-leader-rank-${card.key}`}
+                  className={`text-[14px] ${ink}`}
+                >{`#${card.rank}`}</span>
+              ) : null}
+              <PlayerNameText
+                name={card.lastName}
+                fullName={card.name}
+                title={card.lastName}
+                className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+              />
+            </div>
             <TeamLeaderHeadshot card={card} />
           </div>
         ))}
@@ -321,7 +328,7 @@ export function NbaTeamPreview({
   }
 
   const view = mapNbaTeamPreview(data);
-  const accentColor = resolveNbaTeamColor(
+  const accentColor = gamesNbaTeamColor(
     data.team.abbrev,
     "rgba(255,255,255,0.5)",
   );

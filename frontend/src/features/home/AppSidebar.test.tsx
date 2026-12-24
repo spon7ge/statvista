@@ -105,9 +105,22 @@ describe("AppSidebar", () => {
       "href",
       "/blog",
     );
+    expect(within(siteNav).getByRole("link", { name: "FAQ" })).toHaveAttribute(
+      "href",
+      "/faq",
+    );
     expect(
       within(siteNav).getByRole("link", { name: "Contact" }),
     ).toHaveAttribute("href", "/contact");
+    const blog = within(siteNav).getByRole("link", { name: "Blog" });
+    const faq = within(siteNav).getByRole("link", { name: "FAQ" });
+    const contact = within(siteNav).getByRole("link", { name: "Contact" });
+    expect(
+      blog.compareDocumentPosition(faq) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      faq.compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("marks About current on /about", () => {
@@ -140,11 +153,23 @@ describe("AppSidebar", () => {
     );
   });
 
-  it("uses the previous Lucide shapes for Props, Games, Blog, and Contact", () => {
+  it("marks FAQ current on /faq", () => {
+    renderSidebar("/faq");
+    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Blog" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("uses the previous Lucide shapes for Props, Games, Blog, FAQ, and Contact", () => {
     renderSidebar("/mlb/matchups");
     expect(svgMarkup("Props")).toContain("M14 4h7");
     expect(svgMarkup("Games")).toContain("M8 2v4");
     expect(svgMarkup("Blog")).toContain("M15 18h-5");
+    expect(svgMarkup("FAQ")).toContain("M9.09 9a3 3 0 0 1 5.83 1");
     expect(svgMarkup("Contact")).toContain("m22 7-8.991");
   });
 

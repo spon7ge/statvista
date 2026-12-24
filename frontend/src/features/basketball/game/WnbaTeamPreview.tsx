@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { ApiWnbaTeamPreviewResponse } from "@/shared/lib/api";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NBA_BOARD, NBA_BOARD_FLUSH } from "./nbaGameLayout";
-import { teamColor } from "../league/wnbaTeamColors";
+import { gamesWnbaTeamColor } from "../league/wnbaTeamColors";
+import { slabInk } from "./WnbaPlayFeed";
 
 type TeamLeaderCard = {
   key: "ppg" | "rpg" | "apg" | "bpg" | "spg";
@@ -194,6 +195,7 @@ function TeamLeadersSection({
   accentColor: string;
 }) {
   if (leaders.length === 0) return null;
+  const ink = slabInk(accentColor);
 
   return (
     <GameSection className={`w-full ${NBA_BOARD}`}>
@@ -206,20 +208,20 @@ function TeamLeadersSection({
             className="flex flex-col items-center rounded p-2 text-center"
             style={{ backgroundColor: accentColor }}
           >
-            <span className="text-[14px] font-semibold tracking-wide text-c3">
+            <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
               {card.label}
             </span>
-            <span className="mt-1 text-[20px] font-semibold tabular-nums text-c3">
+            <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
               {card.value}
             </span>
             {card.rank != null ? (
               <span
                 data-testid={`wnba-team-leader-rank-${card.key}`}
-                className="text-[14px] text-c3"
+                className={`text-[14px] ${ink}`}
               >{`#${card.rank}`}</span>
             ) : null}
             <div className="mt-2">
-              <span className="text-[14px] font-semibold uppercase text-c3">
+              <span className={`text-[14px] font-semibold uppercase ${ink}`}>
                 {card.lastName}
               </span>
             </div>
@@ -316,7 +318,7 @@ export function WnbaTeamPreview({
   }
 
   const view = mapWnbaTeamPreview(data);
-  const accentColor = teamColor(data.team.abbrev);
+  const accentColor = gamesWnbaTeamColor(data.team.abbrev);
 
   return (
     <div data-testid="wnba-team-preview" className="flex flex-col gap-3">

@@ -392,3 +392,47 @@ async def test_team_preview_reads_season_average_counting_stats_and_games_starte
     assert guard.dreb == "3.4"
     assert guard.pf == "2.0"
     assert guard.ts_pct == "58.2"
+
+
+@pytest.mark.asyncio
+async def test_team_preview_leaders_use_profile_headshot_url():
+    with (
+        patch(
+            "app.domains.nba.team_preview.get_game_detail",
+            new=AsyncMock(return_value=_scheduled_detail()),
+        ),
+        patch(
+            "app.domains.nba.team_preview.fetch_espn_roster",
+            new=AsyncMock(return_value=_roster_payload()),
+        ),
+        patch(
+            "app.domains.nba.team_preview.load_player_ranks",
+            return_value={
+                "alpha guard": {
+                    "name": "Alpha Guard",
+                    "pts": "20.1",
+                    "pts_rank": 9,
+                    "reb": "4.2",
+                    "reb_rank": 20,
+                    "ast": "8.3",
+                    "ast_rank": 2,
+                    "blk": "0.3",
+                    "blk_rank": 50,
+                    "stl": "1.7",
+                    "stl_rank": 4,
+                }
+            },
+        ),
+        patch(
+            "app.domains.nba.team_preview.fetch_games_started",
+            new=AsyncMock(return_value={}),
+        ),
+    ):
+        result = await get_nba_team_preview("401810001", "away")
+
+    assert result.leaders
+    assert all(
+        card.headshot_url
+        == f"https://a.espncdn.com/i/headshots/nba/players/full/{card.player_id}.png"
+        for card in result.leaders
+    )

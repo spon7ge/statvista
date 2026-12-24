@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
-import { MLB_BOARD } from "./mlbGameLayout";
+import { MLB_BOARD, mlbSlabInk } from "./mlbGameLayout";
 import { mlbTeamLogoUrl } from "../league/mlbTeamLogos";
 import type { MlbGameDetailView, MlbGameLeaderCard } from "../lib/types";
 
@@ -44,6 +44,7 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
         {payload.leaders.map((card) => {
           const team = card.side === "away" ? detail.away : detail.home;
           const logo = team.logoUrl ?? mlbTeamLogoUrl(team.abbrev);
+          const ink = mlbSlabInk(team.color);
           return (
             <div
               key={card.key}
@@ -51,16 +52,16 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
               className="flex min-w-0 flex-col items-center rounded p-2 text-center"
               style={{ backgroundColor: team.color }}
             >
-              <span className="text-[14px] font-semibold tracking-wide text-c3">
+              <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
                 {card.label}
               </span>
-              <span className="mt-1 text-[20px] font-semibold tabular-nums text-c3">
+              <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
                 {card.value}
               </span>
               {card.rank != null ? (
                 <span
                   data-testid={`mlb-game-leader-rank-${card.key}`}
-                  className="text-[14px] text-c3"
+                  className={`text-[14px] ${ink}`}
                 >{`#${card.rank}`}</span>
               ) : null}
               <div className="mt-2 flex w-full min-w-0 items-center justify-center gap-1">
@@ -68,7 +69,7 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
                   <img src={logo} alt="" className="size-4 shrink-0 object-contain" />
                 ) : null}
                 <span
-                  className="min-w-0 truncate text-[14px] font-semibold uppercase text-c3"
+                  className={`min-w-0 truncate text-[14px] font-semibold uppercase ${ink}`}
                   title={card.lastName}
                 >
                   {card.lastName}
@@ -76,7 +77,7 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
               </div>
               <span
                 data-testid={`mlb-game-leader-team-${card.key}`}
-                className="text-[12px] font-semibold uppercase tracking-wide text-c3"
+                className={`text-[12px] font-semibold uppercase tracking-wide ${ink}`}
               >
                 {card.teamAbbrev}
               </span>

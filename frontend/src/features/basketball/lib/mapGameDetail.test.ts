@@ -376,6 +376,30 @@ describe("mapGameDetail", () => {
     expect(mapped.home.color).toBe("#1D428A");
   });
 
+  it("uses the brighter NBA color when the alternate is lighter", () => {
+    const nbaDetail: ApiNbaGameDetail = {
+      ...buildApiDetail(),
+      league: "nba",
+      away: {
+        ...buildApiDetail().away,
+        abbrev: "BKN",
+        color: "#000000",
+        alternate_color: "#FFFFFF",
+      },
+      home: {
+        ...buildApiDetail().home,
+        abbrev: "LAL",
+        color: "#552583",
+        alternate_color: "#FDB927",
+      },
+    };
+
+    const mapped = mapGameDetail(nbaDetail);
+
+    expect(mapped.away.color).toBe("#000000");
+    expect(mapped.home.color).toBe("#FDB927");
+  });
+
   it("maps NBA kickoff and alternate team colors", () => {
     const nbaDetail: ApiNbaGameDetail = {
       ...buildApiDetail(),

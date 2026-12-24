@@ -2,7 +2,8 @@ import { useState } from "react";
 import type { ApiNflTeamPreviewResponse } from "@/shared/lib/api";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NFL_BOARD, NFL_BOARD_FLUSH } from "./nflGameLayout";
-import { resolveNflTeamColor } from "../league/nflTeamColors";
+import { gamesNflTeamColor } from "../league/nflTeamColors";
+import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
 
 type TeamLeaderCard = {
   key: "pass_yds" | "rush_yds" | "rec_yds" | "sacks" | "tackles";
@@ -339,6 +340,7 @@ function TeamLeadersSection({
   accentColor: string;
 }) {
   if (leaders.length === 0) return null;
+  const ink = slabInk(accentColor);
 
   return (
     <GameSection className={`w-full ${NFL_BOARD}`}>
@@ -351,20 +353,20 @@ function TeamLeadersSection({
             className="flex min-w-0 flex-col items-center rounded p-2 text-center"
             style={{ backgroundColor: accentColor }}
           >
-            <span className="text-[14px] font-semibold tracking-wide text-c3">
+            <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
               {card.label}
             </span>
-            <span className="mt-1 text-[20px] font-semibold tabular-nums text-c3">
+            <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
               {card.value}
             </span>
             {card.rank != null ? (
               <span
                 data-testid={`nfl-team-leader-rank-${card.key}`}
-                className="text-[14px] text-c3"
+                className={`text-[14px] ${ink}`}
               >{`#${card.rank}`}</span>
             ) : null}
             <span
-              className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+              className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
               title={card.lastName}
             >
               {card.lastName}
@@ -472,7 +474,7 @@ export function NflTeamPreview({
   }
 
   const view = mapNflTeamPreview(data);
-  const accentColor = resolveNflTeamColor(
+  const accentColor = gamesNflTeamColor(
     data.team.abbrev,
     "rgba(255,255,255,0.5)",
   );

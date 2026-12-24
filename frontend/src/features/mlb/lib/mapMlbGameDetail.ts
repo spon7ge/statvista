@@ -1,5 +1,5 @@
 import type { ApiMlbGameDetail } from "@/shared/lib/api";
-import { resolveMlbTeamColor } from "../league/mlbTeamColors";
+import { gamesMlbTeamColor } from "../league/mlbTeamColors";
 import type {
   MlbGameDetailView,
   MlbGameLeaders,
@@ -33,7 +33,7 @@ function mapTeam(team: ApiMlbGameDetail["away"]) {
     score: team.score,
     record: team.record,
     last10: team.last_10 ?? null,
-    color: resolveMlbTeamColor(team.abbrev, team.color),
+    color: gamesMlbTeamColor(team.abbrev, team.color),
     logoUrl: team.logo_url,
   };
 }

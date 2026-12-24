@@ -90,7 +90,7 @@ describe("PlayersTab team leaders", () => {
     render(<PlayersTab espnEventId="401910133" />);
 
     const card = screen.getByTestId("nba-players-leader-card-ppg");
-    expect(card).toHaveStyle({ backgroundColor: "#007AC1" });
+    expect(card).toHaveStyle({ backgroundColor: "#EF3B24" });
     expect(card).toHaveTextContent("PPG");
     expect(card).toHaveTextContent("31.2");
     expect(card).toHaveTextContent("#4");
@@ -105,7 +105,7 @@ describe("PlayersTab team leaders", () => {
     await user.click(screen.getByRole("button", { name: "CHA" }));
 
     expect(screen.getByTestId("nba-players-leader-card-ppg")).toHaveStyle({
-      backgroundColor: "#1D1160",
+      backgroundColor: "#00788C",
     });
     expect(screen.getByTestId("nba-players-leader-card-ppg")).toHaveTextContent(
       "Miller",
@@ -113,5 +113,27 @@ describe("PlayersTab team leaders", () => {
     expect(
       screen.getByTestId("nba-players-leader-headshot-fallback-ppg"),
     ).toBeInTheDocument();
+  });
+
+  it("shows the profile headshot without a circular crop", () => {
+    render(<PlayersTab espnEventId="401910133" />);
+
+    const headshot = screen.getByTestId("nba-players-leader-headshot-ppg");
+    expect(headshot).toHaveAttribute("src", "https://example.com/shai.png");
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the headshot fill the bottom half of the card", () => {
+    render(<PlayersTab espnEventId="401910133" />);
+
+    const card = screen.getByTestId("nba-players-leader-card-ppg");
+    const photo = screen.getByTestId("nba-players-leader-photo-ppg");
+    const headshot = screen.getByTestId("nba-players-leader-headshot-ppg");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
   });
 });

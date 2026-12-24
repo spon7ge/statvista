@@ -202,7 +202,7 @@ describe("mapMlbGameDetail", () => {
     expect(mapped.injuries).toBeNull();
   });
 
-  it("resolves team colors to official primaries by abbrev", () => {
+  it("uses the brighter official team color by abbrev", () => {
     const mapped = mapMlbGameDetail(
       buildApiDetail({
         away: {
@@ -227,8 +227,8 @@ describe("mapMlbGameDetail", () => {
         },
       }),
     );
-    expect(mapped.away.color).toBe("#002D72");
-    expect(mapped.home.color).toBe("#005A9C");
+    expect(mapped.away.color).toBe("#FF5910");
+    expect(mapped.home.color).toBe("#EF3E42");
   });
 
   it("maps season_team_stats and injuries", () => {

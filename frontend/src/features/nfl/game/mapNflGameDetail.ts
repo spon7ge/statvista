@@ -1,4 +1,5 @@
 import type { ApiNflGameDetail } from "@/shared/lib/api";
+import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
 import type { NflGameDetail } from "./types";
 
 export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
@@ -25,7 +26,10 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
       abbrev: data.away.abbrev,
       name: data.away.name,
       score: data.away.score,
-      color: data.away.color,
+      color: brighterTeamColor(
+        data.away.color,
+        data.away.alternate_color ?? null,
+      ),
       alternateColor: data.away.alternate_color ?? null,
       logoUrl: data.away.logo_url,
       record: data.away.record ?? null,
@@ -36,7 +40,10 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
       abbrev: data.home.abbrev,
       name: data.home.name,
       score: data.home.score,
-      color: data.home.color,
+      color: brighterTeamColor(
+        data.home.color,
+        data.home.alternate_color ?? null,
+      ),
       alternateColor: data.home.alternate_color ?? null,
       logoUrl: data.home.logo_url,
       record: data.home.record ?? null,

@@ -1,3 +1,5 @@
+import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
+
 /** Official WNBA primary brand colors by common tricodes. */
 const WNBA_TEAM_COLORS: Record<string, string> = {
   ATL: "#E31837",
@@ -30,8 +32,42 @@ export function teamColor(abbrev: string): string {
   return WNBA_TEAM_COLORS[key] ?? FALLBACK;
 }
 
+/** Official WNBA secondary brand colors by common tricodes. */
+const WNBA_TEAM_SECONDARY_COLORS: Record<string, string> = {
+  ATL: "#418FDE",
+  CHI: "#FFD520",
+  CON: "#0A2240",
+  CONN: "#0A2240",
+  DAL: "#002B5C",
+  GS: "#FFC72C",
+  GSV: "#FFC72C",
+  IND: "#002D62",
+  LA: "#FDB927",
+  LAS: "#FDB927",
+  LV: "#000000",
+  LVA: "#000000",
+  MIN: "#78BE20",
+  NY: "#000000",
+  NYL: "#000000",
+  PHO: "#E56020",
+  PHX: "#E56020",
+  SEA: "#FBE122",
+  TOR: "#000000",
+  WAS: "#E31837",
+  WSH: "#E31837",
+};
+
 /** Prefer the official primary when known; otherwise keep the API/fallback color. */
 export function resolveWnbaTeamColor(abbrev: string, fallback: string): string {
   const key = abbrev.trim().toUpperCase();
   return WNBA_TEAM_COLORS[key] ?? fallback;
+}
+
+/** Brighter of the official primary and secondary, for marks on dark gray. */
+export function gamesWnbaTeamColor(abbrev: string): string {
+  const key = abbrev.trim().toUpperCase();
+  return brighterTeamColor(
+    teamColor(abbrev),
+    WNBA_TEAM_SECONDARY_COLORS[key] ?? null,
+  );
 }

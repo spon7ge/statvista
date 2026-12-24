@@ -25,7 +25,7 @@ from app.domains.nba.schemas_team_preview import (
     NbaTeamRosterRow,
 )
 from app.providers.espn.athlete_season_stats import fetch_games_started
-from app.providers.espn.nba_roster import fetch_espn_roster
+from app.providers.espn.nba_roster import fetch_espn_roster, headshot_url_for
 from app.providers.espn.nba_team_player_stats import parse_roster_athletes
 
 logger = logging.getLogger(__name__)
@@ -105,7 +105,7 @@ async def get_nba_team_preview(
                 player_id=athlete.player_id,
                 last_name=athlete.last_name,
                 name=athlete.name,
-                headshot_url=athlete.headshot_url,
+                headshot_url=headshot_url_for(athlete.player_id),
             )
         )
 

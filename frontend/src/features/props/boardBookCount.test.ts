@@ -41,38 +41,31 @@ describe("boardBookCount", () => {
 });
 
 describe("collectBoardBookCountOptions", () => {
-  it("lists counts through at least 6 so the default books stay selectable", () => {
+  it("lists counts through at least 14 so the default books stay selectable", () => {
     expect(
       collectBoardBookCountOptions([
         { line: 1.5, books: [] },
         { line: 1.5, books: [chip("draftkings", -110), chip("fanduel", -108)] },
       ]),
-    ).toEqual([
-      { value: "1", label: "1 book" },
-      { value: "2", label: "2 books" },
-      { value: "3", label: "3 books" },
-      { value: "4", label: "4 books" },
-      { value: "5", label: "5 books" },
-      { value: "6", label: "6 books" },
-    ]);
+    ).toEqual(
+      Array.from({ length: 14 }, (_, index) => {
+        const n = index + 1;
+        return { value: String(n), label: n === 1 ? "1 book" : `${n} books` };
+      }),
+    );
   });
 
-  it("keeps listing past 6 when a row has more books", () => {
+  it("keeps listing past 14 when a row has more books", () => {
     expect(
       collectBoardBookCountOptions([
         {
           line: 1.5,
-          books: [
-            chip("draftkings", -110),
-            chip("fanduel", -108),
-            chip("pinnacle", -105),
-            chip("kalshi", -102),
-            chip("polymarket", -101),
-            chip("bovada", -104),
-          ],
+          books: Array.from({ length: 14 }, (_, index) =>
+            chip(`book-${index}`, -110),
+          ),
         },
       ]).at(-1),
-    ).toEqual({ value: "7", label: "7 books" });
+    ).toEqual({ value: "15", label: "15 books" });
   });
 
   it("returns no options when the board is empty", () => {
@@ -81,8 +74,10 @@ describe("collectBoardBookCountOptions", () => {
 });
 
 describe("defaultSelectedBookCounts", () => {
-  it("starts the props board on 4, 5, and 6 books", () => {
-    expect(defaultSelectedBookCounts()).toEqual(new Set(["4", "5", "6"]));
+  it("starts the props board on 10 through 14 books", () => {
+    expect(defaultSelectedBookCounts()).toEqual(
+      new Set(["10", "11", "12", "13", "14"]),
+    );
     expect(defaultSelectedBookCounts()).not.toBe(defaultSelectedBookCounts());
   });
 });

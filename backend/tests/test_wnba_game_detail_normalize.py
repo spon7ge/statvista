@@ -245,9 +245,11 @@ def test_normalize_espn_summary_header_shots_plays():
     assert detail.away.abbrev == "GS"
     assert detail.away.score == 10
     assert detail.away.color == "#37004D"
+    assert detail.away.alternate_color == "#FFC72C"
     assert detail.home.abbrev == "PHX"
     assert detail.home.score == 9
     assert detail.home.color == "#201747"
+    assert detail.home.alternate_color == "#1C105E"
     assert detail.fg_attempted == 2
     assert detail.fg_made == 1
     assert len(detail.shots) == 2

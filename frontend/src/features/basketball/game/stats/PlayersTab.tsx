@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useGamePlayers } from "@/features/basketball/hooks/useGamePlayers";
-import { resolveNbaTeamColor } from "@/features/basketball/league/nbaTeamColors";
+import { gamesNbaTeamColor } from "@/features/basketball/league/nbaTeamColors";
+import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
 import { GameSection } from "@/shared/ui/GameSection";
 import type { GameTeamLeader } from "./gamePlayers";
 import { PlayerStatTable } from "./PlayerStatTable";
@@ -10,25 +11,28 @@ function LeaderHeadshot({ leader }: { leader: GameTeamLeader }) {
   const showImg = Boolean(leader.headshot_url) && !imgFailed;
   const initial = (leader.last_name.trim()[0] ?? "?").toUpperCase();
 
-  if (showImg) {
-    return (
-      <img
-        src={leader.headshot_url!}
-        alt=""
-        data-testid={`nba-players-leader-headshot-${leader.key}`}
-        className="mt-2 size-14 rounded-full bg-c2 object-cover"
-        onError={() => setImgFailed(true)}
-      />
-    );
-  }
-
   return (
-    <span
-      data-testid={`nba-players-leader-headshot-fallback-${leader.key}`}
-      className="mt-2 flex size-14 items-center justify-center rounded-full bg-c2 text-lg font-semibold text-c3"
+    <div
+      data-testid={`nba-players-leader-photo-${leader.key}`}
+      className="flex min-h-0 w-full items-end justify-center"
     >
-      {initial}
-    </span>
+      {showImg ? (
+        <img
+          src={leader.headshot_url!}
+          alt=""
+          data-testid={`nba-players-leader-headshot-${leader.key}`}
+          className="h-full w-full object-cover object-bottom"
+          onError={() => setImgFailed(true)}
+        />
+      ) : (
+        <span
+          data-testid={`nba-players-leader-headshot-fallback-${leader.key}`}
+          className="flex h-full w-full items-end justify-center pb-2 text-2xl font-semibold text-c3"
+        >
+          {initial}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -40,6 +44,7 @@ function TeamLeaderCards({
   accentColor: string;
 }) {
   if (leaders.length === 0) return null;
+  const ink = slabInk(accentColor);
 
   return (
     <GameSection className="w-full !p-3">
@@ -49,21 +54,23 @@ function TeamLeaderCards({
           <div
             key={leader.key}
             data-testid={`nba-players-leader-card-${leader.key}`}
-            className="flex flex-col items-center rounded p-2 text-center"
+            className="grid min-h-[220px] grid-rows-2 overflow-hidden rounded text-center"
             style={{ backgroundColor: accentColor }}
           >
-            <span className="text-[14px] font-semibold tracking-wide text-c3">
-              {leader.label}
-            </span>
-            <span className="mt-1 text-[20px] font-semibold tabular-nums text-c3">
-              {leader.value}
-            </span>
-            {leader.rank != null ? (
-              <span className="text-[14px] text-c3">{`#${leader.rank}`}</span>
-            ) : null}
-            <span className="mt-2 text-[14px] font-semibold uppercase text-c3">
-              {leader.last_name}
-            </span>
+            <div className="flex flex-col items-center px-2 pt-2">
+              <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
+                {leader.label}
+              </span>
+              <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
+                {leader.value}
+              </span>
+              {leader.rank != null ? (
+                <span className={`text-[14px] ${ink}`}>{`#${leader.rank}`}</span>
+              ) : null}
+              <span className={`mt-2 text-[14px] font-semibold uppercase ${ink}`}>
+                {leader.last_name}
+              </span>
+            </div>
             <LeaderHeadshot leader={leader} />
           </div>
         ))}
@@ -112,7 +119,7 @@ export function PlayersTab({ espnEventId }: { espnEventId: string }) {
       </div>
       <TeamLeaderCards
         leaders={team.leaders}
-        accentColor={resolveNbaTeamColor(team.team.abbrev, "rgba(255,255,255,0.5)")}
+        accentColor={gamesNbaTeamColor(team.team.abbrev, "rgba(255,255,255,0.5)")}
       />
       <PlayerStatTable players={team.players} />
     </div>

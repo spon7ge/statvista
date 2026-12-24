@@ -106,6 +106,23 @@ describe("AppRouter", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("renders FAQ at /faq with heading FAQ", () => {
+    renderWithProviders(["/faq"]);
+    expect(
+      screen.getByRole("heading", { name: /^faq$/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: /what is statvista/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "FAQ" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      screen.queryByRole("heading", { name: /page not found/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it("renders a blog post at /blog/:slug", () => {
     renderWithProviders(["/blog/how-much-is-a-hot-last-five-worth"]);
     expect(
@@ -184,6 +201,12 @@ describe("AppRouter", () => {
                   { book: "prophetx", american: -115, url: null },
                   { book: "draftkings", american: -110, url: null },
                   { book: "fanduel", american: -108, url: null },
+                  { book: "pinnacle", american: -105, url: null },
+                  { book: "kalshi", american: -102, url: null },
+                  { book: "polymarket", american: -101, url: null },
+                  { book: "bovada", american: -104, url: null },
+                  { book: "hardrock", american: -106, url: null },
+                  { book: "fanatics", american: -107, url: null },
                 ],
                 fair_pct: null,
                 ip_pct: 53,

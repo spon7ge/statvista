@@ -362,6 +362,11 @@ def _hex_color(raw: str | None, fallback: str) -> str:
     return fallback
 
 
+def _optional_hex_color(raw: str | None) -> str | None:
+    parsed = _hex_color(raw, "")
+    return parsed or None
+
+
 def _rel_tokens(rel: object) -> set[str]:
     if isinstance(rel, list):
         return {str(x).lower() for x in rel}
@@ -1113,6 +1118,7 @@ def normalize_espn_summary(
             name=str(t.get("displayName") or ""),
             score=score if status != "scheduled" else None,
             color=color,
+            alternate_color=_optional_hex_color(t.get("alternateColor")),
             logo_url=_team_logo_url(t.get("logos")),
         )
 

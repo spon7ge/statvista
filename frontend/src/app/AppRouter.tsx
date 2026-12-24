@@ -15,6 +15,7 @@ import { SimulationsPage } from "@/pages/SimulationsPage";
 import { ContactPage } from "@/pages/ContactPage";
 import { BlogPage } from "@/pages/BlogPage";
 import { BlogPostPage } from "@/pages/BlogPostPage";
+import { FaqPage } from "@/pages/FaqPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { LANDING_HREF } from "@/features/home/lib/appNav";
 
@@ -79,6 +80,7 @@ export function AppRouter() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/blog" element={<BlogPage />} />
         <Route path="/blog/:slug" element={<BlogPostPage />} />
+        <Route path="/faq" element={<FaqPage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

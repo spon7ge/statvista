@@ -34,6 +34,12 @@ function row(
       { book: "prophetx", american: -115, url: null },
       { book: "draftkings", american: -110, url: null },
       { book: "fanduel", american: -108, url: null },
+      { book: "pinnacle", american: -105, url: null },
+      { book: "kalshi", american: -102, url: null },
+      { book: "polymarket", american: -101, url: null },
+      { book: "bovada", american: -104, url: null },
+      { book: "hardrock", american: -106, url: null },
+      { book: "fanatics", american: -107, url: null },
     ],
     fair_pct: null,
     ip_pct: 53,
@@ -180,18 +186,23 @@ describe("MlbPropPicksPage", () => {
     expect(screen.queryByText("Mookie Betts")).not.toBeInTheDocument();
   });
 
-  it("opens with 4, 5, and 6 books selected", async () => {
+  it("opens with 10 through 14 books selected", async () => {
     const user = userEvent.setup();
+    const tenBooks = Array.from({ length: 9 }, (_, index) => ({
+      book: `ten-${index}`,
+      american: -110,
+      url: null,
+    }));
     const wide = row({
       player_name: "Wide Market",
-      books: Array.from({ length: 5 }, (_, index) => ({
+      books: Array.from({ length: 13 }, (_, index) => ({
         book: `alt-${index}`,
         american: -110,
         url: null,
       })),
     });
     const solo = row({ player_name: "Juan Soto", books: [] });
-    mockBoard([judge, wide, solo]);
+    mockBoard([row({ books: tenBooks }), wide, solo]);
 
     renderPage();
     expect(screen.getByText("Aaron Judge")).toBeInTheDocument();
@@ -199,8 +210,8 @@ describe("MlbPropPicksPage", () => {
     expect(screen.queryByText("Juan Soto")).not.toBeInTheDocument();
 
     const filters = screen.getByLabelText("MLB prop picks filters");
-    await user.click(within(filters).getByRole("button", { name: "Books (3)" }));
-    for (const label of ["4 books", "5 books", "6 books"]) {
+    await user.click(within(filters).getByRole("button", { name: "Books (5)" }));
+    for (const label of ["10 books", "11 books", "12 books", "13 books", "14 books"]) {
       expect(screen.getByRole("option", { name: label })).toHaveAttribute(
         "aria-selected",
         "true",
@@ -211,9 +222,11 @@ describe("MlbPropPicksPage", () => {
       "false",
     );
 
-    await user.click(screen.getByRole("option", { name: "4 books" }));
-    await user.click(screen.getByRole("option", { name: "5 books" }));
-    await user.click(screen.getByRole("option", { name: "6 books" }));
+    await user.click(screen.getByRole("option", { name: "10 books" }));
+    await user.click(screen.getByRole("option", { name: "11 books" }));
+    await user.click(screen.getByRole("option", { name: "12 books" }));
+    await user.click(screen.getByRole("option", { name: "13 books" }));
+    await user.click(screen.getByRole("option", { name: "14 books" }));
     await user.click(screen.getByRole("option", { name: "1 book" }));
 
     expect(screen.getByText("Juan Soto")).toBeInTheDocument();

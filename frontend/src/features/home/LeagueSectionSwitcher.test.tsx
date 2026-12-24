@@ -108,4 +108,20 @@ describe("LeagueSectionSwitcher", () => {
     await user.hover(screen.getByRole("link", { name: "WNBA" }));
     expect(prefetchPropsBoard).not.toHaveBeenCalled();
   });
+
+  it("uses the same league logo size on Props pills as on Games pills", () => {
+    const { unmount } = renderSwitcher("/mlb/matchups", "Games");
+    const gamesLogo = screen
+      .getByRole("link", { name: "MLB" })
+      .querySelector("img");
+    const gamesClass = gamesLogo?.className;
+    unmount();
+
+    renderSwitcher("/mlb/prop_picks", "Props");
+    const propsLogo = screen
+      .getByRole("link", { name: "MLB" })
+      .querySelector("img");
+    expect(gamesClass).toBeTruthy();
+    expect(propsLogo?.className).toBe(gamesClass);
+  });
 });

@@ -6,6 +6,7 @@ import { StatvistaWordmark } from "@/shared/ui/StatvistaWordmark";
 import {
   IconCalendar,
   IconFlask,
+  IconHelp,
   IconInfo,
   IconList,
   IconMail,
@@ -95,6 +96,14 @@ export function AppSidebar() {
           >
             <IconNewspaper />
             Blog
+          </Link>
+          <Link
+            to="/faq"
+            aria-current={pathname === "/faq" ? "page" : undefined}
+            className={rowClass(pathname === "/faq")}
+          >
+            <IconHelp />
+            FAQ
           </Link>
           <Link
             to="/contact"

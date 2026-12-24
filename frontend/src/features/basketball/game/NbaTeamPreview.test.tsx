@@ -130,4 +130,71 @@ describe("NbaTeamPreview", () => {
       "@[648px]/game:grid-cols-5",
     );
   });
+
+  it("shows the profile headshot without a circular crop", () => {
+    render(
+      <NbaTeamPreview
+        data={{
+          ...fixture,
+          leaders: [
+            {
+              key: "ppg",
+              label: "PPG",
+              rank: 5,
+              value: "28.9",
+              player_id: "3975",
+              last_name: "Curry",
+              name: "Stephen Curry",
+              headshot_url:
+                "https://a.espncdn.com/i/headshots/nba/players/full/3975.png",
+            },
+          ],
+        }}
+        isPending={false}
+        error={null}
+      />,
+    );
+
+    const headshot = screen.getByTestId("nba-team-leader-headshot-ppg");
+    expect(headshot).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/headshots/nba/players/full/3975.png",
+    );
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the headshot fill the bottom half of the card", () => {
+    render(
+      <NbaTeamPreview
+        data={{
+          ...fixture,
+          leaders: [
+            {
+              key: "ppg",
+              label: "PPG",
+              rank: 5,
+              value: "28.9",
+              player_id: "3975",
+              last_name: "Curry",
+              name: "Stephen Curry",
+              headshot_url:
+                "https://a.espncdn.com/i/headshots/nba/players/full/3975.png",
+            },
+          ],
+        }}
+        isPending={false}
+        error={null}
+      />,
+    );
+
+    const card = screen.getByTestId("nba-team-leader-card-ppg");
+    const photo = screen.getByTestId("nba-team-leader-photo-ppg");
+    const headshot = screen.getByTestId("nba-team-leader-headshot-ppg");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
+  });
 });

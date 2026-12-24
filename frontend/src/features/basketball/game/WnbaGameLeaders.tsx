@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NBA_BOARD } from "./nbaGameLayout";
 import type { GameDetail, GameDetailGameLeaderCard } from "../lib/types";
+import { slabInk } from "./WnbaPlayFeed";
 
 function GameLeaderHeadshot({ card }: { card: GameDetailGameLeaderCard }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -42,6 +43,7 @@ export function WnbaGameLeaders({ detail }: { detail: GameDetail }) {
       <div className="mt-3 grid grid-cols-3 gap-2">
         {payload.leaders.map((card) => {
           const team = card.side === "away" ? detail.away : detail.home;
+          const ink = slabInk(team.color);
           return (
             <div
               key={card.key}
@@ -49,27 +51,27 @@ export function WnbaGameLeaders({ detail }: { detail: GameDetail }) {
               className="flex min-w-0 flex-col items-center rounded p-2 text-center"
               style={{ backgroundColor: team.color }}
             >
-              <span className="text-[14px] font-semibold tracking-wide text-c3">
+              <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
                 {card.label}
               </span>
-              <span className="mt-1 text-[20px] font-semibold tabular-nums text-c3">
+              <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
                 {card.value}
               </span>
               {card.rank != null ? (
                 <span
                   data-testid={`wnba-game-leader-rank-${card.key}`}
-                  className="text-[14px] text-c3"
+                  className={`text-[14px] ${ink}`}
                 >{`#${card.rank}`}</span>
               ) : null}
               <span
-                className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+                className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
                 title={card.lastName}
               >
                 {card.lastName}
               </span>
               <span
                 data-testid={`wnba-game-leader-team-${card.key}`}
-                className="text-[12px] font-semibold uppercase tracking-wide text-c3"
+                className={`text-[12px] font-semibold uppercase tracking-wide ${ink}`}
               >
                 {card.teamAbbrev}
               </span>

@@ -142,4 +142,37 @@ describe("NbaGameLeaders", () => {
     expect(name).toHaveClass("truncate", "w-full");
     expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
+
+  it("shows the profile headshot without a circular crop", () => {
+    render(
+      <NbaGameLeaders
+        detail={{ ...scheduled, gameLeaders: gameLeadersPayload }}
+      />,
+    );
+
+    const headshot = screen.getByTestId("nba-game-leader-headshot-ppg");
+    expect(headshot).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/headshots/nba/players/full/3202.png",
+    );
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the headshot fill the bottom half of the card", () => {
+    render(
+      <NbaGameLeaders
+        detail={{ ...scheduled, gameLeaders: gameLeadersPayload }}
+      />,
+    );
+
+    const card = screen.getByTestId("nba-game-leader-card-ppg");
+    const photo = screen.getByTestId("nba-game-leader-photo-ppg");
+    const headshot = screen.getByTestId("nba-game-leader-headshot-ppg");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
+  });
 });

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NFL_BOARD } from "./nflGameLayout";
 import type { NflGameDetail, NflGameLeaderCard } from "./types";
+import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
 
 function GameLeaderHeadshot({ card }: { card: NflGameLeaderCard }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -39,6 +40,7 @@ export function NflGameLeaders({ detail }: { detail: NflGameDetail }) {
       <div className="mt-3 grid grid-cols-3 gap-2">
         {payload.leaders.map((card) => {
           const team = card.side === "away" ? detail.away : detail.home;
+          const ink = slabInk(team.color);
           return (
             <div
               key={card.key}
@@ -46,27 +48,27 @@ export function NflGameLeaders({ detail }: { detail: NflGameDetail }) {
               className="flex min-w-0 flex-col items-center rounded p-2 text-center"
               style={{ backgroundColor: team.color }}
             >
-              <span className="text-[14px] font-semibold tracking-wide text-c3">
+              <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
                 {card.label}
               </span>
-              <span className="mt-1 text-[20px] font-semibold tabular-nums text-c3">
+              <span className={`mt-1 text-[20px] font-semibold tabular-nums ${ink}`}>
                 {card.value}
               </span>
               {card.rank != null ? (
                 <span
                   data-testid={`nfl-game-leader-rank-${card.key}`}
-                  className="text-[14px] text-c3"
+                  className={`text-[14px] ${ink}`}
                 >
                   #{card.rank}
                 </span>
               ) : null}
               <span
-                className="mt-2 block w-full truncate text-[14px] font-semibold uppercase text-c3"
+                className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
                 title={card.lastName}
               >
                 {card.lastName}
               </span>
-              <span className="text-[12px] font-semibold uppercase tracking-wide text-c3">
+              <span className={`text-[12px] font-semibold uppercase tracking-wide ${ink}`}>
                 {card.teamAbbrev}
               </span>
               <GameLeaderHeadshot card={card} />

@@ -40,8 +40,8 @@ export function collectBoardBookCountOptions(
     const count = boardBookCount(row);
     if (count > max) max = count;
   }
-  // Keep 4, 5, and 6 available so the default selection is always on the menu.
-  if (rows.length > 0) max = Math.max(max, 6);
+  // Keep 10 through 14 available so the default selection is always on the menu.
+  if (rows.length > 0) max = Math.max(max, 14);
   const options: { value: string; label: string }[] = [];
   for (let n = 1; n <= max; n += 1) {
     options.push({
@@ -52,9 +52,9 @@ export function collectBoardBookCountOptions(
   return options;
 }
 
-/** Props boards open on rows posted by four, five, or six books. */
+/** Props boards open on rows posted by ten through fourteen books. */
 export function defaultSelectedBookCounts(): Set<string> {
-  return new Set(["4", "5", "6"]);
+  return new Set(["10", "11", "12", "13", "14"]);
 }
 
 export function rowMatchesBookCounts(
