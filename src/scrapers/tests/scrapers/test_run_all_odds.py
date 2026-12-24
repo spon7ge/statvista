@@ -423,3 +423,28 @@ def test_fail_fast_skips_browser_books_after_an_http_failure():
     assert "nba_underdog" in started
     assert "nba_pinnacle" not in started
     assert "nba_prizepick" not in started
+
+
+def test_propline_league_runs_one_job_in_place_of_its_scrapers(monkeypatch: pytest.MonkeyPatch):
+    before = resolve_jobs()
+    monkeypatch.setenv("ODDS_PROPLINE_LEAGUES", "nba")
+    assert [j.name for j in resolve_jobs(league="nba")] == ["nba_propline"]
+    # The Docker exclude list still names NBA scrapers, and other leagues do not change.
+    after = resolve_jobs(exclude=["nba_prizepick", "nba_pinnacle"])
+    assert [j for j in after if j.league != "nba"] == [j for j in before if j.league != "nba"]
+
+
+def test_propline_job_passes_its_league_and_writes_no_files(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("ODDS_PROPLINE_LEAGUES", "nba")
+    commands: list[list[str]] = []
+
+    def fake_run(cmd, env, check):
+        del env, check
+        commands.append(cmd)
+        return type("Completed", (), {"returncode": 0})()
+
+    monkeypatch.setattr("src.scrapers.run_all_odds.subprocess.run", fake_run)
+    (job,) = resolve_jobs(league="nba")
+    assert job_output_env(job) == {}
+    assert run_job(job, python="python") == 0
+    assert commands == [["python", "-m", "src.odds.propline", "--league", "nba"]]

@@ -9,6 +9,9 @@ Usage:
   python -m src.scrapers.run_all_odds --only wnba_novig,nba_fanduel,nfl_underdog
   python -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick
   python -m src.scrapers.run_all_odds --fail-fast
+
+A league named in ``ODDS_PROPLINE_LEAGUES`` runs one PropLine job in place of its
+book scrapers.
 """
 
 from __future__ import annotations
@@ -22,6 +25,9 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from typing import Literal
+
+from src.odds.propline import LEAGUES as PROPLINE_LEAGUES
+from src.odds.propline import enabled_leagues
 
 League = Literal["wnba", "nba", "mlb", "nfl", "tennis", "all"]
 Sport = Literal["wnba", "nba", "mlb", "nfl", "tennis"]
@@ -56,6 +62,7 @@ class ScraperJob:
     league: Sport
     module: str
     env: dict[str, str] | None = None
+    args: tuple[str, ...] = ()
 
 
 # HTTP books run together. Pinnacle and PrizePicks stay after that wave so a
@@ -110,7 +117,15 @@ SCRAPER_JOBS: tuple[ScraperJob, ...] = (
     ScraperJob("tennis_prizepick", "tennis", "src.scrapers.tennis.tennis_prizepick"),
 )
 
-KNOWN_NAMES = {job.name for job in SCRAPER_JOBS}
+# One request covers every book, so one job stands in for the whole league.
+PROPLINE_JOBS: dict[str, ScraperJob] = {
+    league: ScraperJob(
+        f"{league}_propline", league, "src.odds.propline", args=("--league", league)
+    )
+    for league in PROPLINE_LEAGUES
+}
+
+KNOWN_NAMES = {job.name for job in (*SCRAPER_JOBS, *PROPLINE_JOBS.values())}
 
 
 def _unknown_names(names: list[str]) -> list[str]:
@@ -124,7 +139,9 @@ def resolve_jobs(
     exclude: list[str] | None = None,
 ) -> list[ScraperJob]:
     """Filter the canonical job list by league, optional allowlist, then denylist."""
-    jobs = list(SCRAPER_JOBS)
+    switched = enabled_leagues()
+    jobs = [job for job in SCRAPER_JOBS if job.league not in switched]
+    jobs += [PROPLINE_JOBS[name] for name in sorted(switched)]
     if league != "all":
         jobs = [j for j in jobs if j.league == league]
     if only:
@@ -161,6 +178,8 @@ def snapshot_dir(book: str, league: str, kind: str) -> str:
 
 def job_output_env(job: ScraperJob) -> dict[str, str]:
     """Env var that points a scraper at ``data/props/{book}/{league}/props``."""
+    if job.name.endswith("_propline"):
+        return {}  # Writes to the odds store only, no snapshot files.
     book = book_token(job.name)
     if book == "kalshi":
         return {_KALSHI_OUTPUT_ENV[job.league]: snapshot_dir(book, job.league, "props")}
@@ -181,7 +200,7 @@ def partition_jobs(jobs: list[ScraperJob]) -> tuple[list[ScraperJob], list[Scrap
 
 def run_job(job: ScraperJob, *, python: str | None = None) -> int:
     """Run one scraper module as a subprocess; return its exit code."""
-    cmd = [python or sys.executable, "-m", job.module]
+    cmd = [python or sys.executable, "-m", job.module, *job.args]
     env = os.environ.copy()
     for key, value in job_output_env(job).items():
         # Keep an explicit operator override. The runner only fills the gap.

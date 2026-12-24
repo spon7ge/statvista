@@ -37,6 +37,13 @@ def parse_cors_origins(raw: str | None) -> list[str]:
 
 CORS_ORIGINS = parse_cors_origins(os.environ.get("CORS_ORIGINS"))
 
+# Leagues whose odds come from PropLine. The odds worker reads the same variable.
+ODDS_PROPLINE_LEAGUES: frozenset[str] = frozenset(
+    part.strip().lower()
+    for part in os.environ.get("ODDS_PROPLINE_LEAGUES", "").split(",")
+    if part.strip()
+)
+
 # Read-only odds API. The backend does not open book or third-party odds connections.
 ODDS_API_URL: str = os.environ.get("ODDS_API_URL", "http://127.0.0.1:8100").rstrip("/")
 ODDS_API_TOKEN: str | None = os.environ.get("ODDS_API_TOKEN") or None
