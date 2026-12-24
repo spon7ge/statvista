@@ -477,6 +477,10 @@ def load_api_team_odds(league: str) -> list[WnbaOddsGame]:
 
     games: list[WnbaOddsGame] = []
     for sportsbook, _folder in SCRAPER_BOOKS:
+        # PropLine has no PrizePicks team lines, so any here are left over from
+        # the last scraper run and nothing will update them.
+        if sportsbook == "prizepicks":
+            continue
         for (away, home), bucket in by_book.get(sportsbook, {}).items():
             _select_main_lines(bucket, away, home)
             game = _game_from_bucket(sportsbook, away, home, bucket)

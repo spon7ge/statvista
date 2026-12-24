@@ -17,6 +17,12 @@ from src.scrapers.run_all_odds import (
 )
 
 
+@pytest.fixture(autouse=True)
+def scrapers_for_every_league(monkeypatch: pytest.MonkeyPatch):
+    """A developer's .env can switch leagues to PropLine. Start with it off."""
+    monkeypatch.delenv("ODDS_PROPLINE_LEAGUES", raising=False)
+
+
 def test_resolve_jobs_default_includes_prizepicks():
     jobs = resolve_jobs()
     names = [j.name for j in jobs]
