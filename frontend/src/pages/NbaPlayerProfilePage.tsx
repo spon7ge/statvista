@@ -656,10 +656,7 @@ function PlayerPropsCard({ profile }: { profile: Profile }) {
         <h2 className="font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
           Props
         </h2>
-        <div className="flex items-center gap-2 text-[14px] text-c3">
-          Bookmaker
-          <BookmakerMenu book={book} onChange={setBook} />
-        </div>
+        <BookmakerMenu book={book} onChange={setBook} />
       </div>
       {lines.length === 0 ? (
         <p className="px-[13px] py-[13px] text-[18px] text-c3">No lines</p>

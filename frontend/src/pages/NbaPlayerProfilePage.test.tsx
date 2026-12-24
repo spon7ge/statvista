@@ -627,6 +627,7 @@ describe("NbaPlayerProfilePage", () => {
       career.compareDocumentPosition(props) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     const box = props.closest("section") as HTMLElement;
+    expect(within(box).queryByText("Bookmaker")).not.toBeInTheDocument();
     expect(within(box).getByRole("button", { name: "Bookmaker" })).toHaveTextContent(
       "PrizePicks",
     );

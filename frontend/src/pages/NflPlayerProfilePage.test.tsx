@@ -388,6 +388,7 @@ describe("NflPlayerProfilePage", () => {
     expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
     const props = await screen.findByRole("heading", { name: "Props" });
     const box = props.closest("section") as HTMLElement;
+    expect(within(box).queryByText("Bookmaker")).not.toBeInTheDocument();
     expect(within(box).getByRole("button", { name: "Bookmaker" })).toHaveTextContent(
       "PrizePicks",
     );
