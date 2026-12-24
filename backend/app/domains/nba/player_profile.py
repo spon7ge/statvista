@@ -123,6 +123,7 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
     newest = rows[0] if rows else None
     name = _name(bio_payload, newest, key)
     team_abbrev, team_name = _team(bio_payload, espn_entry, newest)
+    team_color, team_alternate_color = _team_colors(bio_payload)
     headshot = headshot_url_for(espn_id) if espn_id else None
 
     regular = [row for row in rows if row.get("SEASON_TYPE") == "Regular Season"]
@@ -139,6 +140,8 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
         slug=player_slug(name) or slug,
         team_abbrev=team_abbrev,
         team_name=team_name,
+        team_color=team_color,
+        team_alternate_color=team_alternate_color,
         headshot_url=headshot,
         bio=bio,
         season=season_line,
@@ -468,6 +471,21 @@ def _team(
         if abbrev:
             return abbrev.upper(), name
     return None, None
+
+
+def _hex_color(raw: object) -> str | None:
+    text = str(raw or "").strip().lstrip("#")
+    if len(text) == 6 and all(c in "0123456789abcdefABCDEF" for c in text):
+        return f"#{text.upper()}"
+    return None
+
+
+def _team_colors(bio_payload: dict | None) -> tuple[str | None, str | None]:
+    athlete = bio_payload.get("athlete") if isinstance(bio_payload, dict) else None
+    team = athlete.get("team") if isinstance(athlete, dict) else None
+    if not isinstance(team, dict):
+        return None, None
+    return _hex_color(team.get("color")), _hex_color(team.get("alternateColor"))
 
 
 def _category(payload: dict, name: str) -> dict | None:

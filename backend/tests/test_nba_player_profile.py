@@ -175,6 +175,14 @@ async def _espn_ok(monkeypatch, slug="cooper-flagg", espn_id="5041939", team="DA
 
 
 @pytest.mark.asyncio
+async def test_profile_exposes_espn_team_colors(monkeypatch):
+    await _espn_ok(monkeypatch)
+    profile = await get_player_profile("cooper-flagg")
+    assert profile.team_color == "#0064B1"
+    assert profile.team_alternate_color == "#BBC4CA"
+
+
+@pytest.mark.asyncio
 async def test_season_averages_ignore_preseason_and_playoffs(monkeypatch):
     await _espn_ok(monkeypatch)
     profile = await get_player_profile("cooper-flagg")

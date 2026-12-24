@@ -11466,6 +11466,28 @@
             ],
             "title": "Team Abbrev"
           },
+          "team_alternate_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Alternate Color"
+          },
+          "team_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Color"
+          },
           "team_name": {
             "anyOf": [
               {
@@ -11483,6 +11505,8 @@
           "slug",
           "team_abbrev",
           "team_name",
+          "team_color",
+          "team_alternate_color",
           "headshot_url",
           "position_group",
           "bio",
@@ -15118,6 +15142,28 @@
             ],
             "title": "Team Abbrev"
           },
+          "team_alternate_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Alternate Color"
+          },
+          "team_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Color"
+          },
           "team_name": {
             "anyOf": [
               {
@@ -15135,6 +15181,8 @@
           "slug",
           "team_abbrev",
           "team_name",
+          "team_color",
+          "team_alternate_color",
           "headshot_url",
           "bio",
           "season",

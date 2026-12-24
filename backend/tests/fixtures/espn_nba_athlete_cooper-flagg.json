@@ -23,7 +23,9 @@
       "abbreviation": "DAL",
       "displayName": "Dallas Mavericks",
       "name": "Mavericks",
-      "shortDisplayName": "Mavericks"
+      "shortDisplayName": "Mavericks",
+      "color": "0064b1",
+      "alternateColor": "bbc4ca"
     }
   }
 }

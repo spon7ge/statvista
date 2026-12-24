@@ -200,6 +200,7 @@ async def get_player_profile(slug: str) -> NflPlayerProfileResponse:
 
     name = _name(bio_payload, newest, espn_entry, key)
     team_abbrev, team_name = _team(bio_payload, espn_entry, newest, roster_row)
+    team_color, team_alternate_color = _team_colors(bio_payload)
     headshot = (
         (espn_entry or {}).get("headshot_url")
         or (headshot_url_for(espn_id) if espn_id else None)
@@ -211,6 +212,8 @@ async def get_player_profile(slug: str) -> NflPlayerProfileResponse:
         slug=player_slug(name) or slug,
         team_abbrev=team_abbrev,
         team_name=team_name,
+        team_color=team_color,
+        team_alternate_color=team_alternate_color,
         headshot_url=headshot,
         position_group=group,  # type: ignore[arg-type]
         bio=bio,
@@ -1034,6 +1037,25 @@ def _team(
         if abbrev:
             return canonical_nfl_abbrev(abbrev) or abbrev.upper(), None
     return None, None
+
+
+def _hex_color(raw: object) -> str | None:
+    text = str(raw or "").strip()
+    if not text:
+        return None
+    value = text if text.startswith("#") else f"#{text}"
+    digits = value[1:]
+    if len(digits) == 6 and all(c in "0123456789abcdefABCDEF" for c in digits):
+        return value
+    return None
+
+
+def _team_colors(bio_payload: dict | None) -> tuple[str | None, str | None]:
+    athlete = bio_payload.get("athlete") if isinstance(bio_payload, dict) else None
+    team = athlete.get("team") if isinstance(athlete, dict) else None
+    if not isinstance(team, dict):
+        return None, None
+    return _hex_color(team.get("color")), _hex_color(team.get("alternateColor"))
 
 
 def _stat_fields(line: dict[str, Any] | None) -> dict[str, Any]:

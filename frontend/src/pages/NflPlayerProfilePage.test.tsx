@@ -66,6 +66,8 @@ const STROUD = {
   slug: "cj-stroud",
   team_abbrev: "HOU",
   team_name: "Texans",
+  team_color: "#021018",
+  team_alternate_color: "#eb0028",
   headshot_url: "https://a.espncdn.com/i/headshots/nfl/players/full/4432577.png",
   position_group: "qb",
   bio: {
@@ -133,6 +135,8 @@ const COLLINS = {
   slug: "nico-collins",
   team_abbrev: "HOU",
   team_name: "Texans",
+  team_color: "#021018",
+  team_alternate_color: "#eb0028",
   headshot_url: "https://a.espncdn.com/i/headshots/nfl/players/full/4258173.png",
   position_group: "wr",
   bio: {
@@ -303,6 +307,12 @@ describe("NflPlayerProfilePage", () => {
     expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
     expect(screen.getByText("2026")).toBeInTheDocument();
     expect(screen.getByText("2025")).toBeInTheDocument();
+  });
+
+  it("uses the same brighter team color as the game tab", async () => {
+    renderPage();
+    const header = await profileHeader();
+    expect(header).toHaveStyle({ backgroundColor: "#eb0028" });
   });
 
   it("does not show a next-game vs or @ line in the header", async () => {

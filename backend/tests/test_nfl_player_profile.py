@@ -274,6 +274,8 @@ def _bio(name: str, espn_id: str, team: str, team_name: str, position: str, jers
                 "abbreviation": team,
                 "name": team_name,
                 "shortDisplayName": team_name,
+                "color": "021018",
+                "alternateColor": "eb0028",
             },
         }
     }
@@ -471,6 +473,13 @@ async def test_known_slug_returns_bio_team_and_headshot(monkeypatch):
     assert profile.headshot_url.endswith("/players/full/4432577.png")
     assert profile.bio is not None
     assert profile.bio.position == "QB"
+
+
+async def test_profile_exposes_espn_team_colors(monkeypatch):
+    await _world(monkeypatch)
+    profile = await get_player_profile("cj-stroud")
+    assert profile.team_color == "#021018"
+    assert profile.team_alternate_color == "#eb0028"
 
 
 async def test_qb_season_uses_passing_fields(monkeypatch):

@@ -5,6 +5,7 @@ import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { NBA_GAME_WRAP } from "@/features/basketball/game/nbaGameLayout";
 import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
 import { resolveNbaTeamColor } from "@/features/basketball/league/nbaTeamColors";
+import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
 import { nbaTeamLogoUrl } from "@/features/nba/league/nbaTeamLogos";
 import { NbaHeaderTeamLogo } from "@/features/nba/player/NbaHeaderTeamLogo";
 import { nbaTeamName } from "@/features/basketball/league/nbaTeamNames";
@@ -695,7 +696,13 @@ function PlayerPropsCard({ profile }: { profile: Profile }) {
 }
 
 function ProfileBody({ profile }: { profile: Profile }) {
-  const color = resolveNbaTeamColor(profile.team_abbrev ?? "", "#1e1c16");
+  const color = brighterTeamColor(
+    resolveNbaTeamColor(
+      profile.team_abbrev ?? "",
+      profile.team_color ?? "#1e1c16",
+    ),
+    profile.team_alternate_color,
+  );
   const ink = slabInk(color);
   const teamLabel =
     profile.team_name ||

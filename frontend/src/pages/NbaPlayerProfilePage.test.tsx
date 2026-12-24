@@ -10,6 +10,8 @@ const FLAG = {
   slug: "cooper-flagg",
   team_abbrev: "DAL",
   team_name: "Mavericks",
+  team_color: "#0064B1",
+  team_alternate_color: "#BBC4CA",
   headshot_url: "https://a.espncdn.com/i/headshots/nba/players/full/5041939.png",
   bio: {
     position: "F",
@@ -243,6 +245,7 @@ describe("NbaPlayerProfilePage", () => {
     expect(header).toHaveClass("rounded-[16px]", "border", "border-line");
     expect(header).not.toHaveClass("rounded-none");
     expect(header?.className).not.toMatch(/-mx-4/);
+    expect(header).toHaveStyle({ backgroundColor: "#BBC4CA" });
     expect(screen.getAllByText("Mavericks").length).toBeGreaterThan(0);
     expect(screen.queryByRole("status", { name: "Live" })).not.toBeInTheDocument();
     expect(screen.getByText("Position")).toBeInTheDocument();

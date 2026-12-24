@@ -114,6 +114,8 @@ class NflPlayerProfileResponse(BaseModel):
     slug: str
     team_abbrev: str | None = None
     team_name: str | None = None
+    team_color: str | None = None
+    team_alternate_color: str | None = None
     headshot_url: str | None = None
     position_group: PositionGroup
     bio: NflPlayerProfileBio | None = None

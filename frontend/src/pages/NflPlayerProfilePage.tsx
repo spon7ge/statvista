@@ -10,6 +10,7 @@ import { useNflPlayerProfile } from "@/features/nfl/hooks/useNflPlayerProfile";
 import { useNflPropBoard } from "@/features/nfl/hooks/useNflPropBoard";
 import { NBA_BOOK_CHIP_ORDER } from "@/features/nba/league/sortNbaPropBoard";
 import { gamesNflTeamColor } from "@/features/nfl/league/nflTeamColors";
+import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
 import { nflTeamLogoUrl } from "@/features/nfl/league/nflTeamLogos";
 import { nflTeamName } from "@/features/nfl/league/nflTeamNames";
 import {
@@ -682,7 +683,9 @@ function PlayerPropsCard({ profile }: { profile: Profile }) {
 }
 
 function ProfileBody({ profile }: { profile: Profile }) {
-  const color = gamesNflTeamColor(profile.team_abbrev ?? "", "#1e1c16");
+  const color = profile.team_color
+    ? brighterTeamColor(profile.team_color, profile.team_alternate_color)
+    : gamesNflTeamColor(profile.team_abbrev ?? "", "#1e1c16");
   const ink = slabInk(color);
   const teamLabel = profile.team_abbrev
     ? nflTeamName(profile.team_abbrev, profile.team_name || profile.team_abbrev)

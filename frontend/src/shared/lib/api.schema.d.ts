@@ -3450,6 +3450,10 @@ export interface components {
             splits: components["schemas"]["NflPlayerProfileSplitGroup"][];
             /** Team Abbrev */
             team_abbrev: string | null;
+            /** Team Alternate Color */
+            team_alternate_color: string | null;
+            /** Team Color */
+            team_color: string | null;
             /** Team Name */
             team_name: string | null;
         };
@@ -4096,6 +4100,10 @@ export interface components {
             splits: components["schemas"]["PlayerProfileSplitGroup"][];
             /** Team Abbrev */
             team_abbrev: string | null;
+            /** Team Alternate Color */
+            team_alternate_color: string | null;
+            /** Team Color */
+            team_color: string | null;
             /** Team Name */
             team_name: string | null;
         };
