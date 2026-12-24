@@ -402,7 +402,7 @@ function ProfileBody({ profile }: { profile: Profile }) {
   return (
     <>
       <header
-        className={`relative overflow-clip ${ink} @max-[647px]/game:-mx-4 @max-[647px]/game:min-h-[220px] @max-[647px]/game:rounded-none @max-[647px]/game:lg:ml-0 @max-[647px]/game:lg:-mr-6 @min-[648px]/game:h-[157px] @min-[648px]/game:rounded-[16px] @min-[648px]/game:border @min-[648px]/game:border-line`}
+        className={`relative overflow-clip rounded-[16px] border border-line ${ink} @max-[647px]/game:min-h-[220px] @min-[648px]/game:h-[157px]`}
         style={{ backgroundColor: color }}
       >
         <div className="flex min-h-[220px] flex-col items-center pb-[144px] @min-[648px]/game:h-full @min-[648px]/game:min-h-0 @min-[648px]/game:flex-row @min-[648px]/game:items-center @min-[648px]/game:pb-0">
@@ -622,7 +622,7 @@ export function NbaPlayerProfilePage() {
         <div className={PAGE_SHELL}>
           <div className={COLUMN}>
             <BackLink />
-            <div className="h-[157px] animate-pulse rounded-[16px] bg-c2 @max-[647px]/game:h-[220px] @max-[647px]/game:rounded-none" />
+            <div className="h-[157px] animate-pulse rounded-[16px] border border-line bg-c2 @max-[647px]/game:h-[220px]" />
             <div className="grid grid-cols-1 gap-[13px] @min-[648px]/game:grid-cols-2">
               <div className="flex flex-col gap-[13px]">
                 <div className="h-40 animate-pulse rounded-[16px] bg-c2" />

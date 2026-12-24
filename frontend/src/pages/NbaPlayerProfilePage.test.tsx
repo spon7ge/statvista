@@ -232,6 +232,10 @@ describe("NbaPlayerProfilePage", () => {
     );
     expect(screen.getByRole("tab", { name: "Stats" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Splits" })).toBeInTheDocument();
+    const header = screen.getByRole("heading", { name: "Cooper Flagg" }).closest("header");
+    expect(header).toHaveClass("rounded-[16px]", "border", "border-line");
+    expect(header).not.toHaveClass("rounded-none");
+    expect(header?.className).not.toMatch(/-mx-4/);
     expect(screen.getAllByText("Mavericks").length).toBeGreaterThan(0);
     expect(screen.getByText("Position")).toBeInTheDocument();
     expect(screen.getByText("2026-27 Regular Season")).toBeInTheDocument();
