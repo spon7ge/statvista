@@ -10,27 +10,30 @@ const faviconSvg = readFileSync(
   "utf8",
 );
 
+const PEAK_POINTS = "5,23 12,11 16.5,17 23,6 28,21";
+
 describe("StatvistaWordmark", () => {
-  it("labels the lockup statvista with a larger word and the new bars mark", () => {
+  it("labels the lockup statvista with the peak mark", () => {
     render(<StatvistaWordmark />);
     const mark = screen.getByRole("img", { name: "statvista" });
     expect(screen.getByText("statvista")).toHaveClass("wordmark-type");
     expect(screen.getByTestId("statvista-mark")).toHaveClass("wordmark-mark");
-    expect(screen.getByTestId("statvista-mark")).toBeInTheDocument();
-    expect(mark.querySelector('rect[fill="var(--c4)"]')).toBeTruthy();
-    expect(mark.querySelector('rect[fill="var(--c3)"]')).toBeTruthy();
+    expect(screen.getByTestId("statvista-mark")).toHaveAttribute(
+      "viewBox",
+      "2 2.5 28 23",
+    );
+    expect(mark.querySelector(`polyline[points="${PEAK_POINTS}"]`)).toBeTruthy();
+    expect(mark.querySelector('polyline[stroke="var(--c3)"]')).toBeTruthy();
+    expect(mark.querySelector('circle[fill="var(--c4)"]')).toBeTruthy();
+    expect(mark.querySelector("path")).toBeNull();
     expect(mark).not.toHaveClass("w-[186px]");
   });
 
-  it("uses the same bar geometry in the tab favicon", () => {
-    expect(faviconSvg).toContain(
-      'fill="#f0b429" x="3" y="16" width="7" height="14" rx="1.5"',
-    );
-    expect(faviconSvg).toContain(
-      'fill="#f3ebda" x="12.5" y="8" width="7" height="22" rx="1.5"',
-    );
-    expect(faviconSvg).toContain(
-      'fill="#f0b429" x="22" y="2" width="7" height="28" rx="1.5"',
-    );
+  it("uses the same peak geometry in the tab favicon", () => {
+    expect(faviconSvg).toContain(`points="${PEAK_POINTS}"`);
+    expect(faviconSvg).toContain('stroke="#f3ebda"');
+    expect(faviconSvg).toContain('cx="23" cy="6" r="2.5"');
+    expect(faviconSvg).toContain('fill="#f0b429"');
+    expect(faviconSvg).not.toContain("M3 16C8 7 24 7 29 16");
   });
 });

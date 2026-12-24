@@ -2,7 +2,7 @@ type StatvistaWordmarkProps = {
   className?: string;
 };
 
-/** Sidebar/header lockup: three ascending bars + larger statvista word. */
+/** Sidebar/header lockup: peak line-chart mark + larger statvista word. */
 export function StatvistaWordmark({ className = "" }: StatvistaWordmarkProps) {
   return (
     <span
@@ -12,13 +12,19 @@ export function StatvistaWordmark({ className = "" }: StatvistaWordmarkProps) {
     >
       <svg
         data-testid="statvista-mark"
-        viewBox="0 0 32 32"
+        viewBox="2 2.5 28 23"
         className="wordmark-mark"
+        fill="none"
         aria-hidden
       >
-        <rect fill="var(--c4)" x="3" y="16" width="7" height="14" rx="1.5" />
-        <rect fill="var(--c3)" x="12.5" y="8" width="7" height="22" rx="1.5" />
-        <rect fill="var(--c4)" x="22" y="2" width="7" height="28" rx="1.5" />
+        <polyline
+          points="5,23 12,11 16.5,17 23,6 28,21"
+          stroke="var(--c3)"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="23" cy="6" r="2.5" fill="var(--c4)" />
       </svg>
       <span className="wordmark-type">statvista</span>
     </span>

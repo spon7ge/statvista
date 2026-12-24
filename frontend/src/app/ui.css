@@ -267,7 +267,7 @@
   align-items: center;
   min-height: var(--text-34);
   margin-bottom: 0;
-  padding-left: 13px;
+  padding-left: 0;
   color: var(--c3);
   text-decoration: none;
 }
@@ -398,11 +398,11 @@
 .wordmark {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-8);
+  gap: var(--space-4);
 }
 
 .wordmark-mark {
-  width: var(--text-34);
+  width: 48px;
   height: var(--text-34);
   flex-shrink: 0;
 }

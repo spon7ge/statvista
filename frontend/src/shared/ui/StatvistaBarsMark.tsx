@@ -2,7 +2,7 @@ type StatvistaBarsMarkProps = {
   className?: string;
 };
 
-/** Brand mark: three ascending bars (same geometry as next to “statvista” in the app sidebar). */
+/** Brand mark: peak line chart, same idea as the sidebar lockup. */
 export function StatvistaBarsMark({
   className = "size-4",
 }: StatvistaBarsMarkProps) {
@@ -12,15 +12,14 @@ export function StatvistaBarsMark({
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="butt"
-      strokeLinejoin="miter"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden
       data-testid="statvista-bars-mark"
     >
-      <line x1="6" y1="20" x2="6" y2="10" />
-      <line x1="12" y1="20" x2="12" y2="4" />
-      <line x1="18" y1="20" x2="18" y2="14" />
+      <polyline points="3.5,17.5 9,8.5 12.5,13 17.5,4.5 21,16" />
+      <circle cx="17.5" cy="4.5" r="1.9" fill="currentColor" stroke="none" />
     </svg>
   );
 }
