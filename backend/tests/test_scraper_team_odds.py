@@ -21,6 +21,13 @@ from app.domains.nfl.prop_stat_keys import canonical_nfl_stat_key
 from src.odds.propline import LEAGUES as PROPLINE_LEAGUES
 
 
+@pytest.fixture(autouse=True)
+def snapshot_files_for_every_league(monkeypatch):
+    """A developer's .env can switch leagues to PropLine. Start with it off."""
+    monkeypatch.setattr(nba_odds, "ODDS_PROPLINE_LEAGUES", frozenset())
+    monkeypatch.setattr(nfl_odds, "ODDS_PROPLINE_LEAGUES", frozenset())
+
+
 def _write(path: Path, payload: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame({"payload": [json.dumps(payload)]}).to_parquet(path, index=False)
@@ -759,6 +766,7 @@ def test_api_quotes_become_book_boards(monkeypatch):
         _api_quote("pinnacle", "total", "over", 214.5, -110),
         _api_quote("pinnacle", "total", "under", 214.5, -110),
         # None of these belong on the board.
+        _api_quote("prizepicks", "spread", "away", -4.5, -110),
         _api_quote("pinnacle", "team_total", "over", 110.5, -110),
         _api_quote("pinnacle", "spread", "away", -9.5, 300, is_main=False),
         _api_quote(
