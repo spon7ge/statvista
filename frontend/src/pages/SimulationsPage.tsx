@@ -1,13 +1,463 @@
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   CHROME_PAGE_X,
   CHROME_STICKY_HEAD,
   CHROME_TITLE_TOP,
 } from "@/app/layouts/chrome";
+import {
+  gamesNbaTeamColor,
+  resolveNbaTeamColor,
+} from "@/features/basketball/league/nbaTeamColors";
+import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
+import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
+import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
+import { NBA_BOOK_CHIP_ORDER } from "@/features/nba/league/sortNbaPropBoard";
+import {
+  fetchNbaGameLines,
+  fetchNbaOdds,
+  fetchNbaScoreboard,
+  fetchNbaScoreboardByDate,
+  fetchNbaSimulationBets,
+  fetchNbaSimulationGame,
+  fetchNbaSimulationSetup,
+  postNbaSimulation,
+  type ApiNbaOddsGame,
+  type ApiSimulationBets,
+  type ApiSimulationGame,
+  type ApiSimulationPlayer,
+  type ApiSimulationRun,
+  type ApiSimulationSetup,
+  type NbaScoreboardResponse,
+} from "@/shared/lib/api";
+import { shiftEtDate, slateEtDate } from "@/shared/lib/matchupSlateDate";
+import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
+
+const BOOK_KEY = "statvista.simulations.book";
+const MARKET_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "game", label: "Game lines" },
+  { id: "points", label: "Points" },
+  { id: "rebounds", label: "Rebounds" },
+  { id: "assists", label: "Assists" },
+  { id: "threes", label: "Threes" },
+] as const;
+
+type UpcomingGame = {
+  id: string;
+  start: string;
+  away: string;
+  home: string;
+  date: string;
+  spread: string | null;
+};
+
+function rememberedBook(): string {
+  try {
+    return localStorage.getItem(BOOK_KEY) || "draftkings";
+  } catch {
+    return "draftkings";
+  }
+}
+
+function formatTip(start: string): string {
+  const date = new Date(start);
+  if (Number.isNaN(date.getTime())) return start;
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function marketLabel(game: ApiNbaOddsGame | undefined): string | null {
+  if (!game) return null;
+  const total = game.total;
+  if (game.spread_line == null || !game.spread_team_abbrev) {
+    return total == null ? null : `total ${total}`;
+  }
+  const line = game.spread_line > 0 ? `+${game.spread_line}` : `${game.spread_line}`;
+  return `${game.spread_team_abbrev} ${line}${total == null ? "" : `, total ${total}`}`;
+}
+
+function defaultMinutes(setup: ApiSimulationSetup): Record<string, number> {
+  const minutes: Record<string, number> = {};
+  for (const player of [...setup.away.players, ...setup.home.players]) {
+    minutes[player.key] = player.default_minutes;
+  }
+  return minutes;
+}
+
+function changeCount(
+  setup: ApiSimulationSetup,
+  minutes: Record<string, number>,
+): number {
+  let count = 0;
+  for (const player of [...setup.away.players, ...setup.home.players]) {
+    if (Math.abs((minutes[player.key] ?? 0) - player.default_minutes) > 0.05) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function rescaleTeam(
+  players: ApiSimulationPlayer[],
+  minutes: Record<string, number>,
+  locked: Set<string>,
+): Record<string, number> {
+  const next = { ...minutes };
+  const keys = players.map((player) => player.key);
+  const active = keys.filter((key) => (next[key] ?? 0) > 0);
+  const lockedSum = active
+    .filter((key) => locked.has(key))
+    .reduce((sum, key) => sum + (next[key] ?? 0), 0);
+  const unlocked = active.filter((key) => !locked.has(key));
+  if (!unlocked.length) return next;
+  const remaining = Math.max(0, 240 - lockedSum);
+  const weights = unlocked.map((key) => Math.max(next[key] ?? 0, 1));
+  const weightSum = weights.reduce((sum, value) => sum + value, 0);
+  unlocked.forEach((key, index) => {
+    next[key] = Math.round(((weights[index] / weightSum) * remaining) * 10) / 10;
+  });
+  const drift =
+    Math.round(
+      (240 - keys.reduce((sum, key) => sum + (next[key] ?? 0), 0)) * 10,
+    ) / 10;
+  const target = unlocked[0];
+  if (target) next[target] = Math.round(((next[target] ?? 0) + drift) * 10) / 10;
+  return next;
+}
+
+function lockedPayload(
+  setup: ApiSimulationSetup,
+  minutes: Record<string, number>,
+  locked: Set<string>,
+): Record<string, number> {
+  const payload: Record<string, number> = {};
+  for (const player of [...setup.away.players, ...setup.home.players]) {
+    if (locked.has(player.key)) payload[player.key] = minutes[player.key] ?? 0;
+  }
+  return payload;
+}
 
 export function SimulationsPage() {
+  const [params, setParams] = useSearchParams();
+  const gameId = params.get("game");
+  const [games, setGames] = useState<UpcomingGame[]>([]);
+  const [gamesState, setGamesState] = useState<
+    "loading" | "ready" | "empty" | "error"
+  >("loading");
+  const [setup, setSetup] = useState<ApiSimulationSetup | null>(null);
+  const [setupError, setSetupError] = useState<string | null>(null);
+  const [minutes, setMinutes] = useState<Record<string, number>>({});
+  const [locked, setLocked] = useState<Set<string>>(new Set());
+  const [lineupsOpen, setLineupsOpen] = useState(false);
+  const [scoreOpen, setScoreOpen] = useState(false);
+  const [scoreMode, setScoreMode] = useState<"engine" | "user">("engine");
+  const [homeMargin, setHomeMargin] = useState(0);
+  const [total, setTotal] = useState(220);
+  const [showRoster, setShowRoster] = useState(false);
+  const [run, setRun] = useState<ApiSimulationRun | null>(null);
+  const [runError, setRunError] = useState<string | null>(null);
+  const [running, setRunning] = useState(false);
+  const [staleResults, setStaleResults] = useState(false);
+  const [book, setBook] = useState(rememberedBook);
+  const [bets, setBets] = useState<ApiSimulationBets | null>(null);
+  const [betsState, setBetsState] = useState<"idle" | "loading" | "ready" | "error">(
+    "idle",
+  );
+  const [market, setMarket] = useState<(typeof MARKET_FILTERS)[number]["id"]>("all");
+  const [showAllBets, setShowAllBets] = useState(false);
+  const [boxTeam, setBoxTeam] = useState<"away" | "home">("home");
+  const [boxMode, setBoxMode] = useState<"average" | "game">("average");
+  const [gameIndex, setGameIndex] = useState(0);
+  const [oneGame, setOneGame] = useState<ApiSimulationGame | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadGames() {
+      try {
+        const today = slateEtDate();
+        const tomorrow = shiftEtDate(today, 1);
+        const [todayBoard, tomorrowBoard, odds] = await Promise.all([
+          fetchNbaScoreboard(),
+          fetchNbaScoreboardByDate(tomorrow),
+          fetchNbaOdds().catch(() => null),
+        ]);
+        const boards: { date: string; board: NbaScoreboardResponse }[] = [
+          { date: todayBoard.date || today, board: todayBoard },
+        ];
+        if (tomorrowBoard.date !== todayBoard.date) {
+          boards.push({
+            date: tomorrowBoard.date || tomorrow,
+            board: tomorrowBoard,
+          });
+        }
+        const upcoming: UpcomingGame[] = [];
+        for (const { date, board } of boards) {
+          for (const game of board.games) {
+            if (game.status !== "scheduled") continue;
+            const id = game.espn_event_id || game.id;
+            let oddsGame = (
+              odds?.book_boards?.length ? odds.book_boards : odds?.games
+            )?.find(
+              (row) =>
+                row.away_abbrev === game.away.abbrev &&
+                row.home_abbrev === game.home.abbrev &&
+                (!row.game_date || row.game_date === date),
+            );
+            if (!oddsGame && date !== today) {
+              try {
+                const lines = await fetchNbaGameLines({
+                  date,
+                  away: game.away.abbrev,
+                  home: game.home.abbrev,
+                });
+                const latest = lines.books.find((row) => row.latest)?.latest;
+                if (latest) {
+                  const homeSpread = latest.home.spread?.line ?? null;
+                  oddsGame = {
+                    home_abbrev: game.home.abbrev,
+                    away_abbrev: game.away.abbrev,
+                    spread_team_abbrev:
+                      homeSpread == null
+                        ? null
+                        : homeSpread < 0
+                          ? game.home.abbrev
+                          : game.away.abbrev,
+                    spread_line:
+                      homeSpread == null ? null : -Math.abs(homeSpread),
+                    total: latest.away.total?.line ?? latest.home.total?.line ?? null,
+                    away_moneyline: latest.away.moneyline,
+                    home_moneyline: latest.home.moneyline,
+                    game_date: date,
+                    sportsbook: lines.books[0]?.sportsbook ?? null,
+                    board: latest,
+                  };
+                }
+              } catch {
+                oddsGame = undefined;
+              }
+            }
+            upcoming.push({
+              id,
+              start: game.start_time_et,
+              away: game.away.abbrev,
+              home: game.home.abbrev,
+              date,
+              spread: marketLabel(oddsGame),
+            });
+          }
+        }
+        if (!cancelled) {
+          setGames(upcoming);
+          setGamesState(upcoming.length ? "ready" : "empty");
+        }
+      } catch {
+        if (!cancelled) setGamesState("error");
+      }
+    }
+    void loadGames();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!gameId) {
+      setSetup(null);
+      return;
+    }
+    let cancelled = false;
+    setSetupError(null);
+    fetchNbaSimulationSetup(gameId)
+      .then((payload) => {
+        if (cancelled) return;
+        setSetup(payload);
+        setMinutes(defaultMinutes(payload));
+        setLocked(new Set());
+        setHomeMargin(payload.market_margin ?? 0);
+        setTotal(payload.market_total ?? 220);
+        setScoreMode("engine");
+        setLineupsOpen(false);
+        setScoreOpen(false);
+        setRun(null);
+        setBets(null);
+        setBetsState("idle");
+        setStaleResults(false);
+        setRunError(null);
+        setShowRoster(false);
+        if (payload.books.length && !payload.books.includes(book)) {
+          setBook(payload.books[0]);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSetupError("Could not load this game.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [gameId]);
+
+  useEffect(() => {
+    if (!run) return;
+    let cancelled = false;
+    setBetsState("loading");
+    fetchNbaSimulationBets(run.run_id, book)
+      .then((payload) => {
+        if (!cancelled) {
+          setBets(payload);
+          setBetsState("ready");
+        }
+      })
+      .catch(async (error: Error & { status?: number }) => {
+        if (error.status === 404 && setup && gameId) {
+          try {
+            const next = await postNbaSimulation(gameId, {
+              minutes: lockedPayload(setup, minutes, locked),
+              score:
+                scoreMode === "user" ? { home_margin: homeMargin, total } : null,
+            });
+            if (!cancelled) {
+              setRun(next);
+              setStaleResults(false);
+            }
+            return;
+          } catch {
+            if (!cancelled) {
+              setBets(null);
+              setBetsState("error");
+            }
+            return;
+          }
+        }
+        if (!cancelled) {
+          setBets(null);
+          setBetsState("error");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [run?.run_id, book]);
+
+  useEffect(() => {
+    if (!run || boxMode !== "game") {
+      setOneGame(null);
+      return;
+    }
+    let cancelled = false;
+    fetchNbaSimulationGame(run.run_id, gameIndex)
+      .then((payload) => {
+        if (!cancelled) setOneGame(payload);
+      })
+      .catch(() => {
+        if (!cancelled) setOneGame(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [run?.run_id, boxMode, gameIndex]);
+
+  const engineOff = setup?.engine.mode === "off";
+  const changes = setup ? changeCount(setup, minutes) : 0;
+  const books = (setup?.books ?? []).filter(
+    (name) =>
+      name !== "underdog" && NBA_BOOK_CHIP_ORDER.includes(name as never),
+  );
+
+  function selectGame(id: string) {
+    setParams({ game: id });
+  }
+
+  function markEdited() {
+    if (run) setStaleResults(true);
+  }
+
+  function applyTeamMinutes(
+    side: "away" | "home",
+    nextMinutes: Record<string, number>,
+    nextLocked: Set<string>,
+  ) {
+    if (!setup) return;
+    setMinutes(rescaleTeam(setup[side].players, nextMinutes, nextLocked));
+    setLocked(nextLocked);
+    markEdited();
+  }
+
+  function updateMinutes(player: ApiSimulationPlayer, side: "away" | "home", next: number) {
+    const nextLocked = new Set(locked).add(player.key);
+    applyTeamMinutes(
+      side,
+      { ...minutes, [player.key]: Math.max(0, Math.min(48, next)) },
+      nextLocked,
+    );
+  }
+
+  function togglePlayer(player: ApiSimulationPlayer, side: "away" | "home") {
+    const current = minutes[player.key] ?? 0;
+    const nextValue = current > 0 ? 0 : Math.max(player.default_minutes, 8);
+    updateMinutes(player, side, nextValue);
+  }
+
+  function resetSetup() {
+    if (!setup) return;
+    setMinutes(defaultMinutes(setup));
+    setLocked(new Set());
+    setScoreMode("engine");
+    setHomeMargin(setup.market_margin ?? 0);
+    setTotal(setup.market_total ?? 220);
+    setStaleResults(false);
+  }
+
+  async function runGames() {
+    if (!gameId || !setup || engineOff) return;
+    setRunning(true);
+    setRunError(null);
+    try {
+      const payload = await postNbaSimulation(gameId, {
+        minutes: lockedPayload(setup, minutes, locked),
+        score: scoreMode === "user" ? { home_margin: homeMargin, total } : null,
+      });
+      setRun(payload);
+      setStaleResults(false);
+      setBoxMode("average");
+      setGameIndex(0);
+    } catch (error) {
+      const status = (error as Error & { status?: number }).status;
+      if (status === 429) {
+        setRunError("The simulation is busy. Try again in a moment.");
+      } else if (status === 503) {
+        setRunError("Coming soon");
+      } else {
+        setRunError("The simulation failed. Try again.");
+      }
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  const visibleBets = useMemo(() => {
+    const rows = bets?.bets ?? [];
+    const filtered =
+      market === "all"
+        ? rows
+        : market === "game"
+          ? rows.filter((row) => row.kind !== "prop")
+          : rows.filter((row) => row.stat === market);
+    return showAllBets ? filtered : filtered.slice(0, 8);
+  }, [bets, market, showAllBets]);
+
+  const boxRows =
+    boxMode === "game" && oneGame
+      ? oneGame.players.filter((row) => row.team === boxTeam && row.minutes > 0)
+      : (run?.box_score.filter((row) => row.team === boxTeam && row.minutes > 0) ??
+        []);
+
   return (
-    <div className="space-y-0 pb-8">
-      <section className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}>
+    <div className="space-y-0 overflow-x-clip pb-8">
+      <section className={`max-w-6xl space-y-4 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}>
         <div
           data-testid="simulations-header"
           className={`flex flex-col gap-4 ${CHROME_STICKY_HEAD} ${CHROME_TITLE_TOP}`}
@@ -16,7 +466,844 @@ export function SimulationsPage() {
             <h1 className="chrome-title">Simulations</h1>
           </div>
         </div>
+
+        {gamesState === "loading" ? <p>Loading upcoming games</p> : null}
+        {gamesState === "empty" ? <p>No upcoming games</p> : null}
+        {gamesState === "error" ? <p>Upcoming games are unavailable.</p> : null}
+
+        {games.length ? (
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {games.map((game) => {
+              const selected = game.id === gameId;
+              return (
+                <button
+                  key={game.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => selectGame(game.id)}
+                  className={`flex min-h-11 flex-col gap-1.5 rounded-[16px] border-2 bg-c2 px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4 ${
+                    selected ? "border-c4" : "border-c2"
+                  }`}
+                >
+                  <span className="text-[14px] text-c3/70">{formatTip(game.start)}</span>
+                  <span className="flex items-center gap-2 font-semibold">
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{
+                        background: gamesNbaTeamColor(game.away, "#f3ebda"),
+                      }}
+                    />
+                    {game.away}
+                  </span>
+                  <span className="flex items-center gap-2 font-semibold">
+                    <span
+                      className="size-2.5 rounded-full"
+                      style={{
+                        background: gamesNbaTeamColor(game.home, "#f3ebda"),
+                      }}
+                    />
+                    {game.home}
+                  </span>
+                  {game.spread ? (
+                    <span className="text-[14px] text-c3/70">{game.spread}</span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {setupError ? <p>{setupError}</p> : null}
+
+        {setup ? (
+          <>
+            <section
+              aria-label="Set up the simulation"
+              className="rounded-[16px] bg-c2 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    aria-expanded={lineupsOpen}
+                    onClick={() => setLineupsOpen((open) => !open)}
+                    className={`min-h-11 rounded-full border px-4 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-c4 ${
+                      changes ? "border-c4" : "border-c3/30"
+                    }`}
+                  >
+                    {changes ? `Lineups: ${changes} changes` : "Lineups: projected"}
+                  </button>
+                  {setup.engine.supports_score_target || setup.engine.mode === "off" ? (
+                    <button
+                      type="button"
+                      aria-expanded={scoreOpen}
+                      onClick={() => setScoreOpen((open) => !open)}
+                      className={`min-h-11 rounded-full border px-4 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-c4 ${
+                        scoreMode === "user" ? "border-c4" : "border-c3/30"
+                      }`}
+                    >
+                      {scoreMode === "user"
+                        ? `Score: ${homeMargin < 0 ? setup.away.abbrev : setup.home.abbrev} by ${Math.abs(homeMargin)}, total ${total}`
+                        : "Score: engine decides"}
+                    </button>
+                  ) : null}
+                  {changes || scoreMode === "user" ? (
+                    <button
+                      type="button"
+                      onClick={resetSetup}
+                      className="min-h-11 px-2.5 font-medium text-c4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-c4"
+                    >
+                      Reset
+                    </button>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void runGames()}
+                  disabled={engineOff || running}
+                  className="min-h-12 w-full rounded-full bg-c4 px-6 font-semibold text-c1 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4 min-[720px]:w-auto"
+                >
+                  {engineOff ? "Coming soon" : running ? "Running…" : "Run 10,000 games"}
+                </button>
+              </div>
+
+              {lineupsOpen ? (
+                <div className="mt-4 grid gap-8 min-[720px]:grid-cols-2">
+                  {(["away", "home"] as const).map((side) => {
+                    const team = setup[side];
+                    const rows = team.players.filter(
+                      (player) =>
+                        showRoster ||
+                        player.in_rotation ||
+                        (minutes[player.key] ?? 0) > 0,
+                    );
+                    return (
+                      <div key={side}>
+                        <div className="mb-1.5 flex items-center justify-between font-semibold">
+                          <span className="flex items-center gap-2">
+                            <span
+                              className="size-2.5 rounded-full"
+                              style={{
+                                background: gamesNbaTeamColor(team.abbrev, "#f3ebda"),
+                              }}
+                            />
+                            {team.name}
+                          </span>
+                          <span className="text-[14px] font-normal text-c3/70">
+                            Minutes
+                          </span>
+                        </div>
+                        {rows.map((player) => {
+                          const value = minutes[player.key] ?? 0;
+                          const inn = value > 0;
+                          return (
+                            <div
+                              key={player.key}
+                              className="flex min-h-11 items-center gap-2 border-t border-line"
+                            >
+                              <button
+                                type="button"
+                                aria-pressed={inn}
+                                aria-label={
+                                  inn
+                                    ? `${player.name} is in, rule out`
+                                    : `${player.name} is out, put in`
+                                }
+                                onClick={() => togglePlayer(player, side)}
+                                className={`h-8 w-[52px] shrink-0 rounded-full text-[14px] font-semibold ${
+                                  inn
+                                    ? "bg-[#12362a] text-[#6fe3b0]"
+                                    : "bg-[#5a1a22] text-[#ffb3ba]"
+                                }`}
+                              >
+                                {inn ? "In" : "Out"}
+                              </button>
+                              <span
+                                className={`min-w-0 flex-1 truncate ${
+                                  inn ? "" : "text-c3/70"
+                                }`}
+                              >
+                                {player.name}{" "}
+                                <span className="text-[14px] text-c3/70">
+                                  {player.position}
+                                  {player.gtd ? " GTD" : ""}
+                                </span>
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={`Fewer minutes for ${player.name}`}
+                                disabled={!inn}
+                                onClick={() =>
+                                  updateMinutes(player, side, value - 2)
+                                }
+                                className="size-11 shrink-0 rounded-full bg-c1 disabled:opacity-40"
+                              >
+                                −
+                              </button>
+                              <span
+                                className={`w-7 text-center tabular-nums ${
+                                  locked.has(player.key) ? "text-c4" : ""
+                                }`}
+                              >
+                                {Math.round(value)}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={`More minutes for ${player.name}`}
+                                disabled={!inn}
+                                onClick={() =>
+                                  updateMinutes(player, side, value + 2)
+                                }
+                                className="size-11 shrink-0 rounded-full bg-c1 disabled:opacity-40"
+                              >
+                                +
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    onClick={() => setShowRoster((open) => !open)}
+                    className="min-h-11 text-left font-medium text-c4"
+                  >
+                    {showRoster ? "Hide full roster" : "Show full roster"}
+                  </button>
+                  <p className="text-[14px] text-c3/70 min-[720px]:col-span-2">
+                    Minutes you change are locked in gold. The rest of the team
+                    adjusts so each side still plays 240.
+                  </p>
+                </div>
+              ) : null}
+
+              {scoreOpen &&
+              (setup.engine.supports_score_target || setup.engine.mode === "off") ? (
+                <div className="mt-4 space-y-4 border-t border-line pt-4">
+                  <div className="flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      aria-pressed={scoreMode === "engine"}
+                      onClick={() => {
+                        setScoreMode("engine");
+                        markEdited();
+                      }}
+                      className={`min-h-11 rounded-full px-4 ${
+                        scoreMode === "engine" ? "bg-c3 text-c1" : "bg-c1"
+                      }`}
+                    >
+                      Engine decides
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={scoreMode === "user"}
+                      onClick={() => {
+                        setScoreMode("user");
+                        markEdited();
+                      }}
+                      className={`min-h-11 rounded-full px-4 ${
+                        scoreMode === "user" ? "bg-c3 text-c1" : "bg-c1"
+                      }`}
+                    >
+                      I'll set it
+                    </button>
+                  </div>
+                  {scoreMode === "user" ? (
+                    <>
+                      <div className="grid gap-4 min-[720px]:grid-cols-2">
+                        <label className="flex flex-col gap-1.5">
+                          <span className="flex justify-between">
+                            <span>Winner and margin</span>
+                            <strong>
+                              {homeMargin === 0
+                                ? "Even"
+                                : `${homeMargin < 0 ? setup.away.abbrev : setup.home.abbrev} by ${Math.abs(homeMargin)}`}
+                            </strong>
+                          </span>
+                          <input
+                            type="range"
+                            min={-25}
+                            max={25}
+                            step={0.5}
+                            value={homeMargin}
+                            aria-label="Winner and margin"
+                            onChange={(event) => {
+                              setHomeMargin(Number(event.target.value));
+                              markEdited();
+                            }}
+                            className="h-11 w-full accent-c4"
+                          />
+                          <span className="text-[14px] text-c3/70">
+                            Market:{" "}
+                            {setup.market_margin == null
+                              ? "none"
+                              : `${setup.market_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(setup.market_margin)}`}
+                          </span>
+                        </label>
+                        <label className="flex flex-col gap-1.5">
+                          <span className="flex justify-between">
+                            <span>Total points</span>
+                            <strong>{total}</strong>
+                          </span>
+                          <input
+                            type="range"
+                            min={190}
+                            max={260}
+                            step={0.5}
+                            value={total}
+                            aria-label="Total points"
+                            onChange={(event) => {
+                              setTotal(Number(event.target.value));
+                              markEdited();
+                            }}
+                            className="h-11 w-full accent-c4"
+                          />
+                          <span className="text-[14px] text-c3/70">
+                            Market: {setup.market_total ?? "none"}
+                          </span>
+                        </label>
+                      </div>
+                      <p className="text-[14px] text-c3/70">
+                        Your score drives the player stats. Spread, total and
+                        moneyline bets are left out, because the simulation would
+                        only be repeating your own pick.
+                      </p>
+                    </>
+                  ) : null}
+                </div>
+              ) : null}
+            </section>
+
+            {runError ? <p role="alert">{runError}</p> : null}
+            {staleResults ? (
+              <p>You changed the setup. The results below are from your last run.</p>
+            ) : null}
+
+            {run ? (
+              <>
+                {run.engine.is_placeholder ? (
+                  <p className="rounded-[16px] border border-c4 px-4 py-3">
+                    Sample results. These numbers come from a placeholder, not a
+                    real simulation.
+                  </p>
+                ) : null}
+                <section
+                  aria-label="Projected score"
+                  className="grid grid-cols-2 overflow-hidden rounded-[16px]"
+                >
+                  <ScoreSlab
+                    name={setup.away.name}
+                    abbrev={setup.away.abbrev}
+                    score={run.away_score}
+                    win={run.away_win_pct}
+                    align="end"
+                  />
+                  <ScoreSlab
+                    name={setup.home.name}
+                    abbrev={setup.home.abbrev}
+                    score={run.home_score}
+                    win={run.home_win_pct}
+                    align="start"
+                  />
+                </section>
+                <div className="grid gap-4 min-[720px]:grid-cols-2">
+                  <HistogramCard
+                    title={`${run.home_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.home_margin).toFixed(1)}`}
+                    note={
+                      run.cover_pct == null
+                        ? null
+                        : `${setup.home.abbrev} covers ${Math.round(run.cover_pct * 100)}%`
+                    }
+                    bins={run.margin_hist}
+                    market={run.market_margin}
+                    marketLabel={
+                      run.market_margin == null
+                        ? null
+                        : `Market: ${run.market_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.market_margin)}`
+                    }
+                    left={`${setup.away.abbrev} by 36`}
+                    mid="Even"
+                    right={`${setup.home.abbrev} by 36`}
+                    ariaLabel="Simulated winning margins compared with the market spread"
+                    colorFor={(start) =>
+                      start >= 0
+                        ? gamesNbaTeamColor(setup.home.abbrev, "#f3ebda")
+                        : gamesNbaTeamColor(setup.away.abbrev, "#f3ebda")
+                    }
+                  />
+                  <HistogramCard
+                    title={`${run.total.toFixed(1)} total points`}
+                    note={
+                      run.over_pct == null
+                        ? null
+                        : `Over hits ${Math.round(run.over_pct * 100)}%`
+                    }
+                    bins={run.total_hist}
+                    market={run.market_total}
+                    marketLabel={
+                      run.market_total == null ? null : `Market: ${run.market_total}`
+                    }
+                    left="174"
+                    mid="222"
+                    right="270"
+                    ariaLabel="Simulated total points compared with the market total"
+                    colorFor={() => "#a69c86"}
+                  />
+                </div>
+
+                <section aria-label="Box score" className="rounded-[16px] bg-c2 p-4">
+                  <div className="mb-3 flex flex-wrap justify-between gap-2">
+                    <div className="flex gap-1">
+                      {(["away", "home"] as const).map((side) => (
+                        <button
+                          key={side}
+                          type="button"
+                          aria-pressed={boxTeam === side}
+                          onClick={() => setBoxTeam(side)}
+                          className={`min-h-11 rounded-full px-4 font-semibold ${
+                            boxTeam === side ? "bg-c3 text-c1" : "bg-c1"
+                          }`}
+                        >
+                          {setup[side].abbrev}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      <button
+                        type="button"
+                        aria-pressed={boxMode === "average"}
+                        onClick={() => setBoxMode("average")}
+                        className={`min-h-11 rounded-full px-4 ${
+                          boxMode === "average" ? "bg-c3 text-c1" : "bg-c1"
+                        }`}
+                      >
+                        Average
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={boxMode === "game"}
+                        onClick={() => setBoxMode("game")}
+                        className={`min-h-11 rounded-full px-4 ${
+                          boxMode === "game" ? "bg-c3 text-c1" : "bg-c1"
+                        }`}
+                      >
+                        One game
+                      </button>
+                      {boxMode === "game" ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setGameIndex((index) => (index + 1) % run.runs)
+                          }
+                          className="min-h-11 px-3 text-c4"
+                        >
+                          Show another
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[36rem] text-left tabular-nums">
+                      <thead>
+                        <tr className="text-[14px] text-c3/70">
+                          <th className="sticky left-0 bg-c2 py-2 pr-2 text-left font-medium">
+                            Player
+                          </th>
+                          <th className="px-1.5 py-2 text-right font-medium">MIN</th>
+                          <th className="px-1.5 py-2 text-right font-medium">PTS</th>
+                          <th className="px-1.5 py-2 text-right font-medium">REB</th>
+                          <th className="px-1.5 py-2 text-right font-medium">AST</th>
+                          <th className="px-1.5 py-2 text-right font-medium">3PM</th>
+                          <th className="px-1.5 py-2 text-right font-medium">
+                            Usual PTS range
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {boxRows.map((row) => (
+                          <tr key={row.key} className="border-t border-line">
+                            <th className="sticky left-0 bg-c2 py-2 pr-2 text-left font-normal">
+                              {row.name}
+                            </th>
+                            <td className="px-1.5 py-2 text-right">
+                              {Math.round(row.minutes)}
+                            </td>
+                            <td className="px-1.5 py-2 text-right font-semibold">
+                              {"pts" in row ? row.pts.toFixed(1) : row.points}
+                            </td>
+                            <td className="px-1.5 py-2 text-right">
+                              {"reb" in row ? row.reb.toFixed(1) : row.rebounds}
+                            </td>
+                            <td className="px-1.5 py-2 text-right">
+                              {"ast" in row ? row.ast.toFixed(1) : row.assists}
+                            </td>
+                            <td className="px-1.5 py-2 text-right">
+                              {"threes" in row
+                                ? Number(row.threes).toFixed(
+                                    boxMode === "average" ? 1 : 0,
+                                  )
+                                : 0}
+                            </td>
+                            <td className="px-1.5 py-2 text-right text-c3/70">
+                              {"pts_p10" in row
+                                ? `${Math.round(row.pts_p10)}–${Math.round(row.pts_p90)}`
+                                : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      {boxMode === "average" ? (
+                        <tfoot>
+                          <tr className="border-t border-c3/30 font-semibold">
+                            <th className="sticky left-0 bg-c2 py-2 pr-2 text-left">
+                              Total
+                            </th>
+                            <td className="px-1.5 py-2 text-right">
+                              {Math.round(
+                                boxRows.reduce((sum, row) => sum + row.minutes, 0),
+                              )}
+                            </td>
+                            <td className="px-1.5 py-2 text-right">
+                              {boxRows
+                                .reduce(
+                                  (sum, row) =>
+                                    sum + ("pts" in row ? row.pts : row.points),
+                                  0,
+                                )
+                                .toFixed(1)}
+                            </td>
+                            <td className="px-1.5 py-2 text-right">
+                              {boxRows
+                                .reduce(
+                                  (sum, row) =>
+                                    sum + ("reb" in row ? row.reb : row.rebounds),
+                                  0,
+                                )
+                                .toFixed(1)}
+                            </td>
+                            <td className="px-1.5 py-2 text-right">
+                              {boxRows
+                                .reduce(
+                                  (sum, row) =>
+                                    sum + ("ast" in row ? row.ast : row.assists),
+                                  0,
+                                )
+                                .toFixed(1)}
+                            </td>
+                            <td className="px-1.5 py-2 text-right">
+                              {boxRows
+                                .reduce((sum, row) => sum + row.threes, 0)
+                                .toFixed(1)}
+                            </td>
+                            <td className="px-1.5 py-2 text-right text-c3/70">
+                              {boxRows.length && "pts_p10" in boxRows[0]
+                                ? `${Math.round(
+                                    boxRows.reduce(
+                                      (sum, row) =>
+                                        sum +
+                                        ("pts_p10" in row ? row.pts_p10 : 0),
+                                      0,
+                                    ),
+                                  )}–${Math.round(
+                                    boxRows.reduce(
+                                      (sum, row) =>
+                                        sum +
+                                        ("pts_p90" in row ? row.pts_p90 : 0),
+                                      0,
+                                    ),
+                                  )}`
+                                : "—"}
+                            </td>
+                          </tr>
+                        </tfoot>
+                      ) : oneGame ? (
+                        <tfoot>
+                          <tr className="border-t border-c3/30 font-semibold">
+                            <th className="sticky left-0 bg-c2 py-2 pr-2 text-left">
+                              Total
+                            </th>
+                            <td className="px-1.5 py-2 text-right">
+                              {Math.round(
+                                boxRows.reduce((sum, row) => sum + row.minutes, 0),
+                              )}
+                            </td>
+                            <td className="px-1.5 py-2 text-right">
+                              {boxTeam === "away"
+                                ? oneGame.away_score
+                                : oneGame.home_score}
+                            </td>
+                            <td className="px-1.5 py-2 text-right" colSpan={4} />
+                          </tr>
+                        </tfoot>
+                      ) : null}
+                    </table>
+                  </div>
+                </section>
+
+                <section
+                  aria-label="Best bets"
+                  className="game-section rounded-[16px] bg-c2 p-4"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-[18px] font-semibold">
+                      {run.engine.is_placeholder
+                        ? `Sample bets at ${bookDisplayName(book)}`
+                        : `Best value at ${bookDisplayName(book)}`}
+                    </h2>
+                    <div
+                      className="flex flex-wrap gap-1"
+                      role="group"
+                      aria-label="Your book"
+                    >
+                      {books.map((name) => (
+                        <button
+                          key={name}
+                          type="button"
+                          aria-pressed={book === name}
+                          onClick={() => {
+                            setBook(name);
+                            try {
+                              localStorage.setItem(BOOK_KEY, name);
+                            } catch {
+                              // Private mode can block storage; the in-memory book still switches.
+                            }
+                          }}
+                          className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3 ${
+                            book === name ? "border-c4" : "border-c3/20"
+                          }`}
+                        >
+                          <OddsBookmakerLabel
+                            sportsbook={name}
+                            label={bookDisplayName(name)}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1 py-3">
+                    {MARKET_FILTERS.filter(
+                      (item) => !(run.setup.score && item.id === "game"),
+                    ).map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={market === item.id}
+                        onClick={() => setMarket(item.id)}
+                        className={`min-h-11 rounded-full px-3.5 ${
+                          market === item.id ? "bg-c3 text-c1" : "bg-c1"
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                  {bets?.stale ? (
+                    <p>{bookDisplayName(book)} odds are out of date</p>
+                  ) : null}
+                  {bets?.props_unavailable ? <p>{bets.props_message}</p> : null}
+                  {bets?.lineup_changed ? (
+                    <p className="text-[14px] text-c3/70">
+                      You changed the lineups, but these odds still assume the
+                      projected ones. Expect the edges to look bigger than they
+                      are until the books react.
+                    </p>
+                  ) : null}
+                  {run.setup.score ? (
+                    <p className="text-[14px] text-c3/70">
+                      Based on the score you set, so game lines are left out.
+                    </p>
+                  ) : null}
+                  {betsState === "error" ? <p>No odds yet</p> : null}
+                  {!bets?.stale &&
+                  betsState === "ready" &&
+                  bets &&
+                  bets.bets.length === 0 ? (
+                    <p>No positive-EV bets</p>
+                  ) : null}
+                  {visibleBets.length ? (
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[40rem] text-left tabular-nums">
+                        <thead>
+                          <tr className="text-[14px] text-c3/70">
+                            <th className="sticky left-0 bg-c2 py-2 pr-2 text-left font-medium">
+                              Bet
+                            </th>
+                            <th className="px-1.5 py-2 text-right font-medium">EV</th>
+                            <th className="px-1.5 py-2 text-right font-medium">Odds</th>
+                            <th className="px-1.5 py-2 text-right font-medium">
+                              Simulated
+                            </th>
+                            <th className="px-1.5 py-2 text-right font-medium">
+                              Implied
+                            </th>
+                            <th className="px-1.5 py-2 text-right font-medium">
+                              Best price
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibleBets.map((row) => (
+                            <tr
+                              key={`${row.bet}-${row.side}-${row.line}`}
+                              className="border-t border-line"
+                            >
+                              <th className="sticky left-0 bg-c2 py-2 pr-2 text-left font-normal">
+                                <span className="block">
+                                  {row.player_name ??
+                                    `${setup.away.abbrev} at ${setup.home.abbrev}`}
+                                </span>
+                                <span className="block font-semibold">{row.bet}</span>
+                              </th>
+                              <td className="px-1.5 py-2 text-right">
+                                <span className="inline-block min-w-[62px] rounded-full bg-[#12362a] px-2 py-0.5 text-center font-semibold text-[#6fe3b0]">
+                                  +{(row.ev * 100).toFixed(1)}%
+                                </span>
+                              </td>
+                              <td className="px-1.5 py-2 text-right">
+                                {formatAmericanOdds(row.american)}
+                              </td>
+                              <td className="px-1.5 py-2 text-right">
+                                {Math.round(row.simulated * 100)}%
+                              </td>
+                              <td className="px-1.5 py-2 text-right">
+                                {Math.round(row.implied * 100)}%
+                              </td>
+                              <td className="px-1.5 py-2 text-right">
+                                {bookDisplayName(row.best_price.book)}{" "}
+                                {formatAmericanOdds(row.best_price.american)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                  {(bets?.bets.length ?? 0) > 8 ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllBets((open) => !open)}
+                      className="mt-2 min-h-11 font-medium text-c4"
+                    >
+                      {showAllBets ? "Show fewer" : `Show all ${bets?.bets.length}`}
+                    </button>
+                  ) : null}
+                  <p className="mt-3 text-[14px] text-c3/70">
+                    Run {run.as_of}
+                    {run.odds_as_of ? ` · Odds ${run.odds_as_of}` : ""}
+                  </p>
+                </section>
+              </>
+            ) : null}
+          </>
+        ) : null}
       </section>
     </div>
+  );
+}
+
+function ScoreSlab({
+  name,
+  abbrev,
+  score,
+  win,
+  align,
+}: {
+  name: string;
+  abbrev: string;
+  score: number;
+  win: number;
+  align: "start" | "end";
+}) {
+  const color = resolveNbaTeamColor(abbrev, "#1e1c16");
+  return (
+    <div
+      className={`flex flex-col p-4 min-[720px]:px-6 min-[720px]:py-[18px] ${slabInk(color)} ${
+        align === "end" ? "items-end" : "items-start"
+      }`}
+      style={{ background: color }}
+    >
+      <span className="font-semibold">{name}</span>
+      <span className="text-[44px] font-semibold leading-none tabular-nums min-[720px]:text-[62px]">
+        {Math.round(score)}
+      </span>
+      <span>{Math.round(win * 100)}% to win</span>
+    </div>
+  );
+}
+
+function HistogramCard({
+  title,
+  note,
+  bins,
+  market,
+  marketLabel,
+  left,
+  mid,
+  right,
+  ariaLabel,
+  colorFor,
+}: {
+  title: string;
+  note: string | null;
+  bins: { start: number; end: number; count: number }[];
+  market: number | null;
+  marketLabel: string | null;
+  left: string;
+  mid: string;
+  right: string;
+  ariaLabel: string;
+  colorFor: (start: number) => string;
+}) {
+  const max = Math.max(...bins.map((bin) => bin.count), 1);
+  const min = bins[0]?.start ?? 0;
+  const maxEdge = bins[bins.length - 1]?.end ?? 1;
+  const marker =
+    market == null ? null : ((market - min) / Math.max(maxEdge - min, 1)) * 100;
+  return (
+    <section className="game-section min-w-0 rounded-[16px] bg-c2 p-4">
+      <div className="flex flex-wrap justify-between gap-2">
+        <h2 className="text-[18px] font-semibold">{title}</h2>
+        {note ? <span>{note}</span> : null}
+      </div>
+      <div
+        role="img"
+        aria-label={ariaLabel}
+        className="relative mt-6 flex h-32 items-end gap-0.5 border-b border-c3/30"
+      >
+        {bins.map((bin) => (
+          <span
+            key={bin.start}
+            title={`${bin.start} to ${bin.end}`}
+            className="flex-1 rounded-t-sm"
+            style={{
+              height: `${(bin.count / max) * 100}%`,
+              background: colorFor(bin.start),
+            }}
+          />
+        ))}
+        {marker != null ? (
+          <>
+            <span
+              className="absolute bottom-0 top-[-4px] border-l-2 border-dashed border-c3"
+              style={{ left: `${marker}%` }}
+            />
+            {marketLabel ? (
+              <span
+                className="absolute -top-6 -translate-x-1/2 whitespace-nowrap text-[14px]"
+                style={{ left: `${marker}%` }}
+              >
+                {marketLabel}
+              </span>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+      <div className="mt-1 flex justify-between text-[14px] text-c3/70">
+        <span>{left}</span>
+        <span>{mid}</span>
+        <span>{right}</span>
+      </div>
+    </section>
   );
 }

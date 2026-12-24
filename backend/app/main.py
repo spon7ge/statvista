@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
-from app.core.config import CORS_ORIGINS
+from app.core.config import CORS_ORIGINS, SIMULATION_ENGINE
 from app.core.errors import register_exception_handlers
 
 app = FastAPI(
@@ -16,6 +16,9 @@ app = FastAPI(
 )
 
 register_exception_handlers(app)
+
+# Touch the setting so an unknown engine name fails before the first request.
+_ = SIMULATION_ENGINE
 
 app.add_middleware(
     CORSMiddleware,

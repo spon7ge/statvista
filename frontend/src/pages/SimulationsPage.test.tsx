@@ -1,0 +1,516 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SimulationsPage } from "./SimulationsPage";
+
+const GAME_ID = "401810001";
+
+const scoreboard = {
+  date: "2026-12-24",
+  fetched_at: "2026-12-24T12:00:00Z",
+  games: [
+    {
+      id: GAME_ID,
+      espn_event_id: GAME_ID,
+      league: "nba",
+      status: "scheduled",
+      status_label: "7:00 PM ET",
+      start_time_et: "2026-12-24T19:00:00",
+      venue: null,
+      venue_city: null,
+      away: { id: "18", abbrev: "NYK", name: "New York Knicks" },
+      home: { id: "2", abbrev: "BOS", name: "Boston Celtics" },
+    },
+  ],
+};
+
+const odds = {
+  as_of: "2026-12-24T18:00:00Z",
+  sportsbook: "draftkings",
+  error: null,
+  games: [],
+  book_boards: [
+    {
+      away_abbrev: "NYK",
+      home_abbrev: "BOS",
+      spread_team_abbrev: "BOS",
+      spread_line: -4.5,
+      total: 219.5,
+      away_moneyline: 150,
+      home_moneyline: -170,
+      game_date: "2026-12-24",
+      sportsbook: "draftkings",
+      board: null,
+    },
+  ],
+};
+
+function player(
+  key: string,
+  name: string,
+  minutes: number,
+  starter = true,
+) {
+  return {
+    key,
+    name,
+    position: "G",
+    starter,
+    gtd: false,
+    injury_status: null,
+    default_minutes: minutes,
+    in_rotation: minutes > 0,
+  };
+}
+
+const setup = {
+  espn_event_id: GAME_ID,
+  status: "scheduled",
+  start_time_et: "2026-12-24T19:00:00",
+  game_date: "2026-12-24",
+  away: {
+    abbrev: "NYK",
+    name: "New York",
+    players: [
+      player("brunson", "Jalen Brunson", 36),
+      player("anunoby", "OG Anunoby", 34),
+      player("towns", "Karl-Anthony Towns", 33),
+      player("hart", "Josh Hart", 32),
+      player("bridges", "Mikal Bridges", 30),
+      player("bench-a", "Bench Guard", 0, false),
+    ],
+  },
+  home: {
+    abbrev: "BOS",
+    name: "Boston",
+    players: [
+      player("tatum", "Jayson Tatum", 38),
+      player("white", "Derrick White", 33),
+      player("george", "Paul George", 32),
+      player("pritchard", "Payton Pritchard", 31),
+      player("queta", "Neemias Queta", 25),
+    ],
+  },
+  market_margin: 4.5,
+  market_total: 219.5,
+  books: ["draftkings", "fanduel"],
+  engine: {
+    mode: "placeholder",
+    is_placeholder: true,
+    supports_score_target: true,
+  },
+};
+
+const run = {
+  run_id: "run-1",
+  runs: 10000,
+  as_of: "2026-12-24T19:01:00Z",
+  engine: setup.engine,
+  setup: { event_id: GAME_ID, minutes: {}, score: null },
+  away_score: 106,
+  home_score: 112,
+  away_win_pct: 0.32,
+  home_win_pct: 0.68,
+  home_margin: 6,
+  total: 217.1,
+  cover_pct: 0.55,
+  over_pct: 0.44,
+  market_margin: 4.5,
+  market_total: 219.5,
+  margin_hist: [
+    { start: -3, end: 0, count: 10 },
+    { start: 0, end: 3, count: 20 },
+  ],
+  total_hist: [
+    { start: 210, end: 214, count: 12 },
+    { start: 214, end: 218, count: 18 },
+  ],
+  box_score: [
+    {
+      key: "tatum",
+      name: "Jayson Tatum",
+      team: "home",
+      minutes: 38,
+      pts: 27.9,
+      reb: 7.8,
+      ast: 7.4,
+      threes: 3.4,
+      pts_p10: 19,
+      pts_p90: 37,
+    },
+  ],
+  lineup_changed: false,
+  odds_as_of: "2026-12-24T18:00:00Z",
+};
+
+const bets = {
+  run_id: "run-1",
+  book: "draftkings",
+  as_of: "2026-12-24T18:00:00Z",
+  stale: false,
+  stale_message: null,
+  props_unavailable: false,
+  props_message: null,
+  lineup_changed: false,
+  score_targeted: false,
+  bets: [
+    {
+      kind: "prop",
+      market: "points",
+      bet: "Under 16.5 points",
+      player_key: "anunoby",
+      player_name: "OG Anunoby",
+      stat: "points",
+      side: "under",
+      line: 16.5,
+      book: "draftkings",
+      american: -130,
+      ev: 0.108,
+      simulated: 0.63,
+      implied: 0.57,
+      best_price: { book: "novig", american: -124 },
+    },
+  ],
+};
+
+const oneGame = {
+  run_id: "run-1",
+  n: 0,
+  away_score: 101,
+  home_score: 118,
+  players: [
+    {
+      key: "tatum",
+      name: "Jayson Tatum",
+      team: "home",
+      minutes: 38,
+      points: 31,
+      rebounds: 8,
+      assists: 6,
+      threes: 4,
+    },
+  ],
+};
+
+type Handler = (url: string, init?: RequestInit) => unknown;
+
+function json(data: unknown, status = 200) {
+  return Promise.resolve({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => data,
+  });
+}
+
+function mockFetch(handler: Handler) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo, init?: RequestInit) => {
+      const url = String(input);
+      const result = await handler(url, init);
+      if (
+        result &&
+        typeof result === "object" &&
+        "ok" in result &&
+        "status" in result
+      ) {
+        return result;
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => result,
+      };
+    }),
+  );
+}
+
+function defaultHandler(url: string, init?: RequestInit) {
+  if (url.includes("/api/nba/scoreboard/today")) return scoreboard;
+  if (url.includes("/api/nba/scoreboard?")) {
+    return { ...scoreboard, date: "2026-12-25", games: [] };
+  }
+  if (url.includes("/api/nba/odds/today")) return odds;
+  if (url.includes("/setup")) return setup;
+  if (url.includes("/bets")) return bets;
+  if (url.includes("/games/")) return oneGame;
+  if (init?.method === "POST") return run;
+  throw new Error(`unexpected fetch ${url}`);
+}
+
+function LocationSearch() {
+  return <output aria-label="location search">{useLocation().search}</output>;
+}
+
+function renderPage(path = "/simulations") {
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <SimulationsPage />
+      <LocationSearch />
+    </MemoryRouter>,
+  );
+}
+
+describe("SimulationsPage", () => {
+  beforeEach(() => {
+    mockFetch(defaultHandler);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("shows no upcoming games", async () => {
+    mockFetch((url) => {
+      if (url.includes("/scoreboard")) {
+        return { ...scoreboard, games: [] };
+      }
+      return defaultHandler(url);
+    });
+    renderPage();
+    expect(await screen.findByText("No upcoming games")).toBeInTheDocument();
+  });
+
+  it("picks a game into the URL and runs a placeholder", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: /NYK/ }));
+    expect(screen.getByLabelText("location search")).toHaveTextContent(
+      `game=${GAME_ID}`,
+    );
+    expect(await screen.findByText("Lineups: projected")).toBeInTheDocument();
+    expect(screen.queryByText("NFL")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Run 10,000 games" }));
+    expect(
+      await screen.findByText(
+        "Sample results. These numbers come from a placeholder, not a real simulation.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sample bets at DraftKings")).toBeInTheDocument();
+    expect(screen.getByText("Under 16.5 points")).toBeInTheDocument();
+  });
+
+  it("hides the sample notice for a real engine", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: {
+            mode: "real",
+            is_placeholder: false,
+            supports_score_target: true,
+          },
+        };
+      }
+      if (init?.method === "POST") {
+        return {
+          ...run,
+          engine: {
+            mode: "real",
+            is_placeholder: false,
+            supports_score_target: true,
+          },
+        };
+      }
+      return defaultHandler(url, init);
+    });
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(await screen.findByText("Best value at DraftKings")).toBeInTheDocument();
+    expect(screen.queryByText(/Sample results/)).not.toBeInTheDocument();
+  });
+
+  it("shows Coming soon when the engine is off", async () => {
+    mockFetch((url) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: {
+            mode: "off",
+            is_placeholder: false,
+            supports_score_target: false,
+          },
+        };
+      }
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByRole("button", { name: "Coming soon" }),
+    ).toBeDisabled();
+  });
+
+  it("rules a player out, changes minutes, sets a score, resets, and shows stale results", async () => {
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(await screen.findByText("Sample bets at DraftKings")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Lineups: projected" }));
+    await user.click(screen.getByRole("button", { name: "Jayson Tatum is in, rule out" }));
+    expect(screen.getByText(/Lineups: \d+ changes/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More minutes for Derrick White" }));
+    expect(
+      screen.getByText(
+        "You changed the setup. The results below are from your last run.",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Score: engine decides" }));
+    await user.click(screen.getByRole("button", { name: "I'll set it" }));
+    expect(screen.getByLabelText("Winner and margin")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByText("Lineups: projected")).toBeInTheDocument();
+    expect(screen.getByText("Score: engine decides")).toBeInTheDocument();
+  });
+
+  it("switches books without posting another run", async () => {
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await screen.findByText("Sample bets at DraftKings");
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    const postsBefore = fetchMock.mock.calls.filter(
+      (call) => (call[1] as RequestInit | undefined)?.method === "POST",
+    ).length;
+    await user.click(screen.getByRole("button", { name: /FanDuel/ }));
+    await waitFor(() => {
+      expect(screen.getByText("Sample bets at FanDuel")).toBeInTheDocument();
+    });
+    const postsAfter = fetchMock.mock.calls.filter(
+      (call) => (call[1] as RequestInit | undefined)?.method === "POST",
+    ).length;
+    expect(postsAfter).toBe(postsBefore);
+  });
+
+  it("shows one simulated game", async () => {
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await screen.findByText("Jayson Tatum");
+    await user.click(screen.getByRole("button", { name: "One game" }));
+    expect(await screen.findByRole("button", { name: "Show another" })).toBeInTheDocument();
+    expect(screen.getByText("31")).toBeInTheDocument();
+  });
+
+  it("covers empty, stale, and busy states", async () => {
+    const user = userEvent.setup();
+    mockFetch((url, init) => {
+      if (url.includes("/bets")) {
+        return { ...bets, bets: [], stale: false };
+      }
+      return defaultHandler(url, init);
+    });
+    const first = renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(await screen.findByText("No positive-EV bets")).toBeInTheDocument();
+    first.unmount();
+
+    mockFetch((url, init) => {
+      if (url.includes("/bets")) {
+        return {
+          ...bets,
+          stale: true,
+          stale_message: "draftkings odds are out of date",
+          bets: [],
+        };
+      }
+      return defaultHandler(url, init);
+    });
+    const second = renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(
+      await screen.findByText("DraftKings odds are out of date"),
+    ).toBeInTheDocument();
+    second.unmount();
+
+    mockFetch((url, init) => {
+      if (init?.method === "POST") {
+        return Promise.resolve({
+          ok: false,
+          status: 429,
+          json: async () => ({}),
+        });
+      }
+      return defaultHandler(url, init);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(
+      await screen.findByText("The simulation is busy. Try again in a moment."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the tomorrow props gap and still lists game-line bets", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/bets")) {
+        return {
+          ...bets,
+          props_unavailable: true,
+          props_message: "Player props for this game aren't available yet.",
+          bets: [
+            {
+              kind: "total",
+              market: "total",
+              bet: "Under 219.5 total",
+              player_key: null,
+              player_name: null,
+              stat: null,
+              side: "under",
+              line: 219.5,
+              book: "draftkings",
+              american: -105,
+              ev: 0.102,
+              simulated: 0.56,
+              implied: 0.51,
+              best_price: { book: "novig", american: -103 },
+            },
+          ],
+        };
+      }
+      return defaultHandler(url, init);
+    });
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(
+      await screen.findByText("Player props for this game aren't available yet."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Under 219.5 total")).toBeInTheDocument();
+    expect(screen.getByLabelText("Projected score")).toBeInTheDocument();
+  });
+
+  it("shows no odds yet while keeping the score and box score", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/bets")) {
+        return Promise.resolve({
+          ok: false,
+          status: 502,
+          json: async () => ({}),
+        });
+      }
+      return defaultHandler(url, init);
+    });
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(await screen.findByText("No odds yet")).toBeInTheDocument();
+    expect(screen.getByLabelText("Projected score")).toBeInTheDocument();
+    expect(screen.getByLabelText("Box score")).toBeInTheDocument();
+  });
+
+  it("uses the game page heading font on result cards", async () => {
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    const bets = await screen.findByRole("heading", {
+      name: "Sample bets at DraftKings",
+    });
+    const margin = screen.getByRole("heading", { name: /by / });
+    expect(bets.closest(".game-section")).not.toBeNull();
+    expect(margin.closest(".game-section")).not.toBeNull();
+  });
+});

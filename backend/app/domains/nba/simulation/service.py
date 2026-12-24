@@ -1,0 +1,374 @@
+"""Minutes, engine dispatch, result cache, and run summaries."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import logging
+import time
+import uuid
+from collections import OrderedDict
+from typing import Any
+
+import numpy as np
+
+from app.core.config import SIMULATION_ENGINE
+from app.domains.nba.simulation.engine import (
+    GameSetup,
+    PlayerSetup,
+    ScoreTarget,
+    SimulationEngine,
+    validate_runs,
+)
+from app.domains.nba.simulation.placeholder import PlaceholderEngine
+
+logger = logging.getLogger(__name__)
+
+TEAM_MINUTES = 240.0
+MAX_PLAYER_MINUTES = 48.0
+ROTATION_SIZE = 10
+RUN_TTL_SECONDS = 30 * 60
+MAX_CACHED_RUNS = 20
+DEFAULT_RUNS = 10_000
+
+_cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
+_by_key: dict[str, str] = {}
+
+
+class SimulationError(Exception):
+    def __init__(self, detail: str, *, status_code: int) -> None:
+        self.detail = detail
+        self.status_code = status_code
+        super().__init__(detail)
+
+
+def engine_info() -> dict[str, Any]:
+    engine = load_engine()
+    if engine is None:
+        return {"mode": "off", "is_placeholder": False, "supports_score_target": False}
+    return {
+        "mode": engine.name,
+        "is_placeholder": engine.is_placeholder,
+        "supports_score_target": engine.supports_score_target,
+    }
+
+
+def load_engine() -> SimulationEngine | None:
+    if SIMULATION_ENGINE == "off":
+        return None
+    if SIMULATION_ENGINE == "placeholder":
+        return PlaceholderEngine()
+    raise RuntimeError(f"Unknown SIMULATION_ENGINE={SIMULATION_ENGINE!r}")
+
+
+def is_out(injury_status: str | None) -> bool:
+    text = str(injury_status or "").strip().casefold()
+    return text == "out" or text.startswith("out ")
+
+
+def default_rotation(players: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    available = [row for row in players if not is_out(row.get("injury_status"))]
+    starters = [row for row in available if row.get("starter")]
+    rest = sorted(
+        [row for row in available if not row.get("starter")],
+        key=lambda row: float(row.get("recent_minutes") or 0),
+        reverse=True,
+    )
+    chosen: list[dict[str, Any]] = []
+    for row in starters + rest:
+        if len(chosen) >= ROTATION_SIZE:
+            break
+        chosen.append(row)
+    weights = [max(float(row.get("recent_minutes") or 0), 1.0) for row in chosen]
+    scaled = _scale_weights(chosen, weights, TEAM_MINUTES)
+    chosen_keys = {row["key"] for row in chosen}
+    out: list[dict[str, Any]] = []
+    for row in players:
+        minutes = 0.0 if is_out(row.get("injury_status")) else scaled.get(row["key"], 0.0)
+        if row["key"] not in chosen_keys:
+            minutes = 0.0
+        packed = dict(row)
+        packed["minutes"] = minutes
+        packed["default_minutes"] = minutes
+        packed["in_rotation"] = minutes > 0
+        out.append(packed)
+    return out
+
+
+def allocate_minutes(
+    rotation: list[dict[str, Any]], locked: dict[str, float]
+) -> dict[str, float]:
+    known = {row["key"] for row in rotation}
+    for key, minutes in locked.items():
+        if key not in known:
+            raise SimulationError(f"unknown player: {key}", status_code=422)
+        if minutes < 0 or minutes > MAX_PLAYER_MINUTES:
+            raise SimulationError("minutes must be between 0 and 48", status_code=422)
+    current = {row["key"]: float(row.get("minutes") or 0) for row in rotation}
+    current.update({key: float(value) for key, value in locked.items()})
+    active = {key: minutes for key, minutes in current.items() if minutes > 0}
+    if len(active) < 5:
+        raise SimulationError("fewer than 5 available players", status_code=422)
+    locked_active = {
+        key: float(locked[key]) for key in locked if float(locked[key]) > 0
+    }
+    locked_sum = sum(locked_active.values())
+    if locked_sum > TEAM_MINUTES:
+        raise SimulationError("fixed minutes exceed 240", status_code=422)
+    unlocked = [key for key in active if key not in locked]
+    remaining = TEAM_MINUTES - locked_sum
+    if not unlocked:
+        if abs(locked_sum - TEAM_MINUTES) > 0.05:
+            raise SimulationError("fixed minutes must total 240", status_code=422)
+        return {key: (locked_active.get(key, 0.0) if key in active else 0.0) for key in current}
+    weights = [max(active[key], 1.0) for key in unlocked]
+    scaled = _scale_keys(unlocked, weights, remaining)
+    result = {key: 0.0 for key in current}
+    result.update(locked_active)
+    result.update(scaled)
+    if any(minutes > MAX_PLAYER_MINUTES + 1e-6 for minutes in result.values()):
+        raise SimulationError("a player cannot exceed 48 minutes", status_code=422)
+    if abs(sum(result.values()) - TEAM_MINUTES) > 0.05:
+        raise SimulationError("team minutes must total 240", status_code=422)
+    return result
+
+
+def setup_players(setup: GameSetup) -> list[PlayerSetup]:
+    return list(setup.players)
+
+
+def run_simulation(
+    setup: GameSetup,
+    *,
+    engine: SimulationEngine,
+    runs: int = DEFAULT_RUNS,
+    seed: int | None = None,
+    lineup_token: str = "",
+) -> dict[str, Any]:
+    _evict()
+    key = _cache_key(setup, engine, runs, lineup_token)
+    existing = _by_key.get(key)
+    if existing and existing in _cache:
+        stored = _cache[existing]
+        stored["touched"] = time.monotonic()
+        _cache.move_to_end(existing)
+        return stored["summary"]
+    resolved_seed = seed if seed is not None else _seed_from_key(key)
+    result = engine.simulate(setup, runs, resolved_seed)
+    validate_runs(setup, engine, result)
+    run_id = uuid.uuid4().hex
+    summary = _summarize(run_id, setup, engine, result)
+    _store(run_id, key, setup, engine, result, summary)
+    return summary
+
+
+def get_run(run_id: str) -> dict[str, Any]:
+    _evict()
+    stored = _cache.get(run_id)
+    if stored is None:
+        raise SimulationError("run not found", status_code=404)
+    stored["touched"] = time.monotonic()
+    return stored
+
+
+def game_box(run_id: str, n: int) -> dict[str, Any]:
+    stored = get_run(run_id)
+    result: SimulationRuns = stored["result"]
+    if n < 0 or n >= result.team_score.shape[0]:
+        raise SimulationError("game not found", status_code=404)
+    setup: GameSetup = stored["setup"]
+    players = []
+    for index, player in enumerate(setup.players):
+        stats = {
+            name: int(result.player_stats[n, index, col])
+            for col, name in enumerate(result.stats)
+        }
+        players.append(
+            {
+                "key": player.key,
+                "name": player.name,
+                "team": player.team,
+                "minutes": player.minutes,
+                **stats,
+            }
+        )
+    return {
+        "run_id": run_id,
+        "n": n,
+        "away_score": int(result.team_score[n, 0]),
+        "home_score": int(result.team_score[n, 1]),
+        "players": players,
+    }
+
+
+def clear_simulation_cache() -> None:
+    _cache.clear()
+    _by_key.clear()
+
+
+def _scale_weights(
+    rows: list[dict[str, Any]], weights: list[float], total: float
+) -> dict[str, float]:
+    return _scale_keys([row["key"] for row in rows], weights, total)
+
+
+def _scale_keys(keys: list[str], weights: list[float], total: float) -> dict[str, float]:
+    if not keys:
+        return {}
+    raw = np.array(weights, dtype=np.float64)
+    if raw.sum() <= 0:
+        raw = np.ones(len(keys))
+    scaled = raw / raw.sum() * total
+    capped = np.minimum(scaled, MAX_PLAYER_MINUTES)
+    for _ in range(8):
+        leftover = total - float(capped.sum())
+        free = capped < MAX_PLAYER_MINUTES - 1e-9
+        if abs(leftover) < 1e-6 or not np.any(free):
+            break
+        add = leftover * (raw[free] / raw[free].sum())
+        capped[free] = np.minimum(capped[free] + add, MAX_PLAYER_MINUTES)
+    # Keep one decimal so the UI steps of 2 stay readable after scaling.
+    rounded = np.round(capped, 1)
+    drift = round(total - float(rounded.sum()), 1)
+    if len(rounded):
+        rounded[int(np.argmax(rounded))] = round(rounded[int(np.argmax(rounded))] + drift, 1)
+    return {key: float(max(0.0, value)) for key, value in zip(keys, rounded, strict=True)}
+
+
+def _cache_key(
+    setup: GameSetup, engine: SimulationEngine, runs: int, lineup_token: str
+) -> str:
+    payload = {
+        "event_id": setup.event_id,
+        "players": [
+            {"key": player.key, "minutes": player.minutes, "team": player.team}
+            for player in setup.players
+        ],
+        "score": None
+        if setup.score_target is None
+        else {
+            "home_margin": setup.score_target.home_margin,
+            "total": setup.score_target.total,
+        },
+        "lineup": lineup_token,
+        "engine": engine.name,
+        "version": engine.version,
+        "runs": runs,
+    }
+    blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
+def _seed_from_key(key: str) -> int:
+    return int(key[:8], 16)
+
+
+def _store(run_id, key, setup, engine, result, summary) -> None:
+    team = np.asarray(result.team_score, dtype=np.int16)
+    stats = np.asarray(result.player_stats, dtype=np.int16)
+    stored_result = result.__class__(
+        team_score=team,
+        player_stats=stats,
+        player_keys=result.player_keys,
+        stats=result.stats,
+    )
+    _cache[run_id] = {
+        "key": key,
+        "setup": setup,
+        "engine": engine,
+        "result": stored_result,
+        "summary": summary,
+        "created": time.monotonic(),
+        "touched": time.monotonic(),
+    }
+    _by_key[key] = run_id
+    _cache.move_to_end(run_id)
+    while len(_cache) > MAX_CACHED_RUNS:
+        old_id, old = _cache.popitem(last=False)
+        if _by_key.get(old["key"]) == old_id:
+            _by_key.pop(old["key"], None)
+
+
+def _evict() -> None:
+    now = time.monotonic()
+    expired = [
+        run_id
+        for run_id, stored in _cache.items()
+        if now - stored["created"] > RUN_TTL_SECONDS
+    ]
+    for run_id in expired:
+        stored = _cache.pop(run_id)
+        if _by_key.get(stored["key"]) == run_id:
+            _by_key.pop(stored["key"], None)
+
+
+def _summarize(run_id, setup: GameSetup, engine, result) -> dict[str, Any]:
+    scores = result.team_score.astype(np.int32)
+    away = scores[:, 0]
+    home = scores[:, 1]
+    margin = home - away
+    total = away + home
+    points = result.stats.index("points")
+    box = []
+    for index, player in enumerate(setup.players):
+        pts = result.player_stats[:, index, points]
+        box.append(
+            {
+                "key": player.key,
+                "name": player.name,
+                "team": player.team,
+                "minutes": player.minutes,
+                "pts": float(pts.mean()) if player.minutes > 0 else 0.0,
+                "reb": _mean_stat(result, index, "rebounds", player.minutes),
+                "ast": _mean_stat(result, index, "assists", player.minutes),
+                "threes": _mean_stat(result, index, "threes", player.minutes),
+                "pts_p10": float(np.percentile(pts, 10)) if player.minutes > 0 else 0.0,
+                "pts_p90": float(np.percentile(pts, 90)) if player.minutes > 0 else 0.0,
+            }
+        )
+    return {
+        "run_id": run_id,
+        "runs": int(scores.shape[0]),
+        "as_of": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "engine": {
+            "mode": engine.name,
+            "is_placeholder": engine.is_placeholder,
+        },
+        "away_score": float(away.mean()),
+        "home_score": float(home.mean()),
+        "away_win_pct": float(np.mean(away > home)),
+        "home_win_pct": float(np.mean(home > away)),
+        "home_margin": float(margin.mean()),
+        "total": float(total.mean()),
+        "margin_hist": _histogram(margin, width=3),
+        "total_hist": _histogram(total, width=4),
+        "box_score": box,
+        "setup": {
+            "event_id": setup.event_id,
+            "minutes": {player.key: player.minutes for player in setup.players},
+            "score": None
+            if setup.score_target is None
+            else {
+                "home_margin": setup.score_target.home_margin,
+                "total": setup.score_target.total,
+            },
+        },
+    }
+
+
+def _mean_stat(result, index, name, minutes) -> float:
+    if minutes <= 0 or name not in result.stats:
+        return 0.0
+    return float(result.player_stats[:, index, result.stats.index(name)].mean())
+
+
+def _histogram(values: np.ndarray, *, width: int) -> list[dict[str, float]]:
+    if values.size == 0:
+        return []
+    low = int(np.floor(values.min() / width) * width)
+    high = int(np.ceil(values.max() / width) * width) + width
+    bins = []
+    for start in range(low, high, width):
+        count = int(np.count_nonzero((values >= start) & (values < start + width)))
+        bins.append({"start": start, "end": start + width, "count": count})
+    return bins

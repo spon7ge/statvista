@@ -305,6 +305,179 @@ export async function fetchNflPropBoard(
   return res.json();
 }
 
+export type ApiSimulationEngine = {
+  mode: string;
+  is_placeholder: boolean;
+  supports_score_target: boolean;
+};
+
+export type ApiSimulationPlayer = {
+  key: string;
+  name: string;
+  position: string | null;
+  starter: boolean;
+  gtd: boolean;
+  injury_status: string | null;
+  default_minutes: number;
+  in_rotation: boolean;
+};
+
+export type ApiSimulationSetup = {
+  espn_event_id: string;
+  status: string;
+  start_time_et: string | null;
+  game_date: string | null;
+  away: { abbrev: string; name: string; players: ApiSimulationPlayer[] };
+  home: { abbrev: string; name: string; players: ApiSimulationPlayer[] };
+  market_margin: number | null;
+  market_total: number | null;
+  books: string[];
+  engine: ApiSimulationEngine;
+};
+
+export type ApiSimulationRun = {
+  run_id: string;
+  runs: number;
+  as_of: string;
+  engine: ApiSimulationEngine;
+  setup: { event_id: string; minutes: Record<string, number>; score: { home_margin: number; total: number } | null };
+  away_score: number;
+  home_score: number;
+  away_win_pct: number;
+  home_win_pct: number;
+  home_margin: number;
+  total: number;
+  cover_pct: number | null;
+  over_pct: number | null;
+  market_margin: number | null;
+  market_total: number | null;
+  margin_hist: { start: number; end: number; count: number }[];
+  total_hist: { start: number; end: number; count: number }[];
+  box_score: {
+    key: string;
+    name: string;
+    team: "away" | "home";
+    minutes: number;
+    pts: number;
+    reb: number;
+    ast: number;
+    threes: number;
+    pts_p10: number;
+    pts_p90: number;
+  }[];
+  lineup_changed: boolean;
+  odds_as_of: string | null;
+};
+
+export type ApiSimulationBet = {
+  kind: string;
+  market: string;
+  bet: string;
+  player_key: string | null;
+  player_name: string | null;
+  stat: string | null;
+  side: string;
+  line: number;
+  book: string;
+  american: number;
+  ev: number;
+  simulated: number;
+  implied: number;
+  best_price: { book: string; american: number };
+};
+
+export type ApiSimulationBets = {
+  run_id: string;
+  book: string;
+  as_of: string | null;
+  stale: boolean;
+  stale_message: string | null;
+  props_unavailable: boolean;
+  props_message: string | null;
+  lineup_changed: boolean;
+  score_targeted: boolean;
+  bets: ApiSimulationBet[];
+};
+
+export type ApiSimulationGame = {
+  run_id: string;
+  n: number;
+  away_score: number;
+  home_score: number;
+  players: {
+    key: string;
+    name: string;
+    team: "away" | "home";
+    minutes: number;
+    points: number;
+    rebounds: number;
+    assists: number;
+    threes: number;
+  }[];
+};
+
+async function readApi<T>(res: Response, label: string): Promise<T> {
+  if (!res.ok) {
+    const error = new Error(`${label} failed: ${res.status}`) as Error & {
+      status: number;
+    };
+    error.status = res.status;
+    throw error;
+  }
+  return res.json();
+}
+
+export async function fetchNbaSimulationSetup(
+  espnEventId: string,
+): Promise<ApiSimulationSetup> {
+  const res = await fetch(
+    `${API_BASE}/api/nba/simulations/${encodeURIComponent(espnEventId)}/setup`,
+    { headers: { Accept: "application/json" }, cache: "no-store" },
+  );
+  return readApi(res, "Simulation setup");
+}
+
+export async function postNbaSimulation(
+  espnEventId: string,
+  body: {
+    minutes: Record<string, number>;
+    score: { home_margin: number; total: number } | null;
+  },
+): Promise<ApiSimulationRun> {
+  const res = await fetch(
+    `${API_BASE}/api/nba/simulations/${encodeURIComponent(espnEventId)}`,
+    {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      cache: "no-store",
+      body: JSON.stringify(body),
+    },
+  );
+  return readApi(res, "Simulation run");
+}
+
+export async function fetchNbaSimulationBets(
+  runId: string,
+  book: string,
+): Promise<ApiSimulationBets> {
+  const res = await fetch(
+    `${API_BASE}/api/nba/simulations/runs/${encodeURIComponent(runId)}/bets?book=${encodeURIComponent(book)}`,
+    { headers: { Accept: "application/json" }, cache: "no-store" },
+  );
+  return readApi(res, "Simulation bets");
+}
+
+export async function fetchNbaSimulationGame(
+  runId: string,
+  n: number,
+): Promise<ApiSimulationGame> {
+  const res = await fetch(
+    `${API_BASE}/api/nba/simulations/runs/${encodeURIComponent(runId)}/games/${n}`,
+    { headers: { Accept: "application/json" }, cache: "no-store" },
+  );
+  return readApi(res, "Simulation game");
+}
+
 export async function fetchNbaPropBoard(
   book = "prizepicks",
   gameId?: string,

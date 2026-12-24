@@ -24,6 +24,8 @@ _CLOSING_FINAL_SECONDS = 86400.0
 _CLOSING_GAME_SECONDS = 60.0
 _LOG_EVERY_SECONDS = 30.0
 _memo: dict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = {}
+_boards_memo: dict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = {}
+_body_memo: dict[tuple[str, str], tuple[float, dict[str, Any] | None]] = {}
 _closing_memo: dict[tuple[str, str, str, str, str, str], tuple[float, list[dict[str, Any]]]] = {}
 _last_unavailable = 0.0
 _http: httpx.Client | None = None
@@ -40,6 +42,8 @@ def client() -> httpx.Client:
 
 def clear_memo() -> None:
     _memo.clear()
+    _boards_memo.clear()
+    _body_memo.clear()
     _closing_memo.clear()
 
 
@@ -91,9 +95,24 @@ def get_quotes(league: str, kind: str) -> list[dict[str, Any]]:
     cached = _memo.get(key)
     if cached is not None and now - cached[0] < _MEMO_SECONDS:
         return cached[1]
-    quotes = _fetch(key[0], kind)
+    quotes = _quotes_from_body(_quotes_body(key[0], kind), key[0], kind)
     _memo[key] = (now, quotes)
     return quotes
+
+
+def get_boards(league: str, kind: str) -> list[dict[str, Any]]:
+    """Board rows from ``/v1/quotes``, including the per-book ``stale`` flag.
+
+    ``get_quotes`` still returns only the quotes list.
+    """
+    key = (league.strip().lower(), kind)
+    now = time.monotonic()
+    cached = _boards_memo.get(key)
+    if cached is not None and now - cached[0] < _MEMO_SECONDS:
+        return cached[1]
+    boards = _boards_from_body(_quotes_body(key[0], kind))
+    _boards_memo[key] = (now, boards)
+    return boards
 
 
 def legacy_rows(
@@ -119,7 +138,40 @@ def legacy_rows(
     return [{column: row.get(column) for column in _COLUMNS[shape]} for row in collapsed]
 
 
-def _fetch(league: str, kind: str) -> list[dict[str, Any]]:
+def _quotes_body(league: str, kind: str) -> dict[str, Any] | None:
+    """One ``/v1/quotes`` response per league and kind, shared by quotes and boards."""
+    key = (league, kind)
+    now = time.monotonic()
+    cached = _body_memo.get(key)
+    if cached is not None and now - cached[0] < _MEMO_SECONDS:
+        return cached[1]
+    body = _fetch_quotes_body(league, kind)
+    _body_memo[key] = (now, body)
+    return body
+
+
+def _quotes_from_body(
+    body: dict[str, Any] | None, league: str, kind: str
+) -> list[dict[str, Any]]:
+    if body is None:
+        return []
+    quotes = body.get("quotes")
+    if not isinstance(quotes, list):
+        _log_unavailable(league, kind)
+        return []
+    return [quote for quote in quotes if isinstance(quote, dict)]
+
+
+def _boards_from_body(body: dict[str, Any] | None) -> list[dict[str, Any]]:
+    if body is None:
+        return []
+    boards = body.get("boards")
+    if not isinstance(boards, list):
+        return []
+    return [board for board in boards if isinstance(board, dict)]
+
+
+def _fetch_quotes_body(league: str, kind: str) -> dict[str, Any] | None:
     headers = {}
     if ODDS_API_TOKEN:
         headers["Authorization"] = f"Bearer {ODDS_API_TOKEN}"
@@ -131,13 +183,15 @@ def _fetch(league: str, kind: str) -> list[dict[str, Any]]:
         )
         response.raise_for_status()
         body = response.json()
-        quotes = body.get("quotes") if isinstance(body, dict) else None
+        if not isinstance(body, dict):
+            raise ValueError("odds API response is not an object")
+        quotes = body.get("quotes")
         if not isinstance(quotes, list):
             raise ValueError("odds API response has no quotes list")
-        return [quote for quote in quotes if isinstance(quote, dict)]
+        return body
     except Exception:
         _log_unavailable(league, kind)
-        return []
+        return None
 
 
 def _fetch_closing(

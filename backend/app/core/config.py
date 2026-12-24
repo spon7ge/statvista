@@ -53,3 +53,19 @@ try:
     ODDS_API_TIMEOUT_SECONDS = float(os.environ.get("ODDS_API_TIMEOUT_SECONDS", "3"))
 except ValueError:
     ODDS_API_TIMEOUT_SECONDS = 3.0
+
+_KNOWN_SIMULATION_ENGINES = frozenset({"off", "placeholder"})
+
+
+def parse_simulation_engine(raw: str | None) -> str:
+    """Return a known engine name. Unknown values stop the API at startup."""
+    value = (raw or "off").strip().lower() or "off"
+    if value not in _KNOWN_SIMULATION_ENGINES:
+        known = ", ".join(sorted(_KNOWN_SIMULATION_ENGINES))
+        raise RuntimeError(
+            f"Unknown SIMULATION_ENGINE={value!r}. Use one of: {known}."
+        )
+    return value
+
+
+SIMULATION_ENGINE = parse_simulation_engine(os.environ.get("SIMULATION_ENGINE"))

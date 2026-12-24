@@ -50,6 +50,10 @@ REQUIRED_NBA_PATHS = (
     "/api/nba/odds/lines",
     "/api/nba/props/board",
     "/api/nba/quotes/closing",
+    "/api/nba/simulations/{espn_event_id}/setup",
+    "/api/nba/simulations/{espn_event_id}",
+    "/api/nba/simulations/runs/{run_id}/bets",
+    "/api/nba/simulations/runs/{run_id}/games/{n}",
 )
 
 REQUIRED_NFL_PATHS = (

@@ -50,6 +50,7 @@ services:
       # is the API process, so quote reads have to use the odds-api hostname.
       ODDS_API_URL: http://odds-api:8100
       ODDS_API_TOKEN: ${ODDS_API_TOKEN:?set ODDS_API_TOKEN in .env}
+      SIMULATION_ENGINE: ${SIMULATION_ENGINE:-off}
     depends_on:
       odds-api:
         condition: service_healthy

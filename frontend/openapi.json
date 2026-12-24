@@ -1,6 +1,86 @@
 {
   "components": {
     "schemas": {
+      "BestPrice": {
+        "properties": {
+          "american": {
+            "title": "American",
+            "type": "integer"
+          },
+          "book": {
+            "title": "Book",
+            "type": "string"
+          }
+        },
+        "required": [
+          "book",
+          "american"
+        ],
+        "title": "BestPrice",
+        "type": "object"
+      },
+      "BoxScoreRow": {
+        "properties": {
+          "ast": {
+            "title": "Ast",
+            "type": "number"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pts": {
+            "title": "Pts",
+            "type": "number"
+          },
+          "pts_p10": {
+            "title": "Pts P10",
+            "type": "number"
+          },
+          "pts_p90": {
+            "title": "Pts P90",
+            "type": "number"
+          },
+          "reb": {
+            "title": "Reb",
+            "type": "number"
+          },
+          "team": {
+            "enum": [
+              "away",
+              "home"
+            ],
+            "title": "Team",
+            "type": "string"
+          },
+          "threes": {
+            "title": "Threes",
+            "type": "number"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "team",
+          "minutes",
+          "pts",
+          "reb",
+          "ast",
+          "threes",
+          "pts_p10",
+          "pts_p90"
+        ],
+        "title": "BoxScoreRow",
+        "type": "object"
+      },
       "ClosingOutcome": {
         "properties": {
           "away_team": {
@@ -178,6 +258,30 @@
           "outcomes"
         ],
         "title": "ClosingResponse",
+        "type": "object"
+      },
+      "EngineInfo": {
+        "properties": {
+          "is_placeholder": {
+            "title": "Is Placeholder",
+            "type": "boolean"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "supports_score_target": {
+            "default": false,
+            "title": "Supports Score Target",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode",
+          "is_placeholder",
+          "supports_score_target"
+        ],
+        "title": "EngineInfo",
         "type": "object"
       },
       "GameDetailBoxScore": {
@@ -1260,6 +1364,29 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistBin": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "end": {
+            "title": "End",
+            "type": "number"
+          },
+          "start": {
+            "title": "Start",
+            "type": "number"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "count"
+        ],
+        "title": "HistBin",
         "type": "object"
       },
       "HitCount": {
@@ -14109,6 +14236,62 @@
         "title": "NflTeamRosterRow",
         "type": "object"
       },
+      "OneGamePlayer": {
+        "properties": {
+          "assists": {
+            "default": 0,
+            "title": "Assists",
+            "type": "integer"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "minutes": {
+            "title": "Minutes",
+            "type": "number"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "points": {
+            "default": 0,
+            "title": "Points",
+            "type": "integer"
+          },
+          "rebounds": {
+            "default": 0,
+            "title": "Rebounds",
+            "type": "integer"
+          },
+          "team": {
+            "enum": [
+              "away",
+              "home"
+            ],
+            "title": "Team",
+            "type": "string"
+          },
+          "threes": {
+            "default": 0,
+            "title": "Threes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "team",
+          "minutes",
+          "points",
+          "rebounds",
+          "assists",
+          "threes"
+        ],
+        "title": "OneGamePlayer",
+        "type": "object"
+      },
       "PlayerAdvanced": {
         "properties": {
           "ast_pct": {
@@ -15759,6 +15942,596 @@
           "pf"
         ],
         "title": "PlayerProfileSplitLine",
+        "type": "object"
+      },
+      "ScoreTargetIn": {
+        "properties": {
+          "home_margin": {
+            "title": "Home Margin",
+            "type": "number"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "home_margin",
+          "total"
+        ],
+        "title": "ScoreTargetIn",
+        "type": "object"
+      },
+      "SimulationBetRow": {
+        "properties": {
+          "american": {
+            "title": "American",
+            "type": "integer"
+          },
+          "best_price": {
+            "$ref": "#/components/schemas/BestPrice"
+          },
+          "bet": {
+            "title": "Bet",
+            "type": "string"
+          },
+          "book": {
+            "title": "Book",
+            "type": "string"
+          },
+          "ev": {
+            "title": "Ev",
+            "type": "number"
+          },
+          "implied": {
+            "title": "Implied",
+            "type": "number"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "line": {
+            "title": "Line",
+            "type": "number"
+          },
+          "market": {
+            "title": "Market",
+            "type": "string"
+          },
+          "player_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Key"
+          },
+          "player_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Name"
+          },
+          "side": {
+            "title": "Side",
+            "type": "string"
+          },
+          "simulated": {
+            "title": "Simulated",
+            "type": "number"
+          },
+          "stat": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stat"
+          }
+        },
+        "required": [
+          "kind",
+          "market",
+          "bet",
+          "player_key",
+          "player_name",
+          "stat",
+          "side",
+          "line",
+          "book",
+          "american",
+          "ev",
+          "simulated",
+          "implied",
+          "best_price"
+        ],
+        "title": "SimulationBetRow",
+        "type": "object"
+      },
+      "SimulationBetsResponse": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of"
+          },
+          "bets": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationBetRow"
+            },
+            "title": "Bets",
+            "type": "array"
+          },
+          "book": {
+            "title": "Book",
+            "type": "string"
+          },
+          "lineup_changed": {
+            "default": false,
+            "title": "Lineup Changed",
+            "type": "boolean"
+          },
+          "props_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Props Message"
+          },
+          "props_unavailable": {
+            "default": false,
+            "title": "Props Unavailable",
+            "type": "boolean"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "score_targeted": {
+            "default": false,
+            "title": "Score Targeted",
+            "type": "boolean"
+          },
+          "stale": {
+            "default": false,
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "stale_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stale Message"
+          }
+        },
+        "required": [
+          "run_id",
+          "book",
+          "as_of",
+          "stale",
+          "stale_message",
+          "props_unavailable",
+          "props_message",
+          "lineup_changed",
+          "score_targeted",
+          "bets"
+        ],
+        "title": "SimulationBetsResponse",
+        "type": "object"
+      },
+      "SimulationGameResponse": {
+        "properties": {
+          "away_score": {
+            "title": "Away Score",
+            "type": "integer"
+          },
+          "home_score": {
+            "title": "Home Score",
+            "type": "integer"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/OneGamePlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "n",
+          "away_score",
+          "home_score",
+          "players"
+        ],
+        "title": "SimulationGameResponse",
+        "type": "object"
+      },
+      "SimulationPlayer": {
+        "properties": {
+          "default_minutes": {
+            "title": "Default Minutes",
+            "type": "number"
+          },
+          "gtd": {
+            "default": false,
+            "title": "Gtd",
+            "type": "boolean"
+          },
+          "in_rotation": {
+            "default": true,
+            "title": "In Rotation",
+            "type": "boolean"
+          },
+          "injury_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Injury Status"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "starter": {
+            "title": "Starter",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "position",
+          "starter",
+          "gtd",
+          "injury_status",
+          "default_minutes",
+          "in_rotation"
+        ],
+        "title": "SimulationPlayer",
+        "type": "object"
+      },
+      "SimulationRunRequest": {
+        "properties": {
+          "minutes": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Minutes",
+            "type": "object"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScoreTargetIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "SimulationRunRequest",
+        "type": "object"
+      },
+      "SimulationRunResponse": {
+        "properties": {
+          "as_of": {
+            "title": "As Of",
+            "type": "string"
+          },
+          "away_score": {
+            "title": "Away Score",
+            "type": "number"
+          },
+          "away_win_pct": {
+            "title": "Away Win Pct",
+            "type": "number"
+          },
+          "box_score": {
+            "items": {
+              "$ref": "#/components/schemas/BoxScoreRow"
+            },
+            "title": "Box Score",
+            "type": "array"
+          },
+          "cover_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cover Pct"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/EngineInfo"
+          },
+          "home_margin": {
+            "title": "Home Margin",
+            "type": "number"
+          },
+          "home_score": {
+            "title": "Home Score",
+            "type": "number"
+          },
+          "home_win_pct": {
+            "title": "Home Win Pct",
+            "type": "number"
+          },
+          "lineup_changed": {
+            "default": false,
+            "title": "Lineup Changed",
+            "type": "boolean"
+          },
+          "margin_hist": {
+            "items": {
+              "$ref": "#/components/schemas/HistBin"
+            },
+            "title": "Margin Hist",
+            "type": "array"
+          },
+          "market_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Margin"
+          },
+          "market_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Total"
+          },
+          "odds_as_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odds As Of"
+          },
+          "over_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Over Pct"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "runs": {
+            "title": "Runs",
+            "type": "integer"
+          },
+          "setup": {
+            "additionalProperties": true,
+            "title": "Setup",
+            "type": "object"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          },
+          "total_hist": {
+            "items": {
+              "$ref": "#/components/schemas/HistBin"
+            },
+            "title": "Total Hist",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "runs",
+          "as_of",
+          "engine",
+          "setup",
+          "away_score",
+          "home_score",
+          "away_win_pct",
+          "home_win_pct",
+          "home_margin",
+          "total",
+          "cover_pct",
+          "over_pct",
+          "market_margin",
+          "market_total",
+          "margin_hist",
+          "total_hist",
+          "box_score",
+          "lineup_changed",
+          "odds_as_of"
+        ],
+        "title": "SimulationRunResponse",
+        "type": "object"
+      },
+      "SimulationSetupResponse": {
+        "properties": {
+          "away": {
+            "$ref": "#/components/schemas/SimulationTeamSetup"
+          },
+          "books": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Books",
+            "type": "array"
+          },
+          "engine": {
+            "$ref": "#/components/schemas/EngineInfo"
+          },
+          "espn_event_id": {
+            "title": "Espn Event Id",
+            "type": "string"
+          },
+          "game_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Game Date"
+          },
+          "home": {
+            "$ref": "#/components/schemas/SimulationTeamSetup"
+          },
+          "market_margin": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Margin"
+          },
+          "market_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Market Total"
+          },
+          "start_time_et": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Time Et"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "espn_event_id",
+          "status",
+          "start_time_et",
+          "game_date",
+          "away",
+          "home",
+          "market_margin",
+          "market_total",
+          "books",
+          "engine"
+        ],
+        "title": "SimulationSetupResponse",
+        "type": "object"
+      },
+      "SimulationTeamSetup": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          }
+        },
+        "required": [
+          "abbrev",
+          "name",
+          "players"
+        ],
+        "title": "SimulationTeamSetup",
         "type": "object"
       },
       "StatLine": {
@@ -20466,6 +21239,204 @@
           }
         },
         "summary": "Nba Scoreboard Today",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
+    "/api/nba/simulations/runs/{run_id}/bets": {
+      "get": {
+        "operationId": "nba_simulation_bets_api_nba_simulations_runs__run_id__bets_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "book",
+            "required": true,
+            "schema": {
+              "maxLength": 32,
+              "minLength": 2,
+              "title": "Book",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationBetsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Simulation Bets",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
+    "/api/nba/simulations/runs/{run_id}/games/{n}": {
+      "get": {
+        "operationId": "nba_simulation_game_api_nba_simulations_runs__run_id__games__n__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "n",
+            "required": true,
+            "schema": {
+              "title": "N",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationGameResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Simulation Game",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
+    "/api/nba/simulations/{espn_event_id}": {
+      "post": {
+        "operationId": "nba_simulation_run_api_nba_simulations__espn_event_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "espn_event_id",
+            "required": true,
+            "schema": {
+              "title": "Espn Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationRunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Simulation Run",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
+    "/api/nba/simulations/{espn_event_id}/setup": {
+      "get": {
+        "operationId": "nba_simulation_setup_api_nba_simulations__espn_event_id__setup_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "espn_event_id",
+            "required": true,
+            "schema": {
+              "title": "Espn Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationSetupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Simulation Setup",
         "tags": [
           "nba"
         ]
