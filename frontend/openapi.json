@@ -12138,6 +12138,13 @@
               }
             ]
           },
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/PlayerProfileSeasonLine"
+            },
+            "title": "Seasons",
+            "type": "array"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -12174,6 +12181,7 @@
           "bio",
           "season",
           "career",
+          "seasons",
           "games"
         ],
         "title": "PlayerProfileResponse",
@@ -12315,6 +12323,156 @@
           "label"
         ],
         "title": "PlayerProfileSeason",
+        "type": "object"
+      },
+      "PlayerProfileSeasonLine": {
+        "properties": {
+          "apg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Apg"
+          },
+          "bpg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bpg"
+          },
+          "fg3_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg3 Pct"
+          },
+          "fg_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fg Pct"
+          },
+          "ft_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ft Pct"
+          },
+          "gp": {
+            "title": "Gp",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mpg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mpg"
+          },
+          "ppg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ppg"
+          },
+          "rpg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rpg"
+          },
+          "spg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spg"
+          },
+          "team_abbrev": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Team Abbrev"
+          },
+          "ts_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts Pct"
+          }
+        },
+        "required": [
+          "gp",
+          "ppg",
+          "rpg",
+          "apg",
+          "spg",
+          "bpg",
+          "mpg",
+          "fg_pct",
+          "fg3_pct",
+          "ft_pct",
+          "ts_pct",
+          "label",
+          "team_abbrev"
+        ],
+        "title": "PlayerProfileSeasonLine",
         "type": "object"
       },
       "StatLine": {

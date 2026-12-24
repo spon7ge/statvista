@@ -249,6 +249,7 @@ async def test_espn_down_still_returns_season_and_games(monkeypatch):
     profile = await get_player_profile("cooper-flagg")
     assert profile.bio is None
     assert profile.career is None
+    assert profile.seasons == []
     assert profile.season is not None
     assert profile.games
 
@@ -343,6 +344,21 @@ async def test_career_from_traded_player_fixture(monkeypatch, tmp_path):
     assert profile.team_abbrev == "LAL"
     assert profile.bio is not None
     assert profile.bio.jersey == "77"
+    split = next(row for row in profile.seasons if row.label == "2024-25")
+    assert split.team_abbrev == "TOT"
+    assert split.gp == 50
+    assert split.ppg == 28.2
+    assert [row.label for row in profile.seasons] == [
+        "2026-27",
+        "2025-26",
+        "2024-25",
+        "2023-24",
+        "2022-23",
+        "2021-22",
+        "2020-21",
+        "2019-20",
+        "2018-19",
+    ]
 
 
 @pytest.mark.asyncio
@@ -365,6 +381,19 @@ async def test_flagg_career_matches_fixture_totals(monkeypatch):
     assert profile.bio.birth_date == "2006-12-21"
     assert profile.bio.position == "F"
     assert profile.bio.jersey == "32"
+    assert [row.label for row in profile.seasons] == ["2026-27", "2025-26"]
+    current, rookie = profile.seasons
+    assert current.team_abbrev == "DAL"
+    assert current.gp == 27
+    assert current.ppg == 26.7
+    assert current.rpg == 6.9
+    assert current.apg == 7.7
+    assert current.ts_pct == 60.8
+    assert rookie.team_abbrev == "DAL"
+    assert rookie.gp == 70
+    assert rookie.ppg == 21.0
+    # 2025-26 totals: 1473 PTS, 1194 FGA, 342 FTA
+    assert rookie.ts_pct == 54.8
 
 
 @pytest.mark.asyncio

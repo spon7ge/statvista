@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { CHROME_GAMES_MAIN, CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { NBA_GAME_WRAP } from "@/features/basketball/game/nbaGameLayout";
@@ -25,6 +25,8 @@ const STAT_GRID =
 type Profile = ApiNbaPlayerProfile;
 type Game = Profile["games"][number];
 type Averages = NonNullable<Profile["career"]>;
+type SeasonLine = Profile["seasons"][number];
+type ProfileTab = "overview" | "stats";
 
 function BackLink() {
   const navigate = useNavigate();
@@ -167,6 +169,114 @@ function madeAtt(made: number | null, att: number | null): string {
   return `${Math.round(made)}/${Math.round(att)}`;
 }
 
+function ProfileTabs({
+  tab,
+  onSelect,
+}: {
+  tab: ProfileTab;
+  onSelect: (tab: ProfileTab) => void;
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="Player profile"
+      className="flex items-center justify-center gap-1 border-b border-line"
+    >
+      {(
+        [
+          ["overview", "Overview"],
+          ["stats", "Stats"],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={tab === id}
+          className={`border-b-2 px-5 py-2 text-[18px] font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4 ${
+            tab === id
+              ? "border-c4 text-c3"
+              : "border-transparent text-c3 hover:text-c4"
+          }`}
+          onClick={() => onSelect(id)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function SeasonStats({ seasons }: { seasons: SeasonLine[] }) {
+  if (seasons.length === 0) {
+    return (
+      <section className="overflow-clip rounded-[16px] border border-line bg-c2 px-[13px] py-[9px]">
+        <h2 className="font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
+          Career averages
+        </h2>
+        <p className="py-[13px] text-[18px] text-c3">Season stats unavailable</p>
+      </section>
+    );
+  }
+  const columns = [
+    ["label", "Season"],
+    ["team_abbrev", "Team"],
+    ["gp", "GP"],
+    ["ppg", "PPG"],
+    ["rpg", "RPG"],
+    ["apg", "APG"],
+    ["spg", "SPG"],
+    ["bpg", "BPG"],
+    ["mpg", "MPG"],
+    ["fg_pct", "FG%"],
+    ["fg3_pct", "3P%"],
+    ["ft_pct", "FT%"],
+    ["ts_pct", "TS%"],
+  ] as const;
+  return (
+    <section className="overflow-clip rounded-[16px] border border-line bg-c2">
+      <h2 className="px-[13px] py-[9px] font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
+        Career averages
+      </h2>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] border-collapse text-center text-[18px] text-c3">
+          <thead>
+            <tr className="border-b border-line">
+              {columns.map(([key, label]) => (
+                <th
+                  key={key}
+                  scope="col"
+                  className="px-[9px] py-[9px] text-[14px] font-medium opacity-80"
+                >
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {seasons.map((row) => (
+              <tr key={`${row.label}-${row.team_abbrev ?? ""}`} className="border-b border-line last:border-b-0">
+                {columns.map(([key]) => (
+                  <td
+                    key={key}
+                    className={`px-[9px] py-[9px] tabular-nums ${
+                      key === "label" || key === "team_abbrev" ? "whitespace-nowrap" : ""
+                    }`}
+                  >
+                    {key === "label" || key === "team_abbrev" || key === "gp"
+                      ? dash(row[key])
+                      : oneDecimal(row[key])}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
 function ProfileBody({ profile }: { profile: Profile }) {
   const color = resolveNbaTeamColor(profile.team_abbrev ?? "", "#1e1c16");
   const ink = slabInk(color);
@@ -175,6 +285,15 @@ function ProfileBody({ profile }: { profile: Profile }) {
     (profile.team_abbrev ? nbaTeamName(profile.team_abbrev, profile.team_abbrev) : "");
   const latest = profile.games[0] ?? null;
   const bio = profile.bio;
+  const [params, setParams] = useSearchParams();
+  const tab: ProfileTab = params.get("tab") === "stats" ? "stats" : "overview";
+
+  function selectTab(next: ProfileTab) {
+    const search = new URLSearchParams(params);
+    if (next === "overview") search.delete("tab");
+    else search.set("tab", next);
+    setParams(search, { replace: true });
+  }
 
   return (
     <>
@@ -201,6 +320,11 @@ function ProfileBody({ profile }: { profile: Profile }) {
         </div>
       </header>
 
+      <ProfileTabs tab={tab} onSelect={selectTab} />
+
+      {tab === "stats" ? (
+        <SeasonStats seasons={profile.seasons ?? []} />
+      ) : (
       <div className="grid grid-cols-1 gap-[13px] @min-[648px]/game:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-[13px]">
           {bio ? (
@@ -351,10 +475,10 @@ function ProfileBody({ profile }: { profile: Profile }) {
                     <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 text-center">
                       {(
                         [
+                          ["MIN", game.min == null ? null : Math.round(game.min)],
                           ["PTS", game.pts],
                           ["REB", game.reb],
                           ["AST", game.ast],
-                          ["3PM", game.fg3m],
                         ] as const
                       ).map(([label, value]) => (
                         <div key={label}>
@@ -372,6 +496,7 @@ function ProfileBody({ profile }: { profile: Profile }) {
           </section>
         </div>
       </div>
+      )}
     </>
   );
 }

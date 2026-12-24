@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NbaPlayerProfilePage } from "./NbaPlayerProfilePage";
@@ -46,6 +47,38 @@ const FLAG = {
     ft_pct: 84.8,
     ts_pct: 56.6,
   },
+  seasons: [
+    {
+      label: "2026-27",
+      team_abbrev: "DAL",
+      gp: 27,
+      ppg: 26.7,
+      rpg: 6.9,
+      apg: 7.7,
+      spg: 2.1,
+      bpg: 1.0,
+      mpg: 35.1,
+      fg_pct: 48.9,
+      fg3_pct: 30.7,
+      ft_pct: 87.8,
+      ts_pct: 60.8,
+    },
+    {
+      label: "2025-26",
+      team_abbrev: "DAL",
+      gp: 70,
+      ppg: 21.0,
+      rpg: 6.7,
+      apg: 4.5,
+      spg: 1.2,
+      bpg: 0.9,
+      mpg: 33.5,
+      fg_pct: 46.8,
+      fg3_pct: 29.5,
+      ft_pct: 82.7,
+      ts_pct: 54.8,
+    },
+  ],
   games: [
     {
       date: "2026-12-22",
@@ -109,6 +142,11 @@ describe("NbaPlayerProfilePage", () => {
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => FLAG });
     renderProfile();
     expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Stats" })).toBeInTheDocument();
     expect(screen.getAllByText("Mavericks").length).toBeGreaterThan(0);
     expect(screen.getByText("Position")).toBeInTheDocument();
     expect(screen.getByText("2026-27 Regular Season")).toBeInTheDocument();
@@ -129,6 +167,17 @@ describe("NbaPlayerProfilePage", () => {
     expect(screen.getAllByText("W 128-118").length).toBeGreaterThan(0);
     expect(screen.getByText("Tue, Dec 22")).toBeInTheDocument();
     expect(screen.getByText("Dec 21, 2006")).toBeInTheDocument();
+    const lastFive = screen.getByRole("heading", { name: "Last 5 Games" }).closest("section");
+    expect(lastFive).not.toBeNull();
+    const lastFiveStats = within(lastFive as HTMLElement);
+    expect(lastFiveStats.getAllByText(/^(MIN|PTS|REB|AST|3PM)$/).map((node) => node.textContent)).toEqual([
+      "MIN",
+      "PTS",
+      "REB",
+      "AST",
+    ]);
+    expect(lastFiveStats.getByText("37")).toBeInTheDocument();
+    expect(lastFiveStats.queryByText("3PM")).not.toBeInTheDocument();
     for (const title of [
       "2026-27 Regular Season",
       "Career Regular Season",
@@ -140,6 +189,23 @@ describe("NbaPlayerProfilePage", () => {
         "tracking-normal",
       );
     }
+  });
+
+  it("shows each season average on the Stats tab", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => FLAG });
+    renderProfile();
+    expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Stats" }));
+    expect(screen.getByRole("tab", { name: "Stats" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
+    expect(screen.getByText("2026-27")).toBeInTheDocument();
+    expect(screen.getByText("2025-26")).toBeInTheDocument();
+    expect(screen.getByText("21.0")).toBeInTheDocument();
+    expect(screen.getByText("70")).toBeInTheDocument();
   });
 
   it("shows Rookie for zero years of experience", async () => {

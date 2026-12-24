@@ -31,6 +31,7 @@ from app.domains.nba.schemas_player_profile import (
     PlayerProfileGame,
     PlayerProfileResponse,
     PlayerProfileSeason,
+    PlayerProfileSeasonLine,
 )
 from app.providers.espn.nba_roster import (
     ESPN_ROSTER_URL,
@@ -52,6 +53,38 @@ _COMPETITIVE = {"Regular Season", "Playoffs"}
 _DOB = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
 _ORDINAL_SEASON = re.compile(r"^(\d+)")
 _HEIGHT_SPACE = re.compile(r"'\s+")
+_ESPN_TEAM_ABBREV = {
+    "1": "ATL",
+    "2": "BOS",
+    "3": "NOP",
+    "4": "CHI",
+    "5": "CLE",
+    "6": "DAL",
+    "7": "DEN",
+    "8": "DET",
+    "9": "GSW",
+    "10": "HOU",
+    "11": "IND",
+    "12": "LAC",
+    "13": "LAL",
+    "14": "MIA",
+    "15": "MIL",
+    "16": "MIN",
+    "17": "BKN",
+    "18": "NYK",
+    "19": "ORL",
+    "20": "PHI",
+    "21": "PHX",
+    "22": "POR",
+    "23": "SAC",
+    "24": "SAS",
+    "25": "OKC",
+    "26": "UTA",
+    "27": "WAS",
+    "28": "TOR",
+    "29": "MEM",
+    "30": "CHA",
+}
 
 
 class EspnUnavailable(Exception):
@@ -84,6 +117,7 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
 
     bio = _bio(bio_payload, roster_athlete) if bio_payload is not None else None
     career = _career(stats_payload) if stats_payload is not None else None
+    seasons = _seasons(stats_payload) if stats_payload is not None else []
 
     newest = rows[0] if rows else None
     name = _name(bio_payload, newest, key)
@@ -107,6 +141,7 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
         bio=bio,
         season=season_line,
         career=career,
+        seasons=seasons,
         games=games,
     )
 
@@ -222,6 +257,99 @@ def _career(payload: dict) -> PlayerProfileAverages | None:
         ft_pct=_float(values.get("freeThrowPct")),
         ts_pct=ts_pct,
     )
+
+
+def _stat_map(names: Any, values: Any) -> dict[str, Any]:
+    if not isinstance(names, list) or not isinstance(values, list):
+        return {}
+    return {
+        str(name): values[i] if i < len(values) else None
+        for i, name in enumerate(names)
+    }
+
+
+def _averages_from_maps(
+    avgs: dict[str, Any],
+    totals: dict[str, Any] | None,
+) -> PlayerProfileAverages | None:
+    gp = _int(avgs.get("gamesPlayed"))
+    if gp is None:
+        return None
+    ts_pct = None
+    if totals:
+        _fgm, fga = _made_attempted(totals.get("fieldGoalsMade-fieldGoalsAttempted"))
+        _ftm, fta = _made_attempted(totals.get("freeThrowsMade-freeThrowsAttempted"))
+        ts_pct = _ts_pct(_float(totals.get("points")), fga, fta)
+    return PlayerProfileAverages(
+        gp=gp,
+        ppg=_float(avgs.get("avgPoints")),
+        rpg=_float(avgs.get("avgRebounds")),
+        apg=_float(avgs.get("avgAssists")),
+        spg=_float(avgs.get("avgSteals")),
+        bpg=_float(avgs.get("avgBlocks")),
+        mpg=_float(avgs.get("avgMinutes")),
+        fg_pct=_float(avgs.get("fieldGoalPct")),
+        fg3_pct=_float(avgs.get("threePointFieldGoalPct")),
+        ft_pct=_float(avgs.get("freeThrowPct")),
+        ts_pct=ts_pct,
+    )
+
+
+def _season_rows(category: dict | None) -> list[dict[str, Any]]:
+    if category is None:
+        return []
+    rows = category.get("statistics")
+    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
+def _is_totals_row(row: dict[str, Any]) -> bool:
+    slug = str(row.get("teamSlug") or "")
+    return slug.casefold().endswith("totals")
+
+
+def _season_key(row: dict[str, Any]) -> tuple[int, str]:
+    season = row.get("season") if isinstance(row.get("season"), dict) else {}
+    year = _int(season.get("year")) or 0
+    label = _text(season.get("displayName")) or str(year)
+    return year, label
+
+
+def _seasons(payload: dict) -> list[PlayerProfileSeasonLine]:
+    averages = _category(payload, "averages")
+    totals_cat = _category(payload, "totals")
+    avg_names = averages.get("names") if averages else None
+    total_names = totals_cat.get("names") if totals_cat else None
+    grouped: dict[tuple[int, str], list[dict[str, Any]]] = {}
+    for row in _season_rows(averages):
+        grouped.setdefault(_season_key(row), []).append(row)
+    totals_by_key: dict[tuple[tuple[int, str], str], dict[str, Any]] = {}
+    for row in _season_rows(totals_cat):
+        totals_by_key[(_season_key(row), str(row.get("teamSlug") or ""))] = _stat_map(
+            total_names, row.get("stats")
+        )
+
+    lines: list[PlayerProfileSeasonLine] = []
+    for key in sorted(grouped, reverse=True):
+        rows = grouped[key]
+        chosen = next((row for row in rows if _is_totals_row(row)), None)
+        picked = [chosen] if chosen is not None else rows
+        for row in picked:
+            averages_line = _averages_from_maps(
+                _stat_map(avg_names, row.get("stats")),
+                totals_by_key.get((key, str(row.get("teamSlug") or ""))),
+            )
+            if averages_line is None:
+                continue
+            team_id = str(row.get("teamId") or "")
+            team_abbrev = "TOT" if _is_totals_row(row) else _ESPN_TEAM_ABBREV.get(team_id)
+            lines.append(
+                PlayerProfileSeasonLine(
+                    label=key[1],
+                    team_abbrev=team_abbrev,
+                    **averages_line.model_dump(),
+                )
+            )
+    return lines
 
 
 def _season(rows: list[dict[str, Any]]) -> PlayerProfileSeason | None:

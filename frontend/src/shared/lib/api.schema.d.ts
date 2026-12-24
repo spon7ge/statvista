@@ -3575,6 +3575,8 @@ export interface components {
             /** Name */
             name: string;
             season: components["schemas"]["PlayerProfileSeason"] | null;
+            /** Seasons */
+            seasons: components["schemas"]["PlayerProfileSeasonLine"][];
             /** Slug */
             slug: string;
             /** Team Abbrev */
@@ -3606,6 +3608,35 @@ export interface components {
             rpg: number | null;
             /** Spg */
             spg: number | null;
+            /** Ts Pct */
+            ts_pct: number | null;
+        };
+        /** PlayerProfileSeasonLine */
+        PlayerProfileSeasonLine: {
+            /** Apg */
+            apg: number | null;
+            /** Bpg */
+            bpg: number | null;
+            /** Fg3 Pct */
+            fg3_pct: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Ft Pct */
+            ft_pct: number | null;
+            /** Gp */
+            gp: number;
+            /** Label */
+            label: string;
+            /** Mpg */
+            mpg: number | null;
+            /** Ppg */
+            ppg: number | null;
+            /** Rpg */
+            rpg: number | null;
+            /** Spg */
+            spg: number | null;
+            /** Team Abbrev */
+            team_abbrev: string | null;
             /** Ts Pct */
             ts_pct: number | null;
         };

@@ -41,6 +41,11 @@ class PlayerProfileSeason(PlayerProfileAverages):
     label: str
 
 
+class PlayerProfileSeasonLine(PlayerProfileAverages):
+    label: str
+    team_abbrev: str | None = None
+
+
 class PlayerProfileGame(BaseModel):
     model_config = _RESPONSE_CONFIG
 
@@ -80,4 +85,5 @@ class PlayerProfileResponse(BaseModel):
     bio: PlayerProfileBio | None = None
     season: PlayerProfileSeason | None = None
     career: PlayerProfileAverages | None = None
+    seasons: list[PlayerProfileSeasonLine] = Field(default_factory=list)
     games: list[PlayerProfileGame] = Field(default_factory=list)
