@@ -71,7 +71,13 @@ WITH on_slate AS (
 tipped AS (
     SELECT * FROM on_slate
     WHERE tip_at IS NOT NULL
-      AND tip_at <= CAST(:now AS timestamptz)
+      AND (
+            tip_at <= CAST(:now AS timestamptz)
+            OR (
+                CAST(:upcoming AS boolean)
+                AND tip_at > CAST(:now AS timestamptz)
+            )
+          )
 ),
 hist AS (
     SELECT
@@ -272,6 +278,7 @@ class PgStore:
         event_id: str | None = None,
         tip: datetime | None = None,
         books: str | None = None,
+        upcoming: bool = False,
     ) -> list[dict[str, Any]]:
         params = {
             "league": league,
@@ -281,6 +288,7 @@ class PgStore:
             "event_id": event_id,
             "tip": tip,
             "books": books,
+            "upcoming": upcoming,
         }
         with self._connect() as conn:
             rows = conn.execute(text(_CLOSING), params).mappings()

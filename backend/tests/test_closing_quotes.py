@@ -59,3 +59,32 @@ def test_closing_memo_and_a_down_api(monkeypatch):
     clock["now"] = 1001
     odds_api.get_closing_quotes("nba", "2026-12-16")
     assert calls == [0.0, 1000, 1001]
+
+
+def test_closing_fetch_sends_kind_and_upcoming_and_caches_game_for_a_minute(monkeypatch):
+    odds_api.clear_memo()
+    seen: list[dict[str, str]] = []
+    clock = {"now": 0.0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json={"outcomes": [_outcome()]})
+
+    monkeypatch.setattr(odds_api, "_http", httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setattr(odds_api.time, "monotonic", lambda: clock["now"])
+
+    odds_api.get_closing_quotes("nba", "2026-12-16")
+    assert seen[0]["kind"] == "prop"
+    assert seen[0].get("upcoming") in {None, "false"}
+
+    odds_api.get_closing_quotes("nba", "2026-12-16", kind="game", upcoming=True)
+    assert seen[1]["kind"] == "game"
+    assert seen[1]["upcoming"] == "true"
+
+    clock["now"] = 30
+    odds_api.get_closing_quotes("nba", "2026-12-16", kind="game", upcoming=True)
+    assert len(seen) == 2
+
+    clock["now"] = 61
+    odds_api.get_closing_quotes("nba", "2026-12-16", kind="game", upcoming=True)
+    assert len(seen) == 3

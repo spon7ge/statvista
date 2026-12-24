@@ -201,6 +201,7 @@ def quotes_closing(
     books: str | None = None,
     event_id: str | None = None,
     tip: str | None = None,
+    upcoming: str | None = None,
 ) -> JSONResponse:
     """Closing lines from Postgres history. This does not read Redis."""
     _authorized(request)
@@ -210,6 +211,7 @@ def quotes_closing(
     book_filter = _books(books)
     event = event_id.strip() if event_id else None
     tip_at = _tip(tip, event)
+    include_upcoming = _flag("upcoming", upcoming, False)
     book_csv = ",".join(sorted(book_filter)) if book_filter else None
     try:
         outcomes = request.app.state.pg_store.closing(
@@ -220,6 +222,7 @@ def quotes_closing(
             event_id=event,
             tip=tip_at,
             books=book_csv,
+            upcoming=include_upcoming,
         )
     except Exception as exc:
         logger.exception("closing quotes unavailable")

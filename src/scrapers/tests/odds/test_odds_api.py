@@ -576,3 +576,87 @@ def test_closing_auth_and_params(api_db) -> None:
     )
     assert tip.status_code == 400
     assert tip.json()["error"]["message"] == "tip is only valid with event_id"
+
+
+def _seed_upcoming_game(engine) -> None:
+    run = "22222222-2222-2222-2222-222222222222"
+    tip = datetime(2026, 12, 17, 3, 0, tzinfo=timezone.utc)
+    opened = tip - timedelta(hours=6)
+    moved = tip - timedelta(hours=2)
+
+    with engine.begin() as conn:
+        quote_id = conn.execute(
+            text(
+                """
+                INSERT INTO odds.quote_current (
+                    quote_key, league, kind, book, book_event_id, start_time,
+                    home_team, away_team, market_raw, subject_name, side, line,
+                    is_main, pricing, price_american, scraped_at, first_seen_at, changed_at
+                ) VALUES (
+                    'gsw-spread', 'nba', 'game', 'draftkings', 'game-upcoming', :start,
+                    'MIL', 'GSW', 'spread', NULL, 'away', 4.5,
+                    TRUE, 'american', -108, :moved, :opened, :moved
+                )
+                RETURNING quote_id
+                """
+            ),
+            {"start": tip, "opened": opened, "moved": moved},
+        ).scalar_one()
+        conn.execute(
+            text(
+                """
+                INSERT INTO odds.quote_history (
+                    quote_id, scraped_at, change_type, line, is_main,
+                    price_american, run_id
+                ) VALUES
+                    (:quote_id, :opened, 'open', 3.5, TRUE, -110, :run),
+                    (:quote_id, :moved, 'change', 4.5, TRUE, -108, :run)
+                """
+            ),
+            {
+                "quote_id": quote_id,
+                "opened": opened,
+                "moved": moved,
+                "run": run,
+            },
+        )
+
+
+def test_closing_hides_an_upcoming_game_by_default(api_db) -> None:
+    _seed_upcoming_game(api_db)
+    app = _app(lambda: datetime(2026, 12, 17, 1, 0, tzinfo=timezone.utc))
+    response = _get(
+        app,
+        "/v1/quotes/closing",
+        params={"league": "nba", "date": "2026-12-16", "kind": "game"},
+        headers={"Authorization": f"Bearer {_TOKEN}"},
+    )
+    assert response.status_code == 200
+    assert response.json()["outcomes"] == []
+
+
+def test_closing_upcoming_returns_the_opener_before_tip(api_db) -> None:
+    _seed_upcoming_game(api_db)
+    app = _app(lambda: datetime(2026, 12, 17, 1, 0, tzinfo=timezone.utc))
+    response = _get(
+        app,
+        "/v1/quotes/closing",
+        params={
+            "league": "nba",
+            "date": "2026-12-16",
+            "kind": "game",
+            "upcoming": "true",
+        },
+        headers={"Authorization": f"Bearer {_TOKEN}"},
+    )
+    assert response.status_code == 200
+    outcomes = response.json()["outcomes"]
+    assert len(outcomes) == 1
+    row = outcomes[0]
+    assert row["book"] == "draftkings"
+    assert row["market_raw"] == "spread"
+    assert row["side"] == "away"
+    assert row["open"]["line"] == 3.5
+    assert row["open"]["price_american"] == -110
+    assert row["closing"]["line"] == 4.5
+    assert row["closing"]["price_american"] == -108

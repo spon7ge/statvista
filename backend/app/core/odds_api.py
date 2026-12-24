@@ -21,9 +21,10 @@ logger = logging.getLogger(__name__)
 _MEMO_SECONDS = 10.0
 _CLOSING_MEMO_SECONDS = 600.0
 _CLOSING_FINAL_SECONDS = 86400.0
+_CLOSING_GAME_SECONDS = 60.0
 _LOG_EVERY_SECONDS = 30.0
 _memo: dict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = {}
-_closing_memo: dict[tuple[str, str, str, str], tuple[float, list[dict[str, Any]]]] = {}
+_closing_memo: dict[tuple[str, str, str, str, str, str], tuple[float, list[dict[str, Any]]]] = {}
 _last_unavailable = 0.0
 _http: httpx.Client | None = None
 
@@ -48,15 +49,35 @@ def get_closing_quotes(
     *,
     event_id: str | None = None,
     tip: str | None = None,
+    kind: str = "prop",
+    upcoming: bool = False,
 ) -> list[dict[str, Any]]:
     """Closing lines for a slate. Empty when the odds API is down. Failures are not cached."""
-    key = (league.strip().lower(), date, event_id or "", tip or "")
+    kind_name = kind.strip().lower() or "prop"
+    key = (
+        league.strip().lower(),
+        date,
+        event_id or "",
+        tip or "",
+        kind_name,
+        "1" if upcoming else "0",
+    )
     now = time.monotonic()
     cached = _closing_memo.get(key)
-    ttl = _CLOSING_FINAL_SECONDS if _tip_has_passed(tip) else _CLOSING_MEMO_SECONDS
+    if kind_name == "game":
+        ttl = _CLOSING_GAME_SECONDS
+    else:
+        ttl = _CLOSING_FINAL_SECONDS if _tip_has_passed(tip) else _CLOSING_MEMO_SECONDS
     if cached is not None and now - cached[0] < ttl:
         return cached[1]
-    rows = _fetch_closing(key[0], date, event_id=event_id, tip=tip)
+    rows = _fetch_closing(
+        key[0],
+        date,
+        event_id=event_id,
+        tip=tip,
+        kind=kind_name,
+        upcoming=upcoming,
+    )
     if rows is None:
         return []
     _closing_memo[key] = (now, rows)
@@ -125,15 +146,19 @@ def _fetch_closing(
     *,
     event_id: str | None,
     tip: str | None,
+    kind: str = "prop",
+    upcoming: bool = False,
 ) -> list[dict[str, Any]] | None:
     headers = {}
     if ODDS_API_TOKEN:
         headers["Authorization"] = f"Bearer {ODDS_API_TOKEN}"
-    params: dict[str, str] = {"league": league, "date": date, "kind": "prop"}
+    params: dict[str, str] = {"league": league, "date": date, "kind": kind}
     if event_id:
         params["event_id"] = event_id
     if tip:
         params["tip"] = tip
+    if upcoming:
+        params["upcoming"] = "true"
     try:
         response = client().get(
             f"{ODDS_API_URL}/v1/quotes/closing",
