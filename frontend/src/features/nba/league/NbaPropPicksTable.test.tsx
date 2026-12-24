@@ -221,7 +221,13 @@ describe("NbaPropPicksTable", () => {
     );
     let odds = screen.getByTestId("odds-cell");
     expect(odds.querySelector('svg[aria-label="HARDROCK"]')).toBeTruthy();
+    expect(
+      odds.querySelector('svg[aria-label="HARDROCK"] path'),
+    ).toHaveAttribute("fill", "#6A46F3");
     expect(odds.querySelector('svg[aria-label="FANATICS"]')).toBeTruthy();
+    expect(
+      odds.querySelector('svg[aria-label="FANATICS"] path'),
+    ).toHaveAttribute("fill", "#D14A39");
     expect(within(odds).queryByText("HR")).not.toBeInTheDocument();
     expect(within(odds).queryByText("FAN")).not.toBeInTheDocument();
 
@@ -240,8 +246,18 @@ describe("NbaPropPicksTable", () => {
     );
     odds = screen.getByTestId("odds-cell");
     expect(odds.querySelector('svg[aria-label="BETRIVERS"]')).toBeTruthy();
+    expect(
+      odds.querySelector('svg[aria-label="BETRIVERS"] path'),
+    ).toHaveAttribute("fill", "#FDB61B");
     expect(odds.querySelector('svg[aria-label="THESCOREBET"]')).toBeTruthy();
+    expect(
+      odds.querySelector('svg[aria-label="THESCOREBET"] path'),
+    ).toHaveAttribute("fill", "#016EFF");
     expect(odds.querySelector('svg[aria-label="Fliff"]')).toBeTruthy();
+    expect(odds.querySelector('svg[aria-label="Fliff"] path')).toHaveAttribute(
+      "fill",
+      "#42E359",
+    );
     expect(within(odds).queryByText("BR")).not.toBeInTheDocument();
     expect(within(odds).queryByText("SCR")).not.toBeInTheDocument();
     expect(within(odds).queryByText("FLF")).not.toBeInTheDocument();

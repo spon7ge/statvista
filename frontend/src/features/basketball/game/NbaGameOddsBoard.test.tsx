@@ -50,6 +50,7 @@ describe("NbaGameOddsBoard", () => {
     expect(book).toHaveTextContent("Caesars");
     expect(book).toHaveClass("font-bold", "justify-start");
     expect(book.querySelector("svg")).toHaveAttribute("aria-label", "Caesars");
+    expect(book.querySelector("svg path")).toHaveAttribute("fill", "#C5A459");
     expect(
       book.compareDocumentPosition(screen.getByText("MIN")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
@@ -66,6 +67,10 @@ describe("NbaGameOddsBoard", () => {
       "aria-label",
       "HARDROCK",
     );
+    expect(hardrock.querySelector("svg path")).toHaveAttribute(
+      "fill",
+      "#6A46F3",
+    );
 
     rerender(
       <NbaGameOddsBoard detail={detail} boards={[makeBoard("fanatics")]} />,
@@ -75,6 +80,10 @@ describe("NbaGameOddsBoard", () => {
     expect(fanatics.querySelector("svg")).toHaveAttribute(
       "aria-label",
       "FANATICS",
+    );
+    expect(fanatics.querySelector("svg path")).toHaveAttribute(
+      "fill",
+      "#D14A39",
     );
 
     rerender(
@@ -86,6 +95,10 @@ describe("NbaGameOddsBoard", () => {
       "aria-label",
       "BETRIVERS",
     );
+    expect(betrivers.querySelector("svg path")).toHaveAttribute(
+      "fill",
+      "#FDB61B",
+    );
 
     rerender(
       <NbaGameOddsBoard detail={detail} boards={[makeBoard("thescore")]} />,
@@ -96,6 +109,22 @@ describe("NbaGameOddsBoard", () => {
       "aria-label",
       "THESCOREBET",
     );
+    expect(thescore.querySelector("svg path")).toHaveAttribute(
+      "fill",
+      "#016EFF",
+    );
+
+    rerender(
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("betmgm")]} />,
+    );
+    const betmgm = screen.getByTestId("nba-odds-book-betmgm");
+    expect(betmgm.querySelector("svg path")).toHaveAttribute("fill", "#C0A971");
+
+    rerender(
+      <NbaGameOddsBoard detail={detail} boards={[makeBoard("fliff")]} />,
+    );
+    const fliff = screen.getByTestId("nba-odds-book-fliff");
+    expect(fliff.querySelector("svg path")).toHaveAttribute("fill", "#42E359");
   });
 
   it("shows the Bovada mark beside the bold top-left Bovada label", () => {

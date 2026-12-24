@@ -63,6 +63,7 @@ describe("MlbGameOddsBoard", () => {
     expect(book).toHaveTextContent("Caesars");
     expect(book).toHaveClass("font-bold", "justify-start");
     expect(book.querySelector("svg")).toHaveAttribute("aria-label", "Caesars");
+    expect(book.querySelector("svg path")).toHaveAttribute("fill", "#C5A459");
     expect(
       book.compareDocumentPosition(screen.getByText("WSH")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
