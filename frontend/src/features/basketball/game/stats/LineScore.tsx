@@ -33,15 +33,42 @@ function periodLabel(period: number): string {
   return overtime === 1 ? "OT" : `${overtime}OT`;
 }
 
+const REGULATION_QUARTERS = 4;
+
+function padRegulationQuarters(
+  periods: string[],
+  away: Array<number | null | undefined>,
+  home: Array<number | null | undefined>,
+): {
+  periods: string[];
+  away: Array<number | null | undefined>;
+  home: Array<number | null | undefined>;
+} {
+  const nextPeriods = [...periods];
+  const nextAway = [...away];
+  const nextHome = [...home];
+  // Live ESPN lines and play-derived scores only include periods that have started.
+  while (nextPeriods.length < REGULATION_QUARTERS) {
+    nextPeriods.push(String(nextPeriods.length + 1));
+    nextAway.push(null);
+    nextHome.push(null);
+  }
+  return { periods: nextPeriods, away: nextAway, home: nextHome };
+}
+
 export function LineScore({ detail }: { detail: GameDetail }) {
   const server = detail.lineScore;
   const derived = server
     ? null
     : deriveQuarterLinescore(detail.plays, detail.away.score, detail.home.score);
-  const periods =
-    server?.periods ?? derived?.periods.map((row) => periodLabel(row.period)) ?? [];
-  const away = server?.away ?? derived?.periods.map((row) => row.away) ?? [];
-  const home = server?.home ?? derived?.periods.map((row) => row.home) ?? [];
+  const padded = padRegulationQuarters(
+    server?.periods ?? derived?.periods.map((row) => periodLabel(row.period)) ?? [],
+    server?.away ?? derived?.periods.map((row) => row.away) ?? [],
+    server?.home ?? derived?.periods.map((row) => row.home) ?? [],
+  );
+  const periods = padded.periods;
+  const away = padded.away;
+  const home = padded.home;
   const awayTotal =
     detail.away.score ??
     (server ? server.away.reduce<number>((sum, value) => sum + (value ?? 0), 0) : derived?.awayTotal);

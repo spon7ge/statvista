@@ -138,11 +138,17 @@ const enrichedMatchup: ApiMlbLineupMatchupResponse = {
 };
 
 describe("MlbProjectedLineups", () => {
-  it("renders the RotoWire title", () => {
+  it("renders the Projected Starters title", () => {
     renderLineups(<MlbProjectedLineups detail={mlbScheduledDetail} game={lineupGame} />);
     expect(
-      screen.getByRole("heading", { name: /projected rotowire lineups/i }),
+      screen.getByRole("heading", { name: "Projected Starters" }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Projected Lineups" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: /rotowire/i }),
+    ).not.toBeInTheDocument();
     expect(
       screen.getByTestId("mlb-preview-lineups-odds-grid"),
     ).toHaveClass("@[648px]/game:grid-cols-2");

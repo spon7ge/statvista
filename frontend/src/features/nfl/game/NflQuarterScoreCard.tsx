@@ -27,9 +27,33 @@ function cellValue(value: number | null | undefined): string {
   return String(value);
 }
 
+const REGULATION_QUARTERS = 4;
+
+function padRegulationQuarters(
+  periods: string[],
+  away: Array<number | null>,
+  home: Array<number | null>,
+): { periods: string[]; away: Array<number | null>; home: Array<number | null> } {
+  const nextPeriods = [...periods];
+  const nextAway = [...away];
+  const nextHome = [...home];
+  // Live ESPN linescores only include periods that have started.
+  while (nextPeriods.length < REGULATION_QUARTERS) {
+    nextPeriods.push(String(nextPeriods.length + 1));
+    nextAway.push(null);
+    nextHome.push(null);
+  }
+  return { periods: nextPeriods, away: nextAway, home: nextHome };
+}
+
 export function NflQuarterScoreCard({ detail }: { detail: NflGameDetail }) {
   const lineScore = detail.lineScore;
   if (!lineScore) return null;
+  const padded = padRegulationQuarters(
+    lineScore.periods,
+    lineScore.away,
+    lineScore.home,
+  );
 
   return (
     <GameSection className="!p-3" data-testid="nfl-quarter-score-card">
@@ -38,7 +62,7 @@ export function NflQuarterScoreCard({ detail }: { detail: NflGameDetail }) {
           <thead>
             <tr className="text-c3">
               <th className="w-14 px-1 pb-2 text-left font-medium" scope="col" />
-              {lineScore.periods.map((period) => (
+              {padded.periods.map((period) => (
                 <th key={period} scope="col" className="px-1 pb-2 font-medium">
                   {period}
                 </th>
@@ -51,8 +75,8 @@ export function NflQuarterScoreCard({ detail }: { detail: NflGameDetail }) {
           <tbody className="tabular-nums text-c3">
             {(
               [
-                ["away", detail.away, lineScore.away, detail.away.score],
-                ["home", detail.home, lineScore.home, detail.home.score],
+                ["away", detail.away, padded.away, detail.away.score],
+                ["home", detail.home, padded.home, detail.home.score],
               ] as const
             ).map(([side, team, periodScores, total]) => (
               <tr key={side}>
@@ -61,7 +85,7 @@ export function NflQuarterScoreCard({ detail }: { detail: NflGameDetail }) {
                 </th>
                 {periodScores.map((score, index) => (
                   <td
-                    key={`${side}-${lineScore.periods[index] ?? index}`}
+                    key={`${side}-${padded.periods[index] ?? index}`}
                     className="px-1 py-1.5"
                   >
                     {cellValue(score)}

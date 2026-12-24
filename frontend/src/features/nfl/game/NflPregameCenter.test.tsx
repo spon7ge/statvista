@@ -206,7 +206,7 @@ describe("NflPregameCenter", () => {
     const left = screen.getByTestId("nfl-preview-left-column");
     const right = screen.getByTestId("nfl-preview-right-column");
     const starters = within(left).getByRole("heading", {
-      name: /Projected starters/i,
+      name: "Projected Starters",
     });
     const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
     const teamStats = within(left).getByRole("heading", { name: "Team Stats" });

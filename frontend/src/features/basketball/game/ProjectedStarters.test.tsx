@@ -29,6 +29,27 @@ describe("ProjectedStarters", () => {
     expect(screen.queryByText("GTD")).not.toBeInTheDocument();
   });
 
+  it("uses Projected Starters for NBA as well as WNBA", () => {
+    render(
+      <ProjectedStarters
+        detail={buildScheduledDetail({
+          league: "nba",
+          projectedStarters: {
+            note: "from each team's last game",
+            away: [{ jersey: "30", name: "Stephen Curry", position: "G", gtd: false }],
+            home: [{ jersey: "23", name: "LeBron James", position: "F", gtd: false }],
+          },
+        })}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Projected Starters" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Projected Lineups" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("shows a red GTD pill for game-time decision starters", () => {
     render(
       <ProjectedStarters

@@ -308,7 +308,7 @@ export function MlbProjectedLineups({
           >
             <div className="mb-3 flex flex-col items-center gap-2">
               <h2 className="text-center font-semibold leading-snug text-c3">
-                Projected Rotowire Lineups
+                Projected Starters
               </h2>
               <div className="flex items-center justify-center gap-1">
                 <LogoToggleButton

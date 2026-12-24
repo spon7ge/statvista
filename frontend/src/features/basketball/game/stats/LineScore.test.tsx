@@ -34,6 +34,29 @@ describe("LineScore", () => {
     expect(screen.queryByText("5")).not.toBeInTheDocument();
   });
 
+  it("shows quarters 2-4 on a live game that has only played the first", () => {
+    render(
+      <LineScore
+        detail={buildGameDetailFixture({
+          league: "nba",
+          status: "live",
+          lineScore: {
+            periods: ["1"],
+            away: [28],
+            home: [24],
+          },
+          plays: [],
+        })}
+      />,
+    );
+    expect(screen.getByRole("columnheader", { name: "1" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "2" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "3" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "4" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Total" })).toBeInTheDocument();
+    expect(screen.getAllByText("–").length).toBeGreaterThanOrEqual(6);
+  });
+
   it("falls back to play-derived quarters when the server line is missing", () => {
     const detail = buildGameDetailFixture({
       league: "nba",
@@ -65,6 +88,9 @@ describe("LineScore", () => {
     });
     render(<LineScore detail={detail} />);
     expect(screen.getByRole("columnheader", { name: "1" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "2" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "3" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "4" })).toBeInTheDocument();
     expect(screen.getAllByText("2").length).toBeGreaterThan(0);
   });
 });

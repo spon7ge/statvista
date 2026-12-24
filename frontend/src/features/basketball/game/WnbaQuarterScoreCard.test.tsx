@@ -11,6 +11,8 @@ describe("WnbaQuarterScoreCard", () => {
     // Fixture scoring: P1 away 2 / home 0; P2 away 0 / home 3.
     expect(screen.getByRole("columnheader", { name: "1" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "2" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "3" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "4" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Total" })).toBeInTheDocument();
     expect(screen.getByText(detail.away.abbrev)).toBeInTheDocument();
     expect(screen.getByText(detail.home.abbrev)).toBeInTheDocument();
@@ -24,9 +26,10 @@ describe("WnbaQuarterScoreCard", () => {
     render(<WnbaQuarterScoreCard detail={noScoring} />);
 
     expect(screen.getByTestId("wnba-quarter-score-card")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("columnheader", { name: "1" }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "1" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "2" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "3" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "4" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Total" })).toBeInTheDocument();
     expect(screen.getByText(String(detail.away.score))).toBeInTheDocument();
     expect(screen.getByText(String(detail.home.score))).toBeInTheDocument();
