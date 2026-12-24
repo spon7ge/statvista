@@ -36,6 +36,8 @@ export type ApiWnbaOddsGame = Schemas["WnbaOddsGame"];
 export type ApiWnbaOddsResponse = Schemas["WnbaOddsResponse"];
 export type ApiNbaOddsGame = ApiWnbaOddsGame;
 export type ApiNbaOddsResponse = ApiWnbaOddsResponse;
+export type ApiNbaOddsLinesResponse = Schemas["NbaOddsLinesResponse"];
+export type ApiNbaOddsLinesBook = Schemas["NbaOddsLinesBook"];
 
 export type ApiWnbaPropBookQuote = Schemas["WnbaPropBookQuote"];
 export type ApiWnbaPropBookMainQuote = Schemas["WnbaPropBookMainQuote"];
@@ -255,6 +257,26 @@ export async function fetchNbaOdds(): Promise<ApiNbaOddsResponse> {
   return res.json();
 }
 
+export async function fetchNbaGameLines({
+  date,
+  away,
+  home,
+}: {
+  date: string;
+  away: string;
+  home: string;
+}): Promise<ApiNbaOddsLinesResponse> {
+  const qs = new URLSearchParams({ date, away, home });
+  const res = await fetch(`${API_BASE}/api/nba/odds/lines?${qs}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`NBA odds lines request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
 export async function fetchWnbaPropBoard(
   book = "prizepicks",
 ): Promise<ApiWnbaPropBoardResponse> {
@@ -367,6 +389,46 @@ export async function fetchMlbScoreboardByDate(
   );
   if (!res.ok) {
     throw new Error(`MLB scoreboard request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchMlbGameLines({
+  date,
+  away,
+  home,
+}: {
+  date: string;
+  away: string;
+  home: string;
+}): Promise<ApiNbaOddsLinesResponse> {
+  const qs = new URLSearchParams({ date, away, home });
+  const res = await fetch(`${API_BASE}/api/mlb/odds/lines?${qs}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`MLB odds lines request failed: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchNflGameLines({
+  date,
+  away,
+  home,
+}: {
+  date: string;
+  away: string;
+  home: string;
+}): Promise<ApiNbaOddsLinesResponse> {
+  const qs = new URLSearchParams({ date, away, home });
+  const res = await fetch(`${API_BASE}/api/nfl/odds/lines?${qs}`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    throw new Error(`NFL odds lines request failed: ${res.status}`);
   }
   return res.json();
 }

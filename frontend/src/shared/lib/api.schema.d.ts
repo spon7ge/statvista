@@ -109,6 +109,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mlb/odds/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mlb Odds Lines */
+        get: operations["mlb_odds_lines_api_mlb_odds_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mlb/odds/today": {
         parameters: {
             query?: never;
@@ -279,6 +296,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nba/odds/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nba Odds Lines */
+        get: operations["nba_odds_lines_api_nba_odds_lines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nba/odds/today": {
         parameters: {
             query?: never;
@@ -441,6 +475,23 @@ export interface paths {
         };
         /** Nfl Team Preview */
         get: operations["nfl_team_preview_api_nfl_games__espn_event_id__team_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nfl/odds/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nfl Odds Lines */
+        get: operations["nfl_odds_lines_api_nfl_odds_lines_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2465,6 +2516,20 @@ export interface components {
             home_win_pct: number;
             /** Ts */
             ts: number;
+        };
+        /** NbaOddsLinesBook */
+        NbaOddsLinesBook: {
+            latest: components["schemas"]["WnbaOddsBoard"] | null;
+            /** Latest At */
+            latest_at: string | null;
+            open: components["schemas"]["WnbaOddsBoard"] | null;
+            /** Sportsbook */
+            sportsbook: string;
+        };
+        /** NbaOddsLinesResponse */
+        NbaOddsLinesResponse: {
+            /** Books */
+            books: components["schemas"]["NbaOddsLinesBook"][];
         };
         /** NbaPropBoardBookChip */
         NbaPropBoardBookChip: {
@@ -5122,6 +5187,39 @@ export interface operations {
             };
         };
     };
+    mlb_odds_lines_api_mlb_odds_lines_get: {
+        parameters: {
+            query: {
+                date: string;
+                away: string;
+                home: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NbaOddsLinesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mlb_odds_today_api_mlb_odds_today_get: {
         parameters: {
             query?: never;
@@ -5416,6 +5514,39 @@ export interface operations {
             };
         };
     };
+    nba_odds_lines_api_nba_odds_lines_get: {
+        parameters: {
+            query: {
+                date: string;
+                away: string;
+                home: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NbaOddsLinesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     nba_odds_today_api_nba_odds_today_get: {
         parameters: {
             query?: never;
@@ -5696,6 +5827,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NflTeamPreviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nfl_odds_lines_api_nfl_odds_lines_get: {
+        parameters: {
+            query: {
+                date: string;
+                away: string;
+                home: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NbaOddsLinesResponse"];
                 };
             };
             /** @description Validation Error */

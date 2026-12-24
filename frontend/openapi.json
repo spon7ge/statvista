@@ -7055,6 +7055,69 @@
         "title": "NbaKalshiPredictionPoint",
         "type": "object"
       },
+      "NbaOddsLinesBook": {
+        "properties": {
+          "latest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WnbaOddsBoard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latest_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest At"
+          },
+          "open": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WnbaOddsBoard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sportsbook": {
+            "title": "Sportsbook",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sportsbook",
+          "open",
+          "latest",
+          "latest_at"
+        ],
+        "title": "NbaOddsLinesBook",
+        "type": "object"
+      },
+      "NbaOddsLinesResponse": {
+        "properties": {
+          "books": {
+            "items": {
+              "$ref": "#/components/schemas/NbaOddsLinesBook"
+            },
+            "title": "Books",
+            "type": "array"
+          }
+        },
+        "required": [
+          "books"
+        ],
+        "title": "NbaOddsLinesResponse",
+        "type": "object"
+      },
       "NbaPropBoardBookChip": {
         "properties": {
           "american": {
@@ -19504,6 +19567,71 @@
         ]
       }
     },
+    "/api/mlb/odds/lines": {
+      "get": {
+        "operationId": "mlb_odds_lines_api_mlb_odds_lines_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "away",
+            "required": true,
+            "schema": {
+              "maxLength": 4,
+              "minLength": 2,
+              "title": "Away",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "home",
+            "required": true,
+            "schema": {
+              "maxLength": 4,
+              "minLength": 2,
+              "title": "Home",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NbaOddsLinesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mlb Odds Lines",
+        "tags": [
+          "mlb"
+        ]
+      }
+    },
     "/api/mlb/odds/today": {
       "get": {
         "operationId": "mlb_odds_today_api_mlb_odds_today_get",
@@ -19941,6 +20069,71 @@
         ]
       }
     },
+    "/api/nba/odds/lines": {
+      "get": {
+        "operationId": "nba_odds_lines_api_nba_odds_lines_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "away",
+            "required": true,
+            "schema": {
+              "maxLength": 4,
+              "minLength": 2,
+              "title": "Away",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "home",
+            "required": true,
+            "schema": {
+              "maxLength": 4,
+              "minLength": 2,
+              "title": "Home",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NbaOddsLinesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Odds Lines",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
     "/api/nba/odds/today": {
       "get": {
         "operationId": "nba_odds_today_api_nba_odds_today_get",
@@ -20364,6 +20557,71 @@
           }
         },
         "summary": "Nfl Team Preview",
+        "tags": [
+          "nfl"
+        ]
+      }
+    },
+    "/api/nfl/odds/lines": {
+      "get": {
+        "operationId": "nfl_odds_lines_api_nfl_odds_lines_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "away",
+            "required": true,
+            "schema": {
+              "maxLength": 4,
+              "minLength": 2,
+              "title": "Away",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "home",
+            "required": true,
+            "schema": {
+              "maxLength": 4,
+              "minLength": 2,
+              "title": "Home",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NbaOddsLinesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nfl Odds Lines",
         "tags": [
           "nfl"
         ]
