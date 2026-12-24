@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMlbLineupMatchup } from "@/features/mlb/hooks/useMlbLineupMatchup";
 import { useMlbLineups } from "@/features/mlb/hooks/useMlbLineups";
+import { useMlbGameLines } from "@/features/mlb/hooks/useMlbGameLines";
 import { useMlbOdds } from "@/features/mlb/hooks/useMlbOdds";
 import { useMlbTeamPreview } from "@/features/mlb/hooks/useMlbTeamPreview";
 import type { ApiMlbLineupGame, ApiMlbLineupSide } from "@/shared/lib/api";
@@ -53,6 +54,7 @@ export function MlbPregameCenter({ detail }: { detail: MlbGameDetailView }) {
     activeTab === "preview" ? detail.gameDate : undefined,
   );
   const oddsQuery = useMlbOdds({ enabled: activeTab === "preview" });
+  const linesQuery = useMlbGameLines(detail);
   const matchedGame = findCompleteMatch(
     data?.games,
     detail.away.abbrev,
@@ -106,6 +108,7 @@ export function MlbPregameCenter({ detail }: { detail: MlbGameDetailView }) {
             isPending={isPending}
             oddsBoards={oddsBoards}
             oddsPending={oddsQuery.isPending}
+            oddsLines={linesQuery.data?.books ?? null}
           />
         ) : activeTab === "away" || activeTab === "home" ? (
           <MlbTeamPreview

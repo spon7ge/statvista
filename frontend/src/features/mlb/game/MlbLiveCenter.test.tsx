@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MlbLiveCenter } from "./MlbLiveCenter";
 import { mlbLiveDetail } from "../lib/testFixtures";
+
+vi.mock("@/features/mlb/hooks/useMlbGameLines", () => ({
+  useMlbGameLines: () => ({ data: { books: [] }, isPending: false }),
+}));
 
 describe("MlbLiveCenter", () => {
   it("renders Summary with matchup above pitch zone above play feed and linescore atop right rail", async () => {
@@ -43,7 +47,11 @@ describe("MlbLiveCenter", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      gameFlow.compareDocumentPosition(hitChart) &
+      gameFlow.compareDocumentPosition(screen.getByTestId("mlb-line-tracker")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId("mlb-line-tracker").compareDocumentPosition(hitChart) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(

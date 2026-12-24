@@ -1,27 +1,22 @@
-import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
-import { IconChevron } from "@/shared/ui/Icons";
-import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
-import {
-  formatAmericanOdds,
-  type MlbOddsBoardTile,
-  type MlbOddsBookBoardView,
-} from "../lib/mlbOddsBoard";
-import type { MlbGameDetailTeam, MlbGameDetailView } from "../lib/types";
+import type { ApiNbaOddsLinesBook } from "@/shared/lib/api";
+import { NbaOddsBookTable } from "@/features/basketball/game/NbaOddsBookTable";
+import { rowsFromCurrentBoards } from "@/features/basketball/game/nbaOddsTableRows";
+import type { MlbOddsBookBoardView } from "../lib/mlbOddsBoard";
+import type { MlbGameDetailView } from "../lib/types";
 import { MLB_BOARD } from "./mlbGameLayout";
 
 type Props = {
   detail: Pick<MlbGameDetailView, "away" | "home">;
   boards: MlbOddsBookBoardView[];
   isPending?: boolean;
+  lines?: ApiNbaOddsLinesBook[] | null;
 };
 
 function formatAsOf(asOf: string | null): string | null {
   if (!asOf) return null;
-
   const timestamp = new Date(asOf);
   if (Number.isNaN(timestamp.getTime())) return asOf;
-
   return timestamp.toLocaleTimeString("en-US", {
     timeZone: "America/Los_Angeles",
     hour: "numeric",
@@ -29,155 +24,17 @@ function formatAsOf(asOf: string | null): string | null {
   });
 }
 
-/** Known sportsbook slugs keep their house casing; anything else is title-cased. */
-const SPORTSBOOK_LABELS: Record<string, string> = {
-  draftkings: "DraftKings",
-  fanduel: "FanDuel",
-  novig: "Novig",
-  pinnacle: "Pinnacle",
-  prizepicks: "PrizePicks",
-  prophetx: "ProphetX",
-  kalshi: "Kalshi",
-  polymarket: "Polymarket",
-  bovada: "Bovada",
-  hardrock: "Hard Rock Bet",
-  fanatics: "Fanatics",
-  betmgm: "BetMGM",
-  betrivers: "BetRivers",
-  thescore: "theScore Bet",
-  fliff: "Fliff",
-};
-
-const VISIBLE_ODDS_BOOKS = 3;
-
-function formatSportsbook(sportsbook: string | null | undefined): string | null {
-  const raw = sportsbook?.trim();
-  if (!raw) return null;
-  return SPORTSBOOK_LABELS[raw.toLowerCase()] ?? raw[0].toUpperCase() + raw.slice(1);
-}
-
-function formatTileLine(tile: MlbOddsBoardTile): string | null {
-  if (tile.kind === "money" || tile.line == null) return null;
-  if (tile.kind === "total") return `${tile.side === "over" ? "o" : "u"}${tile.line}`;
-  return tile.line > 0 ? `+${tile.line}` : String(tile.line);
-}
-
-function OddsTile({ tile }: { tile: MlbOddsBoardTile }) {
-  const line = formatTileLine(tile);
-  const price = tile.price == null ? null : formatAmericanOdds(tile.price);
-
-  if (tile.kind === "money") {
-    return (
-      <div className="flex min-h-[3.25rem] min-w-0 items-center justify-center rounded bg-c2 px-2 py-1.5 text-center">
-        <p className="truncate text-sm font-semibold leading-tight text-c3">
-          {price ?? "–"}
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center rounded bg-c2 px-2 py-1.5 text-center">
-      <p className="truncate text-sm font-semibold leading-tight text-c3">
-        {line ?? "–"}
-      </p>
-      <p className="mt-0.5 truncate text-[12px] font-medium leading-tight text-c3">
-        {price ?? "–"}
-      </p>
-    </div>
-  );
-}
-
-const COLUMN_LABELS = ["Money", "Total", "Spread"] as const;
-
-/** Fixed team column so Money / Total / Spread tiles align across rows. */
-const ODDS_ROW_GRID =
-  "grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3";
-
-function OddsColumnHeaders() {
-  return (
-    <div className={ODDS_ROW_GRID} aria-hidden="true">
-      <div />
-      <div className="grid grid-cols-3 gap-1.5">
-        {COLUMN_LABELS.map((label) => (
-          <p
-            key={label}
-            className="text-center text-[12px] font-medium uppercase tracking-wide text-c3"
-          >
-            {label}
-          </p>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function TeamOddsRow({
-  team,
-  row,
-}: {
-  team: MlbGameDetailTeam;
-  row: MlbOddsBookBoardView["rows"][number];
-}) {
-  return (
-    <div className={ODDS_ROW_GRID}>
-      <div className="flex min-w-0 items-center gap-1.5">
-        {team.logoUrl ? (
-          <img src={team.logoUrl} alt="" className="size-5 shrink-0 object-contain" />
-        ) : null}
-        <span className="truncate text-sm font-semibold text-c3">
-          {team.abbrev}
-        </span>
-      </div>
-      <div className="grid grid-cols-3 items-stretch gap-1.5">
-        <OddsTile tile={row.money} />
-        <OddsTile tile={row.total} />
-        <OddsTile tile={row.spread} />
-      </div>
-    </div>
-  );
-}
-
-function BookOddsBlock({
+export function MlbGameOddsBoard({
   detail,
-  board,
-}: {
-  detail: Pick<MlbGameDetailView, "away" | "home">;
-  board: MlbOddsBookBoardView;
-}) {
-  const awayRow = board.rows.find((row) => row.side === "away");
-  const homeRow = board.rows.find((row) => row.side === "home");
-  const bookmaker = formatSportsbook(board.sportsbook);
-
-  if (!awayRow || !homeRow) return null;
-
-  return (
-    <div className="space-y-2">
-      {bookmaker ? (
-        <OddsBookmakerLabel
-          sportsbook={board.sportsbook}
-          label={bookmaker}
-          testId={`mlb-odds-book-${board.sportsbook}`}
-        />
-      ) : null}
-      <TeamOddsRow team={detail.away} row={awayRow} />
-      <TeamOddsRow team={detail.home} row={homeRow} />
-    </div>
-  );
-}
-
-export function MlbGameOddsBoard({ detail, boards, isPending }: Props) {
-  const [showAllBooks, setShowAllBooks] = useState(false);
+  boards,
+  isPending,
+  lines,
+}: Props) {
   const asOf = formatAsOf(boards[0]?.asOf ?? null);
-  const completeBoards = boards.filter((board) => {
-    const awayRow = board.rows.find((row) => row.side === "away");
-    const homeRow = board.rows.find((row) => row.side === "home");
-    return Boolean(awayRow && homeRow);
-  });
-  const visibleBoards = showAllBooks
-    ? completeBoards
-    : completeBoards.slice(0, VISIBLE_ODDS_BOOKS);
-  const hasMoreBooks = completeBoards.length > VISIBLE_ODDS_BOOKS;
+  const hasRows =
+    rowsFromCurrentBoards(boards, "spread", lines).length > 0 ||
+    rowsFromCurrentBoards(boards, "total", lines).length > 0 ||
+    rowsFromCurrentBoards(boards, "money", lines).length > 0;
 
   return (
     <GameSection data-testid="mlb-game-odds-board" className={MLB_BOARD}>
@@ -189,32 +46,14 @@ export function MlbGameOddsBoard({ detail, boards, isPending }: Props) {
       </div>
       {isPending ? (
         <p className="text-[18px] text-c3">Loading odds…</p>
-      ) : completeBoards.length === 0 ? (
+      ) : !hasRows ? (
         <p className="text-[18px] text-c3">Odds unavailable</p>
       ) : (
-        <div className="space-y-4">
-          <OddsColumnHeaders />
-          {visibleBoards.map((board) => (
-            <BookOddsBlock
-              key={board.sportsbook}
-              detail={detail}
-              board={board}
-            />
-          ))}
-          {hasMoreBooks ? (
-            <button
-              type="button"
-              aria-expanded={showAllBooks}
-              className="flex w-full items-center justify-center gap-1 text-sm font-medium text-c3"
-              onClick={() => setShowAllBooks((open) => !open)}
-            >
-              {showAllBooks ? "Show fewer odds" : "Show more odds"}
-              <IconChevron
-                className={`size-4 transition-transform ${showAllBooks ? "rotate-180" : ""}`}
-              />
-            </button>
-          ) : null}
-        </div>
+        <NbaOddsBookTable
+          detail={detail}
+          bookTestIdPrefix="mlb-odds-book"
+          rowsForMarket={(market) => rowsFromCurrentBoards(boards, market, lines)}
+        />
       )}
     </GameSection>
   );

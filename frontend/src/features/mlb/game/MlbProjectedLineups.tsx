@@ -32,6 +32,7 @@ type Props = {
   isPending?: boolean;
   oddsBoards?: MlbOddsBookBoardView[];
   oddsPending?: boolean;
+  oddsLines?: import("@/shared/lib/api").ApiNbaOddsLinesBook[] | null;
 };
 
 function LogoToggleButton({
@@ -289,6 +290,7 @@ export function MlbProjectedLineups({
   isPending,
   oddsBoards = [],
   oddsPending,
+  oddsLines,
 }: Props) {
   const [side, setSide] = useState<TeamSide>("away");
 
@@ -348,6 +350,7 @@ export function MlbProjectedLineups({
             detail={detail}
             boards={oddsBoards}
             isPending={oddsPending}
+            lines={oddsLines}
           />
           <MlbInjuryReport detail={detail} />
           <MlbGameInfo detail={detail} />

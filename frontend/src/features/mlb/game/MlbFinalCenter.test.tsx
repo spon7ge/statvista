@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MlbFinalCenter } from "./MlbFinalCenter";
 import { mlbFinalDetail } from "../lib/testFixtures";
+
+vi.mock("@/features/mlb/hooks/useMlbGameLines", () => ({
+  useMlbGameLines: () => ({ data: { books: [] }, isPending: false }),
+}));
 
 describe("MlbFinalCenter", () => {
   it("renders Summary with charts under team stats; hides charts on Boxscore", async () => {
@@ -36,7 +40,11 @@ describe("MlbFinalCenter", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(
-      gameFlow.compareDocumentPosition(hitChart) &
+      gameFlow.compareDocumentPosition(screen.getByTestId("mlb-line-tracker")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId("mlb-line-tracker").compareDocumentPosition(hitChart) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(

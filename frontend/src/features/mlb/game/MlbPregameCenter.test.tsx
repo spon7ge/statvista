@@ -38,6 +38,10 @@ vi.mock("@/features/mlb/hooks/useMlbOdds", () => ({
   useMlbOdds: (...args: unknown[]) => useMlbOdds(...args),
 }));
 
+vi.mock("@/features/mlb/hooks/useMlbGameLines", () => ({
+  useMlbGameLines: () => ({ data: null, isPending: false }),
+}));
+
 const emptyGameProps: ApiMlbGamePropsResponse = {
   as_of: null,
   app: "prizepicks",
@@ -199,7 +203,7 @@ describe("MlbPregameCenter", () => {
 
     expect(screen.getByTestId("mlb-game-odds-board")).toBeInTheDocument();
     expect(screen.getAllByText("Pinnacle").length).toBeGreaterThan(0);
-    expect(screen.getByText("o7.5")).toBeInTheDocument();
+    expect(screen.getAllByText("+1.5").length).toBeGreaterThan(0);
   });
 
   it("shows a loading line instead of unavailable while the fetch is pending", () => {

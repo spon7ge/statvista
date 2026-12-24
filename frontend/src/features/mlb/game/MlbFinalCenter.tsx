@@ -10,6 +10,7 @@ import { MlbFinalTeamStats } from "./MlbFinalTeamStats";
 import { MlbHitChart } from "./MlbHitChart";
 import { MlbGameInfo } from "./MlbGameInfo";
 import { MlbPlayerOfTheGame } from "./MlbPlayerOfTheGame";
+import { MlbLineTracker } from "./MlbLineTracker";
 import { MlbWinProbability } from "./MlbWinProbability";
 import type { MlbGameDetailView } from "../lib/types";
 import { MLB_BOARDS, MLB_GAME_WRAP } from "./mlbGameLayout";
@@ -36,6 +37,7 @@ export function MlbFinalCenter({ detail }: { detail: MlbGameDetailView }) {
           <MlbFinalLinescoreCard detail={detail} />
           <MlbFinalTeamStats detail={detail} />
           <MlbWinProbability detail={detail} compact />
+          <MlbLineTracker detail={detail} />
           <MlbHitChart detail={detail} />
           <MlbGameInfo detail={detail} />
         </div>

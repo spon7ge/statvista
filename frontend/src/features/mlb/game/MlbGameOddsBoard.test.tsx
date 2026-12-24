@@ -47,7 +47,7 @@ describe("MlbGameOddsBoard", () => {
     expect(screen.queryByText("Odds unavailable")).not.toBeInTheDocument();
   });
 
-  it("labels Money Total Spread and shows a bold bookmaker at the top left of each pair", () => {
+  it("shows the Caesars mark beside the bold Caesars label", () => {
     render(
       <MlbGameOddsBoard
         detail={mlbScheduledDetail}
@@ -55,24 +55,14 @@ describe("MlbGameOddsBoard", () => {
       />,
     );
 
-    expect(screen.getByText("Money")).toBeInTheDocument();
-    expect(screen.getByText("Total")).toBeInTheDocument();
-    expect(screen.getByText("Spread")).toBeInTheDocument();
-    expect(screen.queryByText("Bookmaker")).not.toBeInTheDocument();
     const book = screen.getByTestId("mlb-odds-book-caesars");
     expect(book).toHaveTextContent("Caesars");
     expect(book).toHaveClass("font-bold", "justify-start");
     expect(book.querySelector("svg")).toHaveAttribute("aria-label", "Caesars");
     expect(book.querySelector("svg path")).toHaveAttribute("fill", "#C5A459");
-    expect(
-      book.compareDocumentPosition(screen.getByText("WSH")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(screen.getByText("+113")).toBeInTheDocument();
-    expect(screen.getByText("-115")).toBeInTheDocument();
   });
 
-  it("shows the FanDuel mark beside the bold top-left FanDuel label", () => {
+  it("shows the FanDuel mark beside the bold FanDuel label", () => {
     render(
       <MlbGameOddsBoard
         detail={mlbScheduledDetail}
@@ -85,45 +75,6 @@ describe("MlbGameOddsBoard", () => {
     expect(book).toHaveClass("font-bold", "justify-start");
     expect(book.querySelector("svg")).toHaveAttribute("viewBox", "0 0 14 12");
     expect(book.querySelector("svg path")).toHaveAttribute("fill", "#1493FF");
-    expect(
-      book.compareDocumentPosition(screen.getByText("WSH")) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
-
-  it("stacks multiple books with a bold book label above each pair", () => {
-    render(
-      <MlbGameOddsBoard
-        detail={mlbScheduledDetail}
-        boards={[makeBoard("prophetx"), makeBoard("novig")]}
-      />,
-    );
-
-    expect(screen.getByTestId("mlb-odds-book-prophetx")).toHaveTextContent(
-      "ProphetX",
-    );
-    expect(screen.getByTestId("mlb-odds-book-novig")).toHaveTextContent(
-      "Novig",
-    );
-  });
-
-  it("renders money, total, and spread tiles from the board", () => {
-    render(
-      <MlbGameOddsBoard
-        detail={mlbScheduledDetail}
-        boards={[makeBoard("pinnacle")]}
-      />,
-    );
-
-    expect(screen.getByText("+113")).toBeInTheDocument();
-    expect(screen.getByText("o7.5")).toBeInTheDocument();
-    expect(screen.getByText("u7.5")).toBeInTheDocument();
-    expect(screen.getByText("+1.5")).toBeInTheDocument();
-    expect(screen.getByText("-1.5")).toBeInTheDocument();
-    expect(screen.getByText("-113")).toBeInTheDocument();
-    expect(screen.getByText("-182")).toBeInTheDocument();
-    expect(screen.getByText("WSH")).toBeInTheDocument();
-    expect(screen.getByText("PHI")).toBeInTheDocument();
   });
 
   it("shows Odds as of the asOf time in the header without a sportsbook label", () => {
@@ -141,74 +92,31 @@ describe("MlbGameOddsBoard", () => {
     expect(screen.getByTestId("mlb-odds-book-pinnacle")).toBeInTheDocument();
   });
 
-  it("shows the line and dashes only the price when the price is missing", () => {
-    render(
-      <MlbGameOddsBoard
-        detail={mlbScheduledDetail}
-        boards={[
-          makeBoard("pinnacle", {
-            rows: [
-              {
-                side: "away",
-                money: { kind: "money", price: null },
-                total: { kind: "total", side: "over", line: 8.5, price: null },
-                spread: { kind: "spread", line: -1.5, price: null },
-              },
-              {
-                side: "home",
-                money: { kind: "money", price: null },
-                total: { kind: "total", side: "under", line: 8.5, price: null },
-                spread: { kind: "spread", line: 1.5, price: null },
-              },
-            ],
-          }),
-        ]}
-      />,
-    );
-
-    expect(screen.getByText("o8.5")).toBeInTheDocument();
-    expect(screen.getByText("u8.5")).toBeInTheDocument();
-    expect(screen.getByText("-1.5")).toBeInTheDocument();
-    expect(screen.getByText("+1.5")).toBeInTheDocument();
-    // 2 money primary dashes + 4 total/spread secondary price dashes
-    expect(screen.getAllByText("–")).toHaveLength(6);
-    expect(screen.getByTestId("mlb-odds-book-pinnacle")).toHaveTextContent(
-      "Pinnacle",
-    );
-  });
-
-  it("renders a dash for missing odds", () => {
-    render(
-      <MlbGameOddsBoard
-        detail={mlbScheduledDetail}
-        boards={[
-          makeBoard("pinnacle", {
-            sportsbook: "pinnacle",
-            rows: [
-              {
-                side: "away",
-                money: { kind: "money", price: null },
-                total: { kind: "total", side: "over", line: null, price: null },
-                spread: { kind: "spread", line: null, price: null },
-              },
-              {
-                side: "home",
-                money: { kind: "money", price: null },
-                total: { kind: "total", side: "under", line: null, price: null },
-                spread: { kind: "spread", line: null, price: null },
-              },
-            ],
-          }),
-        ]}
-      />,
-    );
-
-    // 2 money primary + 4 total/spread primary + 4 total/spread secondary
-    expect(screen.getAllByText("–")).toHaveLength(10);
-  });
-
-  it("shows the first three books and reveals the rest from a dropdown", async () => {
+  it("opens on Spread and switches markets from the tablist", async () => {
     const user = userEvent.setup();
+    render(
+      <MlbGameOddsBoard
+        detail={mlbScheduledDetail}
+        boards={[makeBoard("draftkings"), makeBoard("fanduel")]}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Spread" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getAllByText("+1.5").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("tab", { name: "Total" }));
+    expect(screen.getByText("Over")).toBeInTheDocument();
+    expect(screen.getAllByText("7.5").length).toBeGreaterThan(0);
+
+    await user.click(screen.getByRole("tab", { name: "Money" }));
+    expect(screen.getAllByText("+113").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("-115").length).toBeGreaterThan(0);
+  });
+
+  it("shows every book that has the selected market", () => {
     render(
       <MlbGameOddsBoard
         detail={mlbScheduledDetail}
@@ -224,11 +132,53 @@ describe("MlbGameOddsBoard", () => {
     expect(screen.getByTestId("mlb-odds-book-pinnacle")).toBeInTheDocument();
     expect(screen.getByTestId("mlb-odds-book-prophetx")).toBeInTheDocument();
     expect(screen.getByTestId("mlb-odds-book-novig")).toBeInTheDocument();
-    expect(
-      screen.queryByTestId("mlb-odds-book-draftkings"),
-    ).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: "Show more odds" }));
     expect(screen.getByTestId("mlb-odds-book-draftkings")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Show more odds" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an opening number when the saved line moved", () => {
+    render(
+      <MlbGameOddsBoard
+        detail={mlbScheduledDetail}
+        boards={[makeBoard("draftkings")]}
+        lines={[
+          {
+            sportsbook: "draftkings",
+            open: {
+              away: {
+                moneyline: 113,
+                spread: { line: 2.5, price: -110 },
+                total: { side: "over", line: 7.5, price: -110 },
+              },
+              home: {
+                moneyline: -115,
+                spread: { line: -2.5, price: -110 },
+                total: { side: "under", line: 7.5, price: -110 },
+              },
+            },
+            latest: null,
+            latest_at: null,
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText("from +2.5")).toBeInTheDocument();
+    expect(screen.getByText("from -2.5")).toBeInTheDocument();
+  });
+
+  it("still renders current prices when the lines call fails", () => {
+    render(
+      <MlbGameOddsBoard
+        detail={mlbScheduledDetail}
+        boards={[makeBoard("draftkings")]}
+        lines={null}
+      />,
+    );
+    expect(screen.getByTestId("mlb-game-odds-board")).toBeInTheDocument();
+    expect(screen.getAllByText("+1.5").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^from /)).not.toBeInTheDocument();
   });
 });
