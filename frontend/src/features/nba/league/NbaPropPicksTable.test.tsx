@@ -305,7 +305,7 @@ describe("NbaPropPicksTable", () => {
     await user.unhover(screen.getByRole("button", { name: "IP" }));
     await user.hover(screen.getByRole("button", { name: "AVG" }));
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
-      "Season average for this stat",
+      "Season average for the prop",
     );
   });
 

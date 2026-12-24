@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import { NflOpenPlayerProvider } from "@/features/nfl/player/openPlayer";
 import { buildNflGameDetailFixture } from "./testFixtures";
 import { NflBoxScore } from "./NflBoxScore";
 
@@ -48,5 +50,25 @@ describe("NflBoxScore", () => {
       <NflBoxScore detail={buildNflGameDetailFixture({ boxScore: null })} />,
     );
     expect(screen.getByText("Boxscore unavailable")).toBeInTheDocument();
+  });
+
+  it("links box-score names to the NFL profile when the provider is present", () => {
+    render(
+      <MemoryRouter>
+        <NflOpenPlayerProvider>
+          <NflBoxScore detail={buildNflGameDetailFixture()} />
+        </NflOpenPlayerProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Tommy DeVito" })).toHaveAttribute(
+      "href",
+      "/nfl/players/tommy-devito",
+    );
+  });
+
+  it("leaves box-score names unlinked without the provider", () => {
+    render(<NflBoxScore detail={buildNflGameDetailFixture()} />);
+    expect(screen.queryByRole("link", { name: "Tommy DeVito" })).toBeNull();
+    expect(screen.getByText("Tommy DeVito")).toBeInTheDocument();
   });
 });

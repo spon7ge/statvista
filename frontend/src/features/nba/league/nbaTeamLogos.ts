@@ -1,3 +1,5 @@
+import phiSecondaryLogo from "@/assets/nba-philadelphia-76ers-secondary.png";
+
 /** ESPN CDN NBA team logos by standard tricodes. */
 const ESPN_LOGO_SLUG: Record<string, string> = {
   ATL: "atl",
@@ -35,6 +37,17 @@ const ESPN_LOGO_SLUG: Record<string, string> = {
 const LOGO_URL = "https://a.espncdn.com/i/teamlogos/nba/500/{slug}.png";
 
 export function nbaTeamLogoUrl(abbrev: string): string | null {
-  const slug = ESPN_LOGO_SLUG[abbrev.trim().toUpperCase()];
+  const key = abbrev.trim().toUpperCase();
+  if (key === "PHI") return phiSecondaryLogo;
+  const slug = ESPN_LOGO_SLUG[key];
   return slug ? LOGO_URL.replace("{slug}", slug) : null;
+}
+
+/** Keep ESPN marks for other teams; PHI uses the circular logo on red headers. */
+export function resolveNbaDisplayLogoUrl(
+  abbrev: string,
+  fallback: string | null,
+): string | null {
+  if (abbrev.trim().toUpperCase() === "PHI") return phiSecondaryLogo;
+  return fallback;
 }

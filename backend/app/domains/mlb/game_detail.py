@@ -55,6 +55,7 @@ from app.providers.espn.mlb_bridge import (
 )
 from app.providers.mlb_stats.game_leaders import fetch_game_leaders
 from app.providers.mlb_stats.team_season import fetch_season_team_stats_pair
+from app.providers.espn.mlb_roster import get_mlb_player_index, lookup_roster_player
 from app.providers.mlb_play.player_of_the_game import fetch_player_of_the_game
 from app.domains.mlb.scoreboard import format_tip_label
 
@@ -1436,6 +1437,16 @@ async def _attach_player_of_the_game(detail: MlbGameDetail) -> MlbGameDetail:
             exc,
         )
         return detail
+    if potg is not None:
+        try:
+            roster = await get_mlb_player_index()
+        except Exception as exc:
+            logger.warning("MLB player of the game roster unavailable: %s", exc)
+            roster = {}
+        hit = lookup_roster_player(roster, potg.full_name)
+        espn_headshot = hit.get("headshot_url") if hit else None
+        if isinstance(espn_headshot, str) and espn_headshot:
+            potg = potg.model_copy(update={"headshot_url": espn_headshot})
     return attach_player_of_the_game(detail, potg)
 
 

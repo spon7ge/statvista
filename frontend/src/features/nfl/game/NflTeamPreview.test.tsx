@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import type { ApiNflTeamPreviewResponse } from "@/shared/lib/api";
+import { NflOpenPlayerProvider } from "@/features/nfl/player/openPlayer";
 import { NflTeamPreview } from "./NflTeamPreview";
 
 type RosterRow = ApiNflTeamPreviewResponse["roster"][number];
@@ -126,6 +128,7 @@ const fixture: ApiNflTeamPreviewResponse = {
     rosterRow({
       player_id: "2",
       name: "Woody Marks",
+      // Live ESPN shortName is "W. Marks"; the table must slug this full name.
       jersey: "27",
       position: "RB",
       gp: 12,
@@ -336,4 +339,158 @@ describe("NflTeamPreview", () => {
     expect(defense.textContent).toContain("11.5");
     expect(defense.textContent).toContain("35.0");
   });
+
+  it("shows the profile headshot without a circular crop", () => {
+    render(
+      <NflTeamPreview
+        data={{
+          ...fixture,
+          leaders: [
+            {
+              key: "pass_yds",
+              label: "PASS",
+              rank: 1,
+              value: "3729",
+              player_id: "4432577",
+              name: "C.J. Stroud",
+              last_name: "Stroud",
+              headshot_url:
+                "https://a.espncdn.com/i/headshots/nfl/players/full/4432577.png",
+            },
+          ],
+        }}
+        isPending={false}
+        error={null}
+      />,
+    );
+
+    const headshot = screen.getByTestId("nfl-team-leader-headshot-pass_yds");
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the headshot fill the bottom half of the card", () => {
+    render(
+      <NflTeamPreview
+        data={{
+          ...fixture,
+          leaders: [
+            {
+              key: "pass_yds",
+              label: "PASS",
+              rank: 1,
+              value: "3729",
+              player_id: "4432577",
+              name: "C.J. Stroud",
+              last_name: "Stroud",
+              headshot_url:
+                "https://a.espncdn.com/i/headshots/nfl/players/full/4432577.png",
+            },
+          ],
+        }}
+        isPending={false}
+        error={null}
+      />,
+    );
+
+    const card = screen.getByTestId("nfl-team-leader-card-pass_yds");
+    const photo = screen.getByTestId("nfl-team-leader-photo-pass_yds");
+    const headshot = screen.getByTestId("nfl-team-leader-headshot-pass_yds");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
+  });
+
+  it("links leader cards and season tables to the NFL profile", () => {
+    render(
+      <MemoryRouter>
+        <NflOpenPlayerProvider>
+          <NflTeamPreview
+            data={{
+              ...fixture,
+              leaders: [
+                {
+                  key: "pass_yds",
+                  label: "PASS",
+                  rank: 1,
+                  value: "3729",
+                  player_id: "4432577",
+                  name: "C.J. Stroud",
+                  last_name: "Stroud",
+                  headshot_url: null,
+                },
+              ],
+            }}
+            isPending={false}
+            error={null}
+          />
+        </NflOpenPlayerProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Stroud" })).toHaveAttribute(
+      "href",
+      "/nfl/players/cj-stroud",
+    );
+    for (const link of screen.getAllByRole("link", { name: "C.J. Stroud" })) {
+      expect(link).toHaveAttribute("href", "/nfl/players/cj-stroud");
+    }
+    for (const link of screen.getAllByRole("link", { name: "Woody Marks" })) {
+      expect(link).toHaveAttribute("href", "/nfl/players/woody-marks");
+    }
+    for (const link of screen.getAllByRole("link", { name: "Nico Collins" })) {
+      expect(link).toHaveAttribute("href", "/nfl/players/nico-collins");
+    }
+    expect(screen.getByRole("link", { name: "Will Anderson Jr." })).toHaveAttribute(
+      "href",
+      "/nfl/players/will-anderson-jr",
+    );
+  });
+
+  it("slugs the roster full name when ESPN shortName would be W. Marks", () => {
+    render(
+      <MemoryRouter>
+        <NflOpenPlayerProvider>
+          <NflTeamPreview
+            data={{
+              ...fixture,
+              roster: fixture.roster.map((row) =>
+                row.player_id === "2"
+                  ? { ...row, name: "Woody Marks" }
+                  : row.player_id === "3"
+                    ? { ...row, name: "Nico Collins" }
+                    : row.player_id === "de"
+                      ? { ...row, name: "Will Anderson Jr." }
+                      : row,
+              ),
+            }}
+            isPending={false}
+            error={null}
+          />
+        </NflOpenPlayerProvider>
+      </MemoryRouter>,
+    );
+
+    for (const link of screen.getAllByRole("link", { name: "Woody Marks" })) {
+      expect(link).toHaveAttribute("href", "/nfl/players/woody-marks");
+      expect(link).not.toHaveAttribute("href", "/nfl/players/w-marks");
+    }
+    for (const link of screen.getAllByRole("link", { name: "Nico Collins" })) {
+      expect(link).toHaveAttribute("href", "/nfl/players/nico-collins");
+      expect(link).not.toHaveAttribute("href", "/nfl/players/n-collins");
+    }
+    expect(screen.getByRole("link", { name: "Will Anderson Jr." })).toHaveAttribute(
+      "href",
+      "/nfl/players/will-anderson-jr",
+    );
+    expect(screen.queryByRole("link", { name: "W. Marks" })).toBeNull();
+  });
+
+  it("leaves team preview names unlinked without the provider", () => {
+    render(<NflTeamPreview data={fixture} isPending={false} error={null} />);
+    expect(screen.getAllByText("C.J. Stroud").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("link", { name: "C.J. Stroud" })).toBeNull();
+  });
 });
+

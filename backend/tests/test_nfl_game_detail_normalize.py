@@ -127,3 +127,17 @@ def test_normalize_maps_box_score_team_stats_and_win_probability() -> None:
     assert detail.win_probability is not None
     assert detail.win_probability.timeline
     assert detail.win_probability.home_win_pct == detail.win_probability.timeline[-1].home_win_pct
+
+
+def test_normalize_scheduled_game_leader_includes_full_name() -> None:
+    payload = json.loads((FIXTURES / "espn_nfl_summary_scheduled.json").read_text())
+    detail = normalize_espn_summary(
+        payload,
+        espn_event_id="401873140",
+        fetched_at="2026-12-22T13:00:00-08:00",
+    )
+
+    assert detail.game_leaders is not None
+    passing = detail.game_leaders.leaders[0]
+    assert passing.last_name == "Stroud"
+    assert passing.name == "C.J. Stroud"

@@ -60,8 +60,8 @@ describe("NbaPregameBroadcastHeader", () => {
     expect(awayLogo).not.toHaveClass("sm:right-0");
     expect(homeLogo).toHaveClass("sm:right-0");
     expect(homeLogo).not.toHaveClass("sm:left-0");
-    expect(awayLogo.querySelector("img")).toHaveClass("h-[90px]");
-    expect(homeLogo.querySelector("img")).toHaveClass("h-[90px]");
+    expect(awayLogo).toHaveClass("h-[90px]");
+    expect(homeLogo).toHaveClass("h-[90px]");
 
     const away = screen.getByTestId("nba-pregame-slab-away");
     const home = screen.getByTestId("nba-pregame-slab-home");

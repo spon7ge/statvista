@@ -131,4 +131,17 @@ describe("NflPropPicksPage", () => {
     expect(screen.getByText("Jalen Hurts")).toBeInTheDocument();
     expect(screen.queryByText("Patrick Mahomes")).not.toBeInTheDocument();
   });
+
+  it("links NFL props names to the player profile", () => {
+    renderPage();
+
+    expect(screen.getByRole("link", { name: "C.J. Stroud" })).toHaveAttribute(
+      "href",
+      "/nfl/players/cj-stroud",
+    );
+    expect(screen.getByRole("link", { name: "Jalen Hurts" })).toHaveAttribute(
+      "href",
+      "/nfl/players/jalen-hurts",
+    );
+  });
 });

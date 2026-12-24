@@ -211,4 +211,33 @@ describe("MlbGameLeaders", () => {
     expect(name).toHaveClass("truncate");
     expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
+
+  it("shows the profile headshot without a circular crop", () => {
+    render(
+      <MlbGameLeaders
+        detail={{ ...mlbScheduledDetail, gameLeaders: gameLeadersPayload }}
+      />,
+    );
+
+    const headshot = screen.getByTestId("mlb-game-leader-headshot-hr");
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the headshot fill the bottom half of the card", () => {
+    render(
+      <MlbGameLeaders
+        detail={{ ...mlbScheduledDetail, gameLeaders: gameLeadersPayload }}
+      />,
+    );
+
+    const card = screen.getByTestId("mlb-game-leader-card-hr");
+    const photo = screen.getByTestId("mlb-game-leader-photo-hr");
+    const headshot = screen.getByTestId("mlb-game-leader-headshot-hr");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
+  });
 });

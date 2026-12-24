@@ -3,6 +3,7 @@ import { excludeStartedPropRows, usePregameNow } from "@/shared/lib/pregameProps
 import { useSearchParams } from "react-router-dom";
 import { CHROME_PAGE_X } from "@/app/layouts/chrome";
 import { useNflPropBoard } from "@/features/nfl/hooks/useNflPropBoard";
+import { NflOpenPlayerProvider } from "@/features/nfl/player/openPlayer";
 import { NbaPropPicksFilters } from "@/features/nba/league/NbaPropPicksFilters";
 import { NbaPropPicksHeader } from "@/features/nba/league/NbaPropPicksHeader";
 import { NbaPropPicksTable } from "@/features/nba/league/NbaPropPicksTable";
@@ -95,53 +96,55 @@ export function NflPropPicksPage() {
   const showBoardFilters = !isLoading && !showBoardError;
 
   return (
-    <div className="space-y-0 pb-8">
-      <section
-        className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}
-      >
-        <NbaPropPicksHeader>
-          {showBoardFilters ? (
-            <NbaPropPicksFilters
-              tone="pill"
-              query={query}
-              onQueryChange={setQuery}
-              onClear={clearFilters}
-              markets={markets}
-              selectedMarkets={selectedMarkets}
-              onMarketsChange={setSelectedMarkets}
-              selectedSides={selectedSides}
-              onSidesChange={(next) =>
-                setSelectedSides(
-                  new Set(
-                    [...next].filter(
-                      (side): side is NbaPropBoardSide =>
-                        side === "over" || side === "under",
+    <NflOpenPlayerProvider>
+      <div className="space-y-0 pb-8">
+        <section
+          className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}
+        >
+          <NbaPropPicksHeader>
+            {showBoardFilters ? (
+              <NbaPropPicksFilters
+                tone="pill"
+                query={query}
+                onQueryChange={setQuery}
+                onClear={clearFilters}
+                markets={markets}
+                selectedMarkets={selectedMarkets}
+                onMarketsChange={setSelectedMarkets}
+                selectedSides={selectedSides}
+                onSidesChange={(next) =>
+                  setSelectedSides(
+                    new Set(
+                      [...next].filter(
+                        (side): side is NbaPropBoardSide =>
+                          side === "over" || side === "under",
+                      ),
                     ),
-                  ),
-                )
-              }
-              books={BOOK_OPTIONS}
-              selectedBooks={new Set([book])}
-              onBooksChange={selectBook}
-              games={games}
-              selectedGames={selectedGames}
-              onGamesChange={setSelectedGames}
-              bookCounts={bookCounts}
-              selectedBookCounts={selectedBookCounts}
-              onBookCountsChange={setSelectedBookCounts}
-              hitRate={hitRate}
-              onHitRateChange={setHitRate}
-            />
-          ) : null}
-        </NbaPropPicksHeader>
-        <NbaPropPicksTable
-          rows={filtered}
-          isLoading={isLoading}
-          isError={showBoardError}
-          hitRateWindow={hitRate}
-          teamLogoUrl={nflTeamLogoUrl}
-        />
-      </section>
-    </div>
+                  )
+                }
+                books={BOOK_OPTIONS}
+                selectedBooks={new Set([book])}
+                onBooksChange={selectBook}
+                games={games}
+                selectedGames={selectedGames}
+                onGamesChange={setSelectedGames}
+                bookCounts={bookCounts}
+                selectedBookCounts={selectedBookCounts}
+                onBookCountsChange={setSelectedBookCounts}
+                hitRate={hitRate}
+                onHitRateChange={setHitRate}
+              />
+            ) : null}
+          </NbaPropPicksHeader>
+          <NbaPropPicksTable
+            rows={filtered}
+            isLoading={isLoading}
+            isError={showBoardError}
+            hitRateWindow={hitRate}
+            teamLogoUrl={nflTeamLogoUrl}
+          />
+        </section>
+      </div>
+    </NflOpenPlayerProvider>
   );
 }

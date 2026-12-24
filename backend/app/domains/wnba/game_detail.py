@@ -9,12 +9,14 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from app.domains.betting.player_match_keys import match_player_key
 from app.domains.betting.season_ranks import (
     game_leader_picks,
     summary_athlete_index,
     team_lines_for_game,
 )
 from app.domains.wnba.game_leaders import cards_from_rank_picks
+from app.providers.espn.wnba_roster import get_wnba_player_index, headshot_url_for
 from app.domains.wnba.schemas_game_detail import (
     GameDetailBoxScore,
     GameDetailBoxScorePlayer,
@@ -257,7 +259,7 @@ async def _refresh_game_detail(espn_event_id: str) -> WnbaGameDetail:
                 exc,
             )
         try:
-            detail = _attach_game_leaders(detail, payload)
+            detail = await _attach_game_leaders(detail, payload)
         except Exception as exc:
             logger.warning(
                 "WNBA game leaders unavailable for game %s: %s",
@@ -341,13 +343,36 @@ def attach_game_leaders(
     return detail.model_copy(update={"game_leaders": leaders})
 
 
-def _attach_game_leaders(detail: WnbaGameDetail, payload: dict) -> WnbaGameDetail:
-    """Leaders from the ranks file. The summary only supplies id and headshot."""
+def _profile_identities_from_roster(
+    roster: dict[str, dict],
+) -> dict[str, dict[str, str | None]]:
+    """ESPN id and profile headshot, keyed like ranks-file player names."""
+    found: dict[str, dict[str, str | None]] = {}
+    for key, entry in roster.items():
+        espn_id = str(entry.get("espn_id") or "").strip()
+        match_key = match_player_key(key)
+        if not espn_id or not match_key or match_key in found:
+            continue
+        found[match_key] = {
+            "player_id": espn_id,
+            "headshot_url": headshot_url_for(espn_id),
+        }
+    return found
+
+
+async def _attach_game_leaders(detail: WnbaGameDetail, payload: dict) -> WnbaGameDetail:
+    """Leaders from the ranks file. Headshots match the player profile URL."""
     if detail.status != "scheduled":
         return detail
     try:
         picks = game_leader_picks("wnba", detail.away.abbrev, detail.home.abbrev)
         identities = summary_athlete_index(payload if isinstance(payload, dict) else {})
+        try:
+            roster = await get_wnba_player_index()
+        except Exception as exc:
+            logger.warning("WNBA game leader roster unavailable: %s", exc)
+            roster = {}
+        identities.update(_profile_identities_from_roster(roster))
         leaders = cards_from_rank_picks(picks, identities)
     except Exception as exc:
         logger.warning("WNBA game leaders unavailable: %s", exc)

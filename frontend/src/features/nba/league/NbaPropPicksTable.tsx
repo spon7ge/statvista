@@ -24,6 +24,10 @@ import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
 import { nbaTeamLogoUrl } from "./nbaTeamLogos";
 import { PlayerNameButton } from "@/features/basketball/game/stats/openPlayer";
 import {
+  NflPlayerNameButton,
+  useNflPlayerLinks,
+} from "@/features/nfl/player/openPlayer";
+import {
   BoardSortButton,
   boardColumnHint,
 } from "@/features/props/BoardSortButton";
@@ -346,6 +350,17 @@ function CompositeCell({
   row: ApiPropBoardRow;
   teamLogoUrl: (abbrev: string) => string | null;
 }) {
+  const nflLinks = useNflPlayerLinks();
+  const nameProps = {
+    testId: "board-row-name" as const,
+    name: row.player_name,
+    extra: {
+      stat: row.stat,
+      line: row.line,
+      opponent: row.opponent_abbrev ?? undefined,
+      side: "home_away" in row ? (row.home_away ?? undefined) : undefined,
+    },
+  };
   return (
     <div className="flex min-w-[14rem] items-center gap-2.5">
       <PlayerIcon row={row} teamLogoUrl={teamLogoUrl} />
@@ -354,16 +369,11 @@ function CompositeCell({
           data-testid="board-row-headline"
           className="flex min-w-0 items-center gap-1.5"
         >
-          <PlayerNameButton
-            testId="board-row-name"
-            name={row.player_name}
-            extra={{
-              stat: row.stat,
-              line: row.line,
-              opponent: row.opponent_abbrev ?? undefined,
-              side: "home_away" in row ? (row.home_away ?? undefined) : undefined,
-            }}
-          />
+          {nflLinks ? (
+            <NflPlayerNameButton {...nameProps} />
+          ) : (
+            <PlayerNameButton {...nameProps} />
+          )}
         </div>
         <p
           data-testid="board-row-market"

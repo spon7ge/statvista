@@ -48,6 +48,9 @@ describe("MlbPlayerOfTheGame", () => {
       "src",
       "https://example.test/judge.png",
     );
+    expect(
+      screen.getByTestId("mlb-player-of-the-game-headshot"),
+    ).not.toHaveClass("rounded-full");
   });
 
   it("falls back to mlbstatic logo when game team has no logoUrl", () => {

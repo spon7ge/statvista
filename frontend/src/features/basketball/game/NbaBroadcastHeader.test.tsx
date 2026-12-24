@@ -65,6 +65,8 @@ describe("NbaBroadcastHeader", () => {
     expect(homeLogo).not.toHaveClass("left-0");
     expect(screen.getByTestId("nba-score-slab-away")).toHaveClass("items-end");
     expect(screen.getByTestId("nba-score-slab-home")).toHaveClass("items-start");
+    expect(awayLogo).toHaveClass("h-[90px]");
+    expect(homeLogo).toHaveClass("h-[90px]");
   });
 
   it("paints slabs with the raw team colors used in the stats below", () => {

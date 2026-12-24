@@ -1,3 +1,4 @@
+import { resolveNbaDisplayLogoUrl } from "@/features/nba/league/nbaTeamLogos";
 import type {
   GameStatus,
   HomeLeague,
@@ -5,6 +6,14 @@ import type {
   MatchupGame,
   TickerGame,
 } from "./types";
+
+function teamLogoUrl(
+  league: HomeLeague,
+  abbrev: string,
+  logoUrl: string | null,
+): string | null {
+  return league === "nba" ? resolveNbaDisplayLogoUrl(abbrev, logoUrl) : logoUrl;
+}
 
 type ScoreboardGame = {
   id: string;
@@ -43,8 +52,8 @@ export function mapToTickerGames(games: ScoreboardGame[]): TickerGame[] {
     league: g.league,
     awayAbbrev: g.away.abbrev,
     homeAbbrev: g.home.abbrev,
-    awayLogoUrl: g.away.logo_url,
-    homeLogoUrl: g.home.logo_url,
+    awayLogoUrl: teamLogoUrl(g.league, g.away.abbrev, g.away.logo_url),
+    homeLogoUrl: teamLogoUrl(g.league, g.home.abbrev, g.home.logo_url),
     statusLabel: g.status_label,
     status: g.status,
     awayScore: g.away.score,
@@ -64,13 +73,13 @@ export function mapToLiveGames(games: ScoreboardGame[]): LiveGame[] {
       abbrev: g.away.abbrev,
       name: g.away.name,
       score: g.away.score,
-      logoUrl: g.away.logo_url,
+      logoUrl: teamLogoUrl(g.league, g.away.abbrev, g.away.logo_url),
     },
     home: {
       abbrev: g.home.abbrev,
       name: g.home.name,
       score: g.home.score,
-      logoUrl: g.home.logo_url,
+      logoUrl: teamLogoUrl(g.league, g.home.abbrev, g.home.logo_url),
     },
   }));
 }
@@ -90,14 +99,14 @@ export function mapToMatchupGames(games: ScoreboardGame[]): MatchupGame[] {
       name: g.away.name,
       score: g.away.score,
       record: g.away.record ?? null,
-      logoUrl: g.away.logo_url,
+      logoUrl: teamLogoUrl(g.league, g.away.abbrev, g.away.logo_url),
     },
     home: {
       abbrev: g.home.abbrev,
       name: g.home.name,
       score: g.home.score,
       record: g.home.record ?? null,
-      logoUrl: g.home.logo_url,
+      logoUrl: teamLogoUrl(g.league, g.home.abbrev, g.home.logo_url),
     },
   }));
 }

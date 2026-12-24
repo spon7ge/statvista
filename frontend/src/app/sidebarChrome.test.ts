@@ -58,10 +58,10 @@ describe("sidebar chrome matches StatMuse width and type", () => {
     expect(rule(".nav-link")).toMatch(/padding:\s*0/);
   });
 
-  it("keeps the brand mark at 48px by 34px", () => {
-    expect(rule(".wordmark-mark")).toMatch(/width:\s*48px/);
-    expect(rule(".wordmark-mark")).toMatch(/height:\s*var\(--text-34\)/);
-    expect(rule(".wordmark-mark")).not.toMatch(/width:\s*var\(--text-34\)/);
+  it("keeps the horizontal brand lockup inside the rail", () => {
+    expect(rule(".wordmark-mark")).toMatch(/width:\s*200px/);
+    expect(rule(".wordmark-mark")).toMatch(/height:\s*auto/);
+    expect(rule(".wordmark-mark")).not.toMatch(/width:\s*168px/);
   });
 
   it("pads the 237px sidebar 22px on the left and 5px on the right", () => {

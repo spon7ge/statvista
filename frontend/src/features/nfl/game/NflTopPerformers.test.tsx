@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { NflOpenPlayerProvider } from "@/features/nfl/player/openPlayer";
+import { buildNflGameDetailFixture } from "./testFixtures";
+import { NflTopPerformers } from "./NflTopPerformers";
+
+const detail = buildNflGameDetailFixture();
+detail.boxScore!.away[0]!.athletes[0]!.headshotUrl =
+  "https://a.espncdn.com/i/headshots/nfl/players/full/1.png";
+
+describe("NflTopPerformers", () => {
+  it("shows the profile headshot without a circular crop", () => {
+    render(<NflTopPerformers detail={detail} />);
+
+    const headshot = screen.getByTestId("nfl-top-performer-headshot-pass");
+    expect(headshot).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/headshots/nfl/players/full/1.png",
+    );
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the headshot fill the bottom half of the card", () => {
+    render(<NflTopPerformers detail={detail} />);
+
+    const card = screen.getByTestId("nfl-top-performer-card-pass");
+    const photo = screen.getByTestId("nfl-top-performer-photo-pass");
+    const headshot = screen.getByTestId("nfl-top-performer-headshot-pass");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
+  });
+
+  it("links the last-name card to the profile using the full name", () => {
+    render(
+      <MemoryRouter>
+        <NflOpenPlayerProvider>
+          <NflTopPerformers detail={detail} />
+        </NflOpenPlayerProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "DeVito" })).toHaveAttribute(
+      "href",
+      "/nfl/players/tommy-devito",
+    );
+  });
+
+  it("leaves top-performer names unlinked without the provider", () => {
+    render(<NflTopPerformers detail={detail} />);
+    expect(screen.getByText("DeVito")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "DeVito" })).toBeNull();
+  });
+});

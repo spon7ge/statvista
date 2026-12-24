@@ -466,6 +466,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nfl/players/{player_slug}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nfl Player Profile */
+        get: operations["nfl_player_profile_api_nfl_players__player_slug__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nfl/props/board": {
         parameters: {
             query?: never;
@@ -3106,6 +3123,8 @@ export interface components {
             label: string;
             /** Last Name */
             last_name: string;
+            /** Name */
+            name: string;
             /** Player Id */
             player_id: string;
             /** Rank */
@@ -3152,6 +3171,450 @@ export interface components {
             home_win_pct: number;
             /** Ts */
             ts: number;
+        };
+        /** NflPlayerProfileBio */
+        NflPlayerProfileBio: {
+            /** Age */
+            age: number | null;
+            /** Birth Date */
+            birth_date: string | null;
+            /** Experience Years */
+            experience_years: number | null;
+            /** Height */
+            height: string | null;
+            /** Jersey */
+            jersey: string | null;
+            /** Position */
+            position: string | null;
+            /** Weight */
+            weight: string | null;
+        };
+        /** NflPlayerProfileCareer */
+        NflPlayerProfileCareer: {
+            /** Ast */
+            ast: number | null;
+            /** Att */
+            att: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Cmp */
+            cmp: number | null;
+            /** Cmp Pct */
+            cmp_pct: number | null;
+            /** Comb */
+            comb: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Gp */
+            gp: number;
+            /** Ints */
+            ints: number | null;
+            /** Lng */
+            lng: number | null;
+            /** Pass Td */
+            pass_td: number | null;
+            /** Pass Yds */
+            pass_yds: number | null;
+            /** Pd */
+            pd: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Punt Yds */
+            punt_yds: number | null;
+            /** Punts */
+            punts: number | null;
+            /** Rec */
+            rec: number | null;
+            /** Rec Td */
+            rec_td: number | null;
+            /** Rec Yds */
+            rec_yds: number | null;
+            /** Ret */
+            ret: number | null;
+            /** Ret Td */
+            ret_td: number | null;
+            /** Ret Yds */
+            ret_yds: number | null;
+            /** Rtg */
+            rtg: number | null;
+            /** Rush Att */
+            rush_att: number | null;
+            /** Rush Td */
+            rush_td: number | null;
+            /** Rush Yds */
+            rush_yds: number | null;
+            /** Sack */
+            sack: number | null;
+            /** Tfl */
+            tfl: number | null;
+            /** Tgt */
+            tgt: number | null;
+            /** Tkl */
+            tkl: number | null;
+            /** Xpa */
+            xpa: number | null;
+            /** Xpm */
+            xpm: number | null;
+        };
+        /** NflPlayerProfileGame */
+        NflPlayerProfileGame: {
+            /** Ast */
+            ast: number | null;
+            /** Att */
+            att: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Cmp */
+            cmp: number | null;
+            /** Cmp Pct */
+            cmp_pct: number | null;
+            /** Comb */
+            comb: number | null;
+            /** Date */
+            date: string;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Home Away */
+            home_away: ("away" | "home") | null;
+            /** Ints */
+            ints: number | null;
+            /** Lng */
+            lng: number | null;
+            /** Opp */
+            opp: string | null;
+            /** Opp Score */
+            opp_score: number | null;
+            /** Pass Td */
+            pass_td: number | null;
+            /** Pass Yds */
+            pass_yds: number | null;
+            /** Pd */
+            pd: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Punt Yds */
+            punt_yds: number | null;
+            /** Punts */
+            punts: number | null;
+            /** Rec */
+            rec: number | null;
+            /** Rec Td */
+            rec_td: number | null;
+            /** Rec Yds */
+            rec_yds: number | null;
+            /** Ret */
+            ret: number | null;
+            /** Ret Td */
+            ret_td: number | null;
+            /** Ret Yds */
+            ret_yds: number | null;
+            /** Rtg */
+            rtg: number | null;
+            /** Rush Att */
+            rush_att: number | null;
+            /** Rush Td */
+            rush_td: number | null;
+            /** Rush Yds */
+            rush_yds: number | null;
+            /** Sack */
+            sack: number | null;
+            /** Team Score */
+            team_score: number | null;
+            /** Tfl */
+            tfl: number | null;
+            /** Tgt */
+            tgt: number | null;
+            /** Tkl */
+            tkl: number | null;
+            /** Week */
+            week: number | null;
+            /** Wl */
+            wl: string | null;
+            /** Xpa */
+            xpa: number | null;
+            /** Xpm */
+            xpm: number | null;
+        };
+        /** NflPlayerProfileNextGame */
+        NflPlayerProfileNextGame: {
+            /**
+             * Home Away
+             * @enum {string}
+             */
+            home_away: "home" | "away";
+            /** Opp */
+            opp: string;
+            /** Opp Name */
+            opp_name: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "live" | "halftime";
+        };
+        /** NflPlayerProfileResponse */
+        NflPlayerProfileResponse: {
+            bio: components["schemas"]["NflPlayerProfileBio"] | null;
+            career: components["schemas"]["NflPlayerProfileCareer"] | null;
+            /** Games */
+            games: components["schemas"]["NflPlayerProfileGame"][];
+            /** Headshot Url */
+            headshot_url: string | null;
+            /** Name */
+            name: string;
+            next_game: components["schemas"]["NflPlayerProfileNextGame"] | null;
+            /**
+             * Position Group
+             * @enum {string}
+             */
+            position_group: "qb" | "rb" | "wr" | "te" | "def" | "k" | "p" | "ret" | "other";
+            season: components["schemas"]["NflPlayerProfileSeason"] | null;
+            /** Seasons */
+            seasons: components["schemas"]["NflPlayerProfileSeasonLine"][];
+            /** Slug */
+            slug: string;
+            /** Splits */
+            splits: components["schemas"]["NflPlayerProfileSplitGroup"][];
+            /** Team Abbrev */
+            team_abbrev: string | null;
+            /** Team Name */
+            team_name: string | null;
+        };
+        /** NflPlayerProfileSeason */
+        NflPlayerProfileSeason: {
+            /** Ast */
+            ast: number | null;
+            /** Att */
+            att: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Cmp */
+            cmp: number | null;
+            /** Cmp Pct */
+            cmp_pct: number | null;
+            /** Comb */
+            comb: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Gp */
+            gp: number;
+            /** Ints */
+            ints: number | null;
+            /** Label */
+            label: string;
+            /** Lng */
+            lng: number | null;
+            /** Pass Td */
+            pass_td: number | null;
+            /** Pass Yds */
+            pass_yds: number | null;
+            /** Pd */
+            pd: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Punt Yds */
+            punt_yds: number | null;
+            /** Punts */
+            punts: number | null;
+            /** Rec */
+            rec: number | null;
+            /** Rec Td */
+            rec_td: number | null;
+            /** Rec Yds */
+            rec_yds: number | null;
+            /** Ret */
+            ret: number | null;
+            /** Ret Td */
+            ret_td: number | null;
+            /** Ret Yds */
+            ret_yds: number | null;
+            /** Rtg */
+            rtg: number | null;
+            /** Rush Att */
+            rush_att: number | null;
+            /** Rush Td */
+            rush_td: number | null;
+            /** Rush Yds */
+            rush_yds: number | null;
+            /** Sack */
+            sack: number | null;
+            /** Tfl */
+            tfl: number | null;
+            /** Tgt */
+            tgt: number | null;
+            /** Tkl */
+            tkl: number | null;
+            /** Xpa */
+            xpa: number | null;
+            /** Xpm */
+            xpm: number | null;
+        };
+        /** NflPlayerProfileSeasonLine */
+        NflPlayerProfileSeasonLine: {
+            /** Ast */
+            ast: number | null;
+            /** Att */
+            att: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Cmp */
+            cmp: number | null;
+            /** Cmp Pct */
+            cmp_pct: number | null;
+            /** Comb */
+            comb: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Gp */
+            gp: number;
+            /** Ints */
+            ints: number | null;
+            /** Label */
+            label: string;
+            /** Lng */
+            lng: number | null;
+            /** Pass Td */
+            pass_td: number | null;
+            /** Pass Yds */
+            pass_yds: number | null;
+            /** Pd */
+            pd: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Punt Yds */
+            punt_yds: number | null;
+            /** Punts */
+            punts: number | null;
+            /** Rec */
+            rec: number | null;
+            /** Rec Td */
+            rec_td: number | null;
+            /** Rec Yds */
+            rec_yds: number | null;
+            /** Ret */
+            ret: number | null;
+            /** Ret Td */
+            ret_td: number | null;
+            /** Ret Yds */
+            ret_yds: number | null;
+            /** Rtg */
+            rtg: number | null;
+            /** Rush Att */
+            rush_att: number | null;
+            /** Rush Td */
+            rush_td: number | null;
+            /** Rush Yds */
+            rush_yds: number | null;
+            /** Sack */
+            sack: number | null;
+            /** Team Abbrev */
+            team_abbrev: string | null;
+            /** Tfl */
+            tfl: number | null;
+            /** Tgt */
+            tgt: number | null;
+            /** Tkl */
+            tkl: number | null;
+            /** Xpa */
+            xpa: number | null;
+            /** Xpm */
+            xpm: number | null;
+        };
+        /** NflPlayerProfileSplitGroup */
+        NflPlayerProfileSplitGroup: {
+            /** Rows */
+            rows: components["schemas"]["NflPlayerProfileSplitLine"][];
+            /** Title */
+            title: string;
+        };
+        /** NflPlayerProfileSplitLine */
+        NflPlayerProfileSplitLine: {
+            /** Ast */
+            ast: number | null;
+            /** Att */
+            att: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Cmp */
+            cmp: number | null;
+            /** Cmp Pct */
+            cmp_pct: number | null;
+            /** Comb */
+            comb: number | null;
+            /** Fg Pct */
+            fg_pct: number | null;
+            /** Fga */
+            fga: number | null;
+            /** Fgm */
+            fgm: number | null;
+            /** Gp */
+            gp: number;
+            /** Ints */
+            ints: number | null;
+            /** Label */
+            label: string;
+            /** Lng */
+            lng: number | null;
+            /** Pass Td */
+            pass_td: number | null;
+            /** Pass Yds */
+            pass_yds: number | null;
+            /** Pd */
+            pd: number | null;
+            /** Pts */
+            pts: number | null;
+            /** Punt Yds */
+            punt_yds: number | null;
+            /** Punts */
+            punts: number | null;
+            /** Rec */
+            rec: number | null;
+            /** Rec Td */
+            rec_td: number | null;
+            /** Rec Yds */
+            rec_yds: number | null;
+            /** Ret */
+            ret: number | null;
+            /** Ret Td */
+            ret_td: number | null;
+            /** Ret Yds */
+            ret_yds: number | null;
+            /** Rtg */
+            rtg: number | null;
+            /** Rush Att */
+            rush_att: number | null;
+            /** Rush Td */
+            rush_td: number | null;
+            /** Rush Yds */
+            rush_yds: number | null;
+            /** Sack */
+            sack: number | null;
+            /** Tfl */
+            tfl: number | null;
+            /** Tgt */
+            tgt: number | null;
+            /** Tkl */
+            tkl: number | null;
+            /** Xpa */
+            xpa: number | null;
+            /** Xpm */
+            xpm: number | null;
         };
         /** NflScoreboardDatesResponse */
         NflScoreboardDatesResponse: {
@@ -3238,6 +3701,8 @@ export interface components {
             label: string;
             /** Last Name */
             last_name: string;
+            /** Name */
+            name: string;
             /** Player Id */
             player_id: string;
             /** Rank */
@@ -5278,6 +5743,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WnbaOddsResponse"];
+                };
+            };
+        };
+    };
+    nfl_player_profile_api_nfl_players__player_slug__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NflPlayerProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

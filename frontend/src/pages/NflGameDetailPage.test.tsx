@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { NflGameDetailPage } from "./NflGameDetailPage";
@@ -214,5 +215,244 @@ describe("NflGameDetailPage", () => {
     renderGameDetail("401873139");
 
     expect(await screen.findByText("Unable to load game")).toBeInTheDocument();
+  });
+
+  it("links live box-score and top-performer names to the NFL profile", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        ...apiPayload(),
+        box_score: {
+          away: [
+            {
+              name: "passing",
+              columns: ["C/ATT", "YDS"],
+              athletes: [
+                {
+                  name: "Tommy DeVito",
+                  espn_athlete_id: "1",
+                  headshot_url: null,
+                  stats: ["11/17", "130"],
+                },
+              ],
+            },
+          ],
+          home: [],
+        },
+      }),
+    });
+
+    renderGameDetail("401873139");
+
+    expect(await screen.findByRole("link", { name: "DeVito" })).toHaveAttribute(
+      "href",
+      "/nfl/players/tommy-devito",
+    );
+
+    await user.click(screen.getByRole("tab", { name: "Boxscore" }));
+    expect(screen.getByRole("link", { name: "Tommy DeVito" })).toHaveAttribute(
+      "href",
+      "/nfl/players/tommy-devito",
+    );
+  });
+
+  it("links pregame leaders, starters, injuries, and team preview names", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/odds/today")) {
+        return {
+          ok: true,
+          json: async () => ({
+            as_of: "",
+            sportsbook: "",
+            games: [],
+            book_boards: [],
+            error: null,
+          }),
+        };
+      }
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401873140",
+            source_label: "Kalshi",
+            kickoff: "2026-12-25T01:15:00Z",
+            as_of: "2026-12-22T21:21:00Z",
+            away_win_pct: 74,
+            home_win_pct: 26,
+            timeline: [],
+            unavailable_reason: null,
+          }),
+        };
+      }
+      if (String(url).includes("/team-preview")) {
+        return {
+          ok: true,
+          json: async () => ({
+            side: "away",
+            team: {
+              id: "34",
+              abbrev: "HOU",
+              name: "Houston Texans",
+              logo_url: null,
+            },
+            leaders: [
+              {
+                key: "pass_yds",
+                label: "PASS",
+                rank: 1,
+                value: "3729",
+                player_id: "4432577",
+                name: "C.J. Stroud",
+                last_name: "Stroud",
+                headshot_url: null,
+              },
+            ],
+            roster: [
+              {
+                player_id: "4432577",
+                name: "C.J. Stroud",
+                jersey: "7",
+                position: "QB",
+                gp: 14,
+                pass_cmp: "300",
+                pass_att: "470",
+                pass_pct: "63.8",
+                pass_att_g: "33.6",
+                pass_yds: "3729",
+                pass_avg: "7.9",
+                pass_yds_g: "266.4",
+                pass_td: "27",
+                ints: "8",
+                pass_rtg: "99.1",
+                pass_td_pct: "5.7",
+                pass_int_pct: "1.7",
+                pass_lng: "54",
+                pass_sck: "30",
+                pass_sck_yds: "180",
+                rush_att: "40",
+                rush_att_g: "2.9",
+                rush_yds: "232",
+                rush_ypc: "5.8",
+                rush_yds_g: "16.6",
+                rush_td: "1",
+                rush_lng: "22",
+                rec: "0",
+                rec_tgt: "0",
+                rec_g: "0.0",
+                rec_yds: "0",
+                rec_avg: null,
+                rec_yds_g: "0.0",
+                rec_td: "0",
+                rec_lng: null,
+                scrim_plays: "40",
+                scrim_yds: "232",
+                tackles: "0",
+                sacks: "0",
+                def_tkl: "0",
+                def_ast: "0",
+                def_comb: "0",
+                def_tfl: "0",
+                def_pdef: "0",
+                def_int: "0",
+                def_int_yds: "0",
+                def_int_avg: null,
+                def_td: "0",
+                def_int_lng: null,
+                headshot_url: null,
+              },
+            ],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          ...apiPayload(),
+          espn_event_id: "401873140",
+          status: "scheduled",
+          status_label: "8:15 PM ET",
+          kickoff: "2026-12-25T01:15:00Z",
+          away: {
+            ...apiPayload().away,
+            abbrev: "HOU",
+            name: "Houston Texans",
+            score: null,
+            record: "5-9",
+            last_5: "2-3",
+          },
+          home: {
+            ...apiPayload().home,
+            abbrev: "PHI",
+            name: "Philadelphia Eagles",
+            score: null,
+            record: "4-10",
+            last_5: "2-3",
+          },
+          projected_starters: {
+            note: "from each team's depth chart",
+            away: [
+              { jersey: "7", name: "C.J. Stroud", position: "QB", gtd: false },
+            ],
+            home: [
+              { jersey: "1", name: "Jalen Hurts", position: "QB", gtd: false },
+            ],
+          },
+          game_leaders: {
+            leaders: [
+              {
+                key: "pass_yds",
+                label: "PASS",
+                rank: 1,
+                value: "3729",
+                player_id: "4432577",
+                name: "C.J. Stroud",
+                last_name: "Stroud",
+                team_abbrev: "HOU",
+                side: "away",
+                headshot_url: null,
+              },
+            ],
+          },
+          injuries: {
+            away: [
+              {
+                name: "Dylan Horton",
+                position: "DE",
+                status: "Injured Reserve",
+                detail: "Achilles",
+              },
+            ],
+            home: [],
+          },
+        }),
+      };
+    });
+
+    renderGameDetail("401873140");
+
+    expect(await screen.findByRole("link", { name: "C.J. Stroud" })).toHaveAttribute(
+      "href",
+      "/nfl/players/cj-stroud",
+    );
+    expect(screen.getByRole("link", { name: "Stroud" })).toHaveAttribute(
+      "href",
+      "/nfl/players/cj-stroud",
+    );
+    expect(screen.getByRole("link", { name: "Dylan Horton" })).toHaveAttribute(
+      "href",
+      "/nfl/players/dylan-horton",
+    );
+
+    await user.click(screen.getByRole("tab", { name: "Texans" }));
+    expect(await screen.findByRole("link", { name: "Stroud" })).toHaveAttribute(
+      "href",
+      "/nfl/players/cj-stroud",
+    );
+    for (const link of screen.getAllByRole("link", { name: "C.J. Stroud" })) {
+      expect(link).toHaveAttribute("href", "/nfl/players/cj-stroud");
+    }
   });
 });

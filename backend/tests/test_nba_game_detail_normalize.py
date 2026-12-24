@@ -220,3 +220,23 @@ def test_postponed_game_has_no_line_score() -> None:
 
     assert detail.status_label == "Postponed"
     assert detail.line_score is None
+
+
+def test_sixers_use_default_logo_instead_of_dark_logo() -> None:
+    payload = json.loads(
+        (FIXTURES / "espn_nba_summary_scheduled_houphi.json").read_text()
+    )
+
+    detail = normalize_espn_summary(
+        payload,
+        espn_event_id="401910179",
+        fetched_at="2026-12-23T23:00:00Z",
+    )
+
+    teams = {detail.away.abbrev: detail.away, detail.home.abbrev: detail.home}
+    assert teams["PHI"].logo_url == (
+        "https://a.espncdn.com/i/teamlogos/nba/500/phi.png"
+    )
+    assert teams["HOU"].logo_url == (
+        "https://a.espncdn.com/i/teamlogos/nba/500-dark/hou.png"
+    )

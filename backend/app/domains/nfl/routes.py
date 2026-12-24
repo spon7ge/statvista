@@ -11,7 +11,9 @@ from app.domains.nfl import scoreboard as nfl_scoreboard
 from app.domains.nfl.game_detail import get_game_detail
 from app.domains.nfl.kalshi_prediction import get_kalshi_prediction
 from app.domains.nfl.odds import NflOddsResponse, get_today_odds
+from app.domains.nfl.player_profile import EspnUnavailable, get_player_profile
 from app.domains.nfl.prop_board import UnknownBoardBookError, get_nfl_prop_board
+from app.domains.nfl.schemas_player_profile import NflPlayerProfileResponse
 from app.domains.nfl.schemas_game_detail import NflGameDetail
 from app.domains.nfl.schemas_kalshi_prediction import NflKalshiPrediction
 from app.domains.nfl.schemas_scoreboard import (
@@ -124,6 +126,27 @@ async def nfl_team_preview(
         raise HTTPException(
             status_code=502,
             detail="NFL team preview is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from exc
+
+
+@router.get("/nfl/players/{player_slug}/profile", response_model=NflPlayerProfileResponse)
+async def nfl_player_profile(
+    player_slug: str, response: Response
+) -> NflPlayerProfileResponse:
+    response.headers["Cache-Control"] = "private, max-age=300"
+    try:
+        return await get_player_profile(player_slug)
+    except LookupError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail="Player not found",
+            headers=_NO_STORE,
+        ) from exc
+    except EspnUnavailable as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="Player is temporarily unavailable",
             headers=_NO_STORE,
         ) from exc
 

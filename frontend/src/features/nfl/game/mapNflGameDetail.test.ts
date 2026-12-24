@@ -65,4 +65,32 @@ describe("mapNflGameDetail", () => {
     expect(mapped.away.alternateColor).toBe("#eb0028");
     expect(mapped.home.alternateColor).toBe("#000000");
   });
+
+  it("maps game-leader full name beside last name", () => {
+    const mapped = mapNflGameDetail(
+      buildApiDetail({
+        game_leaders: {
+          leaders: [
+            {
+              key: "pass_yds",
+              label: "PASS",
+              rank: 1,
+              value: "3729",
+              player_id: "4432577",
+              name: "C.J. Stroud",
+              last_name: "Stroud",
+              team_abbrev: "HOU",
+              side: "away",
+              headshot_url: null,
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(mapped.gameLeaders?.leaders[0]).toMatchObject({
+      name: "C.J. Stroud",
+      lastName: "Stroud",
+    });
+  });
 });

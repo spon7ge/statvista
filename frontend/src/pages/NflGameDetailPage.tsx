@@ -7,6 +7,7 @@ import { NflPregameCenter } from "@/features/nfl/game/NflPregameCenter";
 import { NFL_GAME_WRAP } from "@/features/nfl/game/nflGameLayout";
 import { mapNflGameDetail } from "@/features/nfl/game/mapNflGameDetail";
 import { useNflGameDetail } from "@/features/nfl/hooks/useNflGameDetail";
+import { NflOpenPlayerProvider } from "@/features/nfl/player/openPlayer";
 import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
 
 const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
@@ -86,11 +87,13 @@ export function NflGameDetailPage() {
   );
 
   return (
-    <GamesPageFrame>
-      <div className={isPregame ? PREGAME_PAGE_SHELL : PAGE_SHELL}>
-        <BackLink />
-        {center}
-      </div>
-    </GamesPageFrame>
+    <NflOpenPlayerProvider>
+      <GamesPageFrame>
+        <div className={isPregame ? PREGAME_PAGE_SHELL : PAGE_SHELL}>
+          <BackLink />
+          {center}
+        </div>
+      </GamesPageFrame>
+    </NflOpenPlayerProvider>
   );
 }

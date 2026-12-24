@@ -18,6 +18,7 @@ class NflTeamLeaderCard(BaseModel):
     rank: int | None = None
     value: str
     player_id: str
+    name: str
     last_name: str
     headshot_url: str | None = None
 

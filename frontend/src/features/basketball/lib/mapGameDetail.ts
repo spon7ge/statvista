@@ -1,3 +1,4 @@
+import { resolveNbaDisplayLogoUrl } from "@/features/nba/league/nbaTeamLogos";
 import type { ApiNbaGameDetail, ApiWnbaGameDetail } from "@/shared/lib/api";
 import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
 import { resolveNbaTeamColor } from "../league/nbaTeamColors";
@@ -44,7 +45,10 @@ function mapTeam(
     last10: team.last_10 ?? null,
     color: brighterTeamColor(primary, alternateColor),
     alternateColor,
-    logoUrl: team.logo_url,
+    logoUrl:
+      league === "nba"
+        ? resolveNbaDisplayLogoUrl(team.abbrev, team.logo_url)
+        : team.logo_url,
   };
 }
 

@@ -302,3 +302,57 @@ async def test_team_preview_roster_includes_passing_rushing_and_receiving_rates(
     assert anderson.def_int_avg == "35.0"
     assert anderson.def_td == "1"
     assert anderson.def_int_lng == "35"
+
+
+@pytest.mark.asyncio
+async def test_team_preview_passing_leader_includes_roster_display_name() -> None:
+    tables = _tables()
+
+    def read(name: str, *, previous: bool = False):
+        del previous
+        return tables[name]
+
+    with (
+        patch(
+            "app.domains.nfl.team_preview.get_game_detail",
+            new=AsyncMock(return_value=_scheduled_detail()),
+        ),
+        patch(
+            "app.domains.nfl.team_preview.fetch_espn_roster",
+            new=AsyncMock(return_value=_roster_payload()),
+        ),
+        patch("app.domains.nfl.team_preview.load_nfl_table", side_effect=read),
+    ):
+        result = await get_nfl_team_preview("401873140", "away")
+
+    passing = next(card for card in result.leaders if card.key == "pass_yds")
+    assert passing.last_name == "Stroud"
+    assert passing.name == "C.J. Stroud"
+
+
+@pytest.mark.asyncio
+async def test_team_preview_roster_name_is_full_display_name() -> None:
+    tables = _tables()
+
+    def read(name: str, *, previous: bool = False):
+        del previous
+        return tables[name]
+
+    with (
+        patch(
+            "app.domains.nfl.team_preview.get_game_detail",
+            new=AsyncMock(return_value=_scheduled_detail()),
+        ),
+        patch(
+            "app.domains.nfl.team_preview.fetch_espn_roster",
+            new=AsyncMock(return_value=_roster_payload()),
+        ),
+        patch("app.domains.nfl.team_preview.load_nfl_table", side_effect=read),
+    ):
+        result = await get_nfl_team_preview("401873140", "away")
+
+    by_id = {row.player_id: row for row in result.roster}
+    assert by_id["4429205"].name == "Woody Marks"
+    assert by_id["4241478"].name == "Nico Collins"
+    assert by_id["4426348"].name == "Will Anderson Jr."
+    assert by_id["4429205"].name != "W. Marks"

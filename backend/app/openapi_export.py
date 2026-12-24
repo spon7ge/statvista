@@ -59,6 +59,7 @@ REQUIRED_NFL_PATHS = (
     "/api/nfl/games/{espn_event_id}/team-preview",
     "/api/nfl/games/{espn_event_id}/kalshi-prediction",
     "/api/nfl/odds/today",
+    "/api/nfl/players/{player_slug}/profile",
 )
 
 REQUIRED_FRONTEND_PATHS = (

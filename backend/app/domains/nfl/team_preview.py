@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 from app.domains.betting.nfl_log_cache import load_nfl_table
 from app.domains.nfl.game_detail import get_game_detail, is_valid_espn_event_id
+from app.domains.nfl.passer_rating import passer_rating
 from app.domains.nfl.schemas_game_detail import NflGameDetailTeam
 from app.domains.nfl.schemas_team_preview import (
     NflTeamLeaderCard,
@@ -90,18 +91,7 @@ def _passer_rating(
     touchdowns: Any,
     interceptions: Any,
 ) -> str | None:
-    att = _as_float(attempts)
-    if att is None or att <= 0:
-        return None
-    cmp_ = _as_float(completions) or 0.0
-    yds = _as_float(yards) or 0.0
-    tds = _as_float(touchdowns) or 0.0
-    ints = _as_float(interceptions) or 0.0
-    a = max(0.0, min(2.375, ((cmp_ / att) - 0.3) * 5))
-    b = max(0.0, min(2.375, ((yds / att) - 3) * 0.25))
-    c = max(0.0, min(2.375, (tds / att) * 20))
-    d = max(0.0, min(2.375, 2.375 - ((ints / att) * 25)))
-    return _fmt_rate(((a + b + c + d) / 6) * 100)
+    return _fmt_rate(passer_rating(completions, attempts, yards, touchdowns, interceptions))
 
 
 def _sum_known(*values: Any) -> float | None:
@@ -399,7 +389,7 @@ async def get_nfl_team_preview(
         roster.append(
             NflTeamRosterRow(
                 player_id=athlete.player_id,
-                name=athlete.short_name,
+                name=athlete.name,
                 jersey=athlete.jersey,
                 position=athlete.position,
                 headshot_url=athlete.headshot_url,
@@ -450,6 +440,7 @@ async def get_nfl_team_preview(
                 rank=(ranks.get(field) or {}).get(best_id),
                 value=_fmt_number(best_value) or str(best_value),
                 player_id=athlete.player_id,
+                name=athlete.name,
                 last_name=athlete.last_name,
                 headshot_url=athlete.headshot_url,
             )

@@ -67,6 +67,7 @@ def test_scheduled_summary_maps_game_leaders_injuries_and_season_team_stats() ->
     passing = detail.game_leaders.leaders[0]
     assert passing.label == "PASS"
     assert passing.last_name == "Stroud"
+    assert passing.name == "C.J. Stroud"
     assert passing.team_abbrev == "HOU"
     assert passing.side == "away"
     assert passing.value == "3729"

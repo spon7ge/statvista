@@ -172,6 +172,7 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
             rank: card.rank ?? null,
             value: card.value,
             playerId: card.player_id,
+            name: card.name,
             lastName: card.last_name,
             teamAbbrev: card.team_abbrev,
             side: card.side,

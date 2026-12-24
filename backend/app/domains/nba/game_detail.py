@@ -472,7 +472,7 @@ def _rel_tokens(rel: object) -> set[str]:
     return set()
 
 
-def _team_logo_url(logos: object) -> str | None:
+def _team_logo_url(logos: object, abbrev: str = "") -> str | None:
     if not isinstance(logos, list):
         return None
     entries: list[tuple[set[str], str]] = []
@@ -485,7 +485,13 @@ def _team_logo_url(logos: object) -> str | None:
         entries.append((_rel_tokens(item.get("rel")), href))
     if not entries:
         return None
-    for token in ("dark", "default"):
+    # The 76ers dark mark is a red bell, which disappears on the red header.
+    tokens = (
+        ("default", "dark")
+        if abbrev.strip().upper() == "PHI"
+        else ("dark", "default")
+    )
+    for token in tokens:
         for rels, href in entries:
             if token in rels:
                 return href
@@ -1271,7 +1277,7 @@ def normalize_espn_summary(
             score=score if status != "scheduled" else None,
             color=color,
             alternate_color=_optional_hex_color(t.get("alternateColor")),
-            logo_url=_team_logo_url(t.get("logos")),
+            logo_url=_team_logo_url(t.get("logos"), abbrev),
         )
 
     raw_plays = payload.get("plays") or []

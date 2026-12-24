@@ -24,18 +24,6 @@
   margin: 0;
 }
 
-.wordmark-type {
-  font-family: var(--font-ui);
-  font-size: var(--text-34);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: 0;
-  text-wrap: pretty;
-  color: var(--c3);
-  text-align: left;
-  margin: 0;
-}
-
 .chrome-title-row {
   display: flex;
   min-height: 1.5rem;
@@ -292,7 +280,7 @@
 .nav-brand {
   display: flex;
   align-items: center;
-  min-height: var(--text-34);
+  min-height: 0;
   margin-bottom: 0;
   padding-left: 0;
   color: var(--c3);
@@ -422,15 +410,10 @@
   color: var(--c4);
 }
 
-.wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-4);
-}
-
 .wordmark-mark {
-  width: 48px;
-  height: var(--text-34);
+  display: block;
+  width: 200px;
+  height: auto;
   flex-shrink: 0;
 }
 

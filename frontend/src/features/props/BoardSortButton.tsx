@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 const HINTS: Record<string, string> = {
   fp: "Fair Probability",
   ip: "Implied Probability",
-  avg: "Season average for this stat",
+  avg: "Season average for the prop",
 };
 
 export function boardColumnHint(key: string): string | undefined {

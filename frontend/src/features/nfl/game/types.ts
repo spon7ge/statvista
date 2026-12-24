@@ -37,6 +37,7 @@ export type NflGameLeaderCard = {
   rank: number | null;
   value: string;
   playerId: string;
+  name: string;
   lastName: string;
   teamAbbrev: string;
   side: "away" | "home";

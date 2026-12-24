@@ -27,6 +27,7 @@ export type ApiGameDetailBoxScore = Schemas["GameDetailBoxScore"];
 export type ApiWnbaGameDetail = Schemas["WnbaGameDetail"];
 export type ApiNbaGameDetail = Schemas["NbaGameDetail"];
 export type ApiNbaPlayerProfile = Schemas["PlayerProfileResponse"];
+export type ApiNflPlayerProfile = Schemas["NflPlayerProfileResponse"];
 export type ApiNflGameDetail = Schemas["NflGameDetail"];
 export type WnbaScoreboardResponse = Schemas["WnbaScoreboardResponse"];
 export type NbaScoreboardResponse = Schemas["NbaScoreboardResponse"];
@@ -192,6 +193,24 @@ export async function fetchNbaPlayerProfile(
   );
   if (!res.ok) {
     const error = new Error(`NBA player profile request failed: ${res.status}`);
+    (error as Error & { status: number }).status = res.status;
+    throw error;
+  }
+  return res.json();
+}
+
+export async function fetchNflPlayerProfile(
+  playerSlug: string,
+): Promise<ApiNflPlayerProfile> {
+  const res = await fetch(
+    `${API_BASE}/api/nfl/players/${encodeURIComponent(playerSlug)}/profile`,
+    {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    },
+  );
+  if (!res.ok) {
+    const error = new Error(`NFL player profile request failed: ${res.status}`);
     (error as Error & { status: number }).status = res.status;
     throw error;
   }

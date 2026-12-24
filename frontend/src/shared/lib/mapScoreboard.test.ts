@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import phiSecondaryLogo from "@/assets/nba-philadelphia-76ers-secondary.png";
 import type { ApiMlbGame, ApiWnbaGame } from "@/shared/lib/api";
 import {
   mapToLiveGames,
@@ -252,5 +253,34 @@ describe("scoreboard mappers", () => {
     expect(matchup.mlbGamePk).toBe("9");
     expect(matchup.espnEventId).toBeNull();
     expect(matchup.league).toBe("mlb");
+  });
+
+  it("uses the circular 76ers logo on NBA scoreboards", () => {
+    const game = {
+      id: "nba-1",
+      espn_event_id: "401910179",
+      league: "nba" as const,
+      status: "final" as const,
+      status_label: "Final",
+      away: {
+        abbrev: "HOU",
+        name: "Houston Rockets",
+        score: 124,
+        logo_url: "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/hou.png",
+      },
+      home: {
+        abbrev: "PHI",
+        name: "Philadelphia 76ers",
+        score: 97,
+        logo_url: "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/phi.png",
+      },
+    };
+
+    expect(mapToMatchupGames([game])[0].home.logoUrl).toBe(phiSecondaryLogo);
+    expect(mapToMatchupGames([game])[0].away.logoUrl).toBe(
+      "https://a.espncdn.com/i/teamlogos/nba/500/scoreboard/hou.png",
+    );
+    expect(mapToLiveGames([game])[0].home.logoUrl).toBe(phiSecondaryLogo);
+    expect(mapToTickerGames([game])[0].homeLogoUrl).toBe(phiSecondaryLogo);
   });
 });

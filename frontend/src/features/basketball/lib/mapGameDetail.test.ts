@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import phiSecondaryLogo from "@/assets/nba-philadelphia-76ers-secondary.png";
 import type { ApiNbaGameDetail, ApiWnbaGameDetail } from "@/shared/lib/api";
 import { mapGameDetail } from "./mapGameDetail";
 
@@ -424,6 +425,30 @@ describe("mapGameDetail", () => {
     expect(mapped.kickoff).toBe("2026-12-24T00:30Z");
     expect(mapped.away.alternateColor).toBe("#000000");
     expect(mapped.home.alternateColor).toBe("#E01234");
+  });
+
+  it("uses the circular 76ers logo on NBA game detail", () => {
+    const nbaDetail: ApiNbaGameDetail = {
+      ...buildApiDetail(),
+      league: "nba",
+      away: {
+        ...buildApiDetail().away,
+        abbrev: "HOU",
+        logo_url: "https://a.espncdn.com/i/teamlogos/nba/500-dark/hou.png",
+      },
+      home: {
+        ...buildApiDetail().home,
+        abbrev: "PHI",
+        logo_url: "https://a.espncdn.com/i/teamlogos/nba/500/phi.png",
+      },
+    };
+
+    const mapped = mapGameDetail(nbaDetail);
+
+    expect(mapped.away.logoUrl).toBe(
+      "https://a.espncdn.com/i/teamlogos/nba/500-dark/hou.png",
+    );
+    expect(mapped.home.logoUrl).toBe(phiSecondaryLogo);
   });
 
   it("maps null logo_url to null logoUrl", () => {

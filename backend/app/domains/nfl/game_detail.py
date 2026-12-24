@@ -809,6 +809,7 @@ def _leader_candidate(
                 rank=rank,
                 value=value,
                 player_id=str(athlete.get("id") or "").strip(),
+                name=name,
                 last_name=last_name_from_full(name),
                 team_abbrev=team_abbrev,
                 side=side,  # type: ignore[arg-type]

@@ -10,6 +10,7 @@ export type NflTopPerformerCard = {
   key: NflTopPerformerKey;
   label: "Pass Yds" | "Rush Yds" | "Rec Yds" | "Scrim TD";
   value: string;
+  name: string;
   lastName: string;
   side: "away" | "home";
   headshotUrl: string | null;
@@ -153,6 +154,7 @@ function toCard(
     key,
     label,
     value: String(leader.value),
+    name: leader.athlete.name,
     lastName: lastName(leader.athlete.name),
     side: leader.athlete.side,
     headshotUrl: headshotUrl(leader.athlete),

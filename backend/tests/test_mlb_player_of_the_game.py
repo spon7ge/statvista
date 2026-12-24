@@ -113,14 +113,62 @@ async def test_attach_final_merges_winner(sample_final_detail):
         full_name="Test Player",
         last_name="Player",
     )
-    with patch(
-        "app.domains.mlb.game_detail.fetch_player_of_the_game",
-        new_callable=AsyncMock,
-        return_value=potg,
+    with (
+        patch(
+            "app.domains.mlb.game_detail.fetch_player_of_the_game",
+            new_callable=AsyncMock,
+            return_value=potg,
+        ),
+        patch(
+            "app.domains.mlb.game_detail.get_mlb_player_index",
+            new_callable=AsyncMock,
+            return_value={},
+        ),
     ):
         out = await _attach_player_of_the_game(sample_final_detail)
     assert out.player_of_the_game is not None
     assert out.player_of_the_game.full_name == "Test Player"
+
+
+@pytest.mark.asyncio
+async def test_attach_final_uses_espn_profile_headshot(sample_final_detail):
+    potg = MlbPlayerOfTheGame(
+        player_id="665953",
+        full_name="Andrés Chaparro",
+        last_name="Chaparro",
+        team_abbrev="WSH",
+        headshot_url=(
+            "https://img.mlbstatic.com/mlb-photos/image/upload/"
+            "v1/people/665953/headshot/67/current"
+        ),
+    )
+    with (
+        patch(
+            "app.domains.mlb.game_detail.fetch_player_of_the_game",
+            new_callable=AsyncMock,
+            return_value=potg,
+        ),
+        patch(
+            "app.domains.mlb.game_detail.get_mlb_player_index",
+            new_callable=AsyncMock,
+            return_value={
+                "andres chaparro": {
+                    "espn_id": "42949",
+                    "position": "1B",
+                    "team_abbrev": "WSH",
+                    "headshot_url": (
+                        "https://a.espncdn.com/i/headshots/mlb/players/full/42949.png"
+                    ),
+                }
+            },
+        ),
+    ):
+        out = await _attach_player_of_the_game(sample_final_detail)
+    assert out.player_of_the_game is not None
+    assert (
+        out.player_of_the_game.headshot_url
+        == "https://a.espncdn.com/i/headshots/mlb/players/full/42949.png"
+    )
 
 
 def test_normalize_player_of_the_game_from_fixture():

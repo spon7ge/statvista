@@ -121,6 +121,52 @@ describe("TopPerformers", () => {
     expect(screen.getByTestId("wnba-top-performers")).toBeInTheDocument();
   });
 
+  it("shows the WNBA profile headshot without a circular crop", () => {
+    render(<TopPerformers detail={{ ...live, league: "wnba" }} />);
+
+    const headshot = screen.getByTestId("wnba-top-performer-headshot-ast");
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the WNBA headshot fill the bottom half of the card", () => {
+    render(<TopPerformers detail={{ ...live, league: "wnba" }} />);
+
+    const card = screen.getByTestId("wnba-top-performer-card-ast");
+    const photo = screen.getByTestId("wnba-top-performer-photo-ast");
+    const headshot = screen.getByTestId("wnba-top-performer-headshot-ast");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
+  });
+
+  it("shows the NBA profile headshot without a circular crop", () => {
+    render(<TopPerformers detail={live} />);
+
+    const headshot = screen.getByTestId("nba-top-performer-headshot-ast");
+    expect(headshot).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/headshots/nba/players/full/3975.png",
+    );
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the NBA headshot fill the bottom half of the card", () => {
+    render(<TopPerformers detail={live} />);
+
+    const card = screen.getByTestId("nba-top-performer-card-ast");
+    const photo = screen.getByTestId("nba-top-performer-photo-ast");
+    const headshot = screen.getByTestId("nba-top-performer-headshot-ast");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
+  });
+
   it("uses dark text on a San Antonio card and light text on a dark team card", () => {
     render(
       <TopPerformers

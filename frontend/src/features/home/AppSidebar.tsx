@@ -39,7 +39,11 @@ export function AppSidebar() {
 
   return (
     <div className={`sidebar ${CHROME_TITLE_TOP}`}>
-      <Link to={LANDING_HREF} className="nav-brand chrome-title-row">
+      <Link
+        to={LANDING_HREF}
+        aria-label="statvista"
+        className="nav-brand chrome-title-row"
+      >
         <StatvistaWordmark />
       </Link>
 

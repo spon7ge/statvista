@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { NflPlayerNameButton } from "@/features/nfl/player/openPlayer";
 import type {
   NflGameDetail,
   NflGameDetailBoxGroup,
@@ -55,7 +56,7 @@ function StatTable({ group }: { group: NflGameDetailBoxGroup }) {
                   className="sticky left-0 bg-c2 py-1.5 pr-4 text-left font-medium text-c3"
                   scope="row"
                 >
-                  {athlete.name}
+                  <NflPlayerNameButton name={athlete.name} />
                 </th>
                 {athlete.stats.map((value, index) => (
                   <td

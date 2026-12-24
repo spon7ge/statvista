@@ -56,6 +56,7 @@ class NflGameLeaderCard(BaseModel):
     rank: int | None = None
     value: str
     player_id: str
+    name: str
     last_name: str
     team_abbrev: str
     side: Literal["away", "home"]

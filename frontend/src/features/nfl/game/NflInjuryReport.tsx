@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { NflPlayerNameText } from "@/features/nfl/player/openPlayer";
 import { NFL_BOARD_FLUSH } from "./nflGameLayout";
 import type {
   NflGameDetail,
@@ -10,7 +11,7 @@ function InjuryRow({ injury }: { injury: NflGameDetailInjury }) {
   return (
     <li className="text-[18px] text-c3">
       <div className="flex items-baseline gap-1.5">
-        <span>{injury.name}</span>
+        <NflPlayerNameText name={injury.name} />
         {injury.position ? (
           <span className="text-c3">{injury.position}</span>
         ) : null}

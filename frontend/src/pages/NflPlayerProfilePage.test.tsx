@@ -1,0 +1,576 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { nflPropBoardQueryKey } from "@/features/nfl/hooks/useNflPropBoard";
+import { NflPlayerProfilePage } from "./NflPlayerProfilePage";
+
+const QB_STATS = {
+  cmp: 320,
+  att: 480,
+  cmp_pct: 66.7,
+  pass_yds: 3600,
+  pass_td: 24,
+  ints: 8,
+  rtg: 98.4,
+  rush_att: 40,
+  rush_yds: 180,
+  avg: null,
+  rush_td: 1,
+  rec: null,
+  tgt: null,
+  rec_yds: null,
+  rec_td: null,
+  tkl: null,
+  ast: null,
+  comb: null,
+  sack: null,
+  tfl: null,
+  pd: null,
+  fgm: null,
+  fga: null,
+  fg_pct: null,
+  lng: null,
+  xpm: null,
+  xpa: null,
+  pts: null,
+  punts: null,
+  punt_yds: null,
+  ret: null,
+  ret_yds: null,
+  ret_td: null,
+};
+
+const WR_STATS = {
+  ...QB_STATS,
+  cmp: null,
+  att: null,
+  cmp_pct: null,
+  pass_yds: null,
+  pass_td: null,
+  ints: null,
+  rtg: null,
+  rush_att: null,
+  rush_yds: null,
+  rush_td: null,
+  rec: 80,
+  tgt: 110,
+  rec_yds: 1200,
+  avg: 15.0,
+  rec_td: 8,
+};
+
+const STROUD = {
+  name: "C.J. Stroud",
+  slug: "cj-stroud",
+  team_abbrev: "HOU",
+  team_name: "Texans",
+  headshot_url: "https://a.espncdn.com/i/headshots/nfl/players/full/4432577.png",
+  position_group: "qb",
+  bio: {
+    position: "QB",
+    jersey: "7",
+    birth_date: "2001-10-03",
+    age: 25,
+    height: "6'3\"",
+    weight: "218 lbs",
+    experience_years: 3,
+  },
+  season: { label: "2026", gp: 16, ...QB_STATS },
+  career: { gp: 50, ...QB_STATS, pass_yds: 11000, cmp: 980 },
+  seasons: [
+    { label: "2026", team_abbrev: "HOU", gp: 16, ...QB_STATS },
+    {
+      label: "2025",
+      team_abbrev: "HOU",
+      gp: 17,
+      ...QB_STATS,
+      pass_yds: 4100,
+      cmp: 360,
+    },
+  ],
+  splits: [
+    {
+      title: "Overall",
+      rows: [{ label: "2026", gp: 16, ...QB_STATS }],
+    },
+    {
+      title: "Location",
+      rows: [
+        { label: "Home", gp: 8, ...QB_STATS, pass_yds: 1900 },
+        { label: "Road", gp: 8, ...QB_STATS, pass_yds: 1700 },
+      ],
+    },
+  ],
+  games: [
+    {
+      date: "2027-01-16",
+      week: 19,
+      home_away: "away",
+      opp: "KC",
+      wl: "W",
+      team_score: 24,
+      opp_score: 17,
+      ...QB_STATS,
+      cmp: 24,
+      att: 34,
+      cmp_pct: 70.6,
+      pass_yds: 310,
+      pass_td: 2,
+      ints: 0,
+      rtg: 112.4,
+      rush_att: 3,
+      rush_yds: 12,
+      rush_td: 0,
+    },
+  ],
+  next_game: null,
+};
+
+const COLLINS = {
+  name: "Nico Collins",
+  slug: "nico-collins",
+  team_abbrev: "HOU",
+  team_name: "Texans",
+  headshot_url: "https://a.espncdn.com/i/headshots/nfl/players/full/4258173.png",
+  position_group: "wr",
+  bio: {
+    position: "WR",
+    jersey: "12",
+    birth_date: "1999-03-19",
+    age: 27,
+    height: "6'4\"",
+    weight: "222 lbs",
+    experience_years: 5,
+  },
+  season: { label: "2026", gp: 16, ...WR_STATS },
+  career: { gp: 70, ...WR_STATS, rec: 320, rec_yds: 4500 },
+  seasons: [{ label: "2026", team_abbrev: "HOU", gp: 16, ...WR_STATS }],
+  splits: [
+    {
+      title: "Overall",
+      rows: [{ label: "2026", gp: 16, ...WR_STATS }],
+    },
+  ],
+  games: [
+    {
+      date: "2026-09-13",
+      week: 1,
+      home_away: "home",
+      opp: "PHI",
+      wl: "W",
+      team_score: 27,
+      opp_score: 20,
+      ...WR_STATS,
+      rec: 6,
+      tgt: 9,
+      rec_yds: 90,
+      avg: 15.0,
+      rec_td: 1,
+    },
+  ],
+  next_game: null,
+};
+
+const fetchMock = vi.fn();
+
+function payloadFor(slug: string) {
+  if (slug === "nico-collins") return COLLINS;
+  return STROUD;
+}
+
+function mountPage(slug = "cj-stroud", search = "") {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/nfl/players/${slug}${search}`]}>
+        <Routes>
+          <Route
+            path="/nfl/players/:playerSlug"
+            element={<NflPlayerProfilePage />}
+          />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return client;
+}
+
+async function waitForBoardSettled(client: QueryClient, book = "prizepicks") {
+  await waitFor(() => {
+    const status = client.getQueryState(nflPropBoardQueryKey(book))?.status;
+    expect(status === "success" || status === "error").toBe(true);
+  });
+}
+
+function renderPage(slug = "cj-stroud", search = "", status = 200) {
+  fetchMock.mockResolvedValue(
+    status === 200
+      ? { ok: true, status: 200, json: async () => payloadFor(slug) }
+      : { ok: false, status, json: async () => ({}) },
+  );
+  return mountPage(slug, search);
+}
+
+describe("NflPlayerProfilePage", () => {
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders the QB overview", async () => {
+    renderPage("cj-stroud");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    expect(screen.getAllByText("YDS").length).toBeGreaterThan(0);
+    expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByText("CMP").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("RTG").length).toBeGreaterThan(0);
+    expect(screen.getByText("2026 Regular Season")).toBeInTheDocument();
+    expect(screen.getByText("Career Regular Season")).toBeInTheDocument();
+    expect(screen.getByText("Latest Performance")).toBeInTheDocument();
+    expect(screen.getByText("Last 5 Games")).toBeInTheDocument();
+    expect(screen.getAllByText("Texans").length).toBeGreaterThan(0);
+    expect(screen.queryByRole("heading", { name: "Props" })).not.toBeInTheDocument();
+    const lastFive = screen.getByRole("heading", { name: "Last 5 Games" }).closest("section");
+    expect(lastFive).not.toBeNull();
+    expect(
+      within(lastFive as HTMLElement)
+        .getAllByText(/^(CMP|YDS|TD|INT)$/)
+        .map((node) => node.textContent),
+    ).toEqual(["CMP", "YDS", "TD", "INT"]);
+  });
+
+  it("renders WR receiving labels", async () => {
+    renderPage("nico-collins");
+    expect(await screen.findByRole("heading", { name: "Nico Collins" })).toBeInTheDocument();
+    expect(screen.getAllByText("REC").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("TGT").length).toBeGreaterThan(0);
+    const lastFive = screen.getByRole("heading", { name: "Last 5 Games" }).closest("section");
+    expect(
+      within(lastFive as HTMLElement)
+        .getAllByText(/^(REC|YDS|TD|TGT)$/)
+        .map((node) => node.textContent),
+    ).toEqual(["REC", "YDS", "TD", "TGT"]);
+  });
+
+  it("opens Stats from the query string", async () => {
+    renderPage("cj-stroud", "?tab=stats");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Stats" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("2025")).toBeInTheDocument();
+    expect(screen.getByText("4100")).toBeInTheDocument();
+  });
+
+  it("opens Splits from the query string", async () => {
+    renderPage("cj-stroud", "?tab=splits");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Splits" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("heading", { name: "Location" })).toBeInTheDocument();
+    expect(screen.getByText("Home")).toBeInTheDocument();
+    expect(screen.getByText("Road")).toBeInTheDocument();
+  });
+
+  it("centers Stats and Splits section titles", async () => {
+    const user = userEvent.setup();
+    renderPage("cj-stroud", "?tab=stats");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Career averages" })).toHaveClass("text-center");
+    await user.click(screen.getByRole("tab", { name: "Splits" }));
+    expect(screen.getByRole("heading", { name: "Overall" })).toHaveClass("text-center");
+    expect(screen.getByRole("heading", { name: "Location" })).toHaveClass("text-center");
+  });
+
+  it("shows each season on the Stats tab", async () => {
+    const user = userEvent.setup();
+    renderPage("cj-stroud");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Stats" }));
+    expect(screen.getByRole("tab", { name: "Stats" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
+    expect(screen.getByText("2026")).toBeInTheDocument();
+    expect(screen.getByText("2025")).toBeInTheDocument();
+  });
+
+  it("shows Player not found on 404", async () => {
+    renderPage("nobody-here", "", 404);
+    expect(await screen.findByText("Player not found")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "← Back" })).toBeInTheDocument();
+  });
+
+  it("shows Unable to load player on other errors", async () => {
+    renderPage("cj-stroud", "", 502);
+    expect(await screen.findByText("Unable to load player")).toBeInTheDocument();
+  });
+
+  it("shows empty season and missing career states", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        season: null,
+        career: null,
+        games: [],
+        seasons: [],
+        splits: [],
+      }),
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/nfl/players/cj-stroud"]}>
+          <Routes>
+            <Route
+              path="/nfl/players/:playerSlug"
+              element={<NflPlayerProfilePage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    expect(screen.getAllByText("No games this season").length).toBeGreaterThan(0);
+    expect(screen.getByText("Career stats unavailable")).toBeInTheDocument();
+    expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
+  });
+
+  it("shows Season stats unavailable when the position has no counting stats", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        name: "Laremy Tunsil",
+        slug: "laremy-tunsil",
+        position_group: "other",
+        bio: { ...STROUD.bio, position: "OT", jersey: "78" },
+        season: null,
+        career: null,
+        games: [],
+        seasons: [],
+        splits: [],
+      }),
+    });
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/nfl/players/laremy-tunsil"]}>
+          <Routes>
+            <Route
+              path="/nfl/players/:playerSlug"
+              element={<NflPlayerProfilePage />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole("heading", { name: "Laremy Tunsil" })).toBeInTheDocument();
+    expect(screen.getByText("Season stats unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Career stats unavailable")).toBeInTheDocument();
+  });
+
+  it("shows Props when the board has a matching line", async () => {
+    mockProfileAndBoard([
+      nflPropRow({ player_name: "C.J. Stroud", stat: "passing_yards", line: 245.5 }),
+    ]);
+    mountPage("cj-stroud");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    const props = await screen.findByRole("heading", { name: "Props" });
+    const box = props.closest("section") as HTMLElement;
+    expect(within(box).getByRole("button", { name: "Bookmaker" })).toHaveTextContent(
+      "PrizePicks",
+    );
+    expect(within(box).getByText("Pass Yds")).toBeInTheDocument();
+    expect(within(box).getByText("245.5")).toBeInTheDocument();
+  });
+
+  it("hides Props when the player has no upcoming lines", async () => {
+    mockProfileAndBoard([]);
+    const client = mountPage("cj-stroud");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    await waitForBoardSettled(client);
+    expect(screen.queryByRole("heading", { name: "Props" })).not.toBeInTheDocument();
+  });
+
+  it("hides Props when the only matching line is from a started game", async () => {
+    mockProfileAndBoard([
+      nflPropRow({
+        player_name: "C.J. Stroud",
+        stat: "passing_yards",
+        line: 245.5,
+        game_start_at: "2020-01-01T00:00:00Z",
+      }),
+    ]);
+    const client = mountPage("cj-stroud");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    await waitForBoardSettled(client);
+    expect(screen.queryByRole("heading", { name: "Props" })).not.toBeInTheDocument();
+  });
+
+  it("shows No lines when a later book has none", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/props/board")) {
+        const draftkings = url.includes("book=draftkings");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            as_of: "2099-01-01T00:00:00Z",
+            warnings: [],
+            rows: draftkings
+              ? []
+              : [
+                  nflPropRow({
+                    player_name: "C.J. Stroud",
+                    stat: "passing_yards",
+                    line: 245.5,
+                  }),
+                ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => STROUD };
+    });
+    mountPage("cj-stroud");
+    const props = await screen.findByRole("heading", { name: "Props" });
+    const box = props.closest("section") as HTMLElement;
+    await user.click(within(box).getByRole("button", { name: "Bookmaker" }));
+    await user.click(screen.getByRole("option", { name: "DraftKings" }));
+    expect(await within(box).findByText("No lines")).toBeInTheDocument();
+  });
+
+  it("keeps the profile when the props request fails", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/props/board")) {
+        return { ok: false, status: 500, json: async () => ({}) };
+      }
+      return { ok: true, status: 200, json: async () => STROUD };
+    });
+    const client = mountPage("cj-stroud");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    expect(screen.getByText("Career Regular Season")).toBeInTheDocument();
+    await waitForBoardSettled(client);
+    expect(screen.queryByRole("heading", { name: "Props" })).not.toBeInTheDocument();
+    expect(screen.queryByText("No lines")).not.toBeInTheDocument();
+  });
+
+  it("shows No lines when a later props request fails after the card appeared", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/props/board")) {
+        if (url.includes("book=draftkings")) {
+          return { ok: false, status: 500, json: async () => ({}) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            as_of: "2099-01-01T00:00:00Z",
+            warnings: [],
+            rows: [
+              nflPropRow({
+                player_name: "C.J. Stroud",
+                stat: "passing_yards",
+                line: 245.5,
+              }),
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => STROUD };
+    });
+    mountPage("cj-stroud");
+    const props = await screen.findByRole("heading", { name: "Props" });
+    const box = props.closest("section") as HTMLElement;
+    await user.click(within(box).getByRole("button", { name: "Bookmaker" }));
+    await user.click(screen.getByRole("option", { name: "DraftKings" }));
+    expect(await within(box).findByText("No lines")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+  });
+});
+
+function mockProfileAndBoard(rows: ReturnType<typeof nflPropRow>[]) {
+  fetchMock.mockImplementation(async (input: RequestInfo) => {
+    const url = String(input);
+    if (url.includes("/props/board")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          as_of: "2099-01-01T00:00:00Z",
+          warnings: [],
+          rows,
+        }),
+      };
+    }
+    return { ok: true, status: 200, json: async () => STROUD };
+  });
+}
+
+function nflPropRow(
+  over: Partial<{
+    player_name: string;
+    stat: string;
+    line: number;
+    game_start_at: string;
+  }> = {},
+) {
+  const line = over.line ?? 245.5;
+  const playerName = over.player_name ?? "C.J. Stroud";
+  return {
+    player_name: playerName,
+    player_key: playerName.toLowerCase(),
+    headshot_url: null,
+    team_abbrev: "HOU",
+    opponent_abbrev: "PHI",
+    home_away: "away",
+    stat: over.stat ?? "passing_yards",
+    market_label: `Over ${line} Passing Yards`,
+    side: "over",
+    line,
+    game_id: "401873140",
+    game_start_at: over.game_start_at ?? "2099-12-25T01:15:00Z",
+    anchor: {
+      book: "prizepicks",
+      american: -137,
+      url: null,
+      line,
+      devig_pct: null,
+      over_american: -137,
+      under_american: -137,
+    },
+    books: [],
+    fair_pct: null,
+    ip_pct: 55,
+    opp_def_rank: null,
+    opp_def_label: null,
+    opp_pace_rank: null,
+    opp_pace_label: null,
+    hit_l5: null,
+    hit_l10: null,
+    hit_l15: null,
+    hit_h2h: null,
+    hits_l10: null,
+    hits_h2h: null,
+    last10: [],
+    season_avg: 248.1,
+    l10_avg: null,
+    l10_span_days: null,
+    l10_missed: null,
+  };
+}

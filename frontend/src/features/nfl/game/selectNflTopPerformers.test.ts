@@ -15,24 +15,28 @@ describe("selectNflTopPerformers", () => {
     expect(cards[0]).toMatchObject({
       label: "Pass Yds",
       value: "130",
+      name: "Tommy DeVito",
       lastName: "DeVito",
       side: "away",
     });
     expect(cards[1]).toMatchObject({
       label: "Rush Yds",
       value: "109",
+      name: "Kenneth Walker III",
       lastName: "Walker III",
       side: "home",
     });
     expect(cards[2]).toMatchObject({
       label: "Rec Yds",
       value: "61",
+      name: "Eli Raridon",
       lastName: "Raridon",
       side: "away",
     });
     expect(cards[3]).toMatchObject({
       label: "Scrim TD",
       value: "2",
+      name: "Kenneth Walker III",
       lastName: "Walker III",
       side: "home",
     });
@@ -43,7 +47,12 @@ describe("selectNflTopPerformers", () => {
     detail.boxScore!.away[0]!.athletes[0]!.stats[1] = "66";
 
     const pass = selectNflTopPerformers(detail).find((card) => card.key === "pass");
-    expect(pass).toMatchObject({ lastName: "Mahomes", side: "home", value: "66" });
+    expect(pass).toMatchObject({
+      name: "Patrick Mahomes",
+      lastName: "Mahomes",
+      side: "home",
+      value: "66",
+    });
   });
 
   it("returns no cards when the box score has no skill stats", () => {

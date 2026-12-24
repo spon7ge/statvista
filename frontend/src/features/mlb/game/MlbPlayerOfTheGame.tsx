@@ -20,7 +20,7 @@ function PotgHeadshot({
         src={url!}
         alt=""
         data-testid="mlb-player-of-the-game-headshot"
-        className="size-24 rounded-full bg-c2 object-cover"
+        className="h-28 w-auto object-contain object-bottom"
         onError={() => setFailed(true)}
       />
     );
@@ -28,7 +28,7 @@ function PotgHeadshot({
   return (
     <span
       data-testid="mlb-player-of-the-game-headshot-fallback"
-      className="flex size-24 items-center justify-center rounded-full bg-c2 text-2xl font-semibold text-c3"
+      className="flex h-28 items-center justify-center text-2xl font-semibold text-c3"
     >
       {initial}
     </span>

@@ -1,28 +1,14 @@
-import { useState } from "react";
 import { formatPregameTipLabel } from "@/shared/lib/pregameTipLabel";
 import { nbaTeamName } from "../league/nbaTeamNames";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
 import type { GameTab } from "./stats/GameTabs";
+import { NbaHeaderLogo } from "./NbaHeaderLogo";
 import {
   NBA_HEADER_BANNER,
   NBA_HEADER_TABS,
   NBA_HEADER_TOP,
 } from "./nbaGameLayout";
 import { slabInk } from "./WnbaPlayFeed";
-
-function TeamLogo({ url }: { url: string }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return null;
-  return (
-    <img
-      src={url}
-      alt=""
-      role="presentation"
-      className="h-[90px] w-auto max-w-[140px] shrink-0 object-contain opacity-90"
-      onError={() => setFailed(true)}
-    />
-  );
-}
 
 function TeamSlab({
   team,
@@ -43,12 +29,12 @@ function TeamSlab({
     >
       {team.logoUrl ? (
         <div
-          className={`pointer-events-none absolute inset-y-0 z-10 flex items-center ${
+          className={`pointer-events-none absolute inset-y-0 z-10 flex h-[90px] items-center ${
             isAway ? "left-0 pl-[13px] sm:left-0" : "right-0 pr-[13px] sm:right-0"
           }`}
           data-testid={`nba-pregame-logo-${side}`}
         >
-          <TeamLogo url={team.logoUrl} />
+          <NbaHeaderLogo url={team.logoUrl} />
         </div>
       ) : null}
       <div

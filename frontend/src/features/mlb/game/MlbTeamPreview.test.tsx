@@ -206,6 +206,27 @@ describe("MlbTeamPreview", () => {
     ).toHaveTextContent("S");
   });
 
+  it("shows the profile headshot without a circular crop", () => {
+    render(<MlbTeamPreview data={fixture} isPending={false} error={null} />);
+
+    const headshot = screen.getByTestId("mlb-team-leader-headshot-hr");
+    expect(headshot).not.toHaveClass("rounded-full");
+    expect(headshot).toHaveClass("object-cover");
+  });
+
+  it("lets the headshot fill the bottom half of the card", () => {
+    render(<MlbTeamPreview data={fixture} isPending={false} error={null} />);
+
+    const card = screen.getByTestId("mlb-team-leader-card-hr");
+    const photo = screen.getByTestId("mlb-team-leader-photo-hr");
+    const headshot = screen.getByTestId("mlb-team-leader-headshot-hr");
+
+    expect(card).toHaveClass("grid-rows-2");
+    expect(photo.parentElement).toBe(card);
+    expect(photo).toContainElement(headshot);
+    expect(headshot).toHaveClass("h-full", "w-full");
+  });
+
   it("hides batting leaders section when empty", () => {
     render(
       <MlbTeamPreview
