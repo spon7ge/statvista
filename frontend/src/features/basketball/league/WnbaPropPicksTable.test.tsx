@@ -258,6 +258,24 @@ describe("WnbaPropPicksTable", () => {
     );
   });
 
+  it("shows the player photo without a circular crop", () => {
+    render(
+      <WnbaPropPicksTable
+        rows={[fixtureRow({ headshot_url: "https://example.com/clark.png" })]}
+      />,
+    );
+    const image = screen
+      .getByTestId("board-row-player-icon")
+      .querySelector('img[src="https://example.com/clark.png"]');
+    expect(image).not.toHaveClass("rounded-full");
+    expect(image).toHaveClass("object-cover");
+  });
+
+  it("uses a larger team logo on the player photo", () => {
+    render(<WnbaPropPicksTable rows={[fixtureRow()]} />);
+    expect(screen.getByTestId("board-row-team-logo")).toHaveClass("size-6");
+  });
+
   it("uses the game team-odds Pinnacle logo instead of PIN", () => {
     render(
       <WnbaPropPicksTable

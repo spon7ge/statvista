@@ -118,6 +118,29 @@ describe("NbaPropPicksTable", () => {
     expect(icon.querySelector("img[src*='headshots']")).not.toBeInTheDocument();
   });
 
+  it("shows the player photo without a circular crop", () => {
+    render(
+      <NbaPropPicksTable
+        rows={[
+          fixtureRow({
+            headshot_url:
+              "https://a.espncdn.com/i/headshots/nba/players/full/4065648.png",
+          }),
+        ]}
+      />,
+    );
+    const image = screen
+      .getByTestId("board-row-player-icon")
+      .querySelector("img[src*='headshots']");
+    expect(image).not.toHaveClass("rounded-full");
+    expect(image).toHaveClass("object-cover");
+  });
+
+  it("uses a larger team logo on the player photo", () => {
+    render(<NbaPropPicksTable rows={[fixtureRow()]} />);
+    expect(screen.getByTestId("board-row-team-logo")).toHaveClass("size-6");
+  });
+
   it("does not show a matchup next to the player name", () => {
     render(<NbaPropPicksTable rows={[fixtureRow()]} />);
     expect(screen.getByTestId("board-row-name")).toHaveTextContent(

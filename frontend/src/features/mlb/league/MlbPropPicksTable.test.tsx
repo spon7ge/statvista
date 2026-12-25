@@ -149,6 +149,24 @@ describe("MlbPropPicksTable", () => {
     );
   });
 
+  it("shows the player photo without a circular crop", () => {
+    render(
+      <MlbPropPicksTable
+        rows={[fixtureRow({ headshot_url: "https://example.com/judge.png" })]}
+      />,
+    );
+    const image = screen
+      .getByTestId("board-row-player-icon")
+      .querySelector('img[src="https://example.com/judge.png"]');
+    expect(image).not.toHaveClass("rounded-full");
+    expect(image).toHaveClass("object-cover");
+  });
+
+  it("uses a larger team logo on the player photo", () => {
+    render(<MlbPropPicksTable rows={[fixtureRow()]} />);
+    expect(screen.getByTestId("board-row-team-logo")).toHaveClass("size-6");
+  });
+
   it("shows No board yet when there are no rows", () => {
     render(<MlbPropPicksTable rows={[]} />);
     expect(screen.getByText("No board yet")).toBeInTheDocument();

@@ -312,30 +312,30 @@ function PlayerIcon({
   return (
     <div
       data-testid="board-row-player-icon"
-      className="flex shrink-0 items-end"
+      className="relative flex shrink-0 self-stretch"
     >
-      <div className="size-8 shrink-0">
+      <div className="w-14 shrink-0 self-stretch">
         {showImg ? (
           <img
             src={row.headshot_url!}
             alt=""
-            className="size-8 rounded-full bg-c2 object-cover"
+            className="h-full w-14 object-cover object-[center_18%]"
             onError={() => setImgFailed(true)}
           />
         ) : (
-          <span className="flex size-8 items-center justify-center rounded-full bg-c2 text-xs font-semibold text-c3">
+          <span className="flex h-full w-14 items-center justify-center bg-c2 text-xs font-semibold text-c3">
             {initial}
           </span>
         )}
       </div>
       {teamLogo ? (
-        <div className="-mb-2 -ml-2 size-4 shrink-0">
+        <div className="absolute -right-1.5 bottom-1 size-6 shrink-0">
           <img
             src={teamLogo}
             alt={teamAbbrev ?? ""}
             title={teamAbbrev ?? undefined}
             data-testid="board-row-team-logo"
-            className="size-4 rounded-full bg-c2 object-contain"
+            className="size-6 rounded-full bg-c2 object-contain"
           />
         </div>
       ) : null}
@@ -362,9 +362,9 @@ function CompositeCell({
     },
   };
   return (
-    <div className="flex min-w-[14rem] items-center gap-2.5">
+    <div className="flex min-h-16 min-w-[14rem] items-stretch gap-2.5">
       <PlayerIcon row={row} teamLogoUrl={teamLogoUrl} />
-      <div className="min-w-0 grow truncate">
+      <div className="flex min-w-0 grow flex-col justify-center truncate py-2">
         <div
           data-testid="board-row-headline"
           className="flex min-w-0 items-center gap-1.5"
@@ -524,7 +524,7 @@ export function NbaPropPicksTable({
                   data-testid="board-row"
                   className="group"
                 >
-                  <td className={`px-2 py-2 ${ROW_BOX_FIRST}`}>
+                  <td className={`overflow-hidden py-0 pl-0 pr-2 ${ROW_BOX_FIRST}`}>
                     <CompositeCell row={row} teamLogoUrl={teamLogoUrl} />
                   </td>
                   <td
