@@ -518,7 +518,7 @@ export function SimulationsPage() {
         {gamesState === "error" ? <p>Upcoming games are unavailable.</p> : null}
 
         {games.length ? (
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 min-[720px]:grid-cols-3">
             {games.map((game) => {
               const selected = game.id === gameId;
               return (

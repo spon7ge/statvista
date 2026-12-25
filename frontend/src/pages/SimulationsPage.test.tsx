@@ -282,6 +282,19 @@ describe("SimulationsPage", () => {
     expect(await screen.findByText("No upcoming games")).toBeInTheDocument();
   });
 
+  it("lays upcoming games out three per row on wider screens", async () => {
+    renderPage();
+    const card = await screen.findByRole("button", {
+      name: /New York Knicks/,
+    });
+    expect(card.parentElement).toHaveClass(
+      "grid",
+      "grid-cols-2",
+      "min-[720px]:grid-cols-3",
+    );
+    expect(card.parentElement).not.toHaveClass("xl:grid-cols-4");
+  });
+
   it("shows team logos and names on upcoming games", async () => {
     renderPage();
     const card = await screen.findByRole("button", {
