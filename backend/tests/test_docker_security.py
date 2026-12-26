@@ -443,6 +443,20 @@ def test_stats_healthcheck_watches_the_refresh_loop_stamp() -> None:
     assert ".stats-alive" in entry
 
 
+def test_readme_starts_the_simulation_stack_with_local_postgres() -> None:
+    """The short compose command leaves the API unable to reach local Postgres.
+
+    Host uvicorn on 8000 and 8100 also blocks the published ports.
+    """
+    text = (ROOT / "docker" / "README.md").read_text()
+    assert (
+        "SIMULATION_ENGINE=nba_v1 docker compose -f docker-compose.yml "
+        "-f docker-compose.local-db.yml --profile local-db --profile simulation "
+        "up -d --build simulation api web"
+    ) in text
+    assert "8000" in text and "8100" in text
+
+
 def test_readme_has_a_vps_deploy_section() -> None:
     text = (ROOT / "docker" / "README.md").read_text()
     assert "## Deploy on a VPS" in text

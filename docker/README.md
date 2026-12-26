@@ -233,11 +233,13 @@ rsync -az data/ user@vps:/opt/statvista/services/nba-simulation/data/
 
 The service watches the gamelog file and reloads without a restart. If the last game in that data is more than 3 days behind, it logs a warning and the page shows the data date in gold.
 
-Start the engine only when you mean to:
+Start the engine only when you mean to. Stop any host process already listening on `8000` or `8100` first. Local Postgres needs the local-db compose file:
 
 ```bash
-SIMULATION_ENGINE=nba_v1 docker compose --profile simulation up -d --build simulation api
+SIMULATION_ENGINE=nba_v1 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db --profile simulation up -d --build simulation api web
 ```
+
+nginx waits 450 seconds for `/api`, which covers a 2,000-run plus the API's 20-second slot wait.
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
@@ -266,7 +268,7 @@ Add `--force-prev` to re-pull last season even when `{league}_prev.json` already
 |---------|----------------|----------|
 | *(default)* | `web`, `api`, `odds` | Reads `POSTGRES_*` from `.env` |
 | `local-db` | `postgres` | Add `-f docker-compose.local-db.yml`. Postgres on 127.0.0.1:5433 |
-| `simulation` | `simulation` | NBA engine on 127.0.0.1:8200. Start with `--profile simulation` and `SIMULATION_ENGINE=nba_v1`. |
+| `simulation` | `simulation` | NBA engine on 127.0.0.1:8200. Start with local-db plus `--profile simulation` and `SIMULATION_ENGINE=nba_v1`. |
 
 ## Volumes
 
