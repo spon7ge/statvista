@@ -205,12 +205,46 @@ const oneGame = {
 
 type Handler = (url: string, init?: RequestInit) => unknown;
 
+function slateGames(count: number) {
+  return Array.from({ length: count }, (_, index) => {
+    const n = index + 1;
+    return {
+      ...scoreboard.games[0],
+      id: `40181000${n}`,
+      espn_event_id: `40181000${n}`,
+      start_time_et: `2026-12-24T${String(12 + n).padStart(2, "0")}:00:00`,
+      away: {
+        ...scoreboard.games[0].away,
+        abbrev: `A${n}`,
+        name: `Away ${n}`,
+      },
+      home: {
+        ...scoreboard.games[0].home,
+        abbrev: `H${n}`,
+        name: `Home ${n}`,
+      },
+    };
+  });
+}
+
 function json(data: unknown, status = 200) {
   return Promise.resolve({
     ok: status >= 200 && status < 300,
     status,
     json: async () => data,
   });
+}
+
+function mockMatchMedia(matches: boolean) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
 }
 
 function mockFetch(handler: Handler) {
@@ -264,6 +298,7 @@ function renderPage(path = "/simulations") {
 
 describe("SimulationsPage", () => {
   beforeEach(() => {
+    mockMatchMedia(true);
     mockFetch(defaultHandler);
   });
 
@@ -282,17 +317,89 @@ describe("SimulationsPage", () => {
     expect(await screen.findByText("No upcoming games")).toBeInTheDocument();
   });
 
-  it("lays upcoming games out three per row on wider screens", async () => {
+  it("lays upcoming games out four per row", async () => {
     renderPage();
     const card = await screen.findByRole("button", {
       name: /New York Knicks/,
     });
-    expect(card.parentElement).toHaveClass(
-      "grid",
-      "grid-cols-2",
-      "min-[720px]:grid-cols-3",
-    );
-    expect(card.parentElement).not.toHaveClass("xl:grid-cols-4");
+    expect(card.parentElement).toHaveClass("grid", "grid-cols-4");
+    expect(card.parentElement).not.toHaveClass("grid-cols-2");
+    expect(card.parentElement).not.toHaveClass("min-[720px]:grid-cols-3");
+  });
+
+  it("shows two upcoming games in one row on narrow screens", async () => {
+    mockMatchMedia(false);
+    mockFetch((url) => {
+      if (url.includes("/api/nba/scoreboard/today")) {
+        return { ...scoreboard, games: slateGames(4) };
+      }
+      return defaultHandler(url);
+    });
+    renderPage();
+    const card = await screen.findByRole("button", { name: /Away 1/ });
+    expect(card.parentElement).toHaveClass("grid-cols-2");
+    expect(screen.getByRole("button", { name: /Away 2/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Away 3/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "More games" })).toBeInTheDocument();
+  });
+
+  it("hides game arrows when there are four or fewer upcoming games", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/scoreboard/today")) {
+        return { ...scoreboard, games: slateGames(4) };
+      }
+      return defaultHandler(url);
+    });
+    renderPage();
+    expect(
+      await screen.findByRole("button", { name: /Away 1/ }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /Away / })).toHaveLength(4);
+    expect(
+      screen.queryByRole("button", { name: "More games" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Previous games" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows four games in one row and pages the rest with arrows", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/scoreboard/today")) {
+        return { ...scoreboard, games: slateGames(6) };
+      }
+      return defaultHandler(url);
+    });
+    const user = userEvent.setup();
+    renderPage();
+    expect(
+      await screen.findByRole("button", { name: /Away 1/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Away 4/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Away 5/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Previous games" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "More games" }));
+    expect(screen.getByRole("button", { name: /Away 5/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Away 6/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Away 1/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "More games" }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Previous games" }));
+    expect(screen.getByRole("button", { name: /Away 1/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Away 5/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows team logos and names on upcoming games", async () => {

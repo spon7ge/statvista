@@ -7,6 +7,8 @@ import { SiteFooter } from "@/shared/ui/SiteFooter";
 export function HomeChromeLayout() {
   const { pathname } = useLocation();
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Simulations shows four game cards in one row, so the content uses the rail.
+  const giveRailToContent = pathname === "/simulations";
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -61,11 +63,13 @@ export function HomeChromeLayout() {
         <SiteFooter />
       </div>
 
-      <div
-        data-right-column=""
-        aria-hidden="true"
-        className="sticky top-0 hidden h-dvh w-[300px] shrink-0 bg-c1 md:block"
-      />
+      {giveRailToContent ? null : (
+        <div
+          data-right-column=""
+          aria-hidden="true"
+          className="sticky top-0 hidden h-dvh w-[300px] shrink-0 bg-c1 md:block"
+        />
+      )}
     </div>
   );
 }

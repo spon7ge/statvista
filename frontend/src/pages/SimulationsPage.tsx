@@ -35,10 +35,35 @@ import {
   type NbaScoreboardResponse,
 } from "@/shared/lib/api";
 import { shiftEtDate, slateEtDate } from "@/shared/lib/matchupSlateDate";
+import { IconChevron } from "@/shared/ui/Icons";
 import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
 import { TeamAbbrevAvatar } from "@/shared/ui/TeamAbbrevAvatar";
 
 const BOOK_KEY = "statvista.simulations.book";
+const WIDE_GAMES_QUERY = "(min-width: 720px)";
+
+function gamesPerRow(): number {
+  if (typeof window.matchMedia !== "function") return 4;
+  return window.matchMedia(WIDE_GAMES_QUERY).matches ? 4 : 2;
+}
+
+function useGamesPerRow(): number {
+  const [count, setCount] = useState(gamesPerRow);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(WIDE_GAMES_QUERY);
+    function sync() {
+      setCount(media.matches ? 4 : 2);
+    }
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  return count;
+}
+
 const MARKET_FILTERS = [
   { id: "all", label: "All" },
   { id: "game", label: "Game lines" },
@@ -177,6 +202,7 @@ export function SimulationsPage() {
   const [params, setParams] = useSearchParams();
   const gameId = params.get("game");
   const [games, setGames] = useState<UpcomingGame[]>([]);
+  const [gamePageStart, setGamePageStart] = useState(0);
   const [gamesState, setGamesState] = useState<
     "loading" | "ready" | "empty" | "error"
   >("loading");
@@ -205,6 +231,7 @@ export function SimulationsPage() {
   const [boxMode, setBoxMode] = useState<"average" | "game">("average");
   const [gameIndex, setGameIndex] = useState(0);
   const [oneGame, setOneGame] = useState<ApiSimulationGame | null>(null);
+  const gamesPerRowCount = useGamesPerRow();
 
   useEffect(() => {
     let cancelled = false;
@@ -298,6 +325,7 @@ export function SimulationsPage() {
         }
         if (!cancelled) {
           setGames(upcoming);
+          setGamePageStart(0);
           setGamesState(upcoming.length ? "ready" : "empty");
         }
       } catch {
@@ -406,6 +434,21 @@ export function SimulationsPage() {
     };
   }, [run?.run_id, boxMode, gameIndex]);
 
+  useEffect(() => {
+    if (!gameId || !games.length) return;
+    const selectedIndex = games.findIndex((game) => game.id === gameId);
+    if (selectedIndex < 0) return;
+    setGamePageStart((start) => {
+      if (
+        selectedIndex >= start &&
+        selectedIndex < start + gamesPerRowCount
+      ) {
+        return start;
+      }
+      return Math.floor(selectedIndex / gamesPerRowCount) * gamesPerRowCount;
+    });
+  }, [gameId, games, gamesPerRowCount]);
+
   const engineOff = setup?.engine.mode === "off";
   const usesMarket = Boolean(setup?.engine.uses_market_lines);
   const runCount = setup?.engine.runs ?? 10000;
@@ -511,6 +554,12 @@ export function SimulationsPage() {
       ? oneGame.players.filter((row) => row.team === boxTeam && row.minutes > 0)
       : (run?.box_score.filter((row) => row.team === boxTeam && row.minutes > 0) ??
         []);
+  const visibleGames = games.slice(
+    gamePageStart,
+    gamePageStart + gamesPerRowCount,
+  );
+  const canPageGamesBack = gamePageStart > 0;
+  const canPageGamesForward = gamePageStart + gamesPerRowCount < games.length;
 
   return (
     <div className="space-y-0 overflow-x-clip pb-8">
@@ -529,42 +578,74 @@ export function SimulationsPage() {
         {gamesState === "error" ? <p>Upcoming games are unavailable.</p> : null}
 
         {games.length ? (
-          <div className="grid grid-cols-2 gap-3 min-[720px]:grid-cols-3">
-            {games.map((game) => {
-              const selected = game.id === gameId;
-              return (
-                <button
-                  key={game.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => selectGame(game.id)}
-                  className={`flex min-h-11 flex-col gap-1.5 rounded-[16px] border-2 bg-c2 px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4 ${
-                    selected ? "border-c4" : "border-c2"
-                  }`}
-                >
-                  <span className="text-[14px] text-c3/70">{formatTip(game.start)}</span>
-                  <span className="flex min-w-0 items-center gap-2 font-semibold">
-                    <TeamAbbrevAvatar
-                      abbrev={game.away.abbrev}
-                      logoUrl={game.away.logoUrl}
-                      sizeClassName="size-6"
-                    />
-                    <span className="min-w-0 truncate">{game.away.name}</span>
-                  </span>
-                  <span className="flex min-w-0 items-center gap-2 font-semibold">
-                    <TeamAbbrevAvatar
-                      abbrev={game.home.abbrev}
-                      logoUrl={game.home.logoUrl}
-                      sizeClassName="size-6"
-                    />
-                    <span className="min-w-0 truncate">{game.home.name}</span>
-                  </span>
-                  {game.spread ? (
-                    <span className="text-[14px] text-c3/70">{game.spread}</span>
-                  ) : null}
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-2">
+            {canPageGamesBack ? (
+              <button
+                type="button"
+                aria-label="Previous games"
+                onClick={() =>
+                  setGamePageStart((start) =>
+                    Math.max(0, start - gamesPerRowCount),
+                  )
+                }
+                className="icon-btn size-11 shrink-0"
+              >
+                <IconChevron className="icon-rotate-90" />
+              </button>
+            ) : null}
+            <div
+              className={`grid min-w-0 flex-1 gap-3 ${
+                gamesPerRowCount === 4 ? "grid-cols-4" : "grid-cols-2"
+              }`}
+            >
+              {visibleGames.map((game) => {
+                const selected = game.id === gameId;
+                return (
+                  <button
+                    key={game.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => selectGame(game.id)}
+                    className={`flex min-h-11 flex-col gap-1.5 rounded-[16px] border-2 bg-c2 px-3.5 py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4 ${
+                      selected ? "border-c4" : "border-c2"
+                    }`}
+                  >
+                    <span className="text-[14px] text-c3/70">{formatTip(game.start)}</span>
+                    <span className="flex min-w-0 items-center gap-2 font-semibold">
+                      <TeamAbbrevAvatar
+                        abbrev={game.away.abbrev}
+                        logoUrl={game.away.logoUrl}
+                        sizeClassName="size-6"
+                      />
+                      <span className="min-w-0 truncate">{game.away.name}</span>
+                    </span>
+                    <span className="flex min-w-0 items-center gap-2 font-semibold">
+                      <TeamAbbrevAvatar
+                        abbrev={game.home.abbrev}
+                        logoUrl={game.home.logoUrl}
+                        sizeClassName="size-6"
+                      />
+                      <span className="min-w-0 truncate">{game.home.name}</span>
+                    </span>
+                    {game.spread ? (
+                      <span className="text-[14px] text-c3/70">{game.spread}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            {canPageGamesForward ? (
+              <button
+                type="button"
+                aria-label="More games"
+                onClick={() =>
+                  setGamePageStart((start) => start + gamesPerRowCount)
+                }
+                className="icon-btn size-11 shrink-0"
+              >
+                <IconChevron className="icon-rotate-270" />
+              </button>
+            ) : null}
           </div>
         ) : null}
 

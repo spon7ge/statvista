@@ -153,6 +153,19 @@ describe("HomeChromeLayout", () => {
     },
   );
 
+  it("lets Simulations use the right rail so four game cards keep their length", () => {
+    const { container } = renderChrome(
+      <Routes>
+        <Route element={<HomeChromeLayout />}>
+          <Route path="/simulations" element={<div>simulations</div>} />
+        </Route>
+      </Routes>,
+      "/simulations",
+    );
+
+    expect(container.querySelectorAll("[data-right-column]")).toHaveLength(0);
+  });
+
   it("closes the drawer after navigating a sidebar link", async () => {
     const user = userEvent.setup();
     renderChrome(
