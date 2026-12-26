@@ -310,4 +310,5 @@ Base images are patch-pinned slim or alpine tags. After a rebuild, scan with `do
 | `data/cache is not writable` | `mkdir -p data/cache data/props && chown 1000:1000 data/cache data/props` |
 | API `503` / DB host not found | Start with `-f docker-compose.local-db.yml --profile local-db` so containers use host `postgres` and port `5432` |
 | `set PROPLINE_API_KEY in .env` | Put the PropLine key in `.env`, then start compose again |
+| `api-entrypoint.sh: no such file or directory` or `bash\r` | The entrypoint scripts were checked out with Windows CRLF endings. Rebuild after converting `docker/*.sh` to LF, or rely on the image `sed` strip. |
 | Props/Legs empty | Wait for an `odds` cycle. Check `docker compose logs odds` for a missing key or a failed PropLine pull |

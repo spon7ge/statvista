@@ -11,7 +11,10 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 
 COPY --chown=app:app src/ src/
 COPY docker/odds-entrypoint.sh /usr/local/bin/odds-entrypoint.sh
-RUN chmod 755 /usr/local/bin/odds-entrypoint.sh \
+# Windows checkouts can copy CRLF scripts; Linux then fails the shebang with
+# "no such file or directory". Strip CR before chmod so exec still works.
+RUN sed -i 's/\r$//' /usr/local/bin/odds-entrypoint.sh \
+    && chmod 755 /usr/local/bin/odds-entrypoint.sh \
     && mkdir -p /app/data/props \
     && chown -R app:app /app/data
 

@@ -1,0 +1,3 @@
+# Linux containers execute these scripts. CRLF shebangs fail with
+# "no such file or directory" even when the file is present.
+*.sh text eol=lf

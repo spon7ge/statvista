@@ -403,6 +403,24 @@ def test_entrypoints_tell_the_host_to_chown_bind_mounts() -> None:
         assert "chmod a+rwx" not in text, name
 
 
+def test_entrypoints_use_unix_line_endings() -> None:
+    """CRLF shebangs make Linux exec fail with 'no such file or directory'."""
+    for name in ("api-entrypoint.sh", "odds-entrypoint.sh", "stats-entrypoint.sh"):
+        data = (ROOT / "docker" / name).read_bytes()
+        assert b"\r" not in data, name
+
+
+def test_api_and_odds_images_strip_cr_from_entrypoints() -> None:
+    """A Windows checkout can still copy CRLF scripts into the image."""
+    api = (ROOT / "docker" / "Dockerfile.api").read_text()
+    odds = (ROOT / "docker" / "Dockerfile.odds").read_text()
+    assert "sed -i 's/\\r$//'" in api
+    assert "api-entrypoint.sh" in api
+    assert "stats-entrypoint.sh" in api
+    assert "sed -i 's/\\r$//'" in odds
+    assert "odds-entrypoint.sh" in odds
+
+
 def test_readme_documents_postgres_backup_dir_and_retention() -> None:
     text = (ROOT / "docker" / "README.md").read_text()
     assert "/var/backups/statvista" in text
