@@ -93,8 +93,15 @@ Enrichment = tuple[dict[str, PlayerCtx], list[str], set[str]]
 _quote_cache: dict[str, tuple[float, list[Cluster]]] = {}
 
 
+_BOARD_TTL_SECONDS = 30.0
+_board_cache: dict[str, tuple[float, NbaPropBoardResponse]] = {}
+_board_locks: dict[str, asyncio.Lock] = {}
+
+
 def clear_board_quote_cache() -> None:
     _quote_cache.clear()
+    _board_cache.clear()
+    _board_locks.clear()
 
 
 def _cached_clusters(anchor_book: str) -> list[Cluster]:
@@ -230,6 +237,34 @@ async def get_nba_prop_board(
     game_id: str | None = None,
 ) -> NbaPropBoardResponse:
     anchor_book = resolve_board_book(book)
+    board = _remembered_board(anchor_book)
+    if board is None:
+        async with _board_locks.setdefault(anchor_book, asyncio.Lock()):
+            board = _remembered_board(anchor_book)
+            if board is None:
+                board = await _build_board(anchor_book)
+                if board.rows and not board.warnings:
+                    _board_cache[anchor_book] = (time.monotonic(), board)
+    now = datetime.now(timezone.utc)
+    rows = [
+        row
+        for row in board.rows
+        if (game_id is None or row.game_id == game_id)
+        and prop_still_upcoming(start=row.game_start_at, status=None, now=now)
+    ]
+    return NbaPropBoardResponse(
+        as_of=board.as_of, warnings=list(board.warnings), rows=rows
+    )
+
+
+def _remembered_board(anchor_book: str) -> NbaPropBoardResponse | None:
+    remembered = _board_cache.get(anchor_book)
+    if remembered is None or time.monotonic() - remembered[0] >= _BOARD_TTL_SECONDS:
+        return None
+    return remembered[1]
+
+
+async def _build_board(anchor_book: str) -> NbaPropBoardResponse:
     try:
         clusters = await asyncio.to_thread(_cached_clusters, anchor_book)
     except Exception as exc:
@@ -242,8 +277,16 @@ async def get_nba_prop_board(
     loaded = load_enrichment(clusters)
     if inspect.isawaitable(loaded):
         loaded = await loaded
-    player_ctx, warnings, missing_person = loaded
+    return await asyncio.to_thread(_board_response, anchor_book, clusters, *loaded)
 
+
+def _board_response(
+    anchor_book: str,
+    clusters: list[Cluster],
+    player_ctx: dict[str, PlayerCtx],
+    warnings: list[str],
+    missing_person: set[str],
+) -> NbaPropBoardResponse:
     now = datetime.now(timezone.utc)
     known_slate = slate_loaded(player_ctx.values())
     ranks = load_season_ranks("nba")
@@ -255,6 +298,7 @@ async def get_nba_prop_board(
         logger.warning("NBA board team logs unavailable: %s", exc)
         team_rows = []
     allowed_by_date: dict[str, dict[str, dict[str, Any]]] = {}
+    dates_by_team = _dates_by_team(team_rows)
     rows: list[NbaPropBoardRow] = []
     for cluster in clusters:
         ctx = player_ctx.get(cluster.player_key) or {}
@@ -294,7 +338,7 @@ async def get_nba_prop_board(
                     cluster.line,
                     splits,
                     season_min=_minutes(player_entry(rank_players, cluster.player_name)),
-                    team_dates=_team_dates(team_rows, ctx.get("team_abbrev")),
+                    team_dates=_team_dates(dates_by_team, ctx.get("team_abbrev")),
                     before=tip,
                 )
             )
@@ -355,8 +399,6 @@ async def get_nba_prop_board(
                 )
             )
 
-    if game_id is not None:
-        rows = [row for row in rows if row.game_id == game_id]
     rows.sort(key=_row_sort_key)
     return NbaPropBoardResponse(
         as_of=datetime.now(timezone.utc),
@@ -392,18 +434,20 @@ def _float(raw: Any) -> float | None:
     return value if value == value else None
 
 
-def _team_dates(rows: list[dict[str, Any]], abbrev: Any) -> list[str]:
-    if not isinstance(abbrev, str) or not abbrev:
-        return []
-    key = canonical_nba_abbrev(abbrev)
-    dates: list[str] = []
+def _dates_by_team(rows: list[dict[str, Any]]) -> dict[str, list[str]]:
+    dates: dict[str, list[str]] = {}
     for row in rows:
-        if canonical_nba_abbrev(str(row.get("TEAM_ABBREVIATION") or "")) != key:
-            continue
         text = str(row.get("GAME_DATE") or "")[:10]
         if text:
-            dates.append(text)
+            key = canonical_nba_abbrev(str(row.get("TEAM_ABBREVIATION") or ""))
+            dates.setdefault(key, []).append(text)
     return dates
+
+
+def _team_dates(dates: dict[str, list[str]], abbrev: Any) -> list[str]:
+    if not isinstance(abbrev, str) or not abbrev:
+        return []
+    return dates.get(canonical_nba_abbrev(abbrev), [])
 
 
 def _allowed_on(

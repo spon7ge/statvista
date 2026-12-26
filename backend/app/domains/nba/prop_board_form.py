@@ -119,8 +119,8 @@ def _date_key(split: dict[str, Any]) -> str:
     text = str(raw or "").strip()
     if not text:
         return ""
-    if len(text) == 10 and text[4] == "-" and text[7] == "-":
-        return text
+    if len(text) >= 10 and text[4] == "-" and text[7] == "-":
+        return text[:10]
     for fmt in ("%b %d, %Y", "%B %d, %Y", "%Y-%m-%dT%H:%M:%S"):
         try:
             return datetime.strptime(text, fmt).strftime("%Y-%m-%d")

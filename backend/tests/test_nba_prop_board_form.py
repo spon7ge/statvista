@@ -1,4 +1,4 @@
-from app.domains.nba.prop_board_form import h2h_count, h2h_rate, hit_rates, l10_form
+from app.domains.nba.prop_board_form import _date_key, h2h_count, h2h_rate, hit_rates, l10_form
 
 
 def test_hit_rates_over_points_l5():
@@ -102,6 +102,14 @@ def test_l10_form_excludes_the_tip_date_and_counts_a_missed_game():
     assert form["span_days"] == 21
     assert form["missed"] == 1
     assert form["avg"] == 20.0
+
+
+def test_date_key_normalizes_iso_and_month_name_dates():
+    assert _date_key({"GAME_DATE": "2026-10-20"}) == "2026-10-20"
+    assert _date_key({"GAME_DATE": "2026-10-20T00:00:00"}) == "2026-10-20"
+    assert _date_key({"GAME_DATE": "Oct 20, 2026"}) == "2026-10-20"
+    assert _date_key({"GAME_DATE": "October 20, 2026"}) == "2026-10-20"
+    assert _date_key({}) == ""
 
 
 def test_h2h_count_is_hits_over_games():

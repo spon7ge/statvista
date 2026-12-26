@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+import asyncio
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -257,6 +258,241 @@ def test_collect_board_quotes_loads_every_scraped_nba_book(monkeypatch):
         "fliff",
     }
     assert not hasattr(collect_board_quotes, "warnings")
+
+
+def _later_quote(book: str = "prizepicks") -> BoardQuote:
+    return BoardQuote("Later", "later player", "points", 20.5, book, None, None)
+
+
+def _later_enrichment(*_args, **_kwargs):
+    return (
+        {
+            "later player": {
+                "game_id": "401111111",
+                "game_start_at": datetime(2099, 1, 1, tzinfo=timezone.utc),
+                "game_status": "scheduled",
+            }
+        },
+        [],
+        set(),
+    )
+
+
+@pytest.mark.asyncio
+async def test_finished_board_is_reused_within_thirty_seconds(monkeypatch):
+    calls = {"n": 0}
+    clock = {"now": 1_000.0}
+
+    def enrich(*args, **kwargs):
+        calls["n"] += 1
+        return _later_enrichment(*args, **kwargs)
+
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.collect_board_quotes",
+        lambda: [_later_quote()],
+    )
+    monkeypatch.setattr("app.domains.nba.prop_board.load_enrichment", enrich)
+    monkeypatch.setattr("app.domains.nba.prop_board.time.monotonic", lambda: clock["now"])
+
+    first = await get_nba_prop_board("prizepicks")
+    second = await get_nba_prop_board("prizepicks")
+
+    assert first.rows
+    assert [row.player_name for row in second.rows] == [row.player_name for row in first.rows]
+    assert calls["n"] == 1
+
+    clock["now"] += 30.0
+    await get_nba_prop_board("prizepicks")
+
+    assert calls["n"] == 2
+
+
+@pytest.mark.asyncio
+async def test_concurrent_board_requests_share_one_build(monkeypatch):
+    calls = {"n": 0}
+
+    async def enrich(*args, **kwargs):
+        calls["n"] += 1
+        await asyncio.sleep(0.05)
+        return _later_enrichment(*args, **kwargs)
+
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.collect_board_quotes",
+        lambda: [_later_quote()],
+    )
+    monkeypatch.setattr("app.domains.nba.prop_board.load_enrichment", enrich)
+
+    boards = await asyncio.gather(
+        *[get_nba_prop_board("prizepicks") for _ in range(5)]
+    )
+
+    assert calls["n"] == 1
+    assert all(board.rows for board in boards)
+    assert {tuple(row.player_name for row in board.rows) for board in boards} == {
+        ("Later", "Later")
+    }
+
+
+@pytest.mark.asyncio
+async def test_different_books_do_not_share_a_board(monkeypatch):
+    quotes = [
+        BoardQuote("Tatum", "jayson tatum", "points", 27.5, "prizepicks", None, None),
+        BoardQuote("Tatum", "jayson tatum", "points", 27.5, "draftkings", -110, -110),
+    ]
+    monkeypatch.setattr("app.domains.nba.prop_board.collect_board_quotes", lambda: quotes)
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.load_enrichment",
+        lambda *_: (
+            {
+                "jayson tatum": {
+                    "game_start_at": datetime(2099, 1, 1, tzinfo=timezone.utc),
+                    "game_status": "scheduled",
+                }
+            },
+            [],
+            set(),
+        ),
+    )
+
+    prizepicks = await get_nba_prop_board("prizepicks")
+    draftkings = await get_nba_prop_board("draftkings")
+    prizepicks_again = await get_nba_prop_board("prizepicks")
+
+    assert {row.anchor.book for row in prizepicks.rows} == {"prizepicks"}
+    assert {row.anchor.book for row in draftkings.rows} == {"draftkings"}
+    assert {row.anchor.book for row in prizepicks_again.rows} == {"prizepicks"}
+
+
+@pytest.mark.asyncio
+async def test_game_id_filter_does_not_shrink_the_cached_full_board(monkeypatch):
+    future = datetime(2099, 1, 1, tzinfo=timezone.utc)
+    quotes = [
+        BoardQuote("First", "first player", "points", 20.5, "prizepicks", None, None),
+        BoardQuote("Second", "second player", "points", 20.5, "prizepicks", None, None),
+    ]
+    monkeypatch.setattr("app.domains.nba.prop_board.collect_board_quotes", lambda: quotes)
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.load_enrichment",
+        lambda *_: (
+            {
+                "first player": {
+                    "game_id": "401111111",
+                    "game_start_at": future,
+                    "game_status": "scheduled",
+                },
+                "second player": {
+                    "game_id": "401222222",
+                    "game_start_at": future,
+                    "game_status": "scheduled",
+                },
+            },
+            [],
+            set(),
+        ),
+    )
+
+    full = await get_nba_prop_board("prizepicks")
+    one_game = await get_nba_prop_board("prizepicks", game_id="401111111")
+    full_again = await get_nba_prop_board("prizepicks")
+
+    assert {row.player_name for row in full.rows} == {"First", "Second"}
+    assert {row.player_name for row in one_game.rows} == {"First"}
+    assert {row.player_name for row in full_again.rows} == {"First", "Second"}
+
+
+@pytest.mark.asyncio
+async def test_cached_board_drops_a_game_after_tipoff(monkeypatch):
+    clock = {"now": datetime(2026, 12, 25, 18, 0, tzinfo=timezone.utc)}
+    tip = clock["now"] + timedelta(minutes=30)
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            current = clock["now"]
+            if tz is None:
+                return current.replace(tzinfo=None)
+            return current.astimezone(tz)
+
+    monkeypatch.setattr("app.domains.nba.prop_board.datetime", _Clock)
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.collect_board_quotes",
+        lambda: [_later_quote()],
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.load_enrichment",
+        lambda *_: (
+            {
+                "later player": {
+                    "game_id": "401111111",
+                    "game_start_at": tip,
+                    "game_status": "scheduled",
+                }
+            },
+            [],
+            set(),
+        ),
+    )
+
+    before = await get_nba_prop_board("prizepicks")
+    clock["now"] = tip + timedelta(seconds=1)
+    after = await get_nba_prop_board("prizepicks")
+
+    assert {row.player_name for row in before.rows} == {"Later"}
+    assert after.rows == []
+
+
+@pytest.mark.asyncio
+async def test_board_with_gamelog_warning_is_not_cached(monkeypatch):
+    calls = {"n": 0}
+
+    def enrich(*_args, **_kwargs):
+        calls["n"] += 1
+        ctx, _warnings, missing = _later_enrichment()
+        return ctx, ["gamelogs_unavailable"], missing
+
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.collect_board_quotes",
+        lambda: [_later_quote()],
+    )
+    monkeypatch.setattr("app.domains.nba.prop_board.load_enrichment", enrich)
+
+    first = await get_nba_prop_board("prizepicks")
+    second = await get_nba_prop_board("prizepicks")
+
+    assert first.warnings == ["gamelogs_unavailable"]
+    assert second.warnings == ["gamelogs_unavailable"]
+    assert calls["n"] == 2
+
+
+@pytest.mark.asyncio
+async def test_empty_board_is_not_cached(monkeypatch):
+    calls = {"n": 0}
+
+    def enrich(*_args, **_kwargs):
+        calls["n"] += 1
+        return (
+            {
+                "later player": {
+                    "game_start_at": datetime(2020, 1, 1, tzinfo=timezone.utc),
+                    "game_status": "scheduled",
+                }
+            },
+            [],
+            set(),
+        )
+
+    monkeypatch.setattr(
+        "app.domains.nba.prop_board.collect_board_quotes",
+        lambda: [_later_quote()],
+    )
+    monkeypatch.setattr("app.domains.nba.prop_board.load_enrichment", enrich)
+
+    first = await get_nba_prop_board("prizepicks")
+    second = await get_nba_prop_board("prizepicks")
+
+    assert first.rows == []
+    assert second.rows == []
+    assert calls["n"] == 2
 
 
 def test_collect_board_quotes_requests_polymarket_main_lines(monkeypatch):
