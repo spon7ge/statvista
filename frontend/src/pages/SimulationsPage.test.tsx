@@ -437,6 +437,9 @@ describe("SimulationsPage", () => {
     expect(screen.getByLabelText("Boston lineup")).toBeInTheDocument();
     expect(screen.getByText("New York")).toBeInTheDocument();
     expect(screen.getByText("Boston")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Boston" })).toHaveClass(
+      "font-[family-name:var(--font-ui)]",
+    );
     const lineupLogos = document.querySelectorAll(
       '[aria-label="New York lineup"] img, [aria-label="Boston lineup"] img',
     );

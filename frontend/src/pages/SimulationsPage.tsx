@@ -1842,7 +1842,7 @@ function TeamLineupCard({
         />
         <span className="flex min-w-0 flex-col leading-tight">
           <span className="text-[14px]">{side === "away" ? "Away" : "Home"}</span>
-          <h2 className="truncate text-[20px] font-semibold">
+          <h2 className="truncate font-[family-name:var(--font-ui)] text-[20px] font-semibold leading-[1.2] tracking-normal">
             {team.name}
           </h2>
         </span>
