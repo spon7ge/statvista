@@ -71,6 +71,9 @@ function player(
     injury_status: null,
     default_minutes: minutes,
     in_rotation: minutes > 0,
+    pts: 10,
+    reb: 4,
+    ast: 3,
   };
 }
 
@@ -83,12 +86,12 @@ const setup = {
     abbrev: "NYK",
     name: "New York",
     players: [
-      player("brunson", "Jalen Brunson", 36),
-      player("anunoby", "OG Anunoby", 34),
-      player("towns", "Karl-Anthony Towns", 33),
-      player("hart", "Josh Hart", 32),
-      player("bridges", "Mikal Bridges", 30),
-      player("bench-a", "Bench Guard", 0, false),
+      player("brunson", "Jalen Brunson", 40),
+      player("anunoby", "OG Anunoby", 38),
+      player("towns", "Karl-Anthony Towns", 36),
+      player("hart", "Josh Hart", 34),
+      player("bridges", "Mikal Bridges", 32),
+      player("bench-a", "Bench Guard", 60, false),
     ],
   },
   home: {
@@ -96,10 +99,12 @@ const setup = {
     name: "Boston",
     players: [
       player("tatum", "Jayson Tatum", 38),
-      player("white", "Derrick White", 33),
-      player("george", "Paul George", 32),
-      player("pritchard", "Payton Pritchard", 31),
-      player("queta", "Neemias Queta", 25),
+      player("white", "Derrick White", 36),
+      player("george", "Paul George", 34),
+      player("pritchard", "Payton Pritchard", 32),
+      player("queta", "Neemias Queta", 30),
+      player("hauser", "Sam Hauser", 40, false),
+      player("kornet", "Luke Kornet", 30, false),
     ],
   },
   market_margin: 4.5,
@@ -117,7 +122,8 @@ const run = {
   runs: 10000,
   as_of: "2026-12-24T19:01:00Z",
   engine: setup.engine,
-  setup: { event_id: GAME_ID, minutes: {}, score: null },
+  setup: { event_id: GAME_ID, minutes: {}, score: null, score_mode: "model" },
+  score_mode: "model",
   away_score: 106,
   home_score: 112,
   away_win_pct: 0.32,
@@ -427,15 +433,16 @@ describe("SimulationsPage", () => {
   it("shows team logos and names in lineups, score, and box score", async () => {
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Lineups: projected" }));
+    expect(await screen.findByLabelText("New York lineup")).toBeInTheDocument();
+    expect(screen.getByLabelText("Boston lineup")).toBeInTheDocument();
     expect(screen.getByText("New York")).toBeInTheDocument();
     expect(screen.getByText("Boston")).toBeInTheDocument();
     const lineupLogos = document.querySelectorAll(
-      '[aria-label="Set up the simulation"] img',
+      '[aria-label="New York lineup"] img, [aria-label="Boston lineup"] img',
     );
     expect(lineupLogos.length).toBeGreaterThanOrEqual(2);
 
-    await user.click(screen.getByRole("button", { name: "Run 10,000 games" }));
+    await user.click(screen.getByRole("button", { name: "Simulate game" }));
     const score = await screen.findByLabelText("Projected score");
     expect(score).toHaveTextContent("New York");
     expect(score).toHaveTextContent("Boston");
@@ -455,9 +462,9 @@ describe("SimulationsPage", () => {
     expect(screen.getByLabelText("location search")).toHaveTextContent(
       `game=${GAME_ID}`,
     );
-    expect(await screen.findByText("Lineups: projected")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Simulate game" })).toBeInTheDocument();
     expect(screen.queryByText("NFL")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Run 10,000 games" }));
+    await user.click(screen.getByRole("button", { name: "Simulate game" }));
     expect(
       await screen.findByText(
         "Sample results. These numbers come from a placeholder, not a real simulation.",
@@ -493,7 +500,7 @@ describe("SimulationsPage", () => {
     });
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(await screen.findByText("Best value at DraftKings")).toBeInTheDocument();
     expect(screen.queryByText(/Sample results/)).not.toBeInTheDocument();
   });
@@ -521,12 +528,13 @@ describe("SimulationsPage", () => {
   it("rules a player out, changes minutes, sets a score, resets, and shows stale results", async () => {
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(await screen.findByText("Sample bets at DraftKings")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Lineups: projected" }));
-    await user.click(screen.getByRole("button", { name: "Jayson Tatum is in, rule out" }));
-    expect(screen.getByText(/Lineups: \d+ changes/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Jayson Tatum" }));
+    await user.click(screen.getByRole("button", { name: "Rule out" }));
+    expect(screen.getByRole("button", { name: /Reset \d+ changes?/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Derrick White" }));
     await user.click(screen.getByRole("button", { name: "More minutes for Derrick White" }));
     expect(
       screen.getByText(
@@ -534,19 +542,21 @@ describe("SimulationsPage", () => {
       ),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Score: engine decides" }));
-    await user.click(screen.getByRole("button", { name: "I'll set it" }));
+    await user.click(screen.getByRole("button", { name: "Custom" }));
     expect(screen.getByLabelText("Winner and margin")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Reset" }));
-    expect(screen.getByText("Lineups: projected")).toBeInTheDocument();
-    expect(screen.getByText("Score: engine decides")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Reset \d+ changes?/ }));
+    expect(screen.queryByRole("button", { name: /Reset \d+ changes?/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Custom" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("switches books without posting another run", async () => {
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     await screen.findByText("Sample bets at DraftKings");
     const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
     const postsBefore = fetchMock.mock.calls.filter(
@@ -565,11 +575,14 @@ describe("SimulationsPage", () => {
   it("shows one simulated game", async () => {
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
-    await screen.findByText("Jayson Tatum");
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
+    await screen.findByLabelText("Box score");
+    expect(
+      within(screen.getByLabelText("Box score")).getByText("Jayson Tatum"),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "One game" }));
     expect(await screen.findByRole("button", { name: "Show another" })).toBeInTheDocument();
-    expect(screen.getByText("31")).toBeInTheDocument();
+    expect(screen.getAllByText("31").length).toBeGreaterThan(0);
   });
 
   it("covers empty, stale, and busy states", async () => {
@@ -581,7 +594,7 @@ describe("SimulationsPage", () => {
       return defaultHandler(url, init);
     });
     const first = renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(await screen.findByText("No positive-EV bets")).toBeInTheDocument();
     first.unmount();
 
@@ -597,7 +610,7 @@ describe("SimulationsPage", () => {
       return defaultHandler(url, init);
     });
     const second = renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(
       await screen.findByText("DraftKings odds are out of date"),
     ).toBeInTheDocument();
@@ -614,7 +627,7 @@ describe("SimulationsPage", () => {
       return defaultHandler(url, init);
     });
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(
       await screen.findByText("The simulation is busy. Try again in a moment."),
     ).toBeInTheDocument();
@@ -651,7 +664,7 @@ describe("SimulationsPage", () => {
     });
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(
       await screen.findByText("Player props for this game aren't available yet."),
     ).toBeInTheDocument();
@@ -672,7 +685,7 @@ describe("SimulationsPage", () => {
     });
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(await screen.findByText("No odds yet")).toBeInTheDocument();
     expect(screen.getByLabelText("Projected score")).toBeInTheDocument();
     expect(screen.getByLabelText("Box score")).toBeInTheDocument();
@@ -698,6 +711,8 @@ describe("SimulationsPage", () => {
         return {
           ...run,
           runs: 2000,
+          score_mode: "vegas",
+          setup: { ...run.setup, score_mode: "vegas" },
           cover_pct: null,
           over_pct: null,
           data_date: "2026-12-13",
@@ -723,10 +738,10 @@ describe("SimulationsPage", () => {
     });
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 2,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(
       await screen.findByText(
-        "This model starts from the market spread and total, so it only rates player props.",
+        /Spread, total and moneyline bets are only rated with My model/,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Game lines" })).not.toBeInTheDocument();
@@ -736,7 +751,7 @@ describe("SimulationsPage", () => {
     expect(screen.getByText("Data 2026-12-13")).toHaveClass("text-[#d4af37]");
   });
 
-  it("disables Run when nba_v1 has no odds yet", async () => {
+  it("selects My model and leaves Simulate game enabled when odds are missing", async () => {
     mockFetch((url) => {
       if (url.includes("/setup")) {
         return {
@@ -756,10 +771,15 @@ describe("SimulationsPage", () => {
     });
     renderPage(`/simulations?game=${GAME_ID}`);
     expect(
-      await screen.findByRole("button", { name: "Run 2,000 games" }),
-    ).toBeDisabled();
+      await screen.findByRole("button", { name: "Simulate game" }),
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Vegas line" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "My model" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     expect(
-      screen.getByText("Odds for this game aren't out yet. Set a score to run it now."),
+      screen.getByText("Odds for this game aren't out yet."),
     ).toBeInTheDocument();
   });
 
@@ -784,7 +804,7 @@ describe("SimulationsPage", () => {
     });
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 2,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(
       await screen.findByText("Simulations are temporarily unavailable."),
     ).toBeInTheDocument();
@@ -793,7 +813,7 @@ describe("SimulationsPage", () => {
   it("uses the game page heading font on result cards", async () => {
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     const bets = await screen.findByRole("heading", {
       name: "Sample bets at DraftKings",
     });
@@ -839,11 +859,11 @@ describe("SimulationsPage", () => {
     });
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(screen.getByRole("button", { name: /Running/ })).toBeDisabled();
     await user.click(screen.getByRole("button", { name: /Los Angeles Lakers/ }));
     expect(
-      await screen.findByRole("button", { name: "Run 10,000 games" }),
+      await screen.findByRole("button", { name: "Simulate game" }),
     ).toBeEnabled();
     await act(async () => finish(run));
     expect(screen.queryByLabelText("Projected score")).not.toBeInTheDocument();
@@ -868,12 +888,12 @@ describe("SimulationsPage", () => {
       "You changed the setup. The results below are from your last run.";
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Lineups: projected" }));
-    await user.click(screen.getByRole("button", { name: "Jayson Tatum is in, rule out" }));
-    await user.click(screen.getByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Jayson Tatum" }));
+    await user.click(screen.getByRole("button", { name: "Rule out" }));
+    await user.click(screen.getByRole("button", { name: "Simulate game" }));
     await screen.findByLabelText("Projected score");
     expect(screen.queryByText(notice)).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Reset" }));
+    await user.click(screen.getByRole("button", { name: /Reset \d+ changes?/ }));
     expect(screen.getByText(notice)).toBeInTheDocument();
   });
 
@@ -897,7 +917,7 @@ describe("SimulationsPage", () => {
     );
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     for (const label of ["NYK by 48", "Even", "BOS by 51", "160", "220", "280"]) {
       expect(await screen.findByText(label)).toBeInTheDocument();
     }
@@ -926,7 +946,7 @@ describe("SimulationsPage", () => {
     );
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     expect(await screen.findByText("+10.8%")).toHaveClass("text-[#6fe3b0]");
     expect(screen.getByText("+1.2%")).not.toHaveClass("text-[#6fe3b0]");
     expect(screen.getAllByText("±1.9")).toHaveLength(2);
@@ -947,10 +967,141 @@ describe("SimulationsPage", () => {
     );
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);
-    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
     await screen.findByText("Under 16.5 points");
     await user.click(screen.getByRole("button", { name: /FanDuel/ }));
     expect(screen.getByText("Loading odds")).toBeInTheDocument();
     expect(screen.queryByText("Under 16.5 points")).not.toBeInTheDocument();
+  });
+
+  it("keeps zero-minute players off the out list until the full roster is shown", async () => {
+    const user = userEvent.setup();
+    const withRoster = {
+      ...setup,
+      home: {
+        ...setup.home,
+        players: [
+          ...setup.home.players,
+          player("deep", "Deep Bench", 0, false),
+          { ...player("hurt", "Hurt Player", 0, false), injury_status: "Out" },
+        ],
+      },
+    };
+    mockFetch((url, init) =>
+      url.includes("/setup") ? withRoster : defaultHandler(url, init),
+    );
+    renderPage(`/simulations?game=${GAME_ID}`);
+    const boston = await screen.findByLabelText("Boston lineup");
+    expect(within(boston).getByText("Hurt Player")).toBeInTheDocument();
+    expect(within(boston).queryByText("Deep Bench")).not.toBeInTheDocument();
+    expect(within(boston).queryByRole("button", { name: "Put back" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show full roster" }));
+    expect(within(boston).getByText("Deep Bench")).toBeInTheDocument();
+  });
+
+  it("swaps, cancels, rules out a starter, puts them back, and resets", async () => {
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    const boston = await screen.findByLabelText("Boston lineup");
+    expect(within(boston).getByText("Starting five")).toBeInTheDocument();
+    expect(within(boston).getAllByText(/^\d+m/).length).toBeGreaterThanOrEqual(5);
+
+    await user.click(within(boston).getByRole("button", { name: "Jayson Tatum" }));
+    expect(
+      screen.getByText("Pick a bench player to start instead"),
+    ).toBeInTheDocument();
+    await user.click(within(boston).getByRole("button", { name: "Jayson Tatum" }));
+    expect(
+      screen.queryByText("Pick a bench player to start instead"),
+    ).not.toBeInTheDocument();
+
+    await user.click(within(boston).getByRole("button", { name: "Jayson Tatum" }));
+    await user.click(
+      screen.getByRole("button", { name: "Swap Jayson Tatum with Sam Hauser" }),
+    );
+    expect(within(boston).getByRole("button", { name: "Sam Hauser" })).toBeInTheDocument();
+    expect(
+      within(boston)
+        .getByText("Starting five")
+        .parentElement?.textContent,
+    ).toContain("Sam Hauser");
+
+    await user.click(within(boston).getByRole("button", { name: "Derrick White" }));
+    await user.click(screen.getByRole("button", { name: "Rule out" }));
+    expect(within(boston).getByText("Out")).toBeInTheDocument();
+    expect(within(boston).getByRole("button", { name: "Put back" })).toBeInTheDocument();
+    await user.click(within(boston).getByRole("button", { name: "Put back" }));
+    expect(within(boston).queryByRole("button", { name: "Put back" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Reset \d+ changes?/ }));
+    expect(within(boston).getByRole("button", { name: "Jayson Tatum" })).toBeInTheDocument();
+    expect(within(boston).getByText("1")).toBeInTheDocument();
+    expect(within(boston).getByText("5")).toBeInTheDocument();
+    expect(within(boston).queryByText("6")).not.toBeInTheDocument();
+    const minuteLabels = [...boston.querySelectorAll("span")]
+      .map((node) => node.textContent || "")
+      .filter((text) => /^\d+m/.test(text));
+    const total = minuteLabels.reduce(
+      (sum, text) => sum + Number.parseInt(text, 10),
+      0,
+    );
+    expect(total).toBe(240);
+  });
+
+  it("shows the old-results notice after changing the score mode", async () => {
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
+    await screen.findByLabelText("Projected score");
+    await user.click(screen.getByRole("button", { name: "Custom" }));
+    expect(
+      screen.getByText(
+        "You changed the setup. The results below are from your last run.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows Game lines only for a My model run", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: {
+            mode: "nba_v1",
+            is_placeholder: false,
+            supports_score_target: true,
+            uses_market_lines: true,
+            runs: 10000,
+          },
+        };
+      }
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body || "{}")) as {
+          score_mode?: string;
+        };
+        return {
+          ...run,
+          score_mode: body.score_mode ?? "vegas",
+          setup: { ...run.setup, score_mode: body.score_mode ?? "vegas" },
+          engine: {
+            mode: "nba_v1",
+            is_placeholder: false,
+            supports_score_target: true,
+            uses_market_lines: true,
+            runs: 10000,
+          },
+        };
+      }
+      return defaultHandler(url, init);
+    });
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
+    await screen.findByLabelText("Projected score");
+    expect(screen.queryByRole("button", { name: "Game lines" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "My model" }));
+    await user.click(screen.getByRole("button", { name: "Simulate game" }));
+    expect(await screen.findByRole("button", { name: "Game lines" })).toBeInTheDocument();
   });
 });

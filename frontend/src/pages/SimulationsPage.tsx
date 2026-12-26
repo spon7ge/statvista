@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   CHROME_PAGE_X,
@@ -65,6 +65,27 @@ function useGamesPerRow(): number {
   return count;
 }
 
+function useWideSetup(): boolean {
+  const [wide, setWide] = useState(() =>
+    typeof window.matchMedia !== "function"
+      ? true
+      : window.matchMedia(WIDE_GAMES_QUERY).matches,
+  );
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia(WIDE_GAMES_QUERY);
+    function sync() {
+      setWide(media.matches);
+    }
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  return wide;
+}
+
 const MARKET_FILTERS = [
   { id: "all", label: "All" },
   { id: "game", label: "Game lines" },
@@ -77,12 +98,23 @@ const MARKET_FILTERS = [
 const COMBO_STATS = ["pts_rebs", "pts_asts", "rebs_asts", "pts_rebs_asts"];
 const BETS_SHOWN = 8;
 
+type ScoreMode = "vegas" | "model" | "custom";
+type Side = "away" | "home";
+type Starters = Record<Side, string[]>;
+
 type RunRequest = {
   minutes: Record<string, number>;
   score: { home_margin: number; total: number } | null;
+  score_mode: ScoreMode;
+  starters: Partial<Starters> | null;
 };
 
-const DEFAULT_REQUEST: RunRequest = { minutes: {}, score: null };
+const DEFAULT_REQUEST: RunRequest = {
+  minutes: {},
+  score: null,
+  score_mode: "vegas",
+  starters: null,
+};
 
 type UpcomingTeam = {
   abbrev: string;
@@ -156,17 +188,111 @@ function defaultMinutes(setup: ApiSimulationSetup): Record<string, number> {
   return minutes;
 }
 
+function listedOut(player: ApiSimulationPlayer): boolean {
+  const text = (player.injury_status || "").trim().toLowerCase();
+  return text === "out" || text.startsWith("out ");
+}
+
+function defaultFive(
+  players: ApiSimulationPlayer[],
+  minutes: Record<string, number>,
+): string[] {
+  const available = players.filter(
+    (player) => !listedOut(player) && (minutes[player.key] ?? player.default_minutes) > 0,
+  );
+  const projected = available.filter((player) => player.starter);
+  const rest = available
+    .filter((player) => !player.starter)
+    .sort(
+      (left, right) =>
+        (minutes[right.key] ?? right.default_minutes) -
+        (minutes[left.key] ?? left.default_minutes),
+    );
+  return [...projected, ...rest].slice(0, 5).map((player) => player.key);
+}
+
+function defaultStarters(
+  setup: ApiSimulationSetup,
+  minutes: Record<string, number>,
+): Starters {
+  return {
+    away: defaultFive(setup.away.players, minutes),
+    home: defaultFive(setup.home.players, minutes),
+  };
+}
+
+function sameFive(left: string[], right: string[]): boolean {
+  if (left.length !== right.length) return false;
+  const other = new Set(right);
+  return left.every((key) => other.has(key));
+}
+
+function changedStarters(
+  setup: ApiSimulationSetup,
+  starters: Starters,
+): Partial<Starters> | null {
+  const projected = defaultStarters(setup, defaultMinutes(setup));
+  const payload: Partial<Starters> = {};
+  for (const side of ["away", "home"] as const) {
+    if (!sameFive(starters[side], projected[side])) payload[side] = starters[side];
+  }
+  return payload.away || payload.home ? payload : null;
+}
+
 function changeCount(
   setup: ApiSimulationSetup,
   minutes: Record<string, number>,
+  starters: Starters,
 ): number {
+  const projected = defaultStarters(setup, defaultMinutes(setup));
+  const starterKeys = new Set([...starters.away, ...starters.home]);
+  const projectedKeys = new Set([...projected.away, ...projected.home]);
   let count = 0;
   for (const player of [...setup.away.players, ...setup.home.players]) {
-    if (Math.abs((minutes[player.key] ?? 0) - player.default_minutes) > 0.05) {
-      count += 1;
-    }
+    const minutesChanged =
+      Math.abs((minutes[player.key] ?? 0) - player.default_minutes) > 0.05;
+    const starterChanged = starterKeys.has(player.key) !== projectedKeys.has(player.key);
+    if (minutesChanged || starterChanged) count += 1;
   }
   return count;
+}
+
+function initialScoreMode(setup: ApiSimulationSetup): ScoreMode {
+  if (!setup.engine.uses_market_lines) return "model";
+  if (setup.market_margin == null || setup.market_total == null) return "model";
+  return "vegas";
+}
+
+function marketLine(setup: ApiSimulationSetup): string {
+  const margin = setup.market_margin;
+  const total = setup.market_total;
+  if (margin == null || total == null) return "";
+  const team = margin >= 0 ? setup.home.abbrev : setup.away.abbrev;
+  return `${team} by ${Math.abs(margin)}, total ${total}`;
+}
+
+function averagesLabel(player: ApiSimulationPlayer): string {
+  if (player.pts == null && player.reb == null && player.ast == null) return "—";
+  const part = (value: number | null | undefined) =>
+    value == null ? "—" : value.toFixed(1);
+  return `${part(player.pts)} / ${part(player.reb)} / ${part(player.ast)}`;
+}
+
+function runMode(run: ApiSimulationRun): ScoreMode {
+  if (run.score_mode === "vegas" || run.score_mode === "model" || run.score_mode === "custom") {
+    return run.score_mode;
+  }
+  if (run.setup.score_mode === "vegas" || run.setup.score_mode === "model" || run.setup.score_mode === "custom") {
+    return run.setup.score_mode;
+  }
+  if (run.setup.score) return "custom";
+  return run.engine.uses_market_lines ? "vegas" : "model";
+}
+
+function modeCaption(mode: ScoreMode): string {
+  if (mode === "model") return "using My model.";
+  if (mode === "custom") return "following the score you set.";
+  return "following the Vegas line.";
 }
 
 function rescaleTeam(
@@ -239,9 +365,11 @@ export function SimulationsPage() {
   const [setupError, setSetupError] = useState<string | null>(null);
   const [minutes, setMinutes] = useState<Record<string, number>>({});
   const [locked, setLocked] = useState<Set<string>>(new Set());
-  const [lineupsOpen, setLineupsOpen] = useState(false);
-  const [scoreOpen, setScoreOpen] = useState(false);
-  const [scoreMode, setScoreMode] = useState<"engine" | "user">("engine");
+  const [scoreMode, setScoreMode] = useState<ScoreMode>("vegas");
+  const [starters, setStarters] = useState<Starters>({ away: [], home: [] });
+  const [selected, setSelected] = useState<{ side: Side; key: string } | null>(null);
+  const [promotions, setPromotions] = useState<Record<string, string>>({});
+  const [phoneSide, setPhoneSide] = useState<Side>("away");
   const [homeMargin, setHomeMargin] = useState(0);
   const [total, setTotal] = useState(220);
   const [showRoster, setShowRoster] = useState(false);
@@ -265,6 +393,7 @@ export function SimulationsPage() {
   const [gameIndex, setGameIndex] = useState(0);
   const [oneGame, setOneGame] = useState<ApiSimulationGame | null>(null);
   const gamesPerRowCount = useGamesPerRow();
+  const wideSetup = useWideSetup();
 
   useEffect(() => {
     let cancelled = false;
@@ -386,13 +515,16 @@ export function SimulationsPage() {
       .then((payload) => {
         if (cancelled) return;
         setSetup(payload);
-        setMinutes(defaultMinutes(payload));
+        const nextMinutes = defaultMinutes(payload);
+        setMinutes(nextMinutes);
         setLocked(new Set());
+        setStarters(defaultStarters(payload, nextMinutes));
+        setSelected(null);
+        setPromotions({});
+        setPhoneSide("away");
         setHomeMargin(payload.market_margin ?? 0);
         setTotal(payload.market_total ?? 220);
-        setScoreMode("engine");
-        setLineupsOpen(false);
-        setScoreOpen(false);
+        setScoreMode(initialScoreMode(payload));
         setShowRoster(false);
         setBoxMode("average");
         setGameIndex(0);
@@ -405,7 +537,12 @@ export function SimulationsPage() {
           .then((ready) => {
             // Pressing Run first moves the token on, and that run wins.
             if (cancelled || !ready || token !== runToken.current) return;
-            setRunRequest(DEFAULT_REQUEST);
+            setRunRequest({
+              minutes: {},
+              score: null,
+              score_mode: runMode(ready),
+              starters: null,
+            });
             setRun(ready);
           })
           .catch(() => {
@@ -503,16 +640,16 @@ export function SimulationsPage() {
 
   const engineOff = setup?.engine.mode === "off";
   const usesMarket = Boolean(setup?.engine.uses_market_lines);
-  const runCount = setup?.engine.runs ?? 10000;
   const oddsMissing =
     usesMarket &&
     setup != null &&
-    (setup.market_margin == null || setup.market_total == null) &&
-    scoreMode !== "user";
-  const changes = setup ? changeCount(setup, minutes) : 0;
+    (setup.market_margin == null || setup.market_total == null);
+  const changes = setup ? changeCount(setup, minutes, starters) : 0;
   const request: RunRequest = {
     minutes: setup ? lockedPayload(setup, minutes, locked) : {},
-    score: scoreMode === "user" ? { home_margin: homeMargin, total } : null,
+    score: scoreMode === "custom" ? { home_margin: homeMargin, total } : null,
+    score_mode: scoreMode,
+    starters: setup ? changedStarters(setup, starters) : null,
   };
   const staleResults =
     run != null && JSON.stringify(request) !== JSON.stringify(runRequest);
@@ -544,19 +681,91 @@ export function SimulationsPage() {
     );
   }
 
-  function togglePlayer(player: ApiSimulationPlayer, side: "away" | "home") {
-    const current = minutes[player.key] ?? 0;
-    const nextValue = current > 0 ? 0 : Math.max(player.default_minutes, 8);
-    updateMinutes(player, side, nextValue);
-  }
-
   function resetSetup() {
     if (!setup) return;
-    setMinutes(defaultMinutes(setup));
+    const nextMinutes = defaultMinutes(setup);
+    setMinutes(nextMinutes);
     setLocked(new Set());
-    setScoreMode("engine");
-    setHomeMargin(setup.market_margin ?? 0);
-    setTotal(setup.market_total ?? 220);
+    setStarters(defaultStarters(setup, nextMinutes));
+    setSelected(null);
+    setPromotions({});
+  }
+
+  function swapPlayers(side: Side, first: string, second: string) {
+    if (!setup) return;
+    const nextStarters = { ...starters, [side]: [...starters[side]] };
+    const firstStarter = nextStarters[side].includes(first);
+    const secondStarter = nextStarters[side].includes(second);
+    if (firstStarter === secondStarter) return;
+    const starterKey = firstStarter ? first : second;
+    const benchKey = firstStarter ? second : first;
+    nextStarters[side] = nextStarters[side].map((key) =>
+      key === starterKey ? benchKey : key,
+    );
+    const nextMinutes = {
+      ...minutes,
+      [first]: minutes[second] ?? 0,
+      [second]: minutes[first] ?? 0,
+    };
+    const nextLocked = new Set(locked).add(first).add(second);
+    setStarters(nextStarters);
+    setLocked(nextLocked);
+    setMinutes(rescaleTeam(setup[side].players, nextMinutes, nextLocked));
+    setSelected(null);
+  }
+
+  function ruleOut(player: ApiSimulationPlayer, side: Side) {
+    if (!setup) return;
+    const wasStarter = starters[side].includes(player.key);
+    let promoted: string | null = null;
+    const nextStarters = { ...starters, [side]: [...starters[side]] };
+    if (wasStarter) {
+      const bench = setup[side].players
+        .filter(
+          (row) =>
+            !listedOut(row) &&
+            (minutes[row.key] ?? 0) > 0 &&
+            !nextStarters[side].includes(row.key) &&
+            row.key !== player.key,
+        )
+        .sort((left, right) => (minutes[right.key] ?? 0) - (minutes[left.key] ?? 0));
+      promoted = bench[0]?.key ?? null;
+      nextStarters[side] = nextStarters[side].map((key) =>
+        key === player.key ? promoted ?? key : key,
+      );
+    }
+    const nextLocked = new Set(locked).add(player.key);
+    const nextMinutes = { ...minutes, [player.key]: 0 };
+    setStarters(nextStarters);
+    if (promoted) setPromotions((current) => ({ ...current, [player.key]: promoted as string }));
+    setLocked(nextLocked);
+    setMinutes(rescaleTeam(setup[side].players, nextMinutes, nextLocked));
+    setSelected(null);
+  }
+
+  function putBack(player: ApiSimulationPlayer, side: Side) {
+    if (!setup) return;
+    const promoted = promotions[player.key];
+    const nextStarters = { ...starters, [side]: [...starters[side]] };
+    if (promoted) {
+      nextStarters[side] = nextStarters[side].map((key) =>
+        key === promoted ? player.key : key,
+      );
+    }
+    const nextLocked = new Set(locked);
+    nextLocked.delete(player.key);
+    const nextMinutes = {
+      ...minutes,
+      [player.key]: player.default_minutes,
+    };
+    setStarters(nextStarters);
+    setPromotions((current) => {
+      const next = { ...current };
+      delete next[player.key];
+      return next;
+    });
+    setLocked(nextLocked);
+    setMinutes(rescaleTeam(setup[side].players, nextMinutes, nextLocked));
   }
 
   async function runGames() {
@@ -712,261 +921,217 @@ export function SimulationsPage() {
 
         {setup ? (
           <>
-            <section
-              aria-label="Set up the simulation"
-              className="rounded-[16px] bg-c2 p-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    aria-expanded={lineupsOpen}
-                    onClick={() => setLineupsOpen((open) => !open)}
-                    className={`min-h-11 rounded-full border px-4 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-c4 ${
-                      changes ? "border-c4" : "border-c3/30"
-                    }`}
-                  >
-                    {changes ? `Lineups: ${changes} changes` : "Lineups: projected"}
-                  </button>
-                  {setup.engine.supports_score_target || setup.engine.mode === "off" ? (
-                    <button
-                      type="button"
-                      aria-expanded={scoreOpen}
-                      onClick={() => setScoreOpen((open) => !open)}
-                      className={`min-h-11 rounded-full border px-4 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-c4 ${
-                        scoreMode === "user" ? "border-c4" : "border-c3/30"
-                      }`}
-                    >
-                      {scoreMode === "user"
-                        ? `Score: ${homeMargin < 0 ? setup.away.abbrev : setup.home.abbrev} by ${Math.abs(homeMargin)}, total ${total}`
-                        : "Score: engine decides"}
-                    </button>
-                  ) : null}
-                  {changes || scoreMode === "user" ? (
-                    <button
-                      type="button"
-                      onClick={resetSetup}
-                      className="min-h-11 px-2.5 font-medium text-c4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-c4"
-                    >
-                      Reset
-                    </button>
-                  ) : null}
-                </div>
+            <div className="grid gap-4 [grid-template-areas:'ctl'_'tabs'_'team'] min-[720px]:grid-cols-2 min-[720px]:[grid-template-areas:'ctl_ctl'_'away_home'] min-[1240px]:grid-cols-[minmax(0,1fr)_176px_minmax(0,1fr)] min-[1240px]:[grid-template-areas:'away_ctl_home']">
+              <section
+                aria-label="Set up the simulation"
+                className="flex flex-col gap-4 [grid-area:ctl] min-[1240px]:pt-3"
+              >
                 <button
                   type="button"
                   onClick={() => void runGames()}
-                  disabled={engineOff || running || oddsMissing}
-                  className="min-h-12 w-full rounded-full bg-c4 px-6 font-semibold text-c1 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4 min-[720px]:w-auto"
+                  disabled={engineOff || running}
+                  className="min-h-[52px] w-full rounded-full bg-c4 px-4 font-semibold text-c1 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4"
                 >
                   {engineOff
                     ? "Coming soon"
                     : running
                       ? `Running… ${runSeconds}s`
-                      : `Run ${runCount.toLocaleString("en-US")} games`}
+                      : "Simulate game"}
                 </button>
-              </div>
-              {oddsMissing ? (
-                <p>Odds for this game aren't out yet. Set a score to run it now.</p>
-              ) : null}
-
-              {lineupsOpen ? (
-                <div className="mt-4 grid gap-8 min-[720px]:grid-cols-2">
-                  {(["away", "home"] as const).map((side) => {
-                    const team = setup[side];
-                    const rows = team.players.filter(
-                      (player) =>
-                        showRoster ||
-                        player.in_rotation ||
-                        (minutes[player.key] ?? 0) > 0,
-                    );
-                    return (
-                      <div key={side}>
-                        <div className="mb-1.5 flex items-center justify-between font-semibold">
-                          <span className="flex min-w-0 items-center gap-2">
-                            <TeamAbbrevAvatar
-                              abbrev={team.abbrev}
-                              logoUrl={simulationTeamLogoUrl(team.abbrev, null)}
-                              sizeClassName="size-6"
-                            />
-                            <span className="truncate">{team.name}</span>
-                          </span>
-                          <span className="text-[14px] font-normal text-c3/70">
-                            Minutes
-                          </span>
-                        </div>
-                        {rows.map((player) => {
-                          const value = minutes[player.key] ?? 0;
-                          const inn = value > 0;
-                          return (
-                            <div
-                              key={player.key}
-                              className="flex min-h-11 items-center gap-2 border-t border-line"
-                            >
-                              <button
-                                type="button"
-                                aria-pressed={inn}
-                                aria-label={
-                                  inn
-                                    ? `${player.name} is in, rule out`
-                                    : `${player.name} is out, put in`
-                                }
-                                onClick={() => togglePlayer(player, side)}
-                                className={`h-8 w-[52px] shrink-0 rounded-full text-[14px] font-semibold ${
-                                  inn
-                                    ? "bg-[#12362a] text-[#6fe3b0]"
-                                    : "bg-[#5a1a22] text-[#ffb3ba]"
-                                }`}
-                              >
-                                {inn ? "In" : "Out"}
-                              </button>
-                              <span
-                                className={`min-w-0 flex-1 truncate ${
-                                  inn ? "" : "text-c3/70"
-                                }`}
-                              >
-                                {player.name}{" "}
-                                <span className="text-[14px] text-c3/70">
-                                  {player.position}
-                                  {player.gtd ? " GTD" : ""}
-                                </span>
-                              </span>
-                              <button
-                                type="button"
-                                aria-label={`Fewer minutes for ${player.name}`}
-                                disabled={!inn}
-                                onClick={() =>
-                                  updateMinutes(player, side, value - 2)
-                                }
-                                className="size-11 shrink-0 rounded-full bg-c1 disabled:opacity-40"
-                              >
-                                −
-                              </button>
-                              <span
-                                className={`w-7 text-center tabular-nums ${
-                                  locked.has(player.key) ? "text-c4" : ""
-                                }`}
-                              >
-                                {Math.round(value)}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label={`More minutes for ${player.name}`}
-                                disabled={!inn}
-                                onClick={() =>
-                                  updateMinutes(player, side, value + 2)
-                                }
-                                className="size-11 shrink-0 rounded-full bg-c1 disabled:opacity-40"
-                              >
-                                +
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    onClick={() => setShowRoster((open) => !open)}
-                    className="min-h-11 text-left font-medium text-c4"
+                <div className="flex flex-col gap-2">
+                  <span id="score-label" className="font-semibold">
+                    Score
+                  </span>
+                  <div
+                    role="group"
+                    aria-labelledby="score-label"
+                    className="flex gap-1 min-[1240px]:flex-col min-[1240px]:gap-1.5"
                   >
-                    {showRoster ? "Hide full roster" : "Show full roster"}
-                  </button>
-                  <p className="text-[14px] text-c3/70 min-[720px]:col-span-2">
-                    Minutes you change are locked in gold. The rest of the team
-                    adjusts so each side still plays 240.
-                  </p>
-                </div>
-              ) : null}
-
-              {scoreOpen &&
-              (setup.engine.supports_score_target || setup.engine.mode === "off") ? (
-                <div className="mt-4 space-y-4 border-t border-line pt-4">
-                  <div className="flex flex-wrap gap-1">
+                    {usesMarket ? (
+                      <button
+                        type="button"
+                        aria-pressed={scoreMode === "vegas"}
+                        disabled={oddsMissing}
+                        onClick={() => setScoreMode("vegas")}
+                        className={`min-h-11 flex-1 rounded-full px-2 font-medium disabled:opacity-40 min-[1240px]:flex-none ${
+                          scoreMode === "vegas" ? "bg-c3 text-c1" : "bg-c2"
+                        }`}
+                      >
+                        Vegas line
+                      </button>
+                    ) : null}
                     <button
                       type="button"
-                      aria-pressed={scoreMode === "engine"}
-                      onClick={() => setScoreMode("engine")}
-                      className={`min-h-11 rounded-full px-4 ${
-                        scoreMode === "engine" ? "bg-c3 text-c1" : "bg-c1"
+                      aria-pressed={scoreMode === "model"}
+                      onClick={() => setScoreMode("model")}
+                      className={`min-h-11 flex-1 rounded-full px-2 font-medium min-[1240px]:flex-none ${
+                        scoreMode === "model" ? "bg-c3 text-c1" : "bg-c2"
                       }`}
                     >
-                      Engine decides
+                      My model
                     </button>
                     <button
                       type="button"
-                      aria-pressed={scoreMode === "user"}
-                      onClick={() => setScoreMode("user")}
-                      className={`min-h-11 rounded-full px-4 ${
-                        scoreMode === "user" ? "bg-c3 text-c1" : "bg-c1"
+                      aria-pressed={scoreMode === "custom"}
+                      onClick={() => setScoreMode("custom")}
+                      className={`min-h-11 flex-1 rounded-full px-2 font-medium min-[1240px]:flex-none ${
+                        scoreMode === "custom" ? "bg-c3 text-c1" : "bg-c2"
                       }`}
                     >
-                      I'll set it
+                      Custom
                     </button>
                   </div>
-                  {scoreMode === "user" ? (
-                    <>
-                      <div className="grid gap-4 min-[720px]:grid-cols-2">
-                        <label className="flex flex-col gap-1.5">
-                          <span className="flex justify-between">
-                            <span>Winner and margin</span>
-                            <strong>
-                              {homeMargin === 0
-                                ? "Even"
-                                : `${homeMargin < 0 ? setup.away.abbrev : setup.home.abbrev} by ${Math.abs(homeMargin)}`}
-                            </strong>
-                          </span>
-                          <input
-                            type="range"
-                            min={-25}
-                            max={25}
-                            step={0.5}
-                            value={homeMargin}
-                            aria-label="Winner and margin"
-                            onChange={(event) =>
-                              setHomeMargin(Number(event.target.value))
-                            }
-                            className="h-11 w-full accent-c4"
-                          />
-                          <span className="text-[14px] text-c3/70">
-                            Market:{" "}
-                            {setup.market_margin == null
-                              ? "none"
-                              : `${setup.market_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(setup.market_margin)}`}
-                          </span>
-                        </label>
-                        <label className="flex flex-col gap-1.5">
-                          <span className="flex justify-between">
-                            <span>Total points</span>
-                            <strong>{total}</strong>
-                          </span>
-                          <input
-                            type="range"
-                            min={190}
-                            max={260}
-                            step={0.5}
-                            value={total}
-                            aria-label="Total points"
-                            onChange={(event) =>
-                              setTotal(Number(event.target.value))
-                            }
-                            className="h-11 w-full accent-c4"
-                          />
-                          <span className="text-[14px] text-c3/70">
-                            Market: {setup.market_total ?? "none"}
-                          </span>
-                        </label>
-                      </div>
-                      <p className="text-[14px] text-c3/70">
-                        Your score drives the player stats. Spread, total and
-                        moneyline bets are left out, because the simulation would
-                        only be repeating your own pick.
-                      </p>
-                    </>
+                  {oddsMissing ? (
+                    <p className="text-[14px] leading-[1.45] text-c3/70">
+                      Odds for this game aren't out yet.
+                    </p>
+                  ) : scoreMode === "vegas" ? (
+                    <p className="text-[14px] leading-[1.45] text-c3/70">
+                      The average score follows the sportsbooks: {marketLine(setup)}.
+                      {changes
+                        ? " Your lineup changes only move player stats. Choose My model to move the score too."
+                        : ""}
+                    </p>
+                  ) : scoreMode === "model" ? (
+                    <p className="text-[14px] leading-[1.45] text-c3/70">
+                      The score comes from each team's pace, minutes and player
+                      stats. The sportsbook line isn't used.
+                    </p>
+                  ) : (
+                    <p className="text-[14px] leading-[1.45] text-c3/70">
+                      The average score follows the margin and total you set.
+                    </p>
+                  )}
+                  {scoreMode === "custom" ? (
+                    <div className="grid gap-4">
+                      <label className="flex flex-col gap-1.5">
+                        <span className="flex justify-between">
+                          <span>Winner and margin</span>
+                          <strong>
+                            {homeMargin === 0
+                              ? "Even"
+                              : `${homeMargin < 0 ? setup.away.abbrev : setup.home.abbrev} by ${Math.abs(homeMargin)}`}
+                          </strong>
+                        </span>
+                        <input
+                          type="range"
+                          min={-25}
+                          max={25}
+                          step={0.5}
+                          value={homeMargin}
+                          aria-label="Winner and margin"
+                          onChange={(event) =>
+                            setHomeMargin(Number(event.target.value))
+                          }
+                          className="h-11 w-full accent-c4"
+                        />
+                      </label>
+                      <label className="flex flex-col gap-1.5">
+                        <span className="flex justify-between">
+                          <span>Total points</span>
+                          <strong>{total}</strong>
+                        </span>
+                        <input
+                          type="range"
+                          min={190}
+                          max={260}
+                          step={0.5}
+                          value={total}
+                          aria-label="Total points"
+                          onChange={(event) => setTotal(Number(event.target.value))}
+                          className="h-11 w-full accent-c4"
+                        />
+                      </label>
+                    </div>
                   ) : null}
                 </div>
-              ) : null}
-            </section>
+                {changes ? (
+                  <button
+                    type="button"
+                    onClick={resetSetup}
+                    className="min-h-11 self-start font-medium text-c4"
+                  >
+                    Reset {changes} {changes === 1 ? "change" : "changes"}
+                  </button>
+                ) : null}
+              </section>
+              {wideSetup ? null : (
+                <div className="flex gap-1 [grid-area:tabs]">
+                  {(["away", "home"] as const).map((side) => (
+                    <button
+                      key={side}
+                      type="button"
+                      aria-pressed={phoneSide === side}
+                      onClick={() => setPhoneSide(side)}
+                      className={`min-h-11 flex-1 rounded-full font-semibold ${
+                        phoneSide === side ? "bg-c3 text-c1" : "bg-c2"
+                      }`}
+                    >
+                      {setup[side].name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {(["away", "home"] as const).map((side) => (
+                <div
+                  key={side}
+                  className={`${
+                    side === "away" ? "[grid-area:away]" : "[grid-area:home]"
+                  } ${wideSetup || phoneSide === side ? "" : "hidden"} max-[719px]:[grid-area:team]`}
+                >
+                  <TeamLineupCard
+                    side={side}
+                    team={setup[side]}
+                    logoUrl={simulationTeamLogoUrl(setup[side].abbrev, null)}
+                    minutes={minutes}
+                    locked={locked}
+                    starters={starters[side]}
+                    selectedKey={selected?.side === side ? selected.key : null}
+                    showRoster={showRoster}
+                    onSelect={(key) =>
+                      setSelected((current) =>
+                        current?.side === side && current.key === key
+                          ? null
+                          : { side, key },
+                      )
+                    }
+                    onMinutes={(player, next) => updateMinutes(player, side, next)}
+                    onSwap={(benchKey) => {
+                      if (selected?.side === side) {
+                        swapPlayers(side, selected.key, benchKey);
+                      }
+                    }}
+                    onRuleOut={(player) => ruleOut(player, side)}
+                    onPutBack={(player) => putBack(player, side)}
+                  />
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowRoster((open) => !open)}
+              className="min-h-11 text-left font-medium text-c4"
+            >
+              {showRoster ? "Hide full roster" : "Show full roster"}
+            </button>
+            <p className="text-[14px] text-c3/70">
+              Tap a player to swap them, change their minutes or rule them out.
+              The rest of the team adjusts to 240 minutes.
+            </p>
+            {!run && !wideSetup ? (
+              <button
+                type="button"
+                onClick={() => void runGames()}
+                disabled={engineOff || running}
+                className="min-h-[52px] w-full rounded-full bg-c4 px-4 font-semibold text-c1 disabled:opacity-60"
+              >
+                {engineOff
+                  ? "Coming soon"
+                  : running
+                    ? `Running… ${runSeconds}s`
+                    : "Simulate game"}
+              </button>
+            ) : null}
 
             {runError ? <p role="alert">{runError}</p> : null}
             {staleResults ? (
@@ -1002,6 +1167,10 @@ export function SimulationsPage() {
                     align="start"
                   />
                 </section>
+                <p className="text-[14px] text-c3/70">
+                  Average of {run.runs.toLocaleString("en-US")} simulated games,{" "}
+                  {modeCaption(runMode(run))}
+                </p>
                 <div className="grid gap-4 min-[720px]:grid-cols-2">
                   <HistogramCard
                     title={`${run.home_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.home_margin).toFixed(1)}`}
@@ -1015,7 +1184,7 @@ export function SimulationsPage() {
                     marketLabel={
                       run.market_margin == null
                         ? null
-                        : `Market: ${run.market_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.market_margin)}`
+                        : `Vegas: ${run.market_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.market_margin)}`
                     }
                     mid={0}
                     labelFor={(value) =>
@@ -1040,7 +1209,7 @@ export function SimulationsPage() {
                     bins={run.total_hist}
                     market={run.market_total}
                     marketLabel={
-                      run.market_total == null ? null : `Market: ${run.market_total}`
+                      run.market_total == null ? null : `Vegas: ${run.market_total}`
                     }
                     labelFor={(value) => `${value}`}
                     ariaLabel="Simulated total points compared with the market total"
@@ -1125,37 +1294,86 @@ export function SimulationsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {boxRows.map((row) => (
-                          <tr key={row.key} className="border-t border-line">
-                            <th className="sticky left-0 bg-c2 py-2 pr-2 text-left font-normal">
-                              {row.name}
-                            </th>
-                            <td className="px-1.5 py-2 text-right">
-                              {Math.round(row.minutes)}
-                            </td>
-                            <td className="px-1.5 py-2 text-right font-semibold">
-                              {"pts" in row ? row.pts.toFixed(1) : row.points}
-                            </td>
-                            <td className="px-1.5 py-2 text-right">
-                              {"reb" in row ? row.reb.toFixed(1) : row.rebounds}
-                            </td>
-                            <td className="px-1.5 py-2 text-right">
-                              {"ast" in row ? row.ast.toFixed(1) : row.assists}
-                            </td>
-                            <td className="px-1.5 py-2 text-right">
-                              {"threes" in row
-                                ? Number(row.threes).toFixed(
+                        {(["Starters", "Bench"] as const).map((group) => {
+                          const starterKeys = new Set(
+                            run.setup.starters?.[boxTeam] ??
+                              setup[boxTeam].players
+                                .filter((player) => player.starter)
+                                .map((player) => player.key),
+                          );
+                          const rows = boxRows.filter((row) =>
+                            group === "Starters"
+                              ? starterKeys.has(row.key)
+                              : !starterKeys.has(row.key),
+                          );
+                          if (!rows.length) return null;
+                          const sum = (pick: (row: (typeof rows)[number]) => number) =>
+                            rows.reduce((total, row) => total + pick(row), 0);
+                          return (
+                            <Fragment key={group}>
+                              <tr className="border-t border-line font-semibold text-c4">
+                                <th className="sticky left-0 bg-c2 py-2 pr-2 text-left">
+                                  {group}
+                                </th>
+                                <td className="px-1.5 py-2 text-right">
+                                  {Math.round(sum((row) => row.minutes))}
+                                </td>
+                                <td className="px-1.5 py-2 text-right">
+                                  {sum((row) =>
+                                    "pts" in row ? row.pts : row.points,
+                                  ).toFixed(boxMode === "average" ? 1 : 0)}
+                                </td>
+                                <td className="px-1.5 py-2 text-right">
+                                  {sum((row) =>
+                                    "reb" in row ? row.reb : row.rebounds,
+                                  ).toFixed(boxMode === "average" ? 1 : 0)}
+                                </td>
+                                <td className="px-1.5 py-2 text-right">
+                                  {sum((row) =>
+                                    "ast" in row ? row.ast : row.assists,
+                                  ).toFixed(boxMode === "average" ? 1 : 0)}
+                                </td>
+                                <td className="px-1.5 py-2 text-right">
+                                  {sum((row) => row.threes).toFixed(
                                     boxMode === "average" ? 1 : 0,
-                                  )
-                                : 0}
-                            </td>
-                            <td className="px-1.5 py-2 text-right text-c3/70">
-                              {"pts_p10" in row
-                                ? `${Math.round(row.pts_p10)}–${Math.round(row.pts_p90)}`
-                                : "—"}
-                            </td>
-                          </tr>
-                        ))}
+                                  )}
+                                </td>
+                                <td className="px-1.5 py-2 text-right"> </td>
+                              </tr>
+                              {rows.map((row) => (
+                                <tr key={row.key} className="border-t border-line">
+                                  <th className="sticky left-0 bg-c2 py-2 pr-2 text-left font-normal">
+                                    {row.name}
+                                  </th>
+                                  <td className="px-1.5 py-2 text-right">
+                                    {Math.round(row.minutes)}
+                                  </td>
+                                  <td className="px-1.5 py-2 text-right font-semibold">
+                                    {"pts" in row ? row.pts.toFixed(1) : row.points}
+                                  </td>
+                                  <td className="px-1.5 py-2 text-right">
+                                    {"reb" in row ? row.reb.toFixed(1) : row.rebounds}
+                                  </td>
+                                  <td className="px-1.5 py-2 text-right">
+                                    {"ast" in row ? row.ast.toFixed(1) : row.assists}
+                                  </td>
+                                  <td className="px-1.5 py-2 text-right">
+                                    {"threes" in row
+                                      ? Number(row.threes).toFixed(
+                                          boxMode === "average" ? 1 : 0,
+                                        )
+                                      : 0}
+                                  </td>
+                                  <td className="px-1.5 py-2 text-right text-c3/70">
+                                    {"pts_p10" in row
+                                      ? `${Math.round(row.pts_p10)}–${Math.round(row.pts_p90)}`
+                                      : "—"}
+                                  </td>
+                                </tr>
+                              ))}
+                            </Fragment>
+                          );
+                        })}
                       </tbody>
                       {boxMode === "average" ? (
                         <tfoot>
@@ -1273,11 +1491,7 @@ export function SimulationsPage() {
                   </div>
                   <div className="flex flex-wrap gap-1 py-3">
                     {MARKET_FILTERS.filter(
-                      (item) =>
-                        !(
-                          (run.setup.score || run.engine.uses_market_lines) &&
-                          item.id === "game"
-                        ),
+                      (item) => item.id !== "game" || runMode(run) === "model",
                     ).map((item) => (
                       <button
                         key={item.id}
@@ -1303,15 +1517,10 @@ export function SimulationsPage() {
                       are until the books react.
                     </p>
                   ) : null}
-                  {run.setup.score ? (
+                  {runMode(run) !== "model" ? (
                     <p className="text-[14px] text-c3/70">
-                      Based on the score you set, so game lines are left out.
-                    </p>
-                  ) : null}
-                  {run.engine.uses_market_lines && !run.setup.score ? (
-                    <p className="text-[14px] text-c3/70">
-                      This model starts from the market spread and total, so it
-                      only rates player props.
+                      Spread, total and moneyline bets are only rated with My
+                      model, because this score was set in advance.
                     </p>
                   ) : null}
                   {betsState === "loading" ? <p>Loading odds</p> : null}
@@ -1431,6 +1640,236 @@ export function SimulationsPage() {
         ) : null}
       </section>
     </div>
+  );
+}
+
+function TeamLineupCard({
+  side,
+  team,
+  logoUrl,
+  minutes,
+  locked,
+  starters,
+  selectedKey,
+  showRoster,
+  onSelect,
+  onMinutes,
+  onSwap,
+  onRuleOut,
+  onPutBack,
+}: {
+  side: Side;
+  team: { abbrev: string; name: string; players: ApiSimulationPlayer[] };
+  logoUrl: string | null;
+  minutes: Record<string, number>;
+  locked: Set<string>;
+  starters: string[];
+  selectedKey: string | null;
+  showRoster: boolean;
+  onSelect: (key: string) => void;
+  onMinutes: (player: ApiSimulationPlayer, next: number) => void;
+  onSwap: (key: string) => void;
+  onRuleOut: (player: ApiSimulationPlayer) => void;
+  onPutBack: (player: ApiSimulationPlayer) => void;
+}) {
+  const color = resolveNbaTeamColor(team.abbrev, "#1e1c16");
+  const byKey = new Map(team.players.map((player) => [player.key, player]));
+  const starterPlayers = starters
+    .map((key) => byKey.get(key))
+    .filter((player): player is ApiSimulationPlayer => Boolean(player));
+  const outPlayers = team.players.filter((player) => {
+    if (listedOut(player)) return true;
+    // A player the user ruled out, or set to 0 minutes. A 0-minute roster
+    // player who was never projected stays behind "Show full roster".
+    return player.default_minutes > 0 && (minutes[player.key] ?? 0) <= 0;
+  });
+  const outKeys = new Set(outPlayers.map((player) => player.key));
+  const benchPlayers = team.players
+    .filter(
+      (player) =>
+        !starters.includes(player.key) &&
+        !outKeys.has(player.key) &&
+        (player.in_rotation || (minutes[player.key] ?? 0) > 0),
+    )
+    .sort(
+      (left, right) => (minutes[right.key] ?? 0) - (minutes[left.key] ?? 0),
+    );
+  const rosterPlayers = showRoster
+    ? team.players.filter(
+        (player) =>
+          !starters.includes(player.key) &&
+          !outKeys.has(player.key) &&
+          !benchPlayers.some((row) => row.key === player.key),
+      )
+    : [];
+  const selected = selectedKey ? byKey.get(selectedKey) : undefined;
+  const selectedIsStarter = selected ? starters.includes(selected.key) : false;
+
+  function row(
+    player: ApiSimulationPlayer,
+    index: number | null,
+    group: "starters" | "bench" | "out" | "roster",
+  ) {
+    const value = minutes[player.key] ?? 0;
+    const selectedHere = selectedKey === player.key;
+    const canSwap =
+      selected != null &&
+      selectedKey !== player.key &&
+      group !== "out" &&
+      ((selectedIsStarter && (group === "bench" || group === "roster")) ||
+        (!selectedIsStarter && group === "starters"));
+    return (
+      <div
+        key={player.key}
+        className={`border-t border-line ${selectedHere ? "bg-c4/10" : ""}`}
+      >
+        <div className="flex min-h-[46px] items-center gap-2 px-3">
+          {group === "out" ? (
+            <>
+              <span className="w-[13px] shrink-0" />
+              <span className="min-w-0 flex-1 truncate text-c3/70">{player.name}</span>
+              {listedOut(player) ? null : (
+                <button
+                  type="button"
+                  onClick={() => onPutBack(player)}
+                  className="min-h-10 shrink-0 rounded-full border border-c3/30 px-4 font-semibold"
+                >
+                  Put back
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-pressed={selectedHere}
+                aria-label={player.name}
+                onClick={() => onSelect(player.key)}
+                className="flex min-h-[46px] min-w-0 flex-1 items-center gap-2 text-left"
+              >
+                <span className="w-[13px] shrink-0 font-semibold tabular-nums text-c4">
+                  {index == null ? "" : index}
+                </span>
+                <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                  <span className="truncate font-semibold">{player.name}</span>
+                  <span
+                    className={`shrink-0 text-[14px] ${
+                      locked.has(player.key) ? "text-c4" : "text-c3/70"
+                    }`}
+                  >
+                    {Math.round(value)}m{player.gtd ? " GTD" : ""}
+                  </span>
+                </span>
+              </button>
+              {canSwap ? (
+                <button
+                  type="button"
+                  aria-label={`Swap ${selected?.name} with ${player.name}`}
+                  onClick={() => onSwap(player.key)}
+                  className="min-h-10 shrink-0 rounded-full bg-c4 px-4 font-semibold text-c1"
+                >
+                  Swap
+                </button>
+              ) : (
+                <>
+                  <span className="hidden w-[26px] shrink-0 text-center text-[14px] text-c3/70 min-[720px]:block">
+                    {player.position}
+                  </span>
+                  <span className="w-[114px] shrink-0 text-right text-[14px] tabular-nums">
+                    {averagesLabel(player)}
+                  </span>
+                </>
+              )}
+            </>
+          )}
+        </div>
+        {selectedHere && group !== "out" ? (
+          <div className="flex flex-col gap-2 px-3 pb-3">
+            <span className="text-[14px] text-c4">
+              {selectedIsStarter
+                ? "Pick a bench player to start instead"
+                : "Pick a starter to replace"}
+            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center">
+                <button
+                  type="button"
+                  aria-label={`Fewer minutes for ${player.name}`}
+                  onClick={() => onMinutes(player, value - 2)}
+                  className="size-11 rounded-full bg-c1"
+                >
+                  −
+                </button>
+                <span className="w-[76px] text-center tabular-nums">
+                  <span className="font-semibold">{Math.round(value)}</span> min
+                </span>
+                <button
+                  type="button"
+                  aria-label={`More minutes for ${player.name}`}
+                  onClick={() => onMinutes(player, value + 2)}
+                  className="size-11 rounded-full bg-c1"
+                >
+                  +
+                </button>
+              </span>
+              <button
+                type="button"
+                onClick={() => onRuleOut(player)}
+                className="min-h-10 rounded-full bg-[#5a1a22] px-4 font-semibold text-[#ffb3ba]"
+              >
+                Rule out
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <section
+      aria-label={`${team.name} lineup`}
+      className="min-w-0 overflow-hidden rounded-[16px] bg-c2 pb-1.5"
+    >
+      <div
+        className={`flex items-center gap-2.5 p-3 ${slabInk(color)}`}
+        style={{ background: color }}
+      >
+        <TeamAbbrevAvatar
+          abbrev={team.abbrev}
+          logoUrl={logoUrl}
+          sizeClassName="size-11"
+        />
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="text-[14px]">{side === "away" ? "Away" : "Home"}</span>
+          <h2 className="truncate text-[20px] font-semibold">
+            {team.name}
+          </h2>
+        </span>
+      </div>
+      <div className="flex min-h-9 items-center gap-2 px-3 text-[14px] text-c3/70">
+        <span className="w-[13px] shrink-0" />
+        <span className="min-w-0 flex-1">Player</span>
+        <span className="hidden w-[26px] shrink-0 text-center min-[720px]:block">Pos</span>
+        <span className="w-[114px] shrink-0 text-right">PTS / REB / AST</span>
+      </div>
+      <p className="px-3 pb-1.5 pt-3.5 text-[14px] font-semibold">Starting five</p>
+      {starterPlayers.map((player, index) => row(player, index + 1, "starters"))}
+      <p className="px-3 pb-1.5 pt-3.5 text-[14px] font-semibold">Bench</p>
+      {benchPlayers.map((player) => row(player, null, "bench"))}
+      {rosterPlayers.length ? (
+        <>
+          <p className="px-3 pb-1.5 pt-3.5 text-[14px] font-semibold">Roster</p>
+          {rosterPlayers.map((player) => row(player, null, "roster"))}
+        </>
+      ) : null}
+      {outPlayers.length ? (
+        <>
+          <p className="px-3 pb-1.5 pt-3.5 text-[14px] font-semibold">Out</p>
+          {outPlayers.map((player) => row(player, null, "out"))}
+        </>
+      ) : null}
+    </section>
   );
 }
 
