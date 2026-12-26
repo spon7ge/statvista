@@ -254,6 +254,16 @@ def _related_logs(logs: pd.DataFrame, tonight: pd.DataFrame) -> pd.DataFrame:
     return logs[team_games.isin(team_games[theirs.to_numpy()])].reset_index(drop=True)
 
 
+def _available(rows: pd.DataFrame, news: dict[str, Any]) -> pd.DataFrame:
+    """Tonight's rows without the out players.
+
+    The minutes model ranks teammates within these rows. It was trained on
+    games where only players who appeared have a row, so an out player left in
+    would keep his rank and hold his backup down.
+    """
+    return rows[~rows["player_name"].map(norm_name).isin(news["out"])]
+
+
 def _predict_minutes(logs, tonight, starters, saved) -> dict[int, float]:
     logs = _related_logs(logs, tonight)
     live = build_live_features(logs, tonight, starters=starters)
@@ -298,7 +308,9 @@ def _project_team(team, news, ctx, roster, use_caps=True):
         season=ctx["season"],
         **caps,
     )
-    sheet = rotation.project(news, roster=roster, use_lineups=not ctx["stints"].empty)
+    sheet = rotation.project(
+        news, roster=roster, use_lineups=not ctx["stints"].empty, redistribute=False
+    )
     minutes = sheet["proj_min"]
     if abs(minutes.sum() - 240) > 1e-6:
         raise ValueError(f"{team} minutes sum to {minutes.sum():.1f}, not 240")
@@ -373,7 +385,10 @@ def prepare_game(payload: dict[str, Any]) -> dict[str, Any]:
     away_news = _news_from_site(away_players, locked, _roster_names(away_roster))
     home_rows = _side_rows(home, away, True, logs, season, slate_date, home_roster)
     away_rows = _side_rows(away, home, False, logs, season, slate_date, away_roster)
-    tonight = pd.concat([home_rows, away_rows], ignore_index=True)
+    tonight = pd.concat(
+        [_available(home_rows, home_news), _available(away_rows, away_news)],
+        ignore_index=True,
+    )
     starters = _starters_frame(players, home, away)
     predictions = _predict_minutes(
         logs, tonight, starters, state["models"]["minutes_model"]

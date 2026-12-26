@@ -158,6 +158,8 @@ def side_rows(team, opponent, home, ctx):
         matchup=f"{team} vs. {opponent}" if home else f"{team} @ {opponent}",
         start_position="",
     )
+    # Out players would hold their teammates' minute ranks down.
+    side = side[~side["player_name"].map(norm_name).isin(news["out"])]
     return side.drop_duplicates("player_id").reset_index(drop=True), news, notes
 
 
@@ -187,7 +189,10 @@ def project_team(team, news, ctx, use_caps=True):
         **caps,
     )
     sheet = rotation.project(
-        news, roster=ctx["roster"], use_lineups=not ctx["stints"].empty
+        news,
+        roster=ctx["roster"],
+        use_lineups=not ctx["stints"].empty,
+        redistribute=False,
     )
     minutes = sheet["proj_min"]
     if abs(minutes.sum() - 240) > 1e-6:
