@@ -106,13 +106,63 @@ async def load_setup_payload(espn_event_id: str) -> dict[str, Any]:
     }
 
 
+def resolve_score_mode(
+    engine,
+    score_mode: str | None,
+    score: dict[str, float] | None,
+) -> str:
+    if score_mode is None:
+        if score is not None:
+            mode = "custom"
+        elif engine is not None and getattr(engine, "uses_market_lines", False):
+            mode = "vegas"
+        else:
+            mode = "model"
+    else:
+        mode = score_mode
+    if mode == "custom" and score is None:
+        raise SimulationError("Custom needs a margin and total", status_code=422)
+    if mode != "custom" and score is not None:
+        raise SimulationError("A score can only be sent with custom", status_code=422)
+    if mode not in {"vegas", "model", "custom"}:
+        raise SimulationError("Unknown score mode", status_code=422)
+    return mode
+
+
+def validate_starters(
+    payload: dict[str, Any],
+    starters: dict[str, list[str]] | None,
+    minutes: dict[str, float],
+) -> None:
+    if not starters:
+        return
+    for side, keys in starters.items():
+        rows = payload["_away_rows"] if side == "away" else payload["_home_rows"]
+        by_key = {row["key"]: row for row in rows}
+        if len(keys) != 5 or len(set(keys)) != 5:
+            raise SimulationError("Each team needs five different starters", status_code=422)
+        for key in keys:
+            row = by_key.get(key)
+            if row is None:
+                raise SimulationError("Starters must come from that team", status_code=422)
+            if is_out(row.get("injury_status")):
+                raise SimulationError("A starter cannot be out", status_code=422)
+            played = float(minutes[key]) if key in minutes else float(row.get("default_minutes") or 0)
+            if played <= 0:
+                raise SimulationError("A starter cannot play 0 minutes", status_code=422)
+
+
 async def build_run_setup(
     espn_event_id: str,
     minutes: dict[str, float],
     score: dict[str, float] | None,
+    score_mode: str | None = None,
+    starters: dict[str, list[str]] | None = None,
 ) -> tuple[GameSetup, dict[str, Any]]:
     payload = await load_setup_payload(espn_event_id)
     engine = load_engine()
+    mode = resolve_score_mode(engine, score_mode, score)
+    validate_starters(payload, starters, minutes)
     uses_engine_minutes = bool(engine and getattr(engine, "uses_market_lines", False))
     locked = dict(minutes)
     if uses_engine_minutes:
@@ -142,18 +192,20 @@ async def build_run_setup(
         ("away", payload["_away_rows"], away),
         ("home", payload["_home_rows"], home),
     ):
+        chosen = None if not starters or side not in starters else set(starters[side])
         for row in rows:
             ruled_out = is_out(row.get("injury_status")) or (
                 row["key"] in minutes and float(minutes[row["key"]]) <= 0
             )
             if not uses_engine_minutes and float(allocated.get(row["key"], 0)) <= 0:
                 ruled_out = True
+            starter = bool(row.get("starter")) if chosen is None else row["key"] in chosen
             players.append(
                 PlayerSetup(
                     key=row["key"],
                     name=row["name"],
                     position=row.get("position"),
-                    starter=bool(row.get("starter")),
+                    starter=starter,
                     minutes=float(allocated.get(row["key"], 0)),
                     team=side,  # type: ignore[arg-type]
                     season_minutes=float(row.get("season_minutes") or row.get("recent_minutes") or 1),
@@ -164,8 +216,13 @@ async def build_run_setup(
                 )
             )
     target = None
-    if score is not None:
+    if mode == "custom" and score is not None:
         target = ScoreTarget(home_margin=float(score["home_margin"]), total=float(score["total"]))
+    market_margin = payload.get("market_margin")
+    market_total = payload.get("market_total")
+    if mode == "model":
+        market_margin = None
+        market_total = None
     setup = GameSetup(
         event_id=espn_event_id,
         away_abbrev=_canon(payload["away"]["abbrev"]),
@@ -173,9 +230,10 @@ async def build_run_setup(
         players=tuple(players),
         score_target=target,
         game_date=payload.get("game_date"),
-        market_margin=payload.get("market_margin"),
-        market_total=payload.get("market_total"),
+        market_margin=market_margin,
+        market_total=market_total,
         locked_minutes=locked if uses_engine_minutes else {},
+        score_mode=mode,  # type: ignore[arg-type]
     )
     return setup, payload
 
@@ -260,6 +318,9 @@ def _side_rows(detail, roster, side: str) -> list[dict[str, Any]]:
                     "assists": float(season.ast) if season and season.ast is not None else 0.0,
                     "threes": float(season.fg3m) if season and season.fg3m is not None else 0.0,
                 },
+                "pts": None if not season or season.pts is None else float(season.pts),
+                "reb": None if not season or season.reb is None else float(season.reb),
+                "ast": None if not season or season.ast is None else float(season.ast),
             }
         )
     return rows
@@ -334,6 +395,9 @@ def _public_player(row: dict[str, Any]) -> dict[str, Any]:
         "injury_status": row.get("injury_status"),
         "default_minutes": row.get("default_minutes"),
         "in_rotation": row.get("in_rotation"),
+        "pts": row.get("pts"),
+        "reb": row.get("reb"),
+        "ast": row.get("ast"),
     }
 
 
@@ -612,13 +676,27 @@ def _stale_books() -> set[str]:
     return stale
 
 
-def lineup_changed(payload: dict[str, Any], minutes: dict[str, float]) -> bool:
+def lineup_changed(
+    payload: dict[str, Any],
+    minutes: dict[str, float],
+    setup: GameSetup | None = None,
+) -> bool:
     defaults = {}
     for row in payload["_away_rows"] + payload["_home_rows"]:
         defaults[row["key"]] = float(row.get("default_minutes") or 0)
     for key, value in minutes.items():
         if abs(float(value) - defaults.get(key, 0)) > 0.05:
             return True
+    if setup is not None:
+        for side, rows in (("away", payload["_away_rows"]), ("home", payload["_home_rows"])):
+            projected = {row["key"] for row in rows if row.get("starter")}
+            actual = {
+                player.key
+                for player in setup.players
+                if player.team == side and player.starter
+            }
+            if projected != actual:
+                return True
     return False
 
 

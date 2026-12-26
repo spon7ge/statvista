@@ -37,6 +37,7 @@ from app.domains.nba.simulation.assemble import (
     load_setup_payload,
     out_keys,
     quotes_for_book,
+    resolve_score_mode,
 )
 from app.domains.nba.simulation.engine import GameSetup, SimulationEngine
 from app.domains.nba.simulation.freshness import apply_data_freshness
@@ -381,24 +382,27 @@ async def nba_simulation_run(
             detail="Simulations are coming soon",
             headers=_NO_STORE,
         )
-    if getattr(engine, "uses_market_lines", False) and body.score is None:
-        # Odds are checked after the setup is built.
-        pass
-    custom = bool(body.minutes) or body.score is not None
+    score = None if body.score is None else body.score.model_dump()
+    try:
+        score_mode = resolve_score_mode(engine, body.score_mode, score)
+    except SimulationError as exc:
+        raise _sim_http(exc) from exc
+    default_mode = "vegas" if getattr(engine, "uses_market_lines", False) else "model"
+    custom = bool(body.minutes) or bool(body.starters) or score_mode != default_mode
     if custom:
         _limit_custom(_client_ip(request))
     try:
         setup, payload = await build_run_setup(
             espn_event_id,
             body.minutes,
-            None if body.score is None else body.score.model_dump(),
+            score,
+            score_mode,
+            body.starters,
         )
     except SimulationError as exc:
         raise _sim_http(exc) from exc
-    if (
-        getattr(engine, "uses_market_lines", False)
-        and setup.score_target is None
-        and (payload.get("market_margin") is None or payload.get("market_total") is None)
+    if score_mode == "vegas" and (
+        payload.get("market_margin") is None or payload.get("market_total") is None
     ):
         raise HTTPException(
             status_code=422,
@@ -413,7 +417,8 @@ async def nba_simulation_run(
         )
     inflight_key = (
         f"{espn_event_id}:{sorted(body.minutes.items())}:{body.score}:"
-        f"{payload.get('market_margin')}:{payload.get('market_total')}"
+        f"{payload.get('market_margin')}:{payload.get('market_total')}:"
+        f"{score_mode}:{body.starters}"
     )
     run_count = int(getattr(engine, "default_runs", DEFAULT_RUNS))
     # A finished run needs no slot, so it is served even when both are busy.
@@ -508,7 +513,12 @@ async def _run_response(
     scores = stored["result"].team_score
     cover = None
     over = None
-    hide_market = bool(getattr(engine, "uses_market_lines", False)) or setup.score_target is not None
+    mode = setup.score_mode or (
+        "vegas" if getattr(engine, "uses_market_lines", False) else "model"
+    )
+    hide_market = (
+        bool(getattr(engine, "uses_market_lines", False)) and mode == "vegas"
+    ) or setup.score_target is not None
     if market_margin is not None and not hide_market:
         cover = float(((scores[:, 1] - scores[:, 0]) > market_margin).mean())
     if market_total is not None and not hide_market:
@@ -521,9 +531,10 @@ async def _run_response(
         "over_pct": over,
         "market_margin": market_margin,
         "market_total": market_total,
-        "lineup_changed": lineup_changed(payload, minutes),
+        "lineup_changed": lineup_changed(payload, minutes, setup),
         "odds_as_of": payload["_odds"].get("as_of"),
         "data_stale": info.get("data_stale", False),
+        "score_mode": mode,
     }
     return SimulationRunResponse.model_validate(packed)
 
@@ -571,7 +582,11 @@ async def nba_simulation_bets(
         stale_books=packed["stale_books"],
         home_abbrev=setup.home_abbrev,
         away_abbrev=setup.away_abbrev,
-        uses_market_lines=bool(getattr(stored["engine"], "uses_market_lines", False)),
+        uses_market_lines=bool(getattr(stored["engine"], "uses_market_lines", False))
+        and (
+            (setup.score_mode or ("vegas" if getattr(stored["engine"], "uses_market_lines", False) else "model"))
+            == "vegas"
+        ),
     )
     return SimulationBetsResponse(
         run_id=run_id,
@@ -583,7 +598,9 @@ async def nba_simulation_bets(
             if packed["props_unavailable"]
             else None
         ),
-        lineup_changed=lineup_changed(payload, stored["summary"]["setup"]["minutes"]),
+        lineup_changed=lineup_changed(
+            payload, stored["summary"]["setup"]["minutes"], setup
+        ),
         score_targeted=setup.score_target is not None,
         bets=rows,
     )

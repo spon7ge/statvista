@@ -1322,8 +1322,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "away",
-                  "home"
+                  "home",
+                  "away"
                 ],
                 "type": "string"
               },
@@ -1469,8 +1469,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "away",
-                  "home"
+                  "home",
+                  "away"
                 ],
                 "type": "string"
               },
@@ -4740,8 +4740,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "away",
-                  "home"
+                  "home",
+                  "away"
                 ],
                 "type": "string"
               },
@@ -7515,8 +7515,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "away",
-                  "home"
+                  "home",
+                  "away"
                 ],
                 "type": "string"
               },
@@ -11026,8 +11026,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "away",
-                  "home"
+                  "home",
+                  "away"
                 ],
                 "type": "string"
               },
@@ -14588,8 +14588,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "away",
-                  "home"
+                  "home",
+                  "away"
                 ],
                 "type": "string"
               },
@@ -15089,8 +15089,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "away",
-                  "home"
+                  "home",
+                  "away"
                 ],
                 "type": "string"
               },
@@ -16220,6 +16220,17 @@
       },
       "SimulationPlayer": {
         "properties": {
+          "ast": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast"
+          },
           "default_minutes": {
             "title": "Default Minutes",
             "type": "number"
@@ -16264,6 +16275,28 @@
             ],
             "title": "Position"
           },
+          "pts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pts"
+          },
+          "reb": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reb"
+          },
           "starter": {
             "title": "Starter",
             "type": "boolean"
@@ -16277,7 +16310,10 @@
           "gtd",
           "injury_status",
           "default_minutes",
-          "in_rotation"
+          "in_rotation",
+          "pts",
+          "reb",
+          "ast"
         ],
         "title": "SimulationPlayer",
         "type": "object"
@@ -16300,6 +16336,45 @@
                 "type": "null"
               }
             ]
+          },
+          "score_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "vegas",
+                  "model",
+                  "custom"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Mode"
+          },
+          "starters": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "away",
+                    "home"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starters"
           }
         },
         "title": "SimulationRunRequest",
@@ -16476,6 +16551,16 @@
             "title": "Runs",
             "type": "integer"
           },
+          "score_mode": {
+            "default": "model",
+            "enum": [
+              "vegas",
+              "model",
+              "custom"
+            ],
+            "title": "Score Mode",
+            "type": "string"
+          },
           "setup": {
             "additionalProperties": true,
             "title": "Setup",
@@ -16527,7 +16612,8 @@
           "odds_as_of",
           "data_date",
           "data_stale",
-          "unmatched"
+          "unmatched",
+          "score_mode"
         ],
         "title": "SimulationRunResponse",
         "type": "object"
@@ -18259,8 +18345,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "away",
-                  "home"
+                  "home",
+                  "away"
                 ],
                 "type": "string"
               },

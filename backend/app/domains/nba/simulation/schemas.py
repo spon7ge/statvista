@@ -32,6 +32,9 @@ class SimulationPlayer(BaseModel):
     injury_status: str | None = None
     default_minutes: float
     in_rotation: bool = True
+    pts: float | None = None
+    reb: float | None = None
+    ast: float | None = None
 
 
 class SimulationTeamSetup(BaseModel):
@@ -65,6 +68,8 @@ class ScoreTargetIn(BaseModel):
 class SimulationRunRequest(BaseModel):
     minutes: dict[str, float] = Field(default_factory=dict)
     score: ScoreTargetIn | None = None
+    score_mode: Literal["vegas", "model", "custom"] | None = None
+    starters: dict[Literal["away", "home"], list[str]] | None = None
 
 
 class HistBin(BaseModel):
@@ -120,6 +125,7 @@ class SimulationRunResponse(BaseModel):
     data_date: str | None = None
     data_stale: bool = False
     unmatched: list[str] = Field(default_factory=list)
+    score_mode: Literal["vegas", "model", "custom"] = "model"
 
 
 class BestPrice(BaseModel):

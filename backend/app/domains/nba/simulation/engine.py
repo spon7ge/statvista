@@ -42,6 +42,7 @@ class GameSetup:
     market_margin: float | None = None
     market_total: float | None = None
     locked_minutes: dict[str, float] = field(default_factory=dict)
+    score_mode: Literal["vegas", "model", "custom"] | None = None
 
 
 @dataclass(frozen=True)

@@ -67,7 +67,7 @@ def test_run_returns_503_when_nba_v1_service_is_down(monkeypatch) -> None:
         market_total=219.5,
     )
 
-    async def fake_build(_event_id, _minutes, _score):
+    async def fake_build(_event_id, _minutes, _score, *_args, **_kwargs):
         return setup, {
             "market_margin": 4.5,
             "market_total": 219.5,
@@ -276,7 +276,7 @@ def test_ready_returns_a_finished_run_and_never_simulates(monkeypatch) -> None:
         market_total=219.5,
     )
 
-    async def fake_build(_event_id, _minutes, _score):
+    async def fake_build(_event_id, _minutes, _score, *_args, **_kwargs):
         return setup, {
             "market_margin": 4.5,
             "market_total": 219.5,

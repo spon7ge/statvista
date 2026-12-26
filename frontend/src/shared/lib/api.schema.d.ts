@@ -1256,7 +1256,7 @@ export interface components {
             /** Date */
             date: string;
             /** Home Away */
-            home_away: ("away" | "home") | null;
+            home_away: ("home" | "away") | null;
             /**
              * Low Min
              * @default false
@@ -1299,7 +1299,7 @@ export interface components {
             /** Fg3M */
             fg3m: number | null;
             /** Home Away */
-            home_away: ("away" | "home") | null;
+            home_away: ("home" | "away") | null;
             /** Min */
             min: number | null;
             /** Opp */
@@ -2108,7 +2108,7 @@ export interface components {
             /** Hit L5 */
             hit_l5: number | null;
             /** Home Away */
-            home_away: ("away" | "home") | null;
+            home_away: ("home" | "away") | null;
             /** Ip Pct */
             ip_pct: number | null;
             /** Line */
@@ -2743,7 +2743,7 @@ export interface components {
             hits_h2h: components["schemas"]["HitCount"] | null;
             hits_l10: components["schemas"]["HitCount"] | null;
             /** Home Away */
-            home_away: ("away" | "home") | null;
+            home_away: ("home" | "away") | null;
             /** Ip Pct */
             ip_pct: number | null;
             /** L10 Avg */
@@ -3507,7 +3507,7 @@ export interface components {
             /** Fgm */
             fgm: number | null;
             /** Home Away */
-            home_away: ("away" | "home") | null;
+            home_away: ("home" | "away") | null;
             /** Ints */
             ints: number | null;
             /** Lng */
@@ -4151,7 +4151,7 @@ export interface components {
             /** Game Id */
             game_id: string;
             /** Home Away */
-            home_away: ("away" | "home") | null;
+            home_away: ("home" | "away") | null;
             /** Min */
             min: number | null;
             /** Opp */
@@ -4246,7 +4246,7 @@ export interface components {
             /** Ftm */
             ftm: number | null;
             /** Home Away */
-            home_away: ("away" | "home") | null;
+            home_away: ("home" | "away") | null;
             /** Min */
             min: number | null;
             /** Opp */
@@ -4502,6 +4502,8 @@ export interface components {
         };
         /** SimulationPlayer */
         SimulationPlayer: {
+            /** Ast */
+            ast: number | null;
             /** Default Minutes */
             default_minutes: number;
             /**
@@ -4522,6 +4524,10 @@ export interface components {
             name: string;
             /** Position */
             position: string | null;
+            /** Pts */
+            pts: number | null;
+            /** Reb */
+            reb: number | null;
             /** Starter */
             starter: boolean;
         };
@@ -4532,6 +4538,12 @@ export interface components {
                 [key: string]: number;
             };
             score?: components["schemas"]["ScoreTargetIn"] | null;
+            /** Score Mode */
+            score_mode?: ("vegas" | "model" | "custom") | null;
+            /** Starters */
+            starters?: {
+                [key: string]: string[];
+            } | null;
         };
         /** SimulationRunResponse */
         SimulationRunResponse: {
@@ -4586,6 +4598,12 @@ export interface components {
             run_id: string;
             /** Runs */
             runs: number;
+            /**
+             * Score Mode
+             * @default model
+             * @enum {string}
+             */
+            score_mode: "vegas" | "model" | "custom";
             /** Setup */
             setup: {
                 [key: string]: unknown;
@@ -5016,7 +5034,7 @@ export interface components {
             /** Hit L5 */
             hit_l5: number | null;
             /** Home Away */
-            home_away: ("away" | "home") | null;
+            home_away: ("home" | "away") | null;
             /** Ip Pct */
             ip_pct: number | null;
             /** Line */

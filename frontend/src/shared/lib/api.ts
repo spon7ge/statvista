@@ -324,6 +324,9 @@ export type ApiSimulationPlayer = {
   injury_status: string | null;
   default_minutes: number;
   in_rotation: boolean;
+  pts?: number | null;
+  reb?: number | null;
+  ast?: number | null;
 };
 
 export type ApiSimulationSetup = {
@@ -344,7 +347,14 @@ export type ApiSimulationRun = {
   runs: number;
   as_of: string;
   engine: ApiSimulationEngine;
-  setup: { event_id: string; minutes: Record<string, number>; score: { home_margin: number; total: number } | null };
+  setup: {
+    event_id: string;
+    minutes: Record<string, number>;
+    score: { home_margin: number; total: number } | null;
+    score_mode?: "vegas" | "model" | "custom" | null;
+    starters?: { away: string[]; home: string[] };
+  };
+  score_mode?: "vegas" | "model" | "custom" | null;
   away_score: number;
   home_score: number;
   away_score_p10?: number | null;
@@ -466,6 +476,8 @@ export async function postNbaSimulation(
   body: {
     minutes: Record<string, number>;
     score: { home_margin: number; total: number } | null;
+    score_mode?: "vegas" | "model" | "custom" | null;
+    starters?: { away?: string[]; home?: string[] } | null;
   },
 ): Promise<ApiSimulationRun> {
   const res = await fetch(

@@ -325,7 +325,12 @@ def _cache_key(
     payload = {
         "event_id": setup.event_id,
         "players": [
-            {"key": player.key, "minutes": player.minutes, "team": player.team}
+            {
+                "key": player.key,
+                "minutes": player.minutes,
+                "team": player.team,
+                "starter": player.starter,
+            }
             for player in setup.players
         ],
         "score": None
@@ -344,6 +349,7 @@ def _cache_key(
         "locked_minutes": dict(setup.locked_minutes),
         "data_date": getattr(engine, "data_date", None),
         "outs": [player.key for player in setup.players if player.out],
+        "score_mode": setup.score_mode,
     }
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()
@@ -465,6 +471,11 @@ def _summarize(run_id, setup: GameSetup, engine, result) -> dict[str, Any]:
             else {
                 "home_margin": setup.score_target.home_margin,
                 "total": setup.score_target.total,
+            },
+            "score_mode": setup.score_mode,
+            "starters": {
+                "away": [player.key for player in setup.players if player.team == "away" and player.starter],
+                "home": [player.key for player in setup.players if player.team == "home" and player.starter],
             },
         },
     }
