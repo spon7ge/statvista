@@ -11,6 +11,57 @@ export const COURT_FILL = "#c4a36a";
 const LINE = "rgba(255,255,255,0.7)";
 const LINE_WIDTH = 1.5;
 
+/** X 2D court art is 1168×784; inner hardwood is the same box on every team. */
+const NBA_COURT_WIDTH = 1168;
+const NBA_COURT_HEIGHT = 784;
+/** Visible court plus hoops; every team file shares this opaque box. */
+const NBA_COURT_CROP = { x: 20, y: 89, width: 1129, height: 599 };
+const NBA_INNER = { left: 83, right: 1084, top: 121, bot: 653 };
+/** ESPN y is feet from the basket; NBA rim sits 5.25 ft off the baseline. */
+const RIM_FROM_BASELINE_FT = 5.25;
+const NBA_MARKER_R = 5;
+const NBA_MISS_ARM = 4;
+
+const NBA_COURT_CODE: Record<string, string> = {
+  ATL: "atl",
+  BOS: "bos",
+  BKN: "bkn",
+  CHA: "cha",
+  CHI: "chi",
+  CLE: "cle",
+  DAL: "dal",
+  DEN: "den",
+  DET: "det",
+  GS: "gsw",
+  GSW: "gsw",
+  HOU: "hou",
+  IND: "ind",
+  LAC: "lac",
+  LAL: "lal",
+  MEM: "mem",
+  MIA: "mia",
+  MIL: "mil",
+  MIN: "min",
+  NO: "nop",
+  NOP: "nop",
+  NY: "nyk",
+  NYK: "nyk",
+  OKC: "okc",
+  ORL: "orl",
+  PHI: "phi",
+  PHO: "phx",
+  PHX: "phx",
+  POR: "por",
+  SAC: "sac",
+  SA: "sas",
+  SAS: "sas",
+  TOR: "tor",
+  UTA: "uta",
+  UTAH: "uta",
+  WAS: "was",
+  WSH: "was",
+};
+
 type PeriodFilter = "all" | number;
 type BasketSide = "left" | "right";
 
@@ -29,6 +80,115 @@ export function toFullCourtPoint(
   const along = shot.y * 10;
   const cx = side === "left" ? along : COURT_LENGTH - along;
   return { cx, cy };
+}
+
+export function nbaCourtImageUrl(homeAbbrev: string): string | null {
+  const code = NBA_COURT_CODE[homeAbbrev.trim().toUpperCase()];
+  if (!code) return null;
+  return `${import.meta.env.BASE_URL}nba-courts/${code}.webp`;
+}
+
+/** Map ESPN basket-origin shots onto the home team's 2D court image. */
+export function toNbaCourtPoint(
+  shot: Pick<GameDetailShot, "x" | "y">,
+  side: BasketSide,
+): { cx: number; cy: number } {
+  const alongFt = Math.min(
+    94,
+    Math.max(0, shot.y + RIM_FROM_BASELINE_FT),
+  );
+  const widthFt = Math.min(50, Math.max(0, shot.x));
+  const innerLength = NBA_INNER.right - NBA_INNER.left;
+  const innerWidth = NBA_INNER.bot - NBA_INNER.top;
+  const fromLeft = NBA_INNER.left + (alongFt / 94) * innerLength;
+  const cx =
+    side === "left"
+      ? fromLeft
+      : NBA_INNER.right - (alongFt / 94) * innerLength;
+  const cy = NBA_INNER.top + (widthFt / 50) * innerWidth;
+  return { cx, cy };
+}
+
+function ShotMarker({
+  shot,
+  cx,
+  cy,
+  color,
+  nba,
+}: {
+  shot: GameDetailShot;
+  cx: number;
+  cy: number;
+  color: string;
+  nba: boolean;
+}) {
+  const label = `${shot.playerName} ${shot.made ? "made" : "missed"} shot`;
+  if (!nba) {
+    return (
+      <circle
+        role="img"
+        aria-label={label}
+        cx={cx}
+        cy={cy}
+        r={7}
+        fill={shot.made ? color : "none"}
+        stroke={color}
+        strokeWidth={1.75}
+        opacity={shot.made ? 0.95 : 0.85}
+      />
+    );
+  }
+
+  const cxLabel = String(Math.round(cx * 100) / 100);
+  const cyLabel = String(Math.round(cy * 100) / 100);
+  if (shot.made) {
+    return (
+      <g data-shot-id={shot.id} data-cx={cxLabel} data-cy={cyLabel}>
+        <circle
+          role="img"
+          aria-label={label}
+          cx={cx}
+          cy={cy}
+          r={NBA_MARKER_R}
+          fill={color}
+          stroke={color}
+          strokeWidth={1.5}
+          opacity={0.95}
+        />
+      </g>
+    );
+  }
+
+  return (
+    <g
+      data-shot-id={shot.id}
+      data-cx={cxLabel}
+      data-cy={cyLabel}
+      role="img"
+      aria-label={label}
+    >
+      <line
+        x1={cx - NBA_MISS_ARM}
+        y1={cy - NBA_MISS_ARM}
+        x2={cx + NBA_MISS_ARM}
+        y2={cy + NBA_MISS_ARM}
+        stroke={color}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        opacity={0.9}
+      />
+      <line
+        x1={cx - NBA_MISS_ARM}
+        y1={cy + NBA_MISS_ARM}
+        x2={cx + NBA_MISS_ARM}
+        y2={cy - NBA_MISS_ARM}
+        stroke={color}
+        strokeWidth={1.75}
+        strokeLinecap="round"
+        opacity={0.9}
+      />
+    </g>
+  );
 }
 
 function TeamLogo({
@@ -236,6 +396,9 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
     })),
   ];
 
+  const nbaCourtUrl =
+    detail.league === "nba" ? nbaCourtImageUrl(detail.home.abbrev) : null;
+
   return (
     <GameSection
       className={nbaBoardClass(detail.league, false, "!p-3")}
@@ -267,36 +430,77 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
         </div>
       </div>
 
-      <svg
-        viewBox={`0 0 ${COURT_LENGTH} ${COURT_WIDTH}`}
-        className="mx-auto block w-full max-w-full"
-        role="img"
-        aria-label="Full-court shot chart"
-      >
-        <FullCourtMarkings />
+      {nbaCourtUrl ? (
+        <div
+          className="relative -mx-[13px] overflow-hidden"
+          style={{
+            aspectRatio: `${NBA_COURT_CROP.width} / ${NBA_COURT_CROP.height}`,
+          }}
+        >
+          <img
+            src={nbaCourtUrl}
+            alt={`${detail.home.name} court`}
+            width={NBA_COURT_WIDTH}
+            height={NBA_COURT_HEIGHT}
+            className="absolute max-w-none"
+            style={{
+              width: `${(NBA_COURT_WIDTH / NBA_COURT_CROP.width) * 100}%`,
+              left: `${(-NBA_COURT_CROP.x / NBA_COURT_CROP.width) * 100}%`,
+              top: `${(-NBA_COURT_CROP.y / NBA_COURT_CROP.height) * 100}%`,
+            }}
+          />
+          <svg
+            viewBox={`${NBA_COURT_CROP.x} ${NBA_COURT_CROP.y} ${NBA_COURT_CROP.width} ${NBA_COURT_CROP.height}`}
+            className="absolute inset-0 h-full w-full"
+            role="img"
+            aria-label="Full-court shot chart"
+          >
+            {visibleShots.map((shot) => {
+              const { cx, cy } = toNbaCourtPoint(
+                shot,
+                sideForTeam(shot.teamId),
+              );
+              return (
+                <ShotMarker
+                  key={shot.id}
+                  shot={shot}
+                  cx={cx}
+                  cy={cy}
+                  color={teamColor(shot.teamId)}
+                  nba
+                />
+              );
+            })}
+          </svg>
+        </div>
+      ) : (
+        <svg
+          viewBox={`0 0 ${COURT_LENGTH} ${COURT_WIDTH}`}
+          className="mx-auto block w-full max-w-full"
+          role="img"
+          aria-label="Full-court shot chart"
+        >
+          <FullCourtMarkings />
 
-        <TeamLogo team={detail.away} x={COURT_LENGTH / 2 - 40} y={56} />
-        <TeamLogo team={detail.home} x={COURT_LENGTH / 2 + 40} y={56} />
+          <TeamLogo team={detail.away} x={COURT_LENGTH / 2 - 40} y={56} />
+          <TeamLogo team={detail.home} x={COURT_LENGTH / 2 + 40} y={56} />
 
-        {visibleShots.map((shot) => {
-          const color = teamColor(shot.teamId);
-          const { cx, cy } = toFullCourtPoint(shot, sideForTeam(shot.teamId));
-          return (
-            <circle
-              key={shot.id}
-              role="img"
-              aria-label={`${shot.playerName} ${shot.made ? "made" : "missed"} shot`}
-              cx={cx}
-              cy={cy}
-              r={7}
-              fill={shot.made ? color : "none"}
-              stroke={color}
-              strokeWidth={1.75}
-              opacity={shot.made ? 0.95 : 0.85}
-            />
-          );
-        })}
-      </svg>
+          {visibleShots.map((shot) => {
+            const color = teamColor(shot.teamId);
+            const { cx, cy } = toFullCourtPoint(shot, sideForTeam(shot.teamId));
+            return (
+              <ShotMarker
+                key={shot.id}
+                shot={shot}
+                cx={cx}
+                cy={cy}
+                color={color}
+                nba={false}
+              />
+            );
+          })}
+        </svg>
+      )}
 
       <div className="mt-2 flex items-center justify-between text-[13px] font-medium tabular-nums text-c3">
         <span>

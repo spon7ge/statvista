@@ -141,3 +141,90 @@ describe("ShotChart", () => {
     expect(court).toHaveAttribute("fill", COURT_FILL);
   });
 });
+
+const nbaDetail = {
+  ...detail,
+  league: "nba" as const,
+  away: { ...detail.away, abbrev: "IND", name: "Indiana Pacers" },
+  home: { ...detail.home, abbrev: "UTAH", name: "Utah Jazz" },
+  shots: [
+    {
+      id: "s1",
+      teamId: detail.away.id,
+      playerName: "A. Player",
+      made: true,
+      x: 25,
+      y: 0,
+      period: 1,
+      clock: "8:00",
+    },
+    {
+      id: "s2",
+      teamId: detail.home.id,
+      playerName: "B. Player",
+      made: false,
+      x: 20,
+      y: 10,
+      period: 1,
+      clock: "7:00",
+    },
+  ],
+};
+
+describe("NBA ShotChart", () => {
+  it("draws the home team's 2D court", () => {
+    render(<ShotChart detail={nbaDetail} />);
+    const court = screen.getByRole("img", { name: /utah jazz court/i });
+    expect(court).toHaveAttribute(
+      "src",
+      expect.stringContaining("nba-courts/uta.webp"),
+    );
+    expect(screen.queryByRole("img", { name: /full-court shot chart/i })).toBeInTheDocument();
+  });
+
+  it("crops empty court margins so the hardwood fills the card", () => {
+    render(<ShotChart detail={nbaDetail} />);
+    expect(
+      screen.getByRole("img", { name: /full-court shot chart/i }),
+    ).toHaveAttribute("viewBox", "20 89 1129 599");
+  });
+
+  it("maps a rim shot from the basket onto the left rim", () => {
+    const { container } = render(<ShotChart detail={nbaDetail} />);
+    const made = container.querySelector('[data-shot-id="s1"]');
+    expect(made).toHaveAttribute("data-cx", "138.91");
+    expect(made).toHaveAttribute("data-cy", "387");
+  });
+
+  it("marks makes with a filled O and misses with an X", () => {
+    const { container } = render(<ShotChart detail={nbaDetail} />);
+    const made = container.querySelector('[data-shot-id="s1"] circle');
+    const miss = container.querySelector('[data-shot-id="s2"]');
+    expect(made).toHaveAttribute("fill", nbaDetail.away.color);
+    expect(miss?.querySelectorAll("line")).toHaveLength(2);
+    expect(miss?.querySelector("circle")).toBeNull();
+  });
+
+  it("draws makes and misses smaller than the old radius of 7", () => {
+    const { container } = render(<ShotChart detail={nbaDetail} />);
+    const made = container.querySelector('[data-shot-id="s1"] circle');
+    expect(Number(made?.getAttribute("r"))).toBeLessThan(7);
+    const missLines = container.querySelectorAll('[data-shot-id="s2"] line');
+    const arm = Math.hypot(
+      Number(missLines[0]?.getAttribute("x2")) -
+        Number(missLines[0]?.getAttribute("x1")),
+      Number(missLines[0]?.getAttribute("y2")) -
+        Number(missLines[0]?.getAttribute("y1")),
+    );
+    expect(arm).toBeLessThan(14);
+  });
+
+  it("keeps the hardwood court for WNBA games", () => {
+    const { container } = render(<ShotChart detail={detail} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("svg rect")).toHaveAttribute(
+      "fill",
+      COURT_FILL,
+    );
+  });
+});
