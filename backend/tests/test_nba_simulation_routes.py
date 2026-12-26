@@ -28,6 +28,62 @@ def test_run_returns_503_when_engine_is_off(monkeypatch) -> None:
     assert response.status_code == 503
 
 
+def test_run_returns_503_when_nba_v1_service_is_down(monkeypatch) -> None:
+    from app.domains.nba.simulation.engine import GameSetup, PlayerSetup
+
+    monkeypatch.setattr(
+        "app.domains.nba.simulation.service.SIMULATION_ENGINE", "nba_v1"
+    )
+    monkeypatch.setenv("SIMULATION_ENGINE_URL", "http://127.0.0.1:1")
+
+    setup = GameSetup(
+        event_id="401810001",
+        away_abbrev="NYK",
+        home_abbrev="BOS",
+        players=(
+            PlayerSetup(
+                key="away-1",
+                name="Away",
+                position="G",
+                starter=True,
+                minutes=24.0,
+                team="away",
+                season_minutes=24.0,
+                season={"points": 10.0, "rebounds": 4.0, "assists": 3.0, "threes": 1.0},
+            ),
+            PlayerSetup(
+                key="home-1",
+                name="Home",
+                position="G",
+                starter=True,
+                minutes=24.0,
+                team="home",
+                season_minutes=24.0,
+                season={"points": 10.0, "rebounds": 4.0, "assists": 3.0, "threes": 1.0},
+            ),
+        ),
+        game_date="2026-12-25",
+        market_margin=4.5,
+        market_total=219.5,
+    )
+
+    async def fake_build(_event_id, _minutes, _score):
+        return setup, {
+            "market_margin": 4.5,
+            "market_total": 219.5,
+            "_lineup_token": "t",
+            "_odds": {"as_of": None},
+        }
+
+    monkeypatch.setattr("app.domains.nba.routes.build_run_setup", fake_build)
+    response = client.post(
+        "/api/nba/simulations/401810001",
+        json={"minutes": {}, "score": None},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Simulations are temporarily unavailable."
+
+
 def test_started_game_setup_returns_409(monkeypatch) -> None:
     from app.domains.nba.simulation.service import SimulationError
 
@@ -37,6 +93,83 @@ def test_started_game_setup_returns_409(monkeypatch) -> None:
     monkeypatch.setattr("app.domains.nba.routes.load_setup_payload", started)
     response = client.get("/api/nba/simulations/401810001/setup")
     assert response.status_code == 409
+
+
+def test_custom_limit_uses_forwarded_ip_from_the_proxy(monkeypatch) -> None:
+    from app.domains.nba import routes as nba_routes
+
+    nba_routes._SIM_CUSTOM.clear()
+    monkeypatch.setattr(nba_routes, "_SIM_CUSTOM_LIMIT", 1)
+    monkeypatch.setattr(
+        "app.domains.nba.simulation.service.SIMULATION_ENGINE", "placeholder"
+    )
+
+    async def fake_build(*_args, **_kwargs):
+        from app.domains.nba.simulation.engine import GameSetup
+
+        setup = GameSetup(
+            event_id="401810001",
+            away_abbrev="NYK",
+            home_abbrev="BOS",
+            players=(),
+        )
+        return setup, {
+            "market_margin": None,
+            "market_total": None,
+            "_lineup_token": "",
+            "_odds": {"as_of": None},
+            "_away_rows": [],
+            "_home_rows": [],
+        }
+
+    monkeypatch.setattr(nba_routes, "build_run_setup", fake_build)
+    monkeypatch.setattr(
+        nba_routes,
+        "run_simulation",
+        lambda *args, **kwargs: {
+            "run_id": "r1",
+            "runs": 1,
+            "as_of": "2026-12-25T00:00:00Z",
+            "engine": {"mode": "placeholder", "is_placeholder": True},
+            "setup": {"event_id": "401810001", "minutes": {}, "score": None},
+            "away_score": 100,
+            "home_score": 100,
+            "away_win_pct": 0.5,
+            "home_win_pct": 0.5,
+            "home_margin": 0,
+            "total": 200,
+            "margin_hist": [],
+            "total_hist": [],
+            "box_score": [],
+        },
+    )
+    monkeypatch.setattr(
+        nba_routes,
+        "get_run",
+        lambda _run_id: {
+            "result": type("R", (), {"team_score": __import__("numpy").array([[100, 100]])})()
+        },
+    )
+    headers_a = {"X-Forwarded-For": "203.0.113.10"}
+    headers_b = {"X-Forwarded-For": "203.0.113.11"}
+    first = client.post(
+        "/api/nba/simulations/401810001",
+        json={"minutes": {"tatum": 30}, "score": None},
+        headers=headers_a,
+    )
+    second_same = client.post(
+        "/api/nba/simulations/401810001",
+        json={"minutes": {"tatum": 28}, "score": None},
+        headers=headers_a,
+    )
+    other = client.post(
+        "/api/nba/simulations/401810001",
+        json={"minutes": {"tatum": 30}, "score": None},
+        headers=headers_b,
+    )
+    assert first.status_code != 429
+    assert second_same.status_code == 429
+    assert other.status_code != 429
 
 
 def test_expired_run_returns_404(monkeypatch) -> None:

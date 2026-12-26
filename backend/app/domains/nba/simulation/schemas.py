@@ -15,6 +15,10 @@ class EngineInfo(BaseModel):
     mode: str
     is_placeholder: bool
     supports_score_target: bool = False
+    uses_market_lines: bool = False
+    runs: int = 10000
+    data_date: str | None = None
+    data_stale: bool = False
 
 
 class SimulationPlayer(BaseModel):
@@ -109,6 +113,9 @@ class SimulationRunResponse(BaseModel):
     box_score: list[BoxScoreRow]
     lineup_changed: bool = False
     odds_as_of: str | None = None
+    data_date: str | None = None
+    data_stale: bool = False
+    unmatched: list[str] = Field(default_factory=list)
 
 
 class BestPrice(BaseModel):

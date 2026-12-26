@@ -12,6 +12,9 @@ data/credentials/
 /data/
 /backend/data/
 /tml-data/
+services/nba-simulation/data/
+services/nba-simulation/data.staging/
+services/nba-simulation/data.backup/
 
 # --- Virtualenvs ---
 .venv/

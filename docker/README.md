@@ -25,6 +25,7 @@ Published ports bind to `127.0.0.1` only. Put a TLS proxy on the host (Caddy, or
 | `api` | `docker/Dockerfile.api` | 127.0.0.1:8000 | Live FastAPI (`/api/mlb/*`, `/api/wnba/*`, health, `/docs`) |
 | `odds` | `docker/Dockerfile.odds` | — | HTTP odds scrapers every `ODDS_INTERVAL_SECONDS` |
 | `stats` | `docker/Dockerfile.api` | — | NBA/WNBA season logs, once a night |
+| `simulation` | `docker/Dockerfile.simulation` | 127.0.0.1:8200 | NBA game engine. Profile `simulation`. Off unless `SIMULATION_ENGINE=nba_v1`. |
 | `odds-api` | `docker/Dockerfile.api` | 127.0.0.1:8100 | Read-only `/v1` quotes. Health is `/v1/health`. |
 | `redis` | `redis:7.4.12-alpine` | 127.0.0.1:6380 | Current-board projection |
 | `postgres` | `postgres:15.19-alpine` | 127.0.0.1:5433 | Local DB; first boot applies `src/odds/store/schema.sql` |
@@ -220,6 +221,24 @@ docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --
 
 stats.nba.com often blocks cloud and datacenter IPs. Run the pull on your own machine, or in Docker on that machine. A blocked pull keeps the last good file.
 
+The NBA simulation service reads `services/nba-simulation/data/`. That folder is not in git. Refresh it on your own machine, then copy it over:
+
+```bash
+cd services/nba-simulation
+python refresh_data.py
+# Keep it current after games finish:
+python nightly.py
+rsync -az data/ user@vps:/opt/statvista/services/nba-simulation/data/
+```
+
+The service watches the gamelog file and reloads without a restart. If the last game in that data is more than 3 days behind, it logs a warning and the page shows the data date in gold.
+
+Start the engine only when you mean to:
+
+```bash
+SIMULATION_ENGINE=nba_v1 docker compose --profile simulation up -d --build simulation api
+```
+
 | Variable | Default | Meaning |
 |----------|---------|---------|
 | `SEASON_LOGS_RUN_AT` | `03:00` | Local time of the nightly pull, `HH:MM` |
@@ -247,6 +266,7 @@ Add `--force-prev` to re-pull last season even when `{league}_prev.json` already
 |---------|----------------|----------|
 | *(default)* | `web`, `api`, `odds` | Reads `POSTGRES_*` from `.env` |
 | `local-db` | `postgres` | Add `-f docker-compose.local-db.yml`. Postgres on 127.0.0.1:5433 |
+| `simulation` | `simulation` | NBA engine on 127.0.0.1:8200. Start with `--profile simulation` and `SIMULATION_ENGINE=nba_v1`. |
 
 ## Volumes
 

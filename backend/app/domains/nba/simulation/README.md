@@ -22,3 +22,6 @@ The page, endpoints, and EV code talk to one engine contract. Swap the engine by
 4. Set `SIMULATION_ENGINE=<name>`.
 
 `off` disables runs. `placeholder` returns sample numbers and marks `is_placeholder`.
+`nba_v1` calls the service in `services/nba-simulation/` at `SIMULATION_ENGINE_URL`.
+The API never imports that package. If the service is down, runs return 503 and
+the page says simulations are temporarily unavailable.

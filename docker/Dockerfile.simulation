@@ -1,0 +1,29 @@
+# NBA simulation engine. Separate from the API image so the two `src` trees stay apart.
+FROM python:3.12.15-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 1000 app \
+    && useradd --system --uid 1000 --gid app --create-home --shell /usr/sbin/nologin app
+
+WORKDIR /app
+
+COPY services/nba-simulation/requirements.txt requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY --chown=app:app services/nba-simulation/ /app/
+# data/ is a runtime volume. Create it so a missing mount still lets the process start.
+RUN mkdir -p /app/data && chown -R app:app /app/data
+
+ENV PYTHONPATH=/app
+ENV PYTHONUNBUFFERED=1
+
+USER app
+
+EXPOSE 8200
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8200/health || exit 1
+
+CMD ["uvicorn", "server:app", "--host", "0.0.0.0", "--port", "8200"]

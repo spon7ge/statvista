@@ -161,6 +161,172 @@ def test_score_target_omits_game_lines() -> None:
     assert any(row["kind"] == "prop" for row in rows)
 
 
+def test_spread_label_shows_the_book_line_for_a_favorite_and_underdog() -> None:
+    from app.domains.nba.simulation.bets import _bet_label
+
+    # Settlement stores home margin: BOS -4.5 is home_spread -4.5, stored as +4.5.
+    assert (
+        _bet_label(
+            {"kind": "spread", "side": "home", "line": 4.5, "book_line": -4.5},
+            "BOS",
+            "NYK",
+        )
+        == "BOS -4.5"
+    )
+    assert (
+        _bet_label(
+            {"kind": "spread", "side": "away", "line": -4.5, "book_line": 4.5},
+            "BOS",
+            "NYK",
+        )
+        == "NYK +4.5"
+    )
+    # Home underdog: BOS +3.5, stored settlement line -3.5.
+    assert (
+        _bet_label(
+            {"kind": "spread", "side": "home", "line": -3.5, "book_line": 3.5},
+            "BOS",
+            "NYK",
+        )
+        == "BOS +3.5"
+    )
+    assert (
+        _bet_label(
+            {"kind": "spread", "side": "away", "line": 3.5, "book_line": -3.5},
+            "BOS",
+            "NYK",
+        )
+        == "NYK -3.5"
+    )
+
+
+def test_props_settle_only_when_the_player_had_minutes() -> None:
+    stats = np.array(
+        [
+            [[20, 5, 4, 2], [10, 8, 3, 1]],
+            [[0, 0, 0, 0], [12, 7, 2, 0]],
+            [[22, 4, 6, 1], [11, 9, 4, 2]],
+            [[0, 0, 0, 0], [9, 6, 1, 1]],
+        ],
+        dtype=np.int16,
+    )
+    minutes = np.array(
+        [[32.0, 28.0], [0.0, 30.0], [34.0, 27.0], [0.0, 29.0]],
+        dtype=np.float32,
+    )
+    runs = SimulationRuns(
+        team_score=np.array([[30, 28], [12, 31], [33, 29], [9, 27]], dtype=np.int16),
+        player_stats=stats,
+        player_keys=("player-a", "player-b"),
+        stats=("points", "rebounds", "assists", "threes"),
+        player_minutes=minutes,
+    )
+    quotes = [
+        {
+            "kind": "prop",
+            "player_key": "player-a",
+            "player_name": "Player A",
+            "stat": "points",
+            "side": "over",
+            "line": 10.5,
+            "american": -110,
+            "book": "draftkings",
+        }
+    ]
+    rows = price_bets(
+        runs,
+        quotes,
+        books_same_line={},
+        out_keys=set(),
+        engine_stats=runs.stats,
+        score_targeted=False,
+        stale_books=set(),
+        home_abbrev="BOS",
+        away_abbrev="NYK",
+    )
+    # Played 2 of 4 runs, both overs: still priced. DNP runs are voids, not unders.
+    assert rows
+    assert rows[0]["simulated"] == 1.0
+
+
+def test_props_skip_when_the_player_sits_more_than_half_the_runs() -> None:
+    stats = np.zeros((4, 2, 4), dtype=np.int16)
+    stats[:, 1, 0] = 10
+    stats[0, 0, 0] = 20
+    minutes = np.array(
+        [[32.0, 28.0], [0.0, 30.0], [0.0, 27.0], [0.0, 29.0]],
+        dtype=np.float32,
+    )
+    runs = SimulationRuns(
+        team_score=np.array([[30, 28], [12, 31], [11, 29], [9, 27]], dtype=np.int16),
+        player_stats=stats,
+        player_keys=("player-a", "player-b"),
+        stats=("points", "rebounds", "assists", "threes"),
+        player_minutes=minutes,
+    )
+    quotes = [
+        {
+            "kind": "prop",
+            "player_key": "player-a",
+            "player_name": "Player A",
+            "stat": "points",
+            "side": "over",
+            "line": 10.5,
+            "american": -110,
+            "book": "draftkings",
+        }
+    ]
+    rows = price_bets(
+        runs,
+        quotes,
+        books_same_line={},
+        out_keys=set(),
+        engine_stats=runs.stats,
+        score_targeted=False,
+        stale_books=set(),
+        home_abbrev="BOS",
+        away_abbrev="NYK",
+    )
+    assert rows == []
+
+
+def test_market_line_engine_omits_game_bets() -> None:
+    runs = _runs()
+    quotes = [
+        {
+            "kind": "spread",
+            "side": "home",
+            "line": 4.5,
+            "american": -110,
+            "book": "draftkings",
+        },
+        {
+            "kind": "prop",
+            "player_key": "player-a",
+            "player_name": "Player A",
+            "stat": "points",
+            "side": "over",
+            "line": 10.5,
+            "american": -110,
+            "book": "draftkings",
+        },
+    ]
+    rows = price_bets(
+        runs,
+        quotes,
+        books_same_line={},
+        out_keys=set(),
+        engine_stats=runs.stats,
+        score_targeted=False,
+        stale_books=set(),
+        home_abbrev="BOS",
+        away_abbrev="NYK",
+        uses_market_lines=True,
+    )
+    assert all(row["kind"] != "spread" for row in rows)
+    assert any(row["kind"] == "prop" for row in rows)
+
+
 def test_out_player_props_are_skipped() -> None:
     runs = _runs()
     quotes = [

@@ -407,6 +407,13 @@ export function SimulationsPage() {
   }, [run?.run_id, boxMode, gameIndex]);
 
   const engineOff = setup?.engine.mode === "off";
+  const usesMarket = Boolean(setup?.engine.uses_market_lines);
+  const runCount = setup?.engine.runs ?? 10000;
+  const oddsMissing =
+    usesMarket &&
+    setup != null &&
+    (setup.market_margin == null || setup.market_total == null) &&
+    scoreMode !== "user";
   const changes = setup ? changeCount(setup, minutes) : 0;
   const books = (setup?.books ?? []).filter(
     (name) =>
@@ -475,7 +482,11 @@ export function SimulationsPage() {
       if (status === 429) {
         setRunError("The simulation is busy. Try again in a moment.");
       } else if (status === 503) {
-        setRunError("Coming soon");
+        setRunError(
+          setup?.engine.mode === "off"
+            ? "Coming soon"
+            : "Simulations are temporarily unavailable.",
+        );
       } else {
         setRunError("The simulation failed. Try again.");
       }
@@ -604,12 +615,19 @@ export function SimulationsPage() {
                 <button
                   type="button"
                   onClick={() => void runGames()}
-                  disabled={engineOff || running}
+                  disabled={engineOff || running || oddsMissing}
                   className="min-h-12 w-full rounded-full bg-c4 px-6 font-semibold text-c1 disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4 min-[720px]:w-auto"
                 >
-                  {engineOff ? "Coming soon" : running ? "Running…" : "Run 10,000 games"}
+                  {engineOff
+                    ? "Coming soon"
+                    : running
+                      ? "Running…"
+                      : `Run ${runCount.toLocaleString("en-US")} games`}
                 </button>
               </div>
+              {oddsMissing ? (
+                <p>Odds for this game aren't out yet. Set a score to run it now.</p>
+              ) : null}
 
               {lineupsOpen ? (
                 <div className="mt-4 grid gap-8 min-[720px]:grid-cols-2">
@@ -1136,7 +1154,11 @@ export function SimulationsPage() {
                   </div>
                   <div className="flex flex-wrap gap-1 py-3">
                     {MARKET_FILTERS.filter(
-                      (item) => !(run.setup.score && item.id === "game"),
+                      (item) =>
+                        !(
+                          (run.setup.score || run.engine.uses_market_lines) &&
+                          item.id === "game"
+                        ),
                     ).map((item) => (
                       <button
                         key={item.id}
@@ -1165,6 +1187,12 @@ export function SimulationsPage() {
                   {run.setup.score ? (
                     <p className="text-[14px] text-c3/70">
                       Based on the score you set, so game lines are left out.
+                    </p>
+                  ) : null}
+                  {run.engine.uses_market_lines && !run.setup.score ? (
+                    <p className="text-[14px] text-c3/70">
+                      This model starts from the market spread and total, so it
+                      only rates player props.
                     </p>
                   ) : null}
                   {betsState === "error" ? <p>No odds yet</p> : null}
@@ -1244,6 +1272,14 @@ export function SimulationsPage() {
                   <p className="mt-3 text-[14px] text-c3/70">
                     Run {run.as_of}
                     {run.odds_as_of ? ` · Odds ${run.odds_as_of}` : ""}
+                    {run.data_date ? (
+                      <>
+                        {" · "}
+                        <span className={run.data_stale ? "text-[#d4af37]" : undefined}>
+                          Data {run.data_date}
+                        </span>
+                      </>
+                    ) : null}
                   </p>
                 </section>
               </>

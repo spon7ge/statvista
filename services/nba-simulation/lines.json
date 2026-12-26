@@ -1,0 +1,56 @@
+{
+  "2026-12-10": {
+    "NYK@CHA": {
+      "spread": 4.5,
+      "total": 208.0
+    },
+    "CLE@MIA": {
+      "spread": -1.5,
+      "total": 235.5
+    },
+    "UTA@LAL": {
+      "spread": -6.5,
+      "total": 222.5
+    },
+    "POR@DAL": {
+      "spread": -1.5,
+      "total": 226.5
+    },
+    "CHI@ORL": {
+      "spread": -7.5,
+      "total": 220.5
+    },
+    "TOR@MIL": {
+      "spread": 6.5,
+      "total": 226.5
+    },
+    "MIN@SAC": {
+      "spread": 9.5,
+      "total": 216.5
+    },
+    "IND@WAS": {
+      "spread": 4.5,
+      "total": 232.5
+    },
+    "OKC@PHX": {
+      "spread": 3.5,
+      "total": 220.5
+    },
+    "HOU@LAC": {
+      "spread": 9.0,
+      "total": 221.5
+    },
+    "NOP@BKN": {
+      "spread": -1.0,
+      "total": 231.5
+    },
+    "DEN@GSW": {
+      "spread": 1.5,
+      "total": 231.5
+    },
+    "DET@PHI": {
+      "spread": -5.0,
+      "total": 214.0
+    }
+  }
+}

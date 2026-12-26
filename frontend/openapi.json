@@ -262,6 +262,22 @@
       },
       "EngineInfo": {
         "properties": {
+          "data_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Date"
+          },
+          "data_stale": {
+            "default": false,
+            "title": "Data Stale",
+            "type": "boolean"
+          },
           "is_placeholder": {
             "title": "Is Placeholder",
             "type": "boolean"
@@ -270,16 +286,30 @@
             "title": "Mode",
             "type": "string"
           },
+          "runs": {
+            "default": 10000,
+            "title": "Runs",
+            "type": "integer"
+          },
           "supports_score_target": {
             "default": false,
             "title": "Supports Score Target",
+            "type": "boolean"
+          },
+          "uses_market_lines": {
+            "default": false,
+            "title": "Uses Market Lines",
             "type": "boolean"
           }
         },
         "required": [
           "mode",
           "is_placeholder",
-          "supports_score_target"
+          "supports_score_target",
+          "uses_market_lines",
+          "runs",
+          "data_date",
+          "data_stale"
         ],
         "title": "EngineInfo",
         "type": "object"
@@ -16301,6 +16331,22 @@
             ],
             "title": "Cover Pct"
           },
+          "data_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Date"
+          },
+          "data_stale": {
+            "default": false,
+            "title": "Data Stale",
+            "type": "boolean"
+          },
           "engine": {
             "$ref": "#/components/schemas/EngineInfo"
           },
@@ -16395,6 +16441,13 @@
             },
             "title": "Total Hist",
             "type": "array"
+          },
+          "unmatched": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmatched",
+            "type": "array"
           }
         },
         "required": [
@@ -16417,7 +16470,10 @@
           "total_hist",
           "box_score",
           "lineup_changed",
-          "odds_as_of"
+          "odds_as_of",
+          "data_date",
+          "data_stale",
+          "unmatched"
         ],
         "title": "SimulationRunResponse",
         "type": "object"

@@ -13,6 +13,7 @@
 
 # Large / generated data (mount at runtime instead)
 data/
+services/nba-simulation/data/
 tml-data/
 backend/tests/
 **/tests/

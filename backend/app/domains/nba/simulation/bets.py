@@ -53,6 +53,7 @@ def price_bets(
     stale_books: set[str],
     home_abbrev: str,
     away_abbrev: str,
+    uses_market_lines: bool = False,
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for quote in quotes:
@@ -63,7 +64,7 @@ def price_bets(
             continue
         if not isinstance(american, int):
             continue
-        if score_targeted and kind in _GAME_KINDS:
+        if (score_targeted or uses_market_lines) and kind in _GAME_KINDS:
             continue
         values = _values_for_quote(runs, quote, engine_stats, out_keys)
         if values is None:
@@ -121,7 +122,15 @@ def _values_for_quote(runs, quote, engine_stats, out_keys) -> np.ndarray | None:
             return None
         stat = str(quote.get("stat") or "")
         series = _player_stat(runs, player_key, stat, engine_stats)
-        return series
+        if series is None:
+            return None
+        if runs.player_minutes is None:
+            return series
+        index = runs.player_keys.index(player_key)
+        played = runs.player_minutes[:, index] > 0
+        if float(np.mean(played)) < 0.5:
+            return None
+        return series[played]
     margin = runs.team_score[:, 1].astype(np.int32) - runs.team_score[:, 0].astype(np.int32)
     total = runs.team_score.sum(axis=1)
     if kind == "spread":
@@ -197,4 +206,6 @@ def _bet_label(quote: dict[str, Any], home: str, away: str) -> str:
     team = home if side == "home" else away
     if kind == "moneyline":
         return f"{team} moneyline"
-    return f"{team} {line:+g}"
+    book_line = quote.get("book_line")
+    shown = float(book_line) if book_line is not None else -float(line or 0)
+    return f"{team} {shown:+g}"

@@ -568,6 +568,118 @@ describe("SimulationsPage", () => {
     expect(screen.getByLabelText("Box score")).toBeInTheDocument();
   });
 
+  it("runs nba_v1 with 2,000 games and hides game-line value", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: {
+            mode: "nba_v1",
+            is_placeholder: false,
+            supports_score_target: true,
+            uses_market_lines: true,
+            runs: 2000,
+            data_date: "2026-12-13",
+            data_stale: true,
+          },
+        };
+      }
+      if (init?.method === "POST") {
+        return {
+          ...run,
+          runs: 2000,
+          cover_pct: null,
+          over_pct: null,
+          data_date: "2026-12-13",
+          data_stale: true,
+          engine: {
+            mode: "nba_v1",
+            is_placeholder: false,
+            supports_score_target: true,
+            uses_market_lines: true,
+            runs: 2000,
+            data_date: "2026-12-13",
+            data_stale: true,
+          },
+        };
+      }
+      if (url.includes("/bets")) {
+        return {
+          ...bets,
+          bets: bets.bets.filter((row) => row.kind === "prop"),
+        };
+      }
+      return defaultHandler(url, init);
+    });
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 2,000 games" }));
+    expect(
+      await screen.findByText(
+        "This model starts from the market spread and total, so it only rates player props.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Game lines" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/covers /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Over hits /)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sample results/)).not.toBeInTheDocument();
+    expect(screen.getByText("Data 2026-12-13")).toHaveClass("text-[#d4af37]");
+  });
+
+  it("disables Run when nba_v1 has no odds yet", async () => {
+    mockFetch((url) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          market_margin: null,
+          market_total: null,
+          engine: {
+            mode: "nba_v1",
+            is_placeholder: false,
+            supports_score_target: true,
+            uses_market_lines: true,
+            runs: 2000,
+          },
+        };
+      }
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByRole("button", { name: "Run 2,000 games" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText("Odds for this game aren't out yet. Set a score to run it now."),
+    ).toBeInTheDocument();
+  });
+
+  it("says simulations are unavailable when nba_v1 returns 503", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: {
+            mode: "nba_v1",
+            is_placeholder: false,
+            supports_score_target: true,
+            uses_market_lines: true,
+            runs: 2000,
+          },
+        };
+      }
+      if (init?.method === "POST") {
+        return json({ detail: "Simulations are temporarily unavailable." }, 503);
+      }
+      return defaultHandler(url, init);
+    });
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 2,000 games" }));
+    expect(
+      await screen.findByText("Simulations are temporarily unavailable."),
+    ).toBeInTheDocument();
+  });
+
   it("uses the game page heading font on result cards", async () => {
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);

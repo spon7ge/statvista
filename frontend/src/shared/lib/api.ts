@@ -309,6 +309,10 @@ export type ApiSimulationEngine = {
   mode: string;
   is_placeholder: boolean;
   supports_score_target: boolean;
+  uses_market_lines?: boolean;
+  runs?: number;
+  data_date?: string | null;
+  data_stale?: boolean;
 };
 
 export type ApiSimulationPlayer = {
@@ -367,6 +371,9 @@ export type ApiSimulationRun = {
   }[];
   lineup_changed: boolean;
   odds_as_of: string | null;
+  data_date?: string | null;
+  data_stale?: boolean;
+  unmatched?: string[];
 };
 
 export type ApiSimulationBet = {

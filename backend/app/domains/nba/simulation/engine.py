@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 import numpy as np
@@ -20,6 +20,9 @@ class PlayerSetup:
     team: TeamSide
     season_minutes: float
     season: dict[str, float]
+    out: bool = False
+    gtd: bool = False
+    injury_status: str | None = None
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,10 @@ class GameSetup:
     home_abbrev: str
     players: tuple[PlayerSetup, ...]
     score_target: ScoreTarget | None = None
+    game_date: str | None = None
+    market_margin: float | None = None
+    market_total: float | None = None
+    locked_minutes: dict[str, float] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -43,6 +50,9 @@ class SimulationRuns:
     player_stats: np.ndarray
     player_keys: tuple[str, ...]
     stats: tuple[str, ...]
+    player_minutes: np.ndarray | None = None
+    data_date: str | None = None
+    unmatched: tuple[str, ...] = ()
 
 
 class SimulationEngine(Protocol):
@@ -51,6 +61,8 @@ class SimulationEngine(Protocol):
     is_placeholder: bool
     stats: tuple[str, ...]
     supports_score_target: bool
+    uses_market_lines: bool
+    default_runs: int
 
     def simulate(self, setup: GameSetup, runs: int, seed: int) -> SimulationRuns: ...
 
@@ -73,14 +85,25 @@ def validate_runs(
         raise ValueError("team_score must be integers")
     if not np.issubdtype(result.player_stats.dtype, np.integer):
         raise ValueError("player_stats must be integers")
+    if result.player_minutes is not None and result.player_minutes.shape != (
+        runs,
+        len(setup.players),
+    ):
+        raise ValueError("player_minutes shape must be [runs, players]")
     if "points" not in result.stats:
         raise ValueError("engine stats must include points")
+    for i, player in enumerate(setup.players):
+        if player.out and np.any(result.player_stats[:, i, :] != 0):
+            raise ValueError("players who are out must have no stats")
+        if (
+            player.out
+            and result.player_minutes is not None
+            and np.any(result.player_minutes[:, i] != 0)
+        ):
+            raise ValueError("players who are out must have no stats")
     points = result.stats.index("points")
     for side, column in (("away", 0), ("home", 1)):
         indexes = [i for i, player in enumerate(setup.players) if player.team == side]
         summed = result.player_stats[:, indexes, points].sum(axis=1)
         if not np.array_equal(summed, result.team_score[:, column]):
             raise ValueError("player points must add up to the team score")
-    for i, player in enumerate(setup.players):
-        if player.minutes <= 0 and np.any(result.player_stats[:, i, :] != 0):
-            raise ValueError("players who are out must have no stats")

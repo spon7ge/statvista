@@ -15,6 +15,10 @@ class PlaceholderEngine:
     is_placeholder = True
     stats = _STATS
     supports_score_target = True
+    uses_market_lines = False
+    default_runs = 10_000
+    data_date = None
+    data_stale = False
 
     def simulate(self, setup: GameSetup, runs: int, seed: int) -> SimulationRuns:
         rng = np.random.default_rng(seed)

@@ -15,6 +15,7 @@ DOCKERFILES = (
     ROOT / "docker" / "Dockerfile.api",
     ROOT / "docker" / "Dockerfile.web",
     ROOT / "docker" / "Dockerfile.odds",
+    ROOT / "docker" / "Dockerfile.simulation",
 )
 COMPOSE_FILES = (
     ROOT / "docker-compose.yml",
@@ -172,7 +173,7 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     text = (ROOT / "docker-compose.yml").read_text()
     local = (ROOT / "docker-compose.local-db.yml").read_text()
     assert "x-logging: &logging" in text
-    assert text.count("logging: *logging") == 6
+    assert text.count("logging: *logging") == 7
     assert 'max-size: "10m"' in local
     assert text.count("mem_limit: 512m") == 4
     assert local.count("mem_limit: 512m") == 1
@@ -393,7 +394,7 @@ def test_nginx_sets_cache_gzip_and_security_headers() -> None:
     # would otherwise leave the origin uncompressed.
     assert "gzip_proxied any;" in text
     assert "client_max_body_size 1m;" in text
-    assert "proxy_read_timeout 120s;" in text
+    assert "proxy_read_timeout 180s;" in text
     assert "X-Content-Type-Options" in text
     assert "Referrer-Policy" in text
     assert "X-Frame-Options" in text

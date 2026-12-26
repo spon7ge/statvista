@@ -908,15 +908,32 @@ export interface components {
         };
         /** EngineInfo */
         EngineInfo: {
+            /** Data Date */
+            data_date: string | null;
+            /**
+             * Data Stale
+             * @default false
+             */
+            data_stale: boolean;
             /** Is Placeholder */
             is_placeholder: boolean;
             /** Mode */
             mode: string;
             /**
+             * Runs
+             * @default 10000
+             */
+            runs: number;
+            /**
              * Supports Score Target
              * @default false
              */
             supports_score_target: boolean;
+            /**
+             * Uses Market Lines
+             * @default false
+             */
+            uses_market_lines: boolean;
         };
         /** GameDetailBoxScore */
         GameDetailBoxScore: {
@@ -4503,6 +4520,13 @@ export interface components {
             box_score: components["schemas"]["BoxScoreRow"][];
             /** Cover Pct */
             cover_pct: number | null;
+            /** Data Date */
+            data_date: string | null;
+            /**
+             * Data Stale
+             * @default false
+             */
+            data_stale: boolean;
             engine: components["schemas"]["EngineInfo"];
             /** Home Margin */
             home_margin: number;
@@ -4537,6 +4561,8 @@ export interface components {
             total: number;
             /** Total Hist */
             total_hist: components["schemas"]["HistBin"][];
+            /** Unmatched */
+            unmatched: string[];
         };
         /** SimulationSetupResponse */
         SimulationSetupResponse: {

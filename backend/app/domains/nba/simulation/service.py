@@ -18,8 +18,10 @@ from app.domains.nba.simulation.engine import (
     PlayerSetup,
     ScoreTarget,
     SimulationEngine,
+    SimulationRuns,
     validate_runs,
 )
+from app.domains.nba.simulation.nba_v1 import NbaV1Engine, SimulationServiceError
 from app.domains.nba.simulation.placeholder import PlaceholderEngine
 
 logger = logging.getLogger(__name__)
@@ -30,6 +32,7 @@ ROTATION_SIZE = 10
 RUN_TTL_SECONDS = 30 * 60
 MAX_CACHED_RUNS = 20
 DEFAULT_RUNS = 10_000
+UNAVAILABLE = "Simulations are temporarily unavailable."
 
 _cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _by_key: dict[str, str] = {}
@@ -45,11 +48,25 @@ class SimulationError(Exception):
 def engine_info() -> dict[str, Any]:
     engine = load_engine()
     if engine is None:
-        return {"mode": "off", "is_placeholder": False, "supports_score_target": False}
+        return {
+            "mode": "off",
+            "is_placeholder": False,
+            "supports_score_target": False,
+            "uses_market_lines": False,
+            "runs": DEFAULT_RUNS,
+            "data_date": None,
+            "data_stale": False,
+        }
+    if hasattr(engine, "_refresh_health"):
+        engine._refresh_health()
     return {
         "mode": engine.name,
         "is_placeholder": engine.is_placeholder,
         "supports_score_target": engine.supports_score_target,
+        "uses_market_lines": bool(getattr(engine, "uses_market_lines", False)),
+        "runs": int(getattr(engine, "default_runs", DEFAULT_RUNS)),
+        "data_date": getattr(engine, "data_date", None),
+        "data_stale": bool(getattr(engine, "data_stale", False)),
     }
 
 
@@ -58,6 +75,8 @@ def load_engine() -> SimulationEngine | None:
         return None
     if SIMULATION_ENGINE == "placeholder":
         return PlaceholderEngine()
+    if SIMULATION_ENGINE == "nba_v1":
+        return NbaV1Engine()
     raise RuntimeError(f"Unknown SIMULATION_ENGINE={SIMULATION_ENGINE!r}")
 
 
@@ -154,8 +173,14 @@ def run_simulation(
         _cache.move_to_end(existing)
         return stored["summary"]
     resolved_seed = seed if seed is not None else _seed_from_key(key)
-    result = engine.simulate(setup, runs, resolved_seed)
-    validate_runs(setup, engine, result)
+    try:
+        result = engine.simulate(setup, runs, resolved_seed)
+        validate_runs(setup, engine, result)
+    except SimulationServiceError as exc:
+        raise SimulationError(str(exc) or UNAVAILABLE, status_code=503) from exc
+    except ValueError as exc:
+        logger.exception("simulation result failed validation")
+        raise SimulationError("The simulation failed. Try again.", status_code=502) from exc
     run_id = uuid.uuid4().hex
     summary = _summarize(run_id, setup, engine, result)
     _store(run_id, key, setup, engine, result, summary)
@@ -183,12 +208,15 @@ def game_box(run_id: str, n: int) -> dict[str, Any]:
             name: int(result.player_stats[n, index, col])
             for col, name in enumerate(result.stats)
         }
+        minutes = player.minutes
+        if result.player_minutes is not None:
+            minutes = float(result.player_minutes[n, index])
         players.append(
             {
                 "key": player.key,
                 "name": player.name,
                 "team": player.team,
-                "minutes": player.minutes,
+                "minutes": minutes,
                 **stats,
             }
         )
@@ -254,6 +282,12 @@ def _cache_key(
         "engine": engine.name,
         "version": engine.version,
         "runs": runs,
+        "game_date": setup.game_date,
+        "market_margin": setup.market_margin,
+        "market_total": setup.market_total,
+        "locked_minutes": dict(setup.locked_minutes),
+        "data_date": getattr(engine, "data_date", None),
+        "outs": [player.key for player in setup.players if player.out],
     }
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode()).hexdigest()
@@ -266,11 +300,17 @@ def _seed_from_key(key: str) -> int:
 def _store(run_id, key, setup, engine, result, summary) -> None:
     team = np.asarray(result.team_score, dtype=np.int16)
     stats = np.asarray(result.player_stats, dtype=np.int16)
+    minutes = None
+    if result.player_minutes is not None:
+        minutes = np.asarray(result.player_minutes, dtype=np.float32)
     stored_result = result.__class__(
         team_score=team,
         player_stats=stats,
         player_keys=result.player_keys,
         stats=result.stats,
+        player_minutes=minutes,
+        data_date=result.data_date,
+        unmatched=result.unmatched,
     )
     _cache[run_id] = {
         "key": key,
@@ -312,18 +352,24 @@ def _summarize(run_id, setup: GameSetup, engine, result) -> dict[str, Any]:
     box = []
     for index, player in enumerate(setup.players):
         pts = result.player_stats[:, index, points]
+        minutes = player.minutes
+        if result.player_minutes is not None:
+            minutes = float(result.player_minutes[:, index].mean())
+        played = (not player.out) and (
+            minutes > 0 or np.any(result.player_stats[:, index, :] != 0)
+        )
         box.append(
             {
                 "key": player.key,
                 "name": player.name,
                 "team": player.team,
-                "minutes": player.minutes,
-                "pts": float(pts.mean()) if player.minutes > 0 else 0.0,
-                "reb": _mean_stat(result, index, "rebounds", player.minutes),
-                "ast": _mean_stat(result, index, "assists", player.minutes),
-                "threes": _mean_stat(result, index, "threes", player.minutes),
-                "pts_p10": float(np.percentile(pts, 10)) if player.minutes > 0 else 0.0,
-                "pts_p90": float(np.percentile(pts, 90)) if player.minutes > 0 else 0.0,
+                "minutes": minutes,
+                "pts": float(pts.mean()) if played else 0.0,
+                "reb": _mean_stat(result, index, "rebounds", minutes if played else 0.0),
+                "ast": _mean_stat(result, index, "assists", minutes if played else 0.0),
+                "threes": _mean_stat(result, index, "threes", minutes if played else 0.0),
+                "pts_p10": float(np.percentile(pts, 10)) if played else 0.0,
+                "pts_p90": float(np.percentile(pts, 90)) if played else 0.0,
             }
         )
     return {
@@ -333,7 +379,15 @@ def _summarize(run_id, setup: GameSetup, engine, result) -> dict[str, Any]:
         "engine": {
             "mode": engine.name,
             "is_placeholder": engine.is_placeholder,
+            "supports_score_target": engine.supports_score_target,
+            "uses_market_lines": bool(getattr(engine, "uses_market_lines", False)),
+            "runs": int(result.team_score.shape[0]),
+            "data_date": result.data_date or getattr(engine, "data_date", None),
+            "data_stale": bool(getattr(engine, "data_stale", False)),
         },
+        "data_date": result.data_date or getattr(engine, "data_date", None),
+        "data_stale": bool(getattr(engine, "data_stale", False)),
+        "unmatched": list(result.unmatched),
         "away_score": float(away.mean()),
         "home_score": float(home.mean()),
         "away_win_pct": float(np.mean(away > home)),
@@ -357,7 +411,9 @@ def _summarize(run_id, setup: GameSetup, engine, result) -> dict[str, Any]:
 
 
 def _mean_stat(result, index, name, minutes) -> float:
-    if minutes <= 0 or name not in result.stats:
+    if name not in result.stats:
+        return 0.0
+    if result.player_minutes is None and minutes <= 0:
         return 0.0
     return float(result.player_stats[:, index, result.stats.index(name)].mean())
 

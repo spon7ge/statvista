@@ -38,6 +38,7 @@ from app.domains.nba.simulation.assemble import (
     out_keys,
     quotes_for_book,
 )
+from app.domains.nba.simulation.freshness import apply_data_freshness
 from app.domains.nba.simulation.bets import price_bets
 from app.domains.nba.simulation.schemas import (
     SimulationBetsResponse,
@@ -55,6 +56,8 @@ from app.domains.nba.simulation.service import (
     load_engine,
     run_simulation,
 )
+from app.domains.nba.simulation.slots import SIM_SLOTS as _SIM_SLOTS
+from app.domains.nba.simulation.nba_v1 import UNAVAILABLE
 from app.domains.nba.team_preview import get_nba_team_preview
 
 logger = logging.getLogger(__name__)
@@ -62,7 +65,6 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["nba"])
 
 _NO_STORE = {"Cache-Control": "no-store"}
-_SIM_SLOTS = asyncio.Semaphore(2)
 _SIM_INFLIGHT: dict[str, asyncio.Future] = {}
 _SIM_CUSTOM: dict[str, list[float]] = {}
 _SIM_CUSTOM_LIMIT = 8
@@ -304,8 +306,29 @@ def _sim_http(exc: SimulationError) -> HTTPException:
     return HTTPException(status_code=exc.status_code, detail=exc.detail, headers=_NO_STORE)
 
 
+_TRUSTED_PROXY_HOSTS = {"127.0.0.1", "::1", "testclient", "localhost"}
+
+
 def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+    peer = request.client.host if request.client else "unknown"
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded and _trusted_proxy(peer):
+        return forwarded.split(",")[0].strip() or peer
+    return peer
+
+
+def _trusted_proxy(peer: str) -> bool:
+    if peer in _TRUSTED_PROXY_HOSTS:
+        return True
+    if peer.startswith("10.") or peer.startswith("192.168."):
+        return True
+    if peer.startswith("172."):
+        try:
+            second = int(peer.split(".")[1])
+        except (IndexError, ValueError):
+            return False
+        return 16 <= second <= 31
+    return False
 
 
 def _limit_custom(ip: str) -> None:
@@ -356,6 +379,9 @@ async def nba_simulation_run(
             detail="Simulations are coming soon",
             headers=_NO_STORE,
         )
+    if getattr(engine, "uses_market_lines", False) and body.score is None:
+        # Odds are checked after the setup is built.
+        pass
     custom = bool(body.minutes) or body.score is not None
     if custom:
         _limit_custom(_client_ip(request))
@@ -367,13 +393,26 @@ async def nba_simulation_run(
         )
     except SimulationError as exc:
         raise _sim_http(exc) from exc
+    if (
+        getattr(engine, "uses_market_lines", False)
+        and setup.score_target is None
+        and (payload.get("market_margin") is None or payload.get("market_total") is None)
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Odds for this game aren't out yet. Set a score to run it now.",
+            headers=_NO_STORE,
+        )
     if setup.score_target is not None and not engine.supports_score_target:
         raise HTTPException(
             status_code=422,
             detail="This engine cannot use a score target",
             headers=_NO_STORE,
         )
-    inflight_key = f"{espn_event_id}:{sorted(body.minutes.items())}:{body.score}"
+    inflight_key = (
+        f"{espn_event_id}:{sorted(body.minutes.items())}:{body.score}:"
+        f"{payload.get('market_margin')}:{payload.get('market_total')}"
+    )
     existing = _SIM_INFLIGHT.get(inflight_key)
     if existing is not None:
         summary = await existing
@@ -383,25 +422,32 @@ async def nba_simulation_run(
         _SIM_INFLIGHT[inflight_key] = future
         try:
             try:
-                await asyncio.wait_for(_SIM_SLOTS.acquire(), timeout=0.05)
+                await asyncio.wait_for(_SIM_SLOTS.acquire(), timeout=20.0)
             except TimeoutError as exc:
-                future.set_exception(
-                    HTTPException(status_code=429, detail="Simulation is busy", headers=_NO_STORE)
-                )
-                raise HTTPException(
+                busy = HTTPException(
                     status_code=429, detail="Simulation is busy", headers=_NO_STORE
-                ) from exc
+                )
+                future.set_exception(busy)
+                future.exception()
+                raise busy from exc
             try:
                 summary = await asyncio.to_thread(
                     run_simulation,
                     setup,
                     engine=engine,
-                    runs=DEFAULT_RUNS,
+                    runs=int(getattr(engine, "default_runs", DEFAULT_RUNS)),
                     lineup_token=payload["_lineup_token"],
                 )
+            except SimulationError as exc:
+                http = _sim_http(exc)
+                future.set_exception(http)
+                future.exception()
+                raise http from exc
             finally:
                 _SIM_SLOTS.release()
             future.set_result(summary)
+        except HTTPException:
+            raise
         except Exception as exc:
             if not future.done():
                 future.set_exception(exc)
@@ -414,23 +460,24 @@ async def nba_simulation_run(
     scores = stored["result"].team_score
     cover = None
     over = None
-    if market_margin is not None:
+    hide_market = bool(getattr(engine, "uses_market_lines", False)) or setup.score_target is not None
+    if market_margin is not None and not hide_market:
         cover = float(((scores[:, 1] - scores[:, 0]) > market_margin).mean())
-    if market_total is not None:
+    if market_total is not None and not hide_market:
         over = float((scores.sum(axis=1) > market_total).mean())
-    info = engine_info()
-    return SimulationRunResponse.model_validate(
-        {
-            **summary,
-            "engine": info,
-            "cover_pct": cover,
-            "over_pct": over,
-            "market_margin": market_margin,
-            "market_total": market_total,
-            "lineup_changed": lineup_changed(payload, body.minutes),
-            "odds_as_of": payload["_odds"].get("as_of"),
-        }
-    )
+    info = await apply_data_freshness(engine_info())
+    packed = {
+        **summary,
+        "engine": info,
+        "cover_pct": cover,
+        "over_pct": over,
+        "market_margin": market_margin,
+        "market_total": market_total,
+        "lineup_changed": lineup_changed(payload, body.minutes),
+        "odds_as_of": payload["_odds"].get("as_of"),
+        "data_stale": info.get("data_stale", False),
+    }
+    return SimulationRunResponse.model_validate(packed)
 
 
 @router.get(
@@ -476,6 +523,7 @@ async def nba_simulation_bets(
         stale_books=packed["stale_books"],
         home_abbrev=setup.home_abbrev,
         away_abbrev=setup.away_abbrev,
+        uses_market_lines=bool(getattr(stored["engine"], "uses_market_lines", False)),
     )
     return SimulationBetsResponse(
         run_id=run_id,

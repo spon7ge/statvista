@@ -26,6 +26,20 @@ PYTHONPATH=..:. uvicorn app.main:app --reload --port 8000
 
 Games load from public APIs. Props read odds snapshots from Postgres — put `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` in a repo-root `.env` when you want those boards filled.
 
+NBA simulations stay off until you set `SIMULATION_ENGINE`. To run the real engine locally without Docker:
+
+```bash
+cd services/nba-simulation
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+# data/ is not in git. Copy a refresh in, or run: python refresh_data.py
+# Nightly: python nightly.py
+PYTHONPATH=. uvicorn server:app --host 127.0.0.1 --port 8200
+```
+
+Then start the API with `SIMULATION_ENGINE=nba_v1` and `SIMULATION_ENGINE_URL=http://127.0.0.1:8200`.
+
 ### Site
 
 ```bash

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime
 from typing import Any
@@ -11,28 +12,39 @@ from app.core.config import ODDS_PROPLINE_LEAGUES
 from app.core.odds_api import get_boards
 from app.core.scraper_team_odds import nba_abbrev
 from app.domains.betting.basketball_advanced_stats import canonical_nba_abbrev
-from app.domains.betting.player_match_keys import match_player_key
+from app.domains.betting.player_match_keys import lookup_keys, match_player_key
 from app.domains.nba.game_detail import get_game_detail
 from app.domains.nba.game_players import get_nba_game_players
 from app.domains.nba.odds import get_today_odds
 from app.domains.nba.odds_lines import get_nba_odds_lines
 from app.domains.nba.prop_board import PRIZEPICKS_AMERICAN, get_nba_prop_board
 from app.domains.nba.simulation.engine import GameSetup, PlayerSetup, ScoreTarget
+from app.domains.nba.simulation.freshness import apply_data_freshness
 from app.domains.nba.simulation.service import (
     SimulationError,
     allocate_minutes,
     default_rotation,
     engine_info,
+    is_out,
+    load_engine,
 )
 
 logger = logging.getLogger(__name__)
 ET = ZoneInfo("America/New_York")
 _SKIP_BOOKS = {"underdog"}
+_MINUTES_CACHE: dict[str, dict[str, float]] = {}
 
 
 def _canon(abbrev: str | None) -> str:
     mapped = nba_abbrev(abbrev) or str(abbrev or "")
     return canonical_nba_abbrev(mapped)
+
+
+def slate_et_date(detail) -> str | None:
+    """Eastern slate date. ESPN game_date is the UTC calendar day of tip-off."""
+    return _et_date(getattr(detail, "kickoff", None)) or _et_date(
+        getattr(detail, "game_date", None)
+    )
 
 
 def _et_date(raw: str | None) -> str | None:
@@ -57,27 +69,37 @@ async def load_setup_payload(espn_event_id: str) -> dict[str, Any]:
     home_rows = _side_rows(detail, players.home.players, "home")
     odds = await _game_odds(detail)
     market = _market_from_odds(odds, detail)
+    away_rot = default_rotation(away_rows)
+    home_rot = default_rotation(home_rows)
+    away_rot, home_rot = await asyncio.to_thread(
+        _engine_minutes,
+        espn_event_id,
+        detail,
+        away_rot,
+        home_rot,
+        market,
+    )
     return {
         "espn_event_id": espn_event_id,
         "status": detail.status,
         "start_time_et": detail.kickoff,
-        "game_date": detail.game_date,
+        "game_date": slate_et_date(detail),
         "away": {
             "abbrev": detail.away.abbrev,
             "name": detail.away.name,
-            "players": [_public_player(row) for row in default_rotation(away_rows)],
+            "players": [_public_player(row) for row in away_rot],
         },
         "home": {
             "abbrev": detail.home.abbrev,
             "name": detail.home.name,
-            "players": [_public_player(row) for row in default_rotation(home_rows)],
+            "players": [_public_player(row) for row in home_rot],
         },
         "market_margin": market["margin"],
         "market_total": market["total"],
         "books": odds["books"],
-        "engine": engine_info(),
-        "_away_rows": default_rotation(away_rows),
-        "_home_rows": default_rotation(home_rows),
+        "engine": await apply_data_freshness(await asyncio.to_thread(engine_info)),
+        "_away_rows": away_rot,
+        "_home_rows": home_rot,
         "_detail": detail,
         "_odds": odds,
         "_lineup_token": _lineup_token(away_rows, home_rows),
@@ -90,17 +112,42 @@ async def build_run_setup(
     score: dict[str, float] | None,
 ) -> tuple[GameSetup, dict[str, Any]]:
     payload = await load_setup_payload(espn_event_id)
-    away = allocate_minutes(payload["_away_rows"], _side_locks(minutes, payload["_away_rows"]))
-    home = allocate_minutes(payload["_home_rows"], _side_locks(minutes, payload["_home_rows"]))
-    unknown = set(minutes) - {row["key"] for row in payload["_away_rows"] + payload["_home_rows"]}
-    if unknown:
-        raise SimulationError(f"unknown player: {sorted(unknown)[0]}", status_code=422)
+    engine = load_engine()
+    uses_engine_minutes = bool(engine and getattr(engine, "uses_market_lines", False))
+    locked = dict(minutes)
+    if uses_engine_minutes:
+        away = {
+            row["key"]: float(locked.get(row["key"], row.get("minutes") or 0))
+            for row in payload["_away_rows"]
+        }
+        home = {
+            row["key"]: float(locked.get(row["key"], row.get("minutes") or 0))
+            for row in payload["_home_rows"]
+        }
+        unknown = set(minutes) - {row["key"] for row in payload["_away_rows"] + payload["_home_rows"]}
+        if unknown:
+            raise SimulationError(f"unknown player: {sorted(unknown)[0]}", status_code=422)
+        for key, value in locked.items():
+            if value < 0 or value > 48:
+                raise SimulationError("minutes must be between 0 and 48", status_code=422)
+    else:
+        away = allocate_minutes(payload["_away_rows"], _side_locks(minutes, payload["_away_rows"]))
+        home = allocate_minutes(payload["_home_rows"], _side_locks(minutes, payload["_home_rows"]))
+        unknown = set(minutes) - {row["key"] for row in payload["_away_rows"] + payload["_home_rows"]}
+        if unknown:
+            raise SimulationError(f"unknown player: {sorted(unknown)[0]}", status_code=422)
+        locked = {}
     players: list[PlayerSetup] = []
     for side, rows, allocated in (
         ("away", payload["_away_rows"], away),
         ("home", payload["_home_rows"], home),
     ):
         for row in rows:
+            ruled_out = is_out(row.get("injury_status")) or (
+                row["key"] in minutes and float(minutes[row["key"]]) <= 0
+            )
+            if not uses_engine_minutes and float(allocated.get(row["key"], 0)) <= 0:
+                ruled_out = True
             players.append(
                 PlayerSetup(
                     key=row["key"],
@@ -111,6 +158,9 @@ async def build_run_setup(
                     team=side,  # type: ignore[arg-type]
                     season_minutes=float(row.get("season_minutes") or row.get("recent_minutes") or 1),
                     season=row["season"],
+                    out=ruled_out,
+                    gtd=bool(row.get("gtd")),
+                    injury_status=row.get("injury_status"),
                 )
             )
     target = None
@@ -118,10 +168,14 @@ async def build_run_setup(
         target = ScoreTarget(home_margin=float(score["home_margin"]), total=float(score["total"]))
     setup = GameSetup(
         event_id=espn_event_id,
-        away_abbrev=payload["away"]["abbrev"],
-        home_abbrev=payload["home"]["abbrev"],
+        away_abbrev=_canon(payload["away"]["abbrev"]),
+        home_abbrev=_canon(payload["home"]["abbrev"]),
         players=tuple(players),
         score_target=target,
+        game_date=payload.get("game_date"),
+        market_margin=payload.get("market_margin"),
+        market_total=payload.get("market_total"),
+        locked_minutes=locked if uses_engine_minutes else {},
     )
     return setup, payload
 
@@ -173,18 +227,14 @@ def _side_rows(detail, roster, side: str) -> list[dict[str, Any]]:
     block = detail.projected_starters
     if block is not None:
         starters = block.away if side == "away" else block.home
-    starter_keys = {}
-    roster_keys = {row.player_key for row in roster}
+    starter_keys = _starter_keys(starters, {row.player_key for row in roster})
     for starter in starters:
-        key = match_player_key(starter.name)
-        if key not in roster_keys:
+        if starter not in starter_keys.values():
             logger.warning(
                 "projected starter %s did not match the %s roster",
                 starter.name,
                 side,
             )
-            continue
-        starter_keys[key] = starter
     rows = []
     for player in roster:
         season = player.season
@@ -215,6 +265,65 @@ def _side_rows(detail, roster, side: str) -> list[dict[str, Any]]:
     return rows
 
 
+def _engine_minutes(event_id, detail, away_rows, home_rows, market):
+    engine = load_engine()
+    if engine is None or not hasattr(engine, "default_minutes"):
+        return away_rows, home_rows
+    cache_key = f"{event_id}:{_lineup_token(away_rows, home_rows)}:{getattr(engine, 'data_date', '')}"
+    cached = _MINUTES_CACHE.get(cache_key)
+    if cached is None:
+        players = []
+        for side, rows in (("away", away_rows), ("home", home_rows)):
+            for row in rows:
+                players.append(
+                    PlayerSetup(
+                        key=row["key"],
+                        name=row["name"],
+                        position=row.get("position"),
+                        starter=bool(row.get("starter")),
+                        minutes=float(row.get("minutes") or 0),
+                        team=side,  # type: ignore[arg-type]
+                        season_minutes=float(row.get("season_minutes") or 1),
+                        season=row["season"],
+                        out=is_out(row.get("injury_status")),
+                        gtd=bool(row.get("gtd")),
+                        injury_status=row.get("injury_status"),
+                    )
+                )
+        setup = GameSetup(
+            event_id=event_id,
+            away_abbrev=_canon(detail.away.abbrev),
+            home_abbrev=_canon(detail.home.abbrev),
+            players=tuple(players),
+            game_date=slate_et_date(detail),
+            market_margin=market.get("margin"),
+            market_total=market.get("total"),
+        )
+        try:
+            cached = engine.default_minutes(setup)
+        except Exception:
+            logger.warning("engine default minutes unavailable for %s", event_id)
+            return away_rows, home_rows
+        if cached:
+            _MINUTES_CACHE[cache_key] = cached
+    if not cached:
+        return away_rows, home_rows
+    return _overlay_minutes(away_rows, cached), _overlay_minutes(home_rows, cached)
+
+
+def _overlay_minutes(rows: list[dict[str, Any]], minutes: dict[str, float]) -> list[dict[str, Any]]:
+    out = []
+    for row in rows:
+        packed = dict(row)
+        if row["key"] in minutes and not is_out(row.get("injury_status")):
+            value = float(minutes[row["key"]])
+            packed["minutes"] = value
+            packed["default_minutes"] = value
+            packed["in_rotation"] = value > 0
+        out.append(packed)
+    return out
+
+
 def _public_player(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "key": row["key"],
@@ -237,13 +346,35 @@ def _lineup_token(away: list[dict], home: list[dict]) -> str:
     return "|".join(parts)
 
 
+def _starter_keys(starters, roster_keys: set[str]) -> dict[str, Any]:
+    """Map a projected starter onto the roster, including Jr. and similar suffixes."""
+    found: dict[str, Any] = {}
+    used: set[str] = set()
+    for starter in starters:
+        for key in lookup_keys(starter.name):
+            if key in roster_keys and key not in used:
+                found[key] = starter
+                used.add(key)
+                break
+            matches = [
+                roster_key
+                for roster_key in roster_keys
+                if roster_key not in used and key in lookup_keys(roster_key)
+            ]
+            if len(matches) == 1:
+                found[matches[0]] = starter
+                used.add(matches[0])
+                break
+    return found
+
+
 def _side_locks(minutes: dict[str, float], rows: list[dict[str, Any]]) -> dict[str, float]:
     keys = {row["key"] for row in rows}
     return {key: float(value) for key, value in minutes.items() if key in keys}
 
 
 async def _game_odds(detail) -> dict[str, Any]:
-    game_date = _et_date(detail.game_date) or _et_date(detail.kickoff)
+    game_date = slate_et_date(detail)
     today = datetime.now(ET).date().isoformat()
     books: dict[str, dict[str, Any]] = {}
     as_of = None
@@ -329,6 +460,7 @@ def _latest_payload(book) -> dict[str, Any]:
 
 def _market_from_odds(odds: dict[str, Any], detail) -> dict[str, float | None]:
     preferred = ["draftkings", "fanduel", "pinnacle", *odds["by_book"].keys()]
+    partial = {"margin": None, "total": None}
     for book in preferred:
         row = odds["by_book"].get(book)
         if not row:
@@ -337,9 +469,16 @@ def _market_from_odds(odds: dict[str, Any], detail) -> dict[str, float | None]:
         if row.get("home_spread") is not None:
             margin = -float(row["home_spread"])
         total = row.get("total") if row.get("total") is not None else row.get("game_total")
-        if margin is not None or total is not None:
-            return {"margin": margin, "total": None if total is None else float(total)}
-    return {"margin": None, "total": None}
+        packed = {
+            "margin": margin,
+            "total": None if total is None else float(total),
+        }
+        if packed["margin"] is not None and packed["total"] is not None:
+            return packed
+        if partial["margin"] is None and partial["total"] is None:
+            if packed["margin"] is not None or packed["total"] is not None:
+                partial = packed
+    return partial
 
 
 def _game_line_quotes(payload, book, score_targeted) -> list[dict[str, Any]]:
@@ -355,6 +494,7 @@ def _game_line_quotes(payload, book, score_targeted) -> list[dict[str, Any]]:
                 "kind": "spread",
                 "side": "home",
                 "line": -float(row["home_spread"]),
+                "book_line": float(row["home_spread"]),
                 "american": row["home_spread_price"],
                 "book": book,
             }
@@ -365,6 +505,7 @@ def _game_line_quotes(payload, book, score_targeted) -> list[dict[str, Any]]:
                 "kind": "spread",
                 "side": "away",
                 "line": -float(row["away_spread"]),
+                "book_line": float(row["away_spread"]),
                 "american": row["away_spread_price"],
                 "book": book,
             }
@@ -482,4 +623,4 @@ def lineup_changed(payload: dict[str, Any], minutes: dict[str, float]) -> bool:
 
 
 def out_keys(setup: GameSetup) -> set[str]:
-    return {player.key for player in setup.players if player.minutes <= 0}
+    return {player.key for player in setup.players if player.out}

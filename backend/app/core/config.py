@@ -54,7 +54,10 @@ try:
 except ValueError:
     ODDS_API_TIMEOUT_SECONDS = 3.0
 
-_KNOWN_SIMULATION_ENGINES = frozenset({"off", "placeholder"})
+_KNOWN_SIMULATION_ENGINES = frozenset({"off", "placeholder", "nba_v1"})
+SIMULATION_ENGINE_URL = (
+    os.environ.get("SIMULATION_ENGINE_URL") or "http://127.0.0.1:8200"
+).rstrip("/")
 
 
 def parse_simulation_engine(raw: str | None) -> str:

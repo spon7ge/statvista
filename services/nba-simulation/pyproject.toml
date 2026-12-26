@@ -1,0 +1,5 @@
+# src/paths.py finds the project folder by looking for this file. Keep it here.
+[project]
+name = "nba-game-simulation"
+version = "1.0.0"
+requires-python = ">=3.12"

@@ -161,6 +161,50 @@ def test_fake_engine_passes_through_service() -> None:
     assert result["box_score"]
 
 
+def test_cache_key_changes_with_market_date_and_engine_version() -> None:
+    from app.domains.nba.simulation.service import _cache_key
+
+    engine = FakeEngine()
+    setup = _setup_from_rotation()
+    base = GameSetup(
+        event_id=setup.event_id,
+        away_abbrev=setup.away_abbrev,
+        home_abbrev=setup.home_abbrev,
+        players=setup.players,
+        game_date="2026-12-25",
+        market_margin=4.5,
+        market_total=219.5,
+    )
+    first = _cache_key(base, engine, 20, "a")
+    moved = GameSetup(
+        event_id=base.event_id,
+        away_abbrev=base.away_abbrev,
+        home_abbrev=base.home_abbrev,
+        players=base.players,
+        game_date=base.game_date,
+        market_margin=6.5,
+        market_total=base.market_total,
+    )
+    assert _cache_key(moved, engine, 20, "a") != first
+    later = GameSetup(
+        event_id=base.event_id,
+        away_abbrev=base.away_abbrev,
+        home_abbrev=base.home_abbrev,
+        players=base.players,
+        game_date="2026-12-26",
+        market_margin=base.market_margin,
+        market_total=base.market_total,
+    )
+    assert _cache_key(later, engine, 20, "a") != first
+    engine.version = "other"
+    assert _cache_key(base, engine, 20, "a") != first
+    engine.version = "v1"
+    engine.data_date = "2026-12-13"
+    dated = _cache_key(base, engine, 20, "a")
+    engine.data_date = "2026-12-25"
+    assert _cache_key(base, engine, 20, "a") != dated
+
+
 def test_switching_books_does_not_call_the_engine_again() -> None:
     clear_simulation_cache()
     engine = FakeEngine()

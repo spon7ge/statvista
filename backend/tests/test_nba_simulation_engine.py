@@ -83,6 +83,7 @@ def test_parse_simulation_engine_defaults_to_off() -> None:
     assert parse_simulation_engine("") == "off"
     assert parse_simulation_engine("off") == "off"
     assert parse_simulation_engine("placeholder") == "placeholder"
+    assert parse_simulation_engine("nba_v1") == "nba_v1"
 
 
 def test_parse_simulation_engine_rejects_unknown() -> None:
@@ -93,6 +94,17 @@ def test_parse_simulation_engine_rejects_unknown() -> None:
 def test_load_engine_off_returns_none(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("app.domains.nba.simulation.service.SIMULATION_ENGINE", "off")
     assert load_engine() is None
+
+
+def test_load_engine_nba_v1_starts_when_the_service_is_down(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("app.domains.nba.simulation.service.SIMULATION_ENGINE", "nba_v1")
+    monkeypatch.setenv("SIMULATION_ENGINE_URL", "http://127.0.0.1:1")
+    engine = load_engine()
+    assert engine is not None
+    assert engine.name == "nba_v1"
+    assert engine.is_placeholder is False
 
 
 def test_load_engine_placeholder(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -169,6 +181,66 @@ def test_placeholder_score_target_lands_within_half_point() -> None:
     total = result.team_score.sum(axis=1)
     assert abs(float(margin.mean()) - (-8)) <= 0.5
     assert abs(float(total.mean()) - 228) <= 0.5
+
+
+def test_validate_runs_allows_garbage_time_for_a_bench_player() -> None:
+    engine = PlaceholderEngine()
+    setup = _setup()
+    players = []
+    for player in setup.players:
+        if player.key == "home-9":
+            players.append(PlayerSetup(**{**player.__dict__, "minutes": 0.0, "out": False}))
+        else:
+            players.append(player)
+    setup = GameSetup(
+        event_id=setup.event_id,
+        away_abbrev=setup.away_abbrev,
+        home_abbrev=setup.home_abbrev,
+        players=tuple(players),
+    )
+    result = engine.simulate(setup, runs=20, seed=2)
+    index = result.player_keys.index("home-9")
+    stats = result.player_stats.copy()
+    stats[0, index, 0] = 2
+    scores = result.team_score.copy()
+    scores[0, 1] = int(scores[0, 1]) + 2
+    patched = SimulationRuns(
+        team_score=scores,
+        player_stats=stats,
+        player_keys=result.player_keys,
+        stats=result.stats,
+        player_minutes=np.zeros((20, len(setup.players)), dtype=np.float32),
+    )
+    validate_runs(setup, engine, patched)
+
+
+def test_validate_runs_rejects_stats_for_an_out_player() -> None:
+    engine = PlaceholderEngine()
+    setup = _setup()
+    players = [
+        PlayerSetup(**{**player.__dict__, "minutes": 0.0, "out": True})
+        if player.key == "home-1"
+        else player
+        for player in setup.players
+    ]
+    setup = GameSetup(
+        event_id=setup.event_id,
+        away_abbrev=setup.away_abbrev,
+        home_abbrev=setup.home_abbrev,
+        players=tuple(players),
+    )
+    result = engine.simulate(_setup(), runs=10, seed=1)
+    stats = result.player_stats.copy()
+    index = result.player_keys.index("home-1")
+    stats[:, index, 0] = 4
+    bad = SimulationRuns(
+        team_score=result.team_score,
+        player_stats=stats,
+        player_keys=result.player_keys,
+        stats=result.stats,
+    )
+    with pytest.raises(ValueError, match="out"):
+        validate_runs(setup, engine, bad)
 
 
 def test_validate_runs_rejects_wrong_shape() -> None:

@@ -1,11 +1,22 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import CORS_ORIGINS, SIMULATION_ENGINE
 from app.core.errors import register_exception_handlers
+from app.domains.nba.simulation.precompute import start_precompute_loop
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    start_precompute_loop()
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title="statvista API",
     version="0.3.0",
     description=(
