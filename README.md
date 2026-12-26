@@ -26,7 +26,7 @@ PYTHONPATH=..:. uvicorn app.main:app --reload --port 8000
 
 Games load from public APIs. Props read odds snapshots from Postgres — put `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB` in a repo-root `.env` when you want those boards filled.
 
-NBA simulations stay off until you set `SIMULATION_ENGINE`. To run the real engine locally without Docker:
+NBA simulations stay off until you set `SIMULATION_ENGINE`. [How simulations work](docs/simulations/README.md) explains the whole feature. To run the real engine locally without Docker:
 
 ```bash
 cd services/nba-simulation
