@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   CHROME_PAGE_X,
@@ -24,6 +24,7 @@ import {
   fetchNbaScoreboardByDate,
   fetchNbaSimulationBets,
   fetchNbaSimulationGame,
+  fetchNbaSimulationReady,
   fetchNbaSimulationSetup,
   postNbaSimulation,
   type ApiNbaOddsGame,
@@ -71,7 +72,17 @@ const MARKET_FILTERS = [
   { id: "rebounds", label: "Rebounds" },
   { id: "assists", label: "Assists" },
   { id: "threes", label: "Threes" },
+  { id: "combos", label: "Combos" },
 ] as const;
+const COMBO_STATS = ["pts_rebs", "pts_asts", "rebs_asts", "pts_rebs_asts"];
+const BETS_SHOWN = 8;
+
+type RunRequest = {
+  minutes: Record<string, number>;
+  score: { home_margin: number; total: number } | null;
+};
+
+const DEFAULT_REQUEST: RunRequest = { minutes: {}, score: null };
 
 type UpcomingTeam = {
   abbrev: string;
@@ -198,6 +209,24 @@ function lockedPayload(
   return payload;
 }
 
+/** The API puts the player's name in the bet, and the row already shows it. */
+function betLabel(bet: string, playerName: string | null): string {
+  if (!playerName || !bet.startsWith(`${playerName} `)) return bet;
+  const rest = bet.slice(playerName.length + 1);
+  return rest.charAt(0).toUpperCase() + rest.slice(1);
+}
+
+function runTime(stamp: string): string {
+  const date = new Date(stamp);
+  if (Number.isNaN(date.getTime())) return stamp;
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
 export function SimulationsPage() {
   const [params, setParams] = useSearchParams();
   const gameId = params.get("game");
@@ -219,7 +248,11 @@ export function SimulationsPage() {
   const [run, setRun] = useState<ApiSimulationRun | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
-  const [staleResults, setStaleResults] = useState(false);
+  const [runSeconds, setRunSeconds] = useState(0);
+  // What the results on screen were run with.
+  const [runRequest, setRunRequest] = useState<RunRequest>(DEFAULT_REQUEST);
+  // Goes up on every game change and run, so a late response can be dropped.
+  const runToken = useRef(0);
   const [book, setBook] = useState(rememberedBook);
   const [bets, setBets] = useState<ApiSimulationBets | null>(null);
   const [betsState, setBetsState] = useState<"idle" | "loading" | "ready" | "error">(
@@ -339,12 +372,16 @@ export function SimulationsPage() {
   }, []);
 
   useEffect(() => {
-    if (!gameId) {
-      setSetup(null);
-      return;
-    }
-    let cancelled = false;
+    const token = ++runToken.current;
+    setSetup(null);
     setSetupError(null);
+    setRun(null);
+    setRunError(null);
+    setRunning(false);
+    setBets(null);
+    setBetsState("idle");
+    if (!gameId) return;
+    let cancelled = false;
     fetchNbaSimulationSetup(gameId)
       .then((payload) => {
         if (cancelled) return;
@@ -356,15 +393,24 @@ export function SimulationsPage() {
         setScoreMode("engine");
         setLineupsOpen(false);
         setScoreOpen(false);
-        setRun(null);
-        setBets(null);
-        setBetsState("idle");
-        setStaleResults(false);
-        setRunError(null);
         setShowRoster(false);
+        setBoxMode("average");
+        setGameIndex(0);
+        setShowAllBets(false);
         if (payload.books.length && !payload.books.includes(book)) {
           setBook(payload.books[0]);
         }
+        if (payload.engine.mode === "off") return;
+        fetchNbaSimulationReady(gameId)
+          .then((ready) => {
+            // Pressing Run first moves the token on, and that run wins.
+            if (cancelled || !ready || token !== runToken.current) return;
+            setRunRequest(DEFAULT_REQUEST);
+            setRun(ready);
+          })
+          .catch(() => {
+            // Nothing is ready, so the Run button is the way in.
+          });
       })
       .catch(() => {
         if (!cancelled) setSetupError("Could not load this game.");
@@ -377,6 +423,7 @@ export function SimulationsPage() {
   useEffect(() => {
     if (!run) return;
     let cancelled = false;
+    setBets(null);
     setBetsState("loading");
     fetchNbaSimulationBets(run.run_id, book)
       .then((payload) => {
@@ -386,17 +433,11 @@ export function SimulationsPage() {
         }
       })
       .catch(async (error: Error & { status?: number }) => {
-        if (error.status === 404 && setup && gameId) {
+        if (error.status === 404 && gameId) {
           try {
-            const next = await postNbaSimulation(gameId, {
-              minutes: lockedPayload(setup, minutes, locked),
-              score:
-                scoreMode === "user" ? { home_margin: homeMargin, total } : null,
-            });
-            if (!cancelled) {
-              setRun(next);
-              setStaleResults(false);
-            }
+            // The run expired. Repeat it as it was, not with later edits.
+            const next = await postNbaSimulation(gameId, runRequest);
+            if (!cancelled) setRun(next);
             return;
           } catch {
             if (!cancelled) {
@@ -449,6 +490,17 @@ export function SimulationsPage() {
     });
   }, [gameId, games, gamesPerRowCount]);
 
+  useEffect(() => {
+    if (!running) return;
+    const started = Date.now();
+    setRunSeconds(0);
+    const timer = setInterval(
+      () => setRunSeconds(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    return () => clearInterval(timer);
+  }, [running]);
+
   const engineOff = setup?.engine.mode === "off";
   const usesMarket = Boolean(setup?.engine.uses_market_lines);
   const runCount = setup?.engine.runs ?? 10000;
@@ -458,6 +510,12 @@ export function SimulationsPage() {
     (setup.market_margin == null || setup.market_total == null) &&
     scoreMode !== "user";
   const changes = setup ? changeCount(setup, minutes) : 0;
+  const request: RunRequest = {
+    minutes: setup ? lockedPayload(setup, minutes, locked) : {},
+    score: scoreMode === "user" ? { home_margin: homeMargin, total } : null,
+  };
+  const staleResults =
+    run != null && JSON.stringify(request) !== JSON.stringify(runRequest);
   const books = (setup?.books ?? []).filter(
     (name) =>
       name !== "underdog" && NBA_BOOK_CHIP_ORDER.includes(name as never),
@@ -465,10 +523,6 @@ export function SimulationsPage() {
 
   function selectGame(id: string) {
     setParams({ game: id });
-  }
-
-  function markEdited() {
-    if (run) setStaleResults(true);
   }
 
   function applyTeamMinutes(
@@ -479,7 +533,6 @@ export function SimulationsPage() {
     if (!setup) return;
     setMinutes(rescaleTeam(setup[side].players, nextMinutes, nextLocked));
     setLocked(nextLocked);
-    markEdited();
   }
 
   function updateMinutes(player: ApiSimulationPlayer, side: "away" | "home", next: number) {
@@ -504,23 +557,22 @@ export function SimulationsPage() {
     setScoreMode("engine");
     setHomeMargin(setup.market_margin ?? 0);
     setTotal(setup.market_total ?? 220);
-    setStaleResults(false);
   }
 
   async function runGames() {
     if (!gameId || !setup || engineOff) return;
+    const token = ++runToken.current;
     setRunning(true);
     setRunError(null);
     try {
-      const payload = await postNbaSimulation(gameId, {
-        minutes: lockedPayload(setup, minutes, locked),
-        score: scoreMode === "user" ? { home_margin: homeMargin, total } : null,
-      });
+      const payload = await postNbaSimulation(gameId, request);
+      if (token !== runToken.current) return;
+      setRunRequest(request);
       setRun(payload);
-      setStaleResults(false);
       setBoxMode("average");
       setGameIndex(0);
     } catch (error) {
+      if (token !== runToken.current) return;
       const status = (error as Error & { status?: number }).status;
       if (status === 429) {
         setRunError("The simulation is busy. Try again in a moment.");
@@ -534,20 +586,26 @@ export function SimulationsPage() {
         setRunError("The simulation failed. Try again.");
       }
     } finally {
-      setRunning(false);
+      if (token === runToken.current) setRunning(false);
     }
   }
 
-  const visibleBets = useMemo(() => {
+  const filteredBets = useMemo(() => {
     const rows = bets?.bets ?? [];
-    const filtered =
-      market === "all"
-        ? rows
-        : market === "game"
-          ? rows.filter((row) => row.kind !== "prop")
-          : rows.filter((row) => row.stat === market);
-    return showAllBets ? filtered : filtered.slice(0, 8);
-  }, [bets, market, showAllBets]);
+    if (market === "all") return rows;
+    if (market === "game") return rows.filter((row) => row.kind !== "prop");
+    if (market === "combos") {
+      return rows.filter((row) => COMBO_STATS.includes(row.stat ?? ""));
+    }
+    return rows.filter((row) => row.stat === market);
+  }, [bets, market]);
+  const visibleBets = showAllBets
+    ? filteredBets
+    : filteredBets.slice(0, BETS_SHOWN);
+  const teamRange =
+    run && boxTeam === "away"
+      ? [run.away_score_p10, run.away_score_p90]
+      : [run?.home_score_p10, run?.home_score_p90];
 
   const boxRows =
     boxMode === "game" && oneGame
@@ -650,6 +708,7 @@ export function SimulationsPage() {
         ) : null}
 
         {setupError ? <p>{setupError}</p> : null}
+        {gameId && !setup && !setupError ? <p>Loading game</p> : null}
 
         {setup ? (
           <>
@@ -702,7 +761,7 @@ export function SimulationsPage() {
                   {engineOff
                     ? "Coming soon"
                     : running
-                      ? "Running…"
+                      ? `Running… ${runSeconds}s`
                       : `Run ${runCount.toLocaleString("en-US")} games`}
                 </button>
               </div>
@@ -827,10 +886,7 @@ export function SimulationsPage() {
                     <button
                       type="button"
                       aria-pressed={scoreMode === "engine"}
-                      onClick={() => {
-                        setScoreMode("engine");
-                        markEdited();
-                      }}
+                      onClick={() => setScoreMode("engine")}
                       className={`min-h-11 rounded-full px-4 ${
                         scoreMode === "engine" ? "bg-c3 text-c1" : "bg-c1"
                       }`}
@@ -840,10 +896,7 @@ export function SimulationsPage() {
                     <button
                       type="button"
                       aria-pressed={scoreMode === "user"}
-                      onClick={() => {
-                        setScoreMode("user");
-                        markEdited();
-                      }}
+                      onClick={() => setScoreMode("user")}
                       className={`min-h-11 rounded-full px-4 ${
                         scoreMode === "user" ? "bg-c3 text-c1" : "bg-c1"
                       }`}
@@ -870,10 +923,9 @@ export function SimulationsPage() {
                             step={0.5}
                             value={homeMargin}
                             aria-label="Winner and margin"
-                            onChange={(event) => {
-                              setHomeMargin(Number(event.target.value));
-                              markEdited();
-                            }}
+                            onChange={(event) =>
+                              setHomeMargin(Number(event.target.value))
+                            }
                             className="h-11 w-full accent-c4"
                           />
                           <span className="text-[14px] text-c3/70">
@@ -895,10 +947,9 @@ export function SimulationsPage() {
                             step={0.5}
                             value={total}
                             aria-label="Total points"
-                            onChange={(event) => {
-                              setTotal(Number(event.target.value));
-                              markEdited();
-                            }}
+                            onChange={(event) =>
+                              setTotal(Number(event.target.value))
+                            }
                             className="h-11 w-full accent-c4"
                           />
                           <span className="text-[14px] text-c3/70">
@@ -966,9 +1017,12 @@ export function SimulationsPage() {
                         ? null
                         : `Market: ${run.market_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.market_margin)}`
                     }
-                    left={`${setup.away.abbrev} by 36`}
-                    mid="Even"
-                    right={`${setup.home.abbrev} by 36`}
+                    mid={0}
+                    labelFor={(value) =>
+                      value === 0
+                        ? "Even"
+                        : `${value < 0 ? setup.away.abbrev : setup.home.abbrev} by ${Math.abs(value)}`
+                    }
                     ariaLabel="Simulated winning margins compared with the market spread"
                     colorFor={(start) =>
                       start >= 0
@@ -988,9 +1042,7 @@ export function SimulationsPage() {
                     marketLabel={
                       run.market_total == null ? null : `Market: ${run.market_total}`
                     }
-                    left="174"
-                    mid="222"
-                    right="270"
+                    labelFor={(value) => `${value}`}
                     ariaLabel="Simulated total points compared with the market total"
                     colorFor={() => "#a69c86"}
                   />
@@ -1149,22 +1201,8 @@ export function SimulationsPage() {
                                 .toFixed(1)}
                             </td>
                             <td className="px-1.5 py-2 text-right text-c3/70">
-                              {boxRows.length && "pts_p10" in boxRows[0]
-                                ? `${Math.round(
-                                    boxRows.reduce(
-                                      (sum, row) =>
-                                        sum +
-                                        ("pts_p10" in row ? row.pts_p10 : 0),
-                                      0,
-                                    ),
-                                  )}–${Math.round(
-                                    boxRows.reduce(
-                                      (sum, row) =>
-                                        sum +
-                                        ("pts_p90" in row ? row.pts_p90 : 0),
-                                      0,
-                                    ),
-                                  )}`
+                              {teamRange[0] != null && teamRange[1] != null
+                                ? `${Math.round(teamRange[0])}–${Math.round(teamRange[1])}`
                                 : "—"}
                             </td>
                           </tr>
@@ -1276,12 +1314,16 @@ export function SimulationsPage() {
                       only rates player props.
                     </p>
                   ) : null}
+                  {betsState === "loading" ? <p>Loading odds</p> : null}
                   {betsState === "error" ? <p>No odds yet</p> : null}
                   {!bets?.stale &&
                   betsState === "ready" &&
                   bets &&
                   bets.bets.length === 0 ? (
                     <p>No positive-EV bets</p>
+                  ) : null}
+                  {bets?.bets.length && filteredBets.length === 0 ? (
+                    <p>No positive-EV bets in this market</p>
                   ) : null}
                   {visibleBets.length ? (
                     <div className="overflow-x-auto">
@@ -1315,12 +1357,25 @@ export function SimulationsPage() {
                                   {row.player_name ??
                                     `${setup.away.abbrev} at ${setup.home.abbrev}`}
                                 </span>
-                                <span className="block font-semibold">{row.bet}</span>
+                                <span className="block font-semibold">
+                                  {betLabel(row.bet, row.player_name)}
+                                </span>
                               </th>
                               <td className="px-1.5 py-2 text-right">
-                                <span className="inline-block min-w-[62px] rounded-full bg-[#12362a] px-2 py-0.5 text-center font-semibold text-[#6fe3b0]">
+                                <span
+                                  className={`inline-block min-w-[62px] rounded-full px-2 py-0.5 text-center font-semibold ${
+                                    row.ev > (row.ev_error ?? 0)
+                                      ? "bg-[#12362a] text-[#6fe3b0]"
+                                      : "bg-c1 text-c3/70"
+                                  }`}
+                                >
                                   +{(row.ev * 100).toFixed(1)}%
                                 </span>
+                                {row.ev_error ? (
+                                  <span className="block pt-0.5 text-[14px] text-c3/70">
+                                    ±{(row.ev_error * 100).toFixed(1)}
+                                  </span>
+                                ) : null}
                               </td>
                               <td className="px-1.5 py-2 text-right">
                                 {formatAmericanOdds(row.american)}
@@ -1341,18 +1396,25 @@ export function SimulationsPage() {
                       </table>
                     </div>
                   ) : null}
-                  {(bets?.bets.length ?? 0) > 8 ? (
+                  {visibleBets.some((row) => row.ev_error) ? (
+                    <p className="mt-2 text-[14px] text-c3/70">
+                      ± is the random error from running a limited number of games.
+                      Bets in green clear it. It doesn't cover mistakes in the
+                      model itself.
+                    </p>
+                  ) : null}
+                  {filteredBets.length > BETS_SHOWN ? (
                     <button
                       type="button"
                       onClick={() => setShowAllBets((open) => !open)}
                       className="mt-2 min-h-11 font-medium text-c4"
                     >
-                      {showAllBets ? "Show fewer" : `Show all ${bets?.bets.length}`}
+                      {showAllBets ? "Show fewer" : `Show all ${filteredBets.length}`}
                     </button>
                   ) : null}
                   <p className="mt-3 text-[14px] text-c3/70">
-                    Run {run.as_of}
-                    {run.odds_as_of ? ` · Odds ${run.odds_as_of}` : ""}
+                    Run {runTime(run.as_of)}
+                    {run.odds_as_of ? ` · Odds ${runTime(run.odds_as_of)}` : ""}
                     {run.data_date ? (
                       <>
                         {" · "}
@@ -1421,9 +1483,8 @@ function HistogramCard({
   bins,
   market,
   marketLabel,
-  left,
   mid,
-  right,
+  labelFor,
   ariaLabel,
   colorFor,
 }: {
@@ -1432,17 +1493,21 @@ function HistogramCard({
   bins: { start: number; end: number; count: number }[];
   market: number | null;
   marketLabel: string | null;
-  left: string;
-  mid: string;
-  right: string;
+  /** Value to label between the two ends. Defaults to the middle of the range. */
+  mid?: number;
+  labelFor: (value: number) => string;
   ariaLabel: string;
   colorFor: (start: number) => string;
 }) {
   const max = Math.max(...bins.map((bin) => bin.count), 1);
   const min = bins[0]?.start ?? 0;
   const maxEdge = bins[bins.length - 1]?.end ?? 1;
+  const position = (value: number) =>
+    ((value - min) / Math.max(maxEdge - min, 1)) * 100;
   const marker =
-    market == null ? null : ((market - min) / Math.max(maxEdge - min, 1)) * 100;
+    market == null || market < min || market > maxEdge ? null : position(market);
+  const midValue = mid ?? Math.round((min + maxEdge) / 2);
+  const midPosition = position(midValue);
   return (
     <section className="game-section min-w-0 rounded-[16px] bg-c2 p-4">
       <div className="flex flex-wrap justify-between gap-2">
@@ -1474,7 +1539,7 @@ function HistogramCard({
             {marketLabel ? (
               <span
                 className="absolute -top-6 -translate-x-1/2 whitespace-nowrap text-[14px]"
-                style={{ left: `${marker}%` }}
+                style={{ left: `${Math.min(Math.max(marker, 22), 78)}%` }}
               >
                 {marketLabel}
               </span>
@@ -1482,10 +1547,17 @@ function HistogramCard({
           </>
         ) : null}
       </div>
-      <div className="mt-1 flex justify-between text-[14px] text-c3/70">
-        <span>{left}</span>
-        <span>{mid}</span>
-        <span>{right}</span>
+      <div className="relative mt-1 flex justify-between text-[14px] text-c3/70">
+        <span>{labelFor(min)}</span>
+        {midPosition > 30 && midPosition < 70 ? (
+          <span
+            className="absolute -translate-x-1/2"
+            style={{ left: `${midPosition}%` }}
+          >
+            {labelFor(midValue)}
+          </span>
+        ) : null}
+        <span>{labelFor(maxEdge)}</span>
       </div>
     </section>
   );

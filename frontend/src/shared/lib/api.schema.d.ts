@@ -483,6 +483,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nba/simulations/{espn_event_id}/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nba Simulation Ready
+         * @description The finished default run for a game, or null. Never starts a simulation.
+         */
+        get: operations["nba_simulation_ready_api_nba_simulations__espn_event_id__ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nba/simulations/{espn_event_id}/setup": {
         parameters: {
             query?: never;
@@ -4408,6 +4428,11 @@ export interface components {
             book: string;
             /** Ev */
             ev: number;
+            /**
+             * Ev Error
+             * @default 0
+             */
+            ev_error: number;
             /** Implied */
             implied: number;
             /** Kind */
@@ -4514,6 +4539,10 @@ export interface components {
             as_of: string;
             /** Away Score */
             away_score: number;
+            /** Away Score P10 */
+            away_score_p10: number | null;
+            /** Away Score P90 */
+            away_score_p90: number | null;
             /** Away Win Pct */
             away_win_pct: number;
             /** Box Score */
@@ -4532,6 +4561,10 @@ export interface components {
             home_margin: number;
             /** Home Score */
             home_score: number;
+            /** Home Score P10 */
+            home_score_p10: number | null;
+            /** Home Score P90 */
+            home_score_p90: number | null;
             /** Home Win Pct */
             home_win_pct: number;
             /**
@@ -6216,6 +6249,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SimulationRunResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    nba_simulation_ready_api_nba_simulations__espn_event_id__ready_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                espn_event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationRunResponse"] | null;
                 };
             };
             /** @description Validation Error */

@@ -38,6 +38,7 @@ from app.domains.nba.simulation.assemble import (
     out_keys,
     quotes_for_book,
 )
+from app.domains.nba.simulation.engine import GameSetup, SimulationEngine
 from app.domains.nba.simulation.freshness import apply_data_freshness
 from app.domains.nba.simulation.bets import price_bets
 from app.domains.nba.simulation.schemas import (
@@ -462,6 +463,45 @@ async def nba_simulation_run(
             raise
         finally:
             _SIM_INFLIGHT.pop(inflight_key, None)
+    return await _run_response(summary, setup, payload, engine, body.minutes)
+
+
+@router.get(
+    "/nba/simulations/{espn_event_id}/ready",
+    response_model=SimulationRunResponse | None,
+)
+async def nba_simulation_ready(
+    espn_event_id: str, response: Response
+) -> SimulationRunResponse | None:
+    """The finished default run for a game, or null. Never starts a simulation."""
+    response.headers["Cache-Control"] = "no-store"
+    if not is_valid_espn_event_id(espn_event_id):
+        raise HTTPException(status_code=404, detail="Game not found", headers=_NO_STORE)
+    engine = load_engine()
+    if engine is None:
+        return None
+    try:
+        setup, payload = await build_run_setup(espn_event_id, {}, None)
+    except SimulationError as exc:
+        raise _sim_http(exc) from exc
+    summary = cached_run(
+        setup,
+        engine=engine,
+        runs=int(getattr(engine, "default_runs", DEFAULT_RUNS)),
+        lineup_token=payload["_lineup_token"],
+    )
+    if summary is None:
+        return None
+    return await _run_response(summary, setup, payload, engine, {})
+
+
+async def _run_response(
+    summary: dict,
+    setup: GameSetup,
+    payload: dict,
+    engine: SimulationEngine,
+    minutes: dict[str, float],
+) -> SimulationRunResponse:
     market_margin = payload.get("market_margin")
     market_total = payload.get("market_total")
     stored = get_run(summary["run_id"])
@@ -481,7 +521,7 @@ async def nba_simulation_run(
         "over_pct": over,
         "market_margin": market_margin,
         "market_total": market_total,
-        "lineup_changed": lineup_changed(payload, body.minutes),
+        "lineup_changed": lineup_changed(payload, minutes),
         "odds_as_of": payload["_odds"].get("as_of"),
         "data_stale": info.get("data_stale", False),
     }

@@ -416,3 +416,16 @@ def test_stale_book_is_left_out_of_best_price() -> None:
         away_abbrev="NYK",
     )
     assert rows[0]["best_price"]["book"] == "draftkings"
+
+
+def test_ev_error_matches_repeated_samples() -> None:
+    from app.domains.nba.simulation.bets import ev_error
+
+    decimal = american_to_decimal(-110)
+    rng = np.random.default_rng(1)
+    wins = rng.binomial(10_000, 0.53, size=4_000) / 10_000
+    samples = [expected_value(win=w, loss=1 - w, decimal_odds=decimal) for w in wins]
+    error = ev_error(win=0.53, loss=0.47, decimal_odds=decimal, games=10_000)
+    assert abs(error - 1.96 * float(np.std(samples))) < 0.001
+    # A push returns the stake, so more pushes mean less swing.
+    assert ev_error(win=0.4, loss=0.4, decimal_odds=decimal, games=10_000) < error

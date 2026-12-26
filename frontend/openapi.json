@@ -16013,6 +16013,11 @@
             "title": "Ev",
             "type": "number"
           },
+          "ev_error": {
+            "default": 0.0,
+            "title": "Ev Error",
+            "type": "number"
+          },
           "implied": {
             "title": "Implied",
             "type": "number"
@@ -16083,6 +16088,7 @@
           "book",
           "american",
           "ev",
+          "ev_error",
           "simulated",
           "implied",
           "best_price"
@@ -16309,6 +16315,28 @@
             "title": "Away Score",
             "type": "number"
           },
+          "away_score_p10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Score P10"
+          },
+          "away_score_p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Score P90"
+          },
           "away_win_pct": {
             "title": "Away Win Pct",
             "type": "number"
@@ -16357,6 +16385,28 @@
           "home_score": {
             "title": "Home Score",
             "type": "number"
+          },
+          "home_score_p10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Score P10"
+          },
+          "home_score_p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Score P90"
           },
           "home_win_pct": {
             "title": "Home Win Pct",
@@ -16458,6 +16508,10 @@
           "setup",
           "away_score",
           "home_score",
+          "away_score_p10",
+          "away_score_p90",
+          "home_score_p10",
+          "home_score_p90",
           "away_win_pct",
           "home_win_pct",
           "home_margin",
@@ -21451,6 +21505,57 @@
           }
         },
         "summary": "Nba Simulation Run",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
+    "/api/nba/simulations/{espn_event_id}/ready": {
+      "get": {
+        "description": "The finished default run for a game, or null. Never starts a simulation.",
+        "operationId": "nba_simulation_ready_api_nba_simulations__espn_event_id__ready_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "espn_event_id",
+            "required": true,
+            "schema": {
+              "title": "Espn Event Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SimulationRunResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Nba Simulation Ready Api Nba Simulations  Espn Event Id  Ready Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Nba Simulation Ready",
         "tags": [
           "nba"
         ]

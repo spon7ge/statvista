@@ -28,6 +28,13 @@ def expected_value(*, win: float, loss: float, decimal_odds: float) -> float:
     return win * (decimal_odds - 1) - loss
 
 
+def ev_error(*, win: float, loss: float, decimal_odds: float, games: int) -> float:
+    """95% margin on EV from the number of simulated games. Not model error."""
+    ev = expected_value(win=win, loss=loss, decimal_odds=decimal_odds)
+    variance = win * (decimal_odds - 1) ** 2 + loss - ev**2
+    return 1.96 * (max(variance, 0.0) / max(games, 1)) ** 0.5
+
+
 def settle_line(values: np.ndarray, *, line: float, side: str) -> tuple[float, float, float]:
     if side == "under":
         wins = values < line
@@ -100,6 +107,9 @@ def price_bets(
                 "book": book,
                 "american": american,
                 "ev": ev,
+                "ev_error": ev_error(
+                    win=win, loss=loss, decimal_odds=decimal, games=len(values)
+                ),
                 "simulated": win / decided,
                 "implied": 1 / decimal,
                 "win": win,

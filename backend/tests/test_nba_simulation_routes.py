@@ -241,3 +241,71 @@ def test_tomorrow_game_without_props_still_returns_game_lines(monkeypatch) -> No
     assert body["props_unavailable"] is True
     assert body["props_message"] == "Player props for this game aren't available yet."
     assert any(row["kind"] == "total" for row in body["bets"])
+
+
+def test_ready_returns_a_finished_run_and_never_simulates(monkeypatch) -> None:
+    from app.domains.nba import routes as nba_routes
+    from app.domains.nba.simulation.engine import GameSetup, PlayerSetup
+    from app.domains.nba.simulation.service import clear_simulation_cache
+
+    monkeypatch.setattr(
+        "app.domains.nba.simulation.service.SIMULATION_ENGINE", "placeholder"
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.simulation.placeholder.PlaceholderEngine.default_runs", 200
+    )
+    clear_simulation_cache()
+    setup = GameSetup(
+        event_id="401810001",
+        away_abbrev="NYK",
+        home_abbrev="BOS",
+        players=tuple(
+            PlayerSetup(
+                key=f"{side}-1",
+                name=side,
+                position="G",
+                starter=True,
+                minutes=36.0,
+                team=side,
+                season_minutes=36.0,
+                season={"points": 25.0, "rebounds": 5.0, "assists": 5.0, "threes": 2.0},
+            )
+            for side in ("away", "home")
+        ),
+        market_margin=4.5,
+        market_total=219.5,
+    )
+
+    async def fake_build(_event_id, _minutes, _score):
+        return setup, {
+            "market_margin": 4.5,
+            "market_total": 219.5,
+            "_lineup_token": "t",
+            "_odds": {"as_of": None},
+            "_away_rows": [],
+            "_home_rows": [],
+        }
+
+    monkeypatch.setattr(nba_routes, "build_run_setup", fake_build)
+    url = "/api/nba/simulations/401810001"
+    try:
+        missing = client.get(f"{url}/ready")
+        assert missing.status_code == 200
+        assert missing.json() is None
+
+        ran = client.post(url, json={"minutes": {}, "score": None}).json()
+        ready = client.get(f"{url}/ready").json()
+        assert ready["run_id"] == ran["run_id"]
+        assert ready["cover_pct"] == ran["cover_pct"]
+        assert ready["home_score_p10"] <= ready["home_score"] <= ready["home_score_p90"]
+    finally:
+        clear_simulation_cache()
+
+
+def test_ready_is_null_when_the_engine_is_off(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.domains.nba.simulation.service.SIMULATION_ENGINE", "off"
+    )
+    response = client.get("/api/nba/simulations/401810001/ready")
+    assert response.status_code == 200
+    assert response.json() is None

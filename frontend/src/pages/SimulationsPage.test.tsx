@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -277,6 +277,7 @@ function defaultHandler(url: string, init?: RequestInit) {
   }
   if (url.includes("/api/nba/odds/today")) return odds;
   if (url.includes("/setup")) return setup;
+  if (url.includes("/ready")) return null;
   if (url.includes("/bets")) return bets;
   if (url.includes("/games/")) return oneGame;
   if (init?.method === "POST") return run;
@@ -299,6 +300,8 @@ function renderPage(path = "/simulations") {
 describe("SimulationsPage", () => {
   beforeEach(() => {
     mockMatchMedia(true);
+    // The chosen book is remembered, so one test can change the next one's book.
+    localStorage.clear();
     mockFetch(defaultHandler);
   });
 
@@ -797,5 +800,157 @@ describe("SimulationsPage", () => {
     const margin = screen.getByRole("heading", { name: /by / });
     expect(bets.closest(".game-section")).not.toBeNull();
     expect(margin.closest(".game-section")).not.toBeNull();
+  });
+
+  it("drops a run that finishes after another game was picked", async () => {
+    const OTHER_ID = "401810002";
+    let finish: (value: unknown) => void = () => {};
+    mockFetch((url, init) => {
+      if (url.includes("/scoreboard/today")) {
+        const [first] = scoreboard.games;
+        return {
+          ...scoreboard,
+          games: [
+            first,
+            {
+              ...first,
+              id: OTHER_ID,
+              espn_event_id: OTHER_ID,
+              away: { id: "13", abbrev: "LAL", name: "Los Angeles Lakers", logo_url: null },
+              home: { id: "7", abbrev: "DEN", name: "Denver Nuggets", logo_url: null },
+            },
+          ],
+        };
+      }
+      if (url.includes(`${OTHER_ID}/setup`)) {
+        return {
+          ...setup,
+          espn_event_id: OTHER_ID,
+          away: { ...setup.away, abbrev: "LAL", name: "Los Angeles" },
+          home: { ...setup.home, abbrev: "DEN", name: "Denver" },
+        };
+      }
+      if (init?.method === "POST") {
+        return new Promise((resolve) => {
+          finish = resolve;
+        });
+      }
+      return defaultHandler(url, init);
+    });
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(screen.getByRole("button", { name: /Running/ })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: /Los Angeles Lakers/ }));
+    expect(
+      await screen.findByRole("button", { name: "Run 10,000 games" }),
+    ).toBeEnabled();
+    await act(async () => finish(run));
+    expect(screen.queryByLabelText("Projected score")).not.toBeInTheDocument();
+  });
+
+  it("shows a finished default run without pressing Run", async () => {
+    mockFetch((url, init) =>
+      url.includes("/ready") ? run : defaultHandler(url, init),
+    );
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(await screen.findByLabelText("Projected score")).toBeInTheDocument();
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    expect(
+      fetchMock.mock.calls.some(
+        (call) => (call[1] as RequestInit | undefined)?.method === "POST",
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps the old-results notice when Reset follows a custom run", async () => {
+    const notice =
+      "You changed the setup. The results below are from your last run.";
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Lineups: projected" }));
+    await user.click(screen.getByRole("button", { name: "Jayson Tatum is in, rule out" }));
+    await user.click(screen.getByRole("button", { name: "Run 10,000 games" }));
+    await screen.findByLabelText("Projected score");
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByText(notice)).toBeInTheDocument();
+  });
+
+  it("labels the charts from their own bars and uses the team's points range", async () => {
+    mockFetch((url, init) =>
+      init?.method === "POST"
+        ? {
+            ...run,
+            home_score_p10: 98,
+            home_score_p90: 126,
+            margin_hist: [
+              { start: -48, end: 0, count: 10 },
+              { start: 0, end: 51, count: 20 },
+            ],
+            total_hist: [
+              { start: 160, end: 220, count: 12 },
+              { start: 220, end: 280, count: 18 },
+            ],
+          }
+        : defaultHandler(url, init),
+    );
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    for (const label of ["NYK by 48", "Even", "BOS by 51", "160", "220", "280"]) {
+      expect(await screen.findByText(label)).toBeInTheDocument();
+    }
+    expect(screen.getByText("98–126")).toBeInTheDocument();
+  });
+
+  it("only highlights bets that clear the margin of error, and filters combos", async () => {
+    const [bet] = bets.bets;
+    mockFetch((url, init) =>
+      url.includes("/bets")
+        ? {
+            ...bets,
+            bets: [
+              { ...bet, ev_error: 0.019 },
+              {
+                ...bet,
+                bet: "OG Anunoby over 20.5 pts rebs",
+                stat: "pts_rebs",
+                line: 20.5,
+                ev: 0.012,
+                ev_error: 0.019,
+              },
+            ],
+          }
+        : defaultHandler(url, init),
+    );
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    expect(await screen.findByText("+10.8%")).toHaveClass("text-[#6fe3b0]");
+    expect(screen.getByText("+1.2%")).not.toHaveClass("text-[#6fe3b0]");
+    expect(screen.getAllByText("±1.9")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Combos" }));
+    expect(screen.getByText("Over 20.5 pts rebs")).toBeInTheDocument();
+    expect(screen.queryByText("Under 16.5 points")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Rebounds" }));
+    expect(
+      screen.getByText("No positive-EV bets in this market"),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the last book's bets while the next book loads", async () => {
+    mockFetch((url, init) =>
+      url.includes("book=fanduel")
+        ? new Promise(() => {})
+        : defaultHandler(url, init),
+    );
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Run 10,000 games" }));
+    await screen.findByText("Under 16.5 points");
+    await user.click(screen.getByRole("button", { name: /FanDuel/ }));
+    expect(screen.getByText("Loading odds")).toBeInTheDocument();
+    expect(screen.queryByText("Under 16.5 points")).not.toBeInTheDocument();
   });
 });

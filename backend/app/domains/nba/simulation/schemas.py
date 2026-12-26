@@ -100,6 +100,10 @@ class SimulationRunResponse(BaseModel):
     setup: dict
     away_score: float
     home_score: float
+    away_score_p10: float | None = None
+    away_score_p90: float | None = None
+    home_score_p10: float | None = None
+    home_score_p90: float | None = None
     away_win_pct: float
     home_win_pct: float
     home_margin: float
@@ -139,6 +143,7 @@ class SimulationBetRow(BaseModel):
     book: str
     american: int
     ev: float
+    ev_error: float = 0.0
     simulated: float
     implied: float
     best_price: BestPrice

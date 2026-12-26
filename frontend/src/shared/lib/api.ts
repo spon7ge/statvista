@@ -347,6 +347,10 @@ export type ApiSimulationRun = {
   setup: { event_id: string; minutes: Record<string, number>; score: { home_margin: number; total: number } | null };
   away_score: number;
   home_score: number;
+  away_score_p10?: number | null;
+  away_score_p90?: number | null;
+  home_score_p10?: number | null;
+  home_score_p90?: number | null;
   away_win_pct: number;
   home_win_pct: number;
   home_margin: number;
@@ -388,6 +392,8 @@ export type ApiSimulationBet = {
   book: string;
   american: number;
   ev: number;
+  /** 95% margin on EV from the number of simulated games. */
+  ev_error?: number;
   simulated: number;
   implied: number;
   best_price: { book: string; american: number };
@@ -442,6 +448,17 @@ export async function fetchNbaSimulationSetup(
     { headers: { Accept: "application/json" }, cache: "no-store" },
   );
   return readApi(res, "Simulation setup");
+}
+
+/** The finished default run, or null when nobody has run this game yet. */
+export async function fetchNbaSimulationReady(
+  espnEventId: string,
+): Promise<ApiSimulationRun | null> {
+  const res = await fetch(
+    `${API_BASE}/api/nba/simulations/${encodeURIComponent(espnEventId)}/ready`,
+    { headers: { Accept: "application/json" }, cache: "no-store" },
+  );
+  return readApi(res, "Ready simulation");
 }
 
 export async function postNbaSimulation(
