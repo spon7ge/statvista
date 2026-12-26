@@ -133,6 +133,17 @@ class _Team:
         self.rotation = rotation.copy()
         self.ids = list(rotation.index)
         self.projected = rotation["proj_min"].to_numpy(dtype=float)
+        self.minutes_plan = None
+        self.starters = (
+            rotation["starter"].to_numpy(dtype=bool)
+            if "starter" in rotation.columns
+            else np.zeros(len(self.ids), dtype=bool)
+        )
+        self.min_caps = (
+            pd.to_numeric(rotation["min_cap"], errors="coerce").to_numpy(dtype=float)
+            if "min_cap" in rotation.columns
+            else None
+        )
         self.models = (usage, assists, rebounds)
         self.scoring = scoring
         self.rate_posterior = scoring.rate_posterior(self.ids, before)
@@ -564,9 +575,7 @@ class SimulateGame:
 
     def _minute_caps(self, team):
         """Per-player minute ceilings from the rotation sheet, if present."""
-        if "min_cap" not in team.rotation.columns:
-            return None
-        return team.rotation["min_cap"].reindex(team.ids)
+        return team.min_caps
 
     def _draw_minutes(self, side, team, sample_minutes):
         """One simulation's minutes in team.ids order.
@@ -575,11 +584,6 @@ class SimulateGame:
         The game itself flips them if a lead in the last six minutes reaches
         blowout_lead.
         """
-        team.starters = (
-            team.rotation["starter"].to_numpy(dtype=bool)
-            if "starter" in team.rotation.columns
-            else np.zeros(len(team.ids), dtype=bool)
-        )
         team.blowout_minutes = sample_minutes is None and self.blowout_rate > 0
         if sample_minutes is not None:
             drawn = sample_minutes(side, team.ids, team.projected, self.rng)
@@ -587,8 +591,9 @@ class SimulateGame:
             return _apply_locked_minutes(
                 team.base_minutes, team.ids, getattr(team, "locked_minutes", None)
             )
-        drawn = self.minutes_distribution.sample(team.rotation, self.rng)
-        drawn = drawn.reindex(team.ids).to_numpy(dtype=float)
+        if team.minutes_plan is None:
+            team.minutes_plan = self.minutes_distribution.plan(team.rotation)
+        drawn = self.minutes_distribution.draw(team.minutes_plan, self.rng)
         team.base_minutes = drawn
         if team.blowout_minutes:
             drawn = blowout_shift(
@@ -778,15 +783,17 @@ class SimulateGame:
             i = offense.pick(self.rng)
             r = offense.rates[i]
             pull = self._margin_pull(offense, defense)
+            make_shift = None
             if shift is not None or pull:
-                shift2 = (shift[0] if shift is not None else 0.0) + pull
-                shift3 = (shift[1] if shift is not None else 0.0) + pull
-                r = self.scoring.shifted_rates(r, shift2, shift3)
+                make_shift = (
+                    (shift[0] if shift is not None else 0.0) + pull,
+                    (shift[1] if shift is not None else 0.0) + pull,
+                )
             if play == "foul":
                 outcome, shot, stats = self.scoring.simulate_free_throws(r, self.rng)
             else:
                 outcome, shot, stats = self.scoring.simulate_play(
-                    r, self.rng, three=play == "three"
+                    r, self.rng, three=play == "three", shift=make_shift
                 )
             play = None
             offense.box[i].update(stats)

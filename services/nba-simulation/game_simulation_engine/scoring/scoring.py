@@ -1,3 +1,4 @@
+import math
 import warnings
 from typing import NamedTuple
 
@@ -204,6 +205,13 @@ def _expit(x):
     return 1.0 / (1.0 + np.exp(-np.clip(x, -60.0, 60.0)))
 
 
+def _shifted_make(p, shift):
+    """One make rate moved on the logit scale. _expit(_logit(p) + shift) on floats."""
+    p = min(max(p, 1e-6), 1.0 - 1e-6)
+    x = math.log(p) - math.log1p(-p) + shift
+    return 1.0 / (1.0 + math.exp(-min(max(x, -60.0), 60.0)))
+
+
 def _dirichlet_rows(rng, alpha):
     """One Dirichlet draw per row. Zero concentrations stay zero."""
     active = alpha > 0
@@ -229,6 +237,18 @@ def _beta_rows(rng, mean, n):
     return np.where(valid, drawn, mean)
 
 
+class _DrawPlan(NamedTuple):
+    """The parts of a posterior that are the same in every game."""
+
+    alpha: np.ndarray
+    make_mean: np.ndarray
+    valid: np.ndarray
+    a: np.ndarray
+    b: np.ndarray
+    shots: tuple
+    held: tuple
+
+
 class RatePosterior(NamedTuple):
     """Shrunk rates and sample sizes for one team, computed once and drawn per game."""
 
@@ -237,6 +257,7 @@ class RatePosterior(NamedTuple):
     mix_n: np.ndarray
     make_n: np.ndarray
     make_names: tuple
+    plan: _DrawPlan | None = None
 
 
 class Scoring:
@@ -422,12 +443,39 @@ class Scoring:
         attempts = make_n.reindex(list(ids))
         for name in attempts.columns:
             attempts[name] = attempts[name].fillna(self.priors[name])
-        return RatePosterior(
+        posterior = RatePosterior(
             ids,
             aligned,
             mix,
             attempts.to_numpy(dtype=float),
             tuple(attempts.columns),
+        )
+        return posterior._replace(plan=self._draw_plan(posterior)) if ids else posterior
+
+    def _draw_plan(self, posterior):
+        """Unpack one posterior so each game draws from arrays."""
+        means = posterior.rates
+        mix_mean = np.clip(means[list(self.mix)].to_numpy(dtype=float), 0.0, None)
+        if not np.isfinite(mix_mean).all() or np.any(mix_mean.sum(axis=1) <= 0):
+            raise ValueError("play mix is undefined; cannot draw a Dirichlet mix")
+        names = posterior.make_names
+        mean = means[list(names)].to_numpy(dtype=float)
+        n = np.asarray(posterior.make_n, dtype=float)
+        valid = np.isfinite(mean) & np.isfinite(n) & (n > 0) & (mean > 0) & (mean < 1)
+        held_names = [c for c in means.columns if c not in self.mix and c not in names]
+        held = means[held_names].to_numpy(dtype=float).tolist()
+        return _DrawPlan(
+            alpha=mix_mean * posterior.mix_n[:, None],
+            make_mean=mean,
+            valid=valid,
+            a=np.where(valid, mean * n, 1.0),
+            b=np.where(valid, (1.0 - mean) * n, 1.0),
+            shots=tuple(
+                (names.index(f"{shot}_pct"), f"{shot}_pct")
+                for shot in self.shots
+                if f"{shot}_pct" in names
+            ),
+            held=tuple(dict(zip(held_names, row)) for row in held),
         )
 
     def draw_rates(self, posterior, rng, team_shock_sd=None, defense=None):
@@ -453,22 +501,14 @@ class Scoring:
         if not ids:
             return {}
 
-        means = posterior.rates
-        mix_mean = means[list(self.mix)].to_numpy(dtype=float)
-        mix_mean = np.clip(mix_mean, 0.0, None)
-        if not np.isfinite(mix_mean).all() or np.any(mix_mean.sum(axis=1) <= 0):
-            raise ValueError("play mix is undefined; cannot draw a Dirichlet mix")
-        mix = _dirichlet_rows(rng, mix_mean * posterior.mix_n[:, None])
-
-        make_names = posterior.make_names
-        make_mean = means[list(make_names)].to_numpy(dtype=float)
-        drawn_make = _beta_rows(rng, make_mean, posterior.make_n)
+        plan = posterior.plan or self._draw_plan(posterior)
+        mix = _dirichlet_rows(rng, plan.alpha)
+        drawn_make = plan.make_mean.copy()
+        if plan.valid.any():
+            drawn_make = np.where(plan.valid, rng.beta(plan.a, plan.b), drawn_make)
         shock = float(rng.normal(0.0, shock_sd)) if shock_sd > 0 else 0.0
         if shock or defense:
-            for name in (f"{shot}_pct" for shot in self.shots):
-                if name not in make_names:
-                    continue
-                column = make_names.index(name)
+            for column, name in plan.shots:
                 values = drawn_make[:, column]
                 mask = np.isfinite(values) & (values > 0) & (values < 1)
                 if not mask.any():
@@ -476,25 +516,13 @@ class Scoring:
                 shifted = _expit(_logit(values) + shock + defense.get(name, 0.0))
                 drawn_make[:, column] = np.where(mask, shifted, values)
 
-        held_names = [
-            column
-            for column in means.columns
-            if column not in self.mix and column not in make_names
-        ]
-        held = means[held_names].to_numpy(dtype=float) if held_names else None
         out = {}
-        for i, pid in enumerate(ids):
-            row = {column: float(mix[i, j]) for j, column in enumerate(self.mix)}
-            row.update(
-                {name: float(drawn_make[i, j]) for j, name in enumerate(make_names)}
-            )
-            if held is not None:
-                row.update(
-                    {
-                        column: float(held[i, j])
-                        for j, column in enumerate(held_names)
-                    }
-                )
+        for pid, mix_row, make_row, held in zip(
+            ids, mix.tolist(), drawn_make.tolist(), plan.held
+        ):
+            row = dict(zip(self.mix, mix_row))
+            row.update(zip(posterior.make_names, make_row))
+            row.update(held)
             out[pid] = row
         return out
 
@@ -503,7 +531,7 @@ class Scoring:
         shifted = dict(r)
         for shot in self.shots:
             shift = shift3 if POINTS[shot] == 3 else shift2
-            shifted[f"{shot}_pct"] = float(_expit(_logit(r[f"{shot}_pct"]) + shift))
+            shifted[f"{shot}_pct"] = _shifted_make(r[f"{shot}_pct"], shift)
         return shifted
 
     def simulate_free_throws(self, r, rng, n=2):
@@ -512,7 +540,7 @@ class Scoring:
         ftm = int(made.sum())
         return ("ft_made" if made[-1] else "ft_missed"), None, {"pts": ftm, "fta": n, "ftm": ftm}
 
-    def simulate_play(self, r, rng, three=False):
+    def simulate_play(self, r, rng, three=False, shift=None):
         """
         One play by a player with rates r, from for_rotation or from draw_rates.
         Returns (outcome, shot, stats). outcome is "turnover", "made", "missed", "ft_made" or "ft_missed"
@@ -520,6 +548,8 @@ class Scoring:
         for field goals, else None. stats are box score counts.
         three: the play is a three-point attempt, split across three-point shot
         types by the player's own mix, as a team down late must shoot.
+        shift: optional (two-point, three-point) logit shift on the shot taken.
+        Same result as passing shifted_rates, without copying every rate.
         """
         if three:
             threes = [shot for shot in self.shots if POINTS[shot] == 3]
@@ -527,7 +557,7 @@ class Scoring:
             if weights.sum() <= 0:
                 weights = np.ones(len(threes))
             shot = threes[int(rng.choice(len(threes), p=weights / weights.sum()))]
-            return self._shoot(r, shot, rng)
+            return self._shoot(r, shot, rng, shift)
         u = rng.random()
         if u < r["tov"]:
             return "turnover", None, {"tov": 1}
@@ -542,11 +572,14 @@ class Scoring:
             u -= r[shot]
             if u < 0:
                 break
-        return self._shoot(r, shot, rng)
+        return self._shoot(r, shot, rng, shift)
 
-    def _shoot(self, r, shot, rng):
+    def _shoot(self, r, shot, rng, shift=None):
         three = POINTS[shot] == 3
-        made = bool(rng.random() < r[f"{shot}_pct"])
+        pct = r[f"{shot}_pct"]
+        if shift is not None:
+            pct = _shifted_make(pct, shift[1] if three else shift[0])
+        made = bool(rng.random() < pct)
         stats = {"pts": POINTS[shot] * made, "fga": 1, "fgm": int(made), "fg3a": int(three), "fg3m": int(three and made)}
         if made and rng.random() < r["and1_rate"]:
             ft = int(rng.random() < r["ft_pct"])

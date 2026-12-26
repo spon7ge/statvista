@@ -468,3 +468,29 @@ def scale_to_total(minutes, total=240.0, cap=42.0, caps=None):
             break
         result = result + (total - result.sum()) * weight / weight.sum()
     return result
+
+
+def scale_minutes_array(minutes, total=240.0, cap=42.0, caps=None):
+    """scale_to_total on plain arrays, for the per-game loop. Same arithmetic.
+
+    ``caps`` is an array in player order. NaN keeps the default ``cap``.
+    """
+    minutes = np.maximum(np.asarray(minutes, dtype=float), 0.0)
+    ceiling = np.full(len(minutes), float(cap))
+    if caps is not None:
+        ceiling = np.where(np.isnan(caps), ceiling, caps)
+    if float(ceiling[minutes > 0].sum()) < total - 1e-9:
+        raise ValueError("Not enough available players to fill 240 minutes")
+    current = minutes.sum()
+    if current >= total:
+        result = minutes * total / current
+    else:
+        result = np.minimum(minutes, ceiling)
+    while abs(total - result.sum()) > 1e-9 or (result > ceiling + 1e-9).any():
+        result = np.minimum(result, ceiling)
+        weight = result * np.maximum(ceiling - result, 0.0)
+        room = weight.sum()
+        if room == 0:  # everyone with minutes is capped
+            break
+        result = result + (total - result.sum()) * weight / room
+    return result

@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 from game_simulation_engine.minutes.overtime import period_minutes_from_stints
-from game_simulation_engine.minutes.rotations_helper import scale_to_total
+from game_simulation_engine.minutes.rotations_helper import scale_minutes_array
 
 BLOWOUT_MARGIN = 21
 # In-game trigger: a lead this large in the last six minutes of regulation is
@@ -43,18 +43,17 @@ def blowout_shift(
     shifted = shifted.clip(0, 48)
     ceiling = None
     if caps is not None:
-        ceiling = pd.to_numeric(pd.Series(caps), errors="coerce")
-        capped = ceiling.fillna(48.0).to_numpy(dtype=float)
-        shifted = np.minimum(shifted, capped)
-    if np.isclose(shifted.sum(), minutes.sum()) and (
-        ceiling is None
-        or (shifted <= ceiling.fillna(48.0).to_numpy() + 1e-9).all()
+        ceiling = np.asarray(caps, dtype=float)
+        ceiling = np.where(np.isnan(ceiling), 48.0, ceiling)
+        shifted = np.minimum(shifted, ceiling)
+    total = minutes.sum()
+    if np.isclose(shifted.sum(), total) and (
+        ceiling is None or (shifted <= ceiling + 1e-9).all()
     ):
         return shifted
-    scaled = scale_to_total(
-        pd.Series(shifted), total=minutes.sum(), cap=48.0, caps=ceiling
-    )
-    return scaled.to_numpy()
+    # The rescale uses only the 48-minute limit, as it always has here: the caps
+    # used to be matched by player_id against row numbers, so none applied.
+    return scale_minutes_array(shifted, total=total, cap=48.0)
 
 
 def starter_minutes_by_margin(stints, team_games):

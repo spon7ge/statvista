@@ -3,14 +3,25 @@
 import sys
 import types
 from pathlib import Path
+from typing import NamedTuple
 
 import joblib
 import numpy as np
 import pandas as pd
 from game_simulation_engine.minutes.minutes_report import BUCKET_EDGES, BUCKET_NAMES
-from game_simulation_engine.minutes.rotations_helper import scale_to_total
+from game_simulation_engine.minutes.rotations_helper import scale_minutes_array
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+class MinutesPlan(NamedTuple):
+    """One rotation, checked and unpacked once so each game draws from arrays."""
+
+    projected: np.ndarray
+    starter: np.ndarray
+    pools: tuple
+    caps: np.ndarray | None
+    play_prob: np.ndarray | None
 
 
 class MinutesDistribution:
@@ -86,6 +97,9 @@ class MinutesDistribution:
 
     def sample_error(self, starter, predicted_minutes, rng):
         """Draw one residual, with fallbacks for sparse role-bucket cells."""
+        return float(rng.choice(self._pool(starter, predicted_minutes)))
+
+    def _pool(self, starter, predicted_minutes):
         role = "starter" if bool(starter) else "bench"
         bucket = self.bucket(predicted_minutes)
         candidates = [
@@ -94,12 +108,11 @@ class MinutesDistribution:
             self.pools.get((role, None)),
             self.pools[(None, None)],
         ]
-        pool = next(
+        return next(
             values
             for values in candidates
             if values is not None and len(values) >= self.min_pool_size
         )
-        return float(rng.choice(pool))
 
     def sample(self, rotation, rng, script_sd=0.0):
         """Sample one bounded 240-minute regulation allocation.
@@ -113,6 +126,11 @@ class MinutesDistribution:
         the whole starting five together. Independent residuals cannot do this.
         The default 0 keeps the old behaviour. Fit it with minutes_check.script_check.
         """
+        plan = self.plan(rotation)
+        return pd.Series(self.draw(plan, rng, script_sd), index=rotation.index)
+
+    def plan(self, rotation):
+        """Check one rotation and unpack it for draw."""
         required = {"proj_min", "starter"}
         missing = required - set(rotation.columns)
         if missing:
@@ -125,35 +143,50 @@ class MinutesDistribution:
         projected = pd.to_numeric(rotation["proj_min"], errors="raise")
         if not np.isfinite(projected).all() or (projected < 0).any():
             raise ValueError("proj_min must contain finite nonnegative values")
-        dressed = self._draw_dressed(rotation, rng)
-
-        errors = [
-            self.sample_error(starter, prediction, rng)
-            for starter, prediction in zip(rotation["starter"], projected)
-        ]
-        shift = np.zeros(len(projected))
-        if script_sd > 0:
-            starter = rotation["starter"].astype(bool).to_numpy()
-            bench = ~starter & (projected.to_numpy() > 0)
-            if starter.any() and bench.any():
-                z = rng.normal(0.0, script_sd)
-                shift = np.where(starter, z, 0.0) - np.where(bench, z * starter.sum() / bench.sum(), 0.0)
-        sampled = (projected + np.asarray(errors) + shift).clip(lower=0, upper=48)
+        starter = rotation["starter"].astype(bool).to_numpy()
         caps = None
         if "min_cap" in rotation.columns:
-            caps = pd.to_numeric(rotation["min_cap"], errors="coerce")
-            sampled = sampled.where(caps.isna(), sampled.clip(upper=caps))
+            caps = pd.to_numeric(rotation["min_cap"], errors="coerce").to_numpy(dtype=float)
+        play_prob = None
+        if "play_prob" in rotation.columns:
+            chances = pd.to_numeric(rotation["play_prob"], errors="raise")
+            if not chances.between(0, 1).all():
+                raise ValueError("play_prob must be between 0 and 1")
+            play_prob = chances.to_numpy(dtype=float)
+        values = projected.to_numpy(dtype=float)
+        pools = tuple(self._pool(s, p) for s, p in zip(starter, values))
+        return MinutesPlan(values, starter, pools, caps, play_prob)
+
+    def draw(self, plan, rng, script_sd=0.0):
+        """One allocation in the plan's player order. See sample."""
+        projected = plan.projected
+        dressed = self._draw_dressed(plan.play_prob, len(projected), rng)
+        errors = np.array([rng.choice(pool) for pool in plan.pools])
+        shift = np.zeros(len(projected))
+        if script_sd > 0:
+            starter = plan.starter
+            bench = ~starter & (projected > 0)
+            if starter.any() and bench.any():
+                z = rng.normal(0.0, script_sd)
+                shift = np.where(starter, z, 0.0) - np.where(
+                    bench, z * starter.sum() / bench.sum(), 0.0
+                )
+        sampled = np.minimum(np.maximum(projected + errors + shift, 0.0), 48.0)
+        if plan.caps is not None:
+            sampled = np.where(
+                np.isnan(plan.caps), sampled, np.minimum(sampled, plan.caps)
+            )
         sampled[~dressed] = 0.0
 
-        if sampled.gt(0).sum() < 5:
-            order = projected[dressed].sort_values(ascending=False).index
-            for player_id in order:
-                if sampled.at[player_id] <= 0:
-                    sampled.at[player_id] = 1.0
-                if sampled.gt(0).sum() == 5:
+        if (sampled > 0).sum() < 5:
+            for index in np.argsort(-projected, kind="stable"):
+                if not dressed[index]:
+                    continue
+                if sampled[index] <= 0:
+                    sampled[index] = 1.0
+                if (sampled > 0).sum() == 5:
                     break
-
-        return scale_to_total(sampled, total=240.0, cap=48.0, caps=caps)
+        return scale_minutes_array(sampled, total=240.0, cap=48.0, caps=plan.caps)
 
     def summary(self, rotation, n=10_000, seed=None, over=(), script_sd=0.0):
         """Each player's regulation-minute distribution over `n` draws of sample.
@@ -165,7 +198,8 @@ class MinutesDistribution:
         if n < 1:
             raise ValueError("n must be at least 1")
         rng = np.random.default_rng(seed)
-        draws = np.vstack([self.sample(rotation, rng, script_sd).to_numpy() for _ in range(n)])
+        plan = self.plan(rotation)
+        draws = np.vstack([self.draw(plan, rng, script_sd) for _ in range(n)])
         p10, p50, p90 = np.percentile(draws, [10, 50, 90], axis=0)
         table = pd.DataFrame(
             {
@@ -184,20 +218,16 @@ class MinutesDistribution:
         return table
 
     @staticmethod
-    def _draw_dressed(rotation, rng):
+    def _draw_dressed(play_prob, size, rng):
         """True for players who play this simulation. Everyone, without play_prob."""
-        if "play_prob" not in rotation.columns:
-            return pd.Series(True, index=rotation.index)
-        play_prob = pd.to_numeric(rotation["play_prob"], errors="raise")
-        if not play_prob.between(0, 1).all():
-            raise ValueError("play_prob must be between 0 and 1")
-        dressed = pd.Series(
-            rng.random(len(rotation)) < play_prob.to_numpy(), index=rotation.index
-        )
+        if play_prob is None:
+            return np.ones(size, dtype=bool)
+        dressed = rng.random(size) < play_prob
         if dressed.sum() < 5:
             # A team always fields five, so the likeliest scratches suit up.
-            likeliest = play_prob[~dressed].sort_values(ascending=False, kind="stable")
-            dressed[likeliest.index[: 5 - dressed.sum()]] = True
+            scratched = np.flatnonzero(~dressed)
+            likeliest = scratched[np.argsort(-play_prob[scratched], kind="stable")]
+            dressed[likeliest[: 5 - dressed.sum()]] = True
         return dressed
 
     def save(self, path=None):

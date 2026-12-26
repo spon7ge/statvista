@@ -241,7 +241,21 @@ def _news_from_site(
     }
 
 
+def _related_logs(logs: pd.DataFrame, tonight: pd.DataFrame) -> pd.DataFrame:
+    """Log rows that can change tonight's features. The rest of the league cannot.
+
+    Keeps every game of anyone who has played for either team or is on tonight's
+    list, plus their teammates in those games, which team minutes and ranks need.
+    """
+    teams = logs["team_id"].isin(tonight["team_id"])
+    players = set(logs.loc[teams, "player_id"]) | set(tonight["player_id"])
+    theirs = teams | logs["player_id"].isin(players)
+    team_games = pd.MultiIndex.from_frame(logs[["game_id", "team_id"]])
+    return logs[team_games.isin(team_games[theirs.to_numpy()])].reset_index(drop=True)
+
+
 def _predict_minutes(logs, tonight, starters, saved) -> dict[int, float]:
+    logs = _related_logs(logs, tonight)
     live = build_live_features(logs, tonight, starters=starters)
     if "coach_roation_last_10" in saved.feature_names_in_:
         live = live.rename(columns={"coach_rotation_last_10": "coach_roation_last_10"})
