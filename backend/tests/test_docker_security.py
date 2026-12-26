@@ -394,7 +394,9 @@ def test_nginx_sets_cache_gzip_and_security_headers() -> None:
     # would otherwise leave the origin uncompressed.
     assert "gzip_proxied any;" in text
     assert "client_max_body_size 1m;" in text
-    assert "proxy_read_timeout 180s;" in text
+    # nba_v1 waits up to 420s for the engine, plus 20s for a free slot.
+    # 180s cut the Docker page off while a 2,000-run was still going.
+    assert "proxy_read_timeout 450s;" in text
     assert "X-Content-Type-Options" in text
     assert "Referrer-Policy" in text
     assert "X-Frame-Options" in text
