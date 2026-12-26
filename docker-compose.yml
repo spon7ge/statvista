@@ -74,8 +74,8 @@ services:
       context: .
       dockerfile: docker/Dockerfile.simulation
     logging: *logging
-    # Peak measured near 481 MB for one game. 768m leaves room for FastAPI.
-    mem_limit: 768m
+    # Peak measured near 481 MB for one game. 1g leaves room for FastAPI and 10,000-game runs.
+    mem_limit: 1g
     ports:
       - "127.0.0.1:${SIMULATION_PORT:-8200}:8200"
     volumes:

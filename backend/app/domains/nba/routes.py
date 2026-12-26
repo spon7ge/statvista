@@ -51,6 +51,7 @@ from app.domains.nba.simulation.service import (
     DEFAULT_RUNS,
     SimulationError,
     engine_info,
+    cached_run,
     game_box,
     get_run,
     load_engine,
@@ -413,8 +414,15 @@ async def nba_simulation_run(
         f"{espn_event_id}:{sorted(body.minutes.items())}:{body.score}:"
         f"{payload.get('market_margin')}:{payload.get('market_total')}"
     )
+    run_count = int(getattr(engine, "default_runs", DEFAULT_RUNS))
+    # A finished run needs no slot, so it is served even when both are busy.
+    summary = cached_run(
+        setup, engine=engine, runs=run_count, lineup_token=payload["_lineup_token"]
+    )
     existing = _SIM_INFLIGHT.get(inflight_key)
-    if existing is not None:
+    if summary is not None:
+        pass
+    elif existing is not None:
         summary = await existing
     else:
         loop = asyncio.get_running_loop()
@@ -435,7 +443,7 @@ async def nba_simulation_run(
                     run_simulation,
                     setup,
                     engine=engine,
-                    runs=int(getattr(engine, "default_runs", DEFAULT_RUNS)),
+                    runs=run_count,
                     lineup_token=payload["_lineup_token"],
                 )
             except SimulationError as exc:

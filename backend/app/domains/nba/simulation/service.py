@@ -5,9 +5,11 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import threading
 import time
 import uuid
 from collections import OrderedDict
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
@@ -29,13 +31,17 @@ logger = logging.getLogger(__name__)
 TEAM_MINUTES = 240.0
 MAX_PLAYER_MINUTES = 48.0
 ROTATION_SIZE = 10
-RUN_TTL_SECONDS = 30 * 60
+# The cache key holds the lineup, line, engine and data date, so an old entry is
+# never wrong. The limit only frees memory: a 2,000-game run is about 1 MB.
+RUN_TTL_SECONDS = 6 * 60 * 60
 MAX_CACHED_RUNS = 20
 DEFAULT_RUNS = 10_000
 UNAVAILABLE = "Simulations are temporarily unavailable."
 
 _cache: OrderedDict[str, dict[str, Any]] = OrderedDict()
 _by_key: dict[str, str] = {}
+_cache_lock = threading.RLock()
+_key_locks: dict[str, tuple[threading.Lock, int]] = {}
 
 
 class SimulationError(Exception):
@@ -156,6 +162,47 @@ def setup_players(setup: GameSetup) -> list[PlayerSetup]:
     return list(setup.players)
 
 
+def cached_run(
+    setup: GameSetup,
+    *,
+    engine: SimulationEngine,
+    runs: int = DEFAULT_RUNS,
+    lineup_token: str = "",
+) -> dict[str, Any] | None:
+    """The summary of a finished identical run, or None. Never simulates."""
+    return _cached_summary(_cache_key(setup, engine, runs, lineup_token))
+
+
+def _cached_summary(key: str) -> dict[str, Any] | None:
+    with _cache_lock:
+        _evict()
+        existing = _by_key.get(key)
+        if existing is None or existing not in _cache:
+            return None
+        stored = _cache[existing]
+        stored["touched"] = time.monotonic()
+        _cache.move_to_end(existing)
+        return stored["summary"]
+
+
+@contextmanager
+def _one_at_a_time(key: str):
+    """Hold identical runs back so the second one reads the first one's result."""
+    with _cache_lock:
+        lock, waiting = _key_locks.get(key, (threading.Lock(), 0))
+        _key_locks[key] = (lock, waiting + 1)
+    try:
+        with lock:
+            yield
+    finally:
+        with _cache_lock:
+            lock, waiting = _key_locks[key]
+            if waiting <= 1:
+                _key_locks.pop(key)
+            else:
+                _key_locks[key] = (lock, waiting - 1)
+
+
 def run_simulation(
     setup: GameSetup,
     *,
@@ -164,14 +211,21 @@ def run_simulation(
     seed: int | None = None,
     lineup_token: str = "",
 ) -> dict[str, Any]:
-    _evict()
     key = _cache_key(setup, engine, runs, lineup_token)
-    existing = _by_key.get(key)
-    if existing and existing in _cache:
-        stored = _cache[existing]
-        stored["touched"] = time.monotonic()
-        _cache.move_to_end(existing)
-        return stored["summary"]
+    with _one_at_a_time(key):
+        cached = _cached_summary(key)
+        if cached is not None:
+            return cached
+        return _run_uncached(key, setup, engine, runs, seed)
+
+
+def _run_uncached(
+    key: str,
+    setup: GameSetup,
+    engine: SimulationEngine,
+    runs: int,
+    seed: int | None,
+) -> dict[str, Any]:
     resolved_seed = seed if seed is not None else _seed_from_key(key)
     try:
         result = engine.simulate(setup, runs, resolved_seed)
@@ -183,17 +237,19 @@ def run_simulation(
         raise SimulationError("The simulation failed. Try again.", status_code=502) from exc
     run_id = uuid.uuid4().hex
     summary = _summarize(run_id, setup, engine, result)
-    _store(run_id, key, setup, engine, result, summary)
+    with _cache_lock:
+        _store(run_id, key, setup, engine, result, summary)
     return summary
 
 
 def get_run(run_id: str) -> dict[str, Any]:
-    _evict()
-    stored = _cache.get(run_id)
-    if stored is None:
-        raise SimulationError("run not found", status_code=404)
-    stored["touched"] = time.monotonic()
-    return stored
+    with _cache_lock:
+        _evict()
+        stored = _cache.get(run_id)
+        if stored is None:
+            raise SimulationError("run not found", status_code=404)
+        stored["touched"] = time.monotonic()
+        return stored
 
 
 def game_box(run_id: str, n: int) -> dict[str, Any]:

@@ -36,10 +36,10 @@ async def precompute_today() -> None:
             if setup.market_margin is None or setup.market_total is None:
                 continue
             try:
-                await asyncio.wait_for(SIM_SLOTS.acquire(), timeout=0.05)
+                await asyncio.wait_for(SIM_SLOTS.acquire(), timeout=60.0)
             except TimeoutError:
-                logger.info("precompute waiting; a user run holds the slot")
-                return
+                logger.info("precompute skipped %s; user runs hold the slots", event_id)
+                continue
             try:
                 await asyncio.to_thread(
                     run_simulation,

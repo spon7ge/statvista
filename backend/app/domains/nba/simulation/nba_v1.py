@@ -30,7 +30,7 @@ class NbaV1Engine:
     stats = _STATS
     supports_score_target = True
     uses_market_lines = True
-    default_runs = 2_000
+    default_runs = 10_000
     data_date: str | None = None
     data_stale = False
 
