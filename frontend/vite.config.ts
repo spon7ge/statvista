@@ -20,6 +20,9 @@ export default defineConfig({
       "/api": {
         target: "http://127.0.0.1:8000",
         changeOrigin: true,
+        // nba_v1 can take several minutes for 2,000 runs.
+        timeout: 450_000,
+        proxyTimeout: 450_000,
       },
     },
   },
