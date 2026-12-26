@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Loop HTTP odds scrapers. PrizePicks and Pinnacle stay on the host.
+# Loop PropLine pulls into Postgres and Redis. Book scrapers are not started.
 set -euo pipefail
 
 cd /app
@@ -9,7 +9,7 @@ cd /app
 scrape="${ODDS_SCRAPE_ENABLED:-1}"
 case "$(printf '%s' "$scrape" | tr '[:upper:]' '[:lower:]')" in
   0|false|no|off)
-    echo "odds worker: scraping off (ODDS_SCRAPE_ENABLED=${scrape}). Set it to 1 and recreate the container to resume."
+    echo "odds worker: PropLine off (ODDS_SCRAPE_ENABLED=${scrape}). Set it to 1 and recreate the container to resume."
     exec sleep infinity
     ;;
 esac
@@ -26,8 +26,45 @@ if [ "$interval" -le 0 ]; then
   exit 1
 fi
 
-league="${ODDS_LEAGUE:-all}"
-exclude="${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle}"
+if [ -z "${PROPLINE_API_KEY:-}" ]; then
+  echo "PROPLINE_API_KEY is not set" >&2
+  exit 1
+fi
+
+league_filter="${ODDS_LEAGUE:-all}"
+case "$league_filter" in
+  all|nba|nfl|mlb|wnba) ;;
+  *)
+    echo "ODDS_LEAGUE must be all, nba, nfl, mlb, or wnba, got: ${league_filter}" >&2
+    exit 1
+    ;;
+esac
+
+# Comma-separated leagues. Blank would leave the boards empty, so Docker
+# defaults to every PropLine league this site serves.
+raw_leagues="${ODDS_PROPLINE_LEAGUES:-nba,nfl,mlb,wnba}"
+leagues=()
+IFS=',' read -r -a requested <<< "$raw_leagues"
+for item in "${requested[@]}"; do
+  name="$(printf '%s' "$item" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
+  [ -z "$name" ] && continue
+  case "$name" in
+    nba|nfl|mlb|wnba) ;;
+    *)
+      echo "ODDS_PROPLINE_LEAGUES has unsupported league: ${name}" >&2
+      exit 1
+      ;;
+  esac
+  if [ "$league_filter" != "all" ] && [ "$name" != "$league_filter" ]; then
+    continue
+  fi
+  leagues+=("$name")
+done
+
+if [ "${#leagues[@]}" -eq 0 ]; then
+  echo "No PropLine leagues selected. Set ODDS_PROPLINE_LEAGUES or ODDS_LEAGUE." >&2
+  exit 1
+fi
 
 props=/app/data/props
 if [ ! -d "$props" ] || [ ! -w "$props" ]; then
@@ -36,7 +73,7 @@ if [ ! -d "$props" ] || [ ! -w "$props" ]; then
   exit 1
 fi
 
-echo "odds worker: league=${league} exclude=${exclude} interval=${interval}s"
+echo "odds worker: propline leagues=${leagues[*]} interval=${interval}s"
 
 # Compose marks the worker unhealthy when this stamp goes stale.
 alive="${props}/.odds-alive"
@@ -67,15 +104,22 @@ maybe_maintain
 
 while true; do
   maybe_maintain
-  echo "── odds scrape $(date -u +%Y-%m-%dT%H:%M:%SZ) ──"
-  set +e
-  python -m src.scrapers.run_all_odds --league "$league" --exclude "$exclude"
-  code=$?
-  set -e
-  if [ "$code" -ne 0 ]; then
-    echo "odds scrape failed with exit ${code}; sleeping ${interval}s" >&2
+  echo "── propline $(date -u +%Y-%m-%dT%H:%M:%SZ) ──"
+  failed=0
+  for name in "${leagues[@]}"; do
+    set +e
+    python -m src.odds.propline --league "$name"
+    code=$?
+    set -e
+    if [ "$code" -ne 0 ]; then
+      echo "propline ${name} failed with exit ${code}" >&2
+      failed=1
+    fi
+  done
+  if [ "$failed" -ne 0 ]; then
+    echo "propline cycle had failures; sleeping ${interval}s" >&2
   else
-    echo "odds scrape exited ${code}; sleeping ${interval}s"
+    echo "propline cycle ok; sleeping ${interval}s"
   fi
   touch "$alive"
   sleep "$interval"

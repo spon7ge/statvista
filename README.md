@@ -56,7 +56,7 @@ Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/). From th
 
 ```bash
 test -f .env || cp .env.docker.example .env
-# Replace POSTGRES_PASSWORD, REDIS_PASSWORD, and ODDS_API_TOKEN in .env first.
+# Replace POSTGRES_PASSWORD, REDIS_PASSWORD, ODDS_API_TOKEN, and PROPLINE_API_KEY in .env first.
 chmod 600 .env
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
 ```

@@ -1,5 +1,4 @@
-# HTTP odds scrapers (Novig, ProphetX, Underdog, DraftKings, FanDuel).
-# PrizePicks and Pinnacle stay on the host: both need Chrome.
+# PropLine odds worker. Book scrapers stay on the host if they are used at all.
 FROM python:3.12.15-slim
 
 RUN groupadd --system --gid 1000 app \
@@ -8,10 +7,7 @@ RUN groupadd --system --gid 1000 app \
 WORKDIR /app
 
 COPY backend/requirements.txt backend/requirements.txt
-# Scrapers walk parents for requirements.txt beside src/. The same file is
-# the pip input for DraftKings (curl_cffi) and Kalshi (cryptography).
-COPY requirements.txt requirements.txt
-RUN pip install --no-cache-dir -r backend/requirements.txt -r requirements.txt
+RUN pip install --no-cache-dir -r backend/requirements.txt
 
 COPY --chown=app:app src/ src/
 COPY docker/odds-entrypoint.sh /usr/local/bin/odds-entrypoint.sh
@@ -21,7 +17,7 @@ RUN chmod 755 /usr/local/bin/odds-entrypoint.sh \
 
 ENV PYTHONPATH=/app \
     ODDS_LEAGUE=all \
-    ODDS_EXCLUDE=wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle \
+    ODDS_PROPLINE_LEAGUES=nba,nfl,mlb,wnba \
     ODDS_SCRAPE_ENABLED=1 \
     ODDS_INTERVAL_SECONDS=600
 

@@ -1,8 +1,8 @@
 # Docker
 
-Containerized **statvista** live stack: **web** (React), **api** (FastAPI), **odds-api** (quote reads), **odds** (HTTP scrapers), **stats** (nightly NBA/WNBA season logs), **redis**, and optional **Postgres**.
+Containerized **statvista** live stack: **web** (React), **api** (FastAPI), **odds-api** (quote reads), **odds** (PropLine), **stats** (nightly NBA/WNBA season logs), **redis**, and optional **Postgres**.
 
-PrizePicks and Pinnacle scrapers are **not** in Docker — they need Chrome on the host.
+Book scrapers are not part of the Docker stack. Odds come from PropLine.
 
 ## Architecture
 
@@ -11,7 +11,7 @@ Browser
   → 127.0.0.1:8080  (nginx: static React, /api → api:8000)
   → 127.0.0.1:8000  (FastAPI docs and health; the site does not use this port)
   → 127.0.0.1:8100  (odds-api: Redis first, Postgres if Redis is empty or down)
-  → odds            (loop: Novig, ProphetX, Underdog, books → Postgres and Redis)
+  → odds            (loop: PropLine → Postgres and Redis)
   → stats           (nightly NBA/WNBA season logs → data/cache/season_logs)
   → redis           (board projection; Postgres stays authoritative)
   → postgres        (local-db profile)
@@ -23,7 +23,7 @@ Published ports bind to `127.0.0.1` only. Put a TLS proxy on the host (Caddy, or
 |---------|-------|------|---------|
 | `web` | `docker/Dockerfile.web` | 127.0.0.1:8080 | React SPA; proxies `/api` to `api` |
 | `api` | `docker/Dockerfile.api` | 127.0.0.1:8000 | Live FastAPI (`/api/mlb/*`, `/api/wnba/*`, health, `/docs`) |
-| `odds` | `docker/Dockerfile.odds` | — | HTTP odds scrapers every `ODDS_INTERVAL_SECONDS` |
+| `odds` | `docker/Dockerfile.odds` | — | PropLine pulls every `ODDS_INTERVAL_SECONDS` |
 | `stats` | `docker/Dockerfile.api` | — | NBA/WNBA season logs, once a night |
 | `simulation` | `docker/Dockerfile.simulation` | 127.0.0.1:8200 | NBA game engine. Profile `simulation`. Off unless `SIMULATION_ENGINE=nba_v1`. |
 | `odds-api` | `docker/Dockerfile.api` | 127.0.0.1:8100 | Read-only `/v1` quotes. Health is `/v1/health`. |
@@ -35,7 +35,7 @@ Published ports bind to `127.0.0.1` only. Put a TLS proxy on the host (Caddy, or
 ```bash
 # Only if you do not already have a .env (this overwrites):
 test -f .env || cp .env.docker.example .env
-# Replace POSTGRES_PASSWORD, REDIS_PASSWORD, and ODDS_API_TOKEN before starting.
+# Replace POSTGRES_PASSWORD, REDIS_PASSWORD, ODDS_API_TOKEN, and PROPLINE_API_KEY before starting.
 # Compose treats the example placeholders as set, and they are public.
 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
 ```
@@ -86,8 +86,7 @@ sudo ufw allow 443
 sudo ufw enable
 
 test -f .env || cp .env.docker.example .env
-# Edit .env: replace POSTGRES_PASSWORD, REDIS_PASSWORD, and ODDS_API_TOKEN.
-# Add POLYMARKET_API_KEY, KALSHI_API_KEY_ID, and KALSHI_PRIVATE_KEY if those books should fill.
+# Edit .env: replace POSTGRES_PASSWORD, REDIS_PASSWORD, ODDS_API_TOKEN, and PROPLINE_API_KEY.
 chmod 600 .env
 
 mkdir -p data/cache data/cache/season_logs data/props
@@ -119,21 +118,6 @@ sudo systemctl reload caddy
 
 Caddy adds a `Via` header. nginx is set to `gzip_proxied any` so those proxied responses stay compressed. The Caddyfile also enables `encode`.
 
-PrizePicks and Pinnacle stay on your PC. Open the tunnel, then point the PC `.env` at it:
-
-```bash
-ssh -N -L 5433:127.0.0.1:5433 -L 6380:127.0.0.1:6380 user@vps
-```
-
-```bash
-POSTGRES_HOST=127.0.0.1
-POSTGRES_PORT=5433
-ODDS_INGEST_ENABLED=1
-REDIS_URL=redis://:replace-with-the-vps-redis-password@127.0.0.1:6380/0
-```
-
-Percent-encode `@`, `/`, and `#` in the Redis password. Then run the PrizePicks and Pinnacle modules listed above. Redis is required: odds-api lists boards from Redis when that set is non-empty, so a Postgres-only write stays hidden.
-
 Backup, restore, and retention are in **Local Postgres backup**. Dumps live in `/var/backups/statvista`.
 
 Update:
@@ -144,18 +128,7 @@ git pull && docker compose -f docker-compose.yml -f docker-compose.local-db.yml 
 
 That recreates containers and keeps the `pgdata` volume. Do not pass `-v`.
 
-Props and Legs stay empty until odds snapshots exist. The `odds` worker fills Novig / ProphetX / Underdog / DraftKings / FanDuel. PrizePicks and Pinnacle still run on the host:
-
-```bash
-python -m src.scrapers.nba.nba_prizepick
-python -m src.scrapers.mlb.mlb_prizepick
-python -m src.scrapers.wnba.wnba_prizepick
-python -m src.scrapers.nfl.nfl_prizepick
-python -m src.scrapers.nba.nba_pinnacle
-python -m src.scrapers.wnba.wnba_pinnacle
-python -m src.scrapers.mlb.mlb_pinnacle
-python -m src.scrapers.nfl.nfl_pinnacle
-```
+Props and Legs stay empty until the first PropLine cycle finishes.
 
 Apply the odds store once before the first ingest. Safe to re-run:
 
@@ -167,19 +140,17 @@ That uses `DATABASE_URL` or `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_
 
 ## Odds worker
 
-Default command is a loop. NBA and NFL Kalshi (`nba_kalshi`, `nfl_kalshi`) run with the other HTTP books and write `data/props/kalshi/{league}/props`. NBA and NFL Polymarket (`nba_polymarket`, `nfl_polymarket`) write `data/props/polymarket/{league}/props` and `.../team`. Those jobs need `POLYMARKET_API_KEY` in the repo-root `.env` and fail closed without it.
+Default command is a PropLine loop. Each cycle makes one request per league and stores every book from it. Team lines come from the odds API. Caesars is skipped on plans that do not return it.
 
 ```text
-python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle
+python -m src.odds.propline --league nba
 ```
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `ODDS_WRITE_DB` | off | Set to `1` to upsert snapshots. Leave unset until the database is ready. |
 | `ODDS_LEAGUE` | `all` | `wnba`, `nba`, `mlb`, `nfl`, or `all` |
-| `ODDS_EXCLUDE` | `wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle` | Names skipped each cycle |
-| `ODDS_PROPLINE_LEAGUES` | blank | Leagues that read PropLine in place of their scrapers. `nba`, `nfl`, `mlb`, and `wnba` are supported. Recreate `odds` and `api` after changing it. |
-| `PROPLINE_API_KEY` | required with `ODDS_PROPLINE_LEAGUES` | PropLine key. The job fails closed without it. |
+| `ODDS_PROPLINE_LEAGUES` | `nba,nfl,mlb,wnba` | Leagues the worker pulls. Recreate `odds` and `api` after changing it. |
+| `PROPLINE_API_KEY` | required | PropLine key. Compose will not start `odds` without it. |
 | `ODDS_SCRAPE_ENABLED` | `1` | `0`, `false`, `no`, or `off` leaves the worker idle. Changing it needs a container recreate. |
 | `ODDS_INTERVAL_SECONDS` | `600` | Sleep between cycles |
 | `REDIS_PASSWORD` | required | Redis auth. No default. Encode `@`, `/`, and `#` in `REDIS_URL`. |
@@ -193,13 +164,6 @@ python -m src.scrapers.run_all_odds --league all --exclude wnba_prizepick,nba_pr
 | `ODDS_API_PORT` | `8100` | Host port, bound to 127.0.0.1. |
 | `ODDS_API_URL` | `http://127.0.0.1:8100` | Where the backend reads quotes. |
 | `ODDS_API_TIMEOUT_SECONDS` | `3` | Backend timeout for an odds API call. |
-| `POLYMARKET_API_KEY` | required for Polymarket jobs | NBA and NFL Polymarket scrapers. Missing key fails those jobs closed. |
-
-### PropLine in place of the scrapers
-
-Set `ODDS_PROPLINE_LEAGUES=nba,nfl,mlb,wnba` and `PROPLINE_API_KEY` in `.env`, then run `docker compose up -d --force-recreate odds api`. Each cycle makes one PropLine request per league and stores every book from it. Those leagues' scrapers do not run, including the PrizePicks and Pinnacle ones, so stop any copy of those running on the host. Team lines then come from the odds API and not from `data/props/{book}/{league}/team`. Caesars is skipped on plans that do not return it.
-
-To go back, blank `ODDS_PROPLINE_LEAGUES` and recreate the same two services.
 
 One request per league per cycle is at most 576 a day for NBA, NFL, MLB, and WNBA at the default interval. The free plan allows 1,000. Only main lines are stored. Alternate lines and PrizePicks demons and goblins are skipped.
 
@@ -212,7 +176,7 @@ python -m src.odds.propline --league nba --dry-run
 One-shot (no loop):
 
 ```bash
-docker compose run --rm --entrypoint python odds -m src.scrapers.run_all_odds --exclude wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle
+docker compose run --rm --entrypoint python odds -m src.odds.propline --league nba
 ```
 
 ## Season logs
@@ -344,8 +308,6 @@ Base images are patch-pinned slim or alpine tags. After a rebuild, scan with `do
 | Bind for 127.0.0.1:8000 failed: port is already allocated | Another process or container owns 8000. Set `API_PORT=8001` in `.env` and start again with `-f docker-compose.local-db.yml --profile local-db`. The site on 8080 still talks to the API inside Docker. |
 | `set POSTGRES_PASSWORD in .env` | Copy `.env.docker.example` to `.env` and set `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`. |
 | `data/cache is not writable` | `mkdir -p data/cache data/props && chown 1000:1000 data/cache data/props` |
-| `could not translate host name "host.docker.internal"` | Host scrapers must use `localhost:5433` in `.env` (see `.env.docker.example`). Recreate api/odds after changing compose so containers use the `postgres` hostname. |
 | API `503` / DB host not found | Start with `-f docker-compose.local-db.yml --profile local-db` so containers use host `postgres` and port `5432` |
-| SSL error locally | Host scrapers use `127.0.0.1` and `POSTGRES_PORT` with no SSL |
-| Props/Legs empty | Wait for an `odds` cycle; run PrizePicks and Pinnacle on the host |
-| PrizePicks or Pinnacle in the odds container | Leave `ODDS_EXCLUDE` as-is; run those modules locally |
+| `set PROPLINE_API_KEY in .env` | Put the PropLine key in `.env`, then start compose again |
+| Props/Legs empty | Wait for an `odds` cycle. Check `docker compose logs odds` for a missing key or a failed PropLine pull |

@@ -5,7 +5,7 @@
 #             through nginx on the compose network.
 #   web       nginx static site, loopback only. Put Caddy or another TLS
 #             proxy on the host in front of 127.0.0.1:8080.
-#   odds      HTTP scrapers on a loop (PrizePicks and Pinnacle stay on the host)
+#   odds      PropLine pulls on a loop into Postgres and Redis
 #   stats     Nightly NBA/WNBA season logs into data/cache/season_logs
 #   redis     Board projection. Postgres stays authoritative.
 #
@@ -14,7 +14,7 @@
 # hostname (port 5432 on the compose network) and refuses to start without
 # a password:
 #   cp .env.docker.example .env
-#   # Replace POSTGRES_PASSWORD, REDIS_PASSWORD, and ODDS_API_TOKEN first.
+#   # Replace POSTGRES_PASSWORD, REDIS_PASSWORD, ODDS_API_TOKEN, and PROPLINE_API_KEY first.
 #   docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build
 #
 # See docker/README.md for full docs.
@@ -46,6 +46,9 @@ services:
       # the host. Set CORS_ORIGINS in .env to the public site origin when a
       # browser on another host calls the API directly.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      # Boards read the odds API when a league is listed here. Docker defaults
+      # to every league PropLine fills.
+      ODDS_PROPLINE_LEAGUES: ${ODDS_PROPLINE_LEAGUES:-nba,nfl,mlb,wnba}
       # 127.0.0.1:8100 is the host publish address. Inside this container that
       # is the API process, so quote reads have to use the odds-api hostname.
       ODDS_API_URL: http://odds-api:8100
@@ -167,17 +170,15 @@ services:
       context: .
       dockerfile: docker/Dockerfile.odds
     logging: *logging
-    # league=all runs every HTTP scraper at once. 1536m OOMs that wave once
-    # DraftKings and Kalshi import and hold their boards in memory.
-    mem_limit: 3072m
+    # One PropLine request per league. The old scraper wave needed 3072m.
+    mem_limit: 512m
     env_file:
       - path: .env
         required: false
     environment:
       ODDS_LEAGUE: ${ODDS_LEAGUE:-all}
-      ODDS_EXCLUDE: ${ODDS_EXCLUDE:-wnba_prizepick,nba_prizepick,mlb_prizepick,nfl_prizepick,nba_pinnacle,bball_pinnacle,mlb_pinnacle,nfl_pinnacle}
-      # Leagues listed here use one PropLine job in place of their scrapers.
-      ODDS_PROPLINE_LEAGUES: ${ODDS_PROPLINE_LEAGUES:-}
+      ODDS_PROPLINE_LEAGUES: ${ODDS_PROPLINE_LEAGUES:-nba,nfl,mlb,wnba}
+      PROPLINE_API_KEY: ${PROPLINE_API_KEY:?set PROPLINE_API_KEY in .env}
       ODDS_SCRAPE_ENABLED: ${ODDS_SCRAPE_ENABLED:-1}
       ODDS_INTERVAL_SECONDS: ${ODDS_INTERVAL_SECONDS:-600}
       ODDS_INGEST_ENABLED: ${ODDS_INGEST_ENABLED:-1}

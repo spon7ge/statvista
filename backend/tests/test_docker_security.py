@@ -175,12 +175,11 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     assert "x-logging: &logging" in text
     assert text.count("logging: *logging") == 7
     assert 'max-size: "10m"' in local
-    assert text.count("mem_limit: 512m") == 4
+    assert text.count("mem_limit: 512m") == 5
     assert local.count("mem_limit: 512m") == 1
     odds = _service_block(text, "odds")
-    # league=all starts one subprocess per HTTP scraper. 1536m OOMs that
-    # wave once DraftKings and Kalshi actually import and run.
-    assert "mem_limit: 3072m" in odds
+    # PropLine is one request per league. The old scraper wave needed 3072m.
+    assert "mem_limit: 512m" in odds
     assert "http://localhost:8000" not in text
     assert "http://127.0.0.1:8000/api/health" in text
 
@@ -229,36 +228,21 @@ def _compose_default(text: str, name: str) -> str | None:
     return match.group("value") if match else None
 
 
-def test_odds_image_copies_root_requirements_marker() -> None:
-    """Scrapers locate the repo by requirements.txt beside src/.
-
-    The odds image copies backend/requirements.txt for pip, which is not
-    that marker. Without the root file, every HTTP scraper dies at import
-    with "could not find repo root from /app/src/scrapers/...".
-    """
-    text = (ROOT / "docker" / "Dockerfile.odds").read_text()
-    assert re.search(
-        r"^COPY(?: --chown=\S+)? requirements\.txt(?: requirements\.txt)?$",
-        text,
-        re.MULTILINE,
-    )
-
-
-def test_odds_image_installs_scraper_requirements() -> None:
-    """DraftKings imports curl_cffi and Kalshi imports cryptography.
-
-    Those live on the host scraper env, not in backend/requirements.txt.
-    Installing only the API file makes every DraftKings and Kalshi job
-    die at import inside the odds container.
-    """
+def test_odds_image_installs_api_requirements_only() -> None:
+    """The odds container pulls PropLine. Scraper packages stay on the host."""
     dockerfile = (ROOT / "docker" / "Dockerfile.odds").read_text()
     assert re.search(
-        r"pip install --no-cache-dir .*-r requirements\.txt",
+        r"pip install --no-cache-dir -r backend/requirements\.txt",
         dockerfile,
     )
-    reqs = (ROOT / "requirements.txt").read_text()
-    assert re.search(r"^curl_cffi\b", reqs, re.MULTILINE)
-    assert re.search(r"^cryptography\b", reqs, re.MULTILINE)
+    assert not re.search(
+        r"^COPY(?: --chown=\S+)? requirements\.txt(?: requirements\.txt)?$",
+        dockerfile,
+        re.MULTILINE,
+    )
+    assert "-r requirements.txt" not in dockerfile
+    assert "src.scrapers" not in dockerfile
+    assert "run_all_odds" not in dockerfile
 
 
 def test_odds_scrape_can_be_switched_off_from_env() -> None:
@@ -285,7 +269,7 @@ def test_odds_scrape_can_be_switched_off_from_env() -> None:
 
 
 def test_odds_interval_defaults_to_ten_minutes() -> None:
-    """Sleep between scrape cycles is 10 minutes unless .env overrides it."""
+    """Sleep between PropLine cycles is 10 minutes unless .env overrides it."""
     dockerfile = (ROOT / "docker" / "Dockerfile.odds").read_text()
     compose = (ROOT / "docker-compose.yml").read_text()
     entry = (ROOT / "docker" / "odds-entrypoint.sh").read_text()
@@ -298,32 +282,30 @@ def test_odds_interval_defaults_to_ten_minutes() -> None:
     assert "| `ODDS_INTERVAL_SECONDS` | `600` |" in readme
 
 
-def test_compose_odds_exclude_matches_image_default() -> None:
-    """The odds container must keep PrizePicks on the host.
+def test_odds_worker_runs_propline_and_not_scrapers() -> None:
+    """Docker odds come from PropLine. Scrapers stay out of the image and loop."""
+    dockerfile = (ROOT / "docker" / "Dockerfile.odds").read_text()
+    compose = (ROOT / "docker-compose.yml").read_text()
+    entry = (ROOT / "docker" / "odds-entrypoint.sh").read_text()
+    example = (ROOT / ".env.docker.example").read_text()
+    readme = (ROOT / "docker" / "README.md").read_text()
+    odds = _service_block(compose, "odds")
+    api = _service_block(compose, "api")
 
-    Compose overrides the image ENV, so a shorter default here starts the
-    browser scraper inside the container.
-    """
-    image_default = _env_assignment(
-        (ROOT / "docker" / "Dockerfile.odds").read_text(),
-        "ODDS_EXCLUDE",
-    )
-    compose_default = _compose_default(
-        (ROOT / "docker-compose.yml").read_text(),
-        "ODDS_EXCLUDE",
-    )
-    assert image_default is not None
-    assert compose_default == image_default
-    assert "nfl_prizepick" in (image_default or "")
-    assert "tennis_prizepick" not in (image_default or "")
-    for name in (
-        "nba_pinnacle",
-        "bball_pinnacle",
-        "mlb_pinnacle",
-        "nfl_pinnacle",
-    ):
-        assert name in (image_default or "")
-    assert "tennis_pinnacle" not in (image_default or "")
+    assert "src.odds.propline" in entry
+    assert "run_all_odds" not in entry
+    assert "ODDS_EXCLUDE" not in entry
+    assert "ODDS_EXCLUDE" not in dockerfile
+    assert "ODDS_EXCLUDE" not in compose
+    assert "ODDS_EXCLUDE" not in example
+    assert _compose_default(compose, "ODDS_PROPLINE_LEAGUES") == "nba,nfl,mlb,wnba"
+    assert "ODDS_PROPLINE_LEAGUES" in odds
+    assert "ODDS_PROPLINE_LEAGUES" in api
+    assert "${PROPLINE_API_KEY:?set PROPLINE_API_KEY in .env}" in odds
+    assert "ODDS_PROPLINE_LEAGUES=nba,nfl,mlb,wnba" in example
+    assert "python -m src.odds.propline --league" in readme
+    assert "run_all_odds" not in readme
+    assert "nba_pinnacle" not in readme
 
 
 def _service_block(text: str, name: str) -> str:
@@ -469,8 +451,8 @@ def test_readme_has_a_vps_deploy_section() -> None:
     assert "PermitRootLogin no" in text
     assert "unattended-upgrades" in text
     assert "chmod 600 .env" in text
-    assert "ssh -N -L 5433:127.0.0.1:5433 -L 6380:127.0.0.1:6380" in text
-    assert "nba_pinnacle" in text
+    assert "PROPLINE_API_KEY" in text
+    assert "ssh -N -L 5433:127.0.0.1:5433" not in text
     assert "git pull && docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db up -d --build" in text
 
 
