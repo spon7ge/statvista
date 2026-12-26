@@ -31,14 +31,22 @@ HOME_COURT = 1.4
 HOME_COURT_LOGIT_PER_POINT = 0.028
 # Blowout minutes start when this many seconds remain in regulation.
 LATE_FOURTH_SECONDS = 6 * 60
-# Pilot solve for a market spread and total. Same seed every batch so the
-# search is stable; a separate generator keeps the reported sims untouched.
+# Pilot solve for a market spread and total. Each pilot has its own seed, and a
+# separate generator keeps the reported sims untouched.
 MARKET_PILOT_N = 750
 MARKET_MAX_ITER = 12
-MARKET_MARGIN_TOL = 0.5
-MARKET_TOTAL_TOL = 1.0
 MARKET_MAX_SHIFT = 0.45
 MARKET_PILOT_SEED_OFFSET = 1_000_003
+# Points per unit of shift, measured on three 2026-12-10 matchups with 4,000
+# games per point: 73 to 79 for the margin and 84 to 89 for the total.
+MARKET_MARGIN_SLOPE = 75.0
+MARKET_TOTAL_SLOPE = 86.0
+# A 750-game pilot mean is off by about half a point, so chasing one pilot at a
+# time follows noise. Get this close, then average several pilots instead.
+MARKET_NEAR_MARGIN = 2.0
+MARKET_NEAR_TOTAL = 3.0
+MARKET_FIRST_PILOTS = 2
+MARKET_FINAL_PILOTS = 4
 
 STATS = [
     "pts",
@@ -209,8 +217,6 @@ class SimulateGame:
         end_game=_FITTED,
         market_pilot_n=MARKET_PILOT_N,
         market_max_iter=MARKET_MAX_ITER,
-        market_margin_tol=MARKET_MARGIN_TOL,
-        market_total_tol=MARKET_TOTAL_TOL,
         market_max_shift=MARKET_MAX_SHIFT,
     ):
         """
@@ -235,8 +241,6 @@ class SimulateGame:
             the rest of the game.
         market_pilot_n: simulations in each market-calibration batch
         market_max_iter: cap on spread/total shooting-shift updates
-        market_margin_tol: stop when the pilot mean margin is this close
-        market_total_tol: stop when the pilot mean total is this close
         market_max_shift: largest absolute logit shift applied to either team
         """
         if end_game is _FITTED:
@@ -255,8 +259,6 @@ class SimulateGame:
         self.home_court = _finite("home_court", home_court)
         self.market_pilot_n = _positive_int("market_pilot_n", market_pilot_n)
         self.market_max_iter = _positive_int("market_max_iter", market_max_iter)
-        self.market_margin_tol = _nonnegative("market_margin_tol", market_margin_tol)
-        self.market_total_tol = _nonnegative("market_total_tol", market_total_tol)
         self.market_max_shift = _nonnegative("market_max_shift", market_max_shift)
         self._seed = seed
         self.rng = np.random.default_rng(seed)
@@ -325,6 +327,7 @@ class SimulateGame:
 
         self._market_home_shift = 0.0
         self._market_away_shift = 0.0
+        self._pilots_run = 0
         self._anchor_spread = target_spread is not None
         self._in_overtime = False
         if target_spread is not None:
@@ -341,29 +344,13 @@ class SimulateGame:
             skip_rate=anchored,
         )
         if anchored:
-            self._calibrate_market(
-                home,
-                away,
-                pace,
-                constants,
-                sample_minutes,
-                target_spread,
-                target_total,
-            )
-            self._calibrate_blowout_rate(
-                home, away, pace, constants, n, sample_minutes
-            )
+            solve = (home, away, pace, constants, sample_minutes, target_spread, target_total)
+            trigger_rate = self._calibrate_market(*solve, MARKET_FIRST_PILOTS)
+            if sample_minutes is None and self.blowout_rate > 0:
+                self._center_rate = trigger_rate
             # Blowout minutes change late scoring, so solve the shifts again
             # on the same trigger rate the reported sims will use.
-            self._calibrate_market(
-                home,
-                away,
-                pace,
-                constants,
-                sample_minutes,
-                target_spread,
-                target_total,
-            )
+            self._calibrate_market(*solve, MARKET_FINAL_PILOTS)
         players, games = self._play(
             home, away, pace, constants, n, sample_minutes
         )
@@ -434,9 +421,10 @@ class SimulateGame:
         self._center_rate = float(pd.DataFrame(rate_rows)["blowout"].mean())
 
     def _pilot_seed(self):
-        if self._seed is None:
-            return MARKET_PILOT_SEED_OFFSET
-        return int(self._seed) + MARKET_PILOT_SEED_OFFSET
+        """A new seed for each pilot, so averaging pilots averages new games."""
+        self._pilots_run += 1
+        base = 0 if self._seed is None else int(self._seed)
+        return [base, MARKET_PILOT_SEED_OFFSET, self._pilots_run]
 
     def _clip_shift(self, shift):
         cap = self.market_max_shift
@@ -448,7 +436,7 @@ class SimulateGame:
         self._market_away_shift = total_shift - spread_shift
 
     def _pilot_means(self, home, away, pace, constants, sample_minutes):
-        """Mean margin and total from one pilot batch on a fresh pilot seed."""
+        """Mean margin, mean total and blowout rate from one pilot batch."""
         saved = self.rng
         self.rng = np.random.default_rng(self._pilot_seed())
         try:
@@ -465,7 +453,7 @@ class SimulateGame:
         games = pd.DataFrame(rows)
         margin = float((games["home_pts"] - games["away_pts"]).mean())
         total = float((games["home_pts"] + games["away_pts"]).mean())
-        return margin, total
+        return margin, total, float(games["blowout"].mean())
 
     def _calibrate_market(
         self,
@@ -476,54 +464,43 @@ class SimulateGame:
         sample_minutes,
         target_spread,
         target_total,
+        pilots,
     ):
-        """Solve one shooting shift per team so pilots sit on the market.
+        """Solve one shooting shift per team so the sims sit on the market.
 
-        Each batch reuses the same pilot seed. The reported loop keeps its
-        own generator, so these draws never consume the main stream.
+        Steps until a pilot lands near the target, then averages the shift
+        that `pilots` pilots each ask for. Returns their mean blowout rate.
+        The reported loop keeps its own generator, so these draws never
+        consume the main stream.
         """
         target_margin = None if target_spread is None else -target_spread
-        spread_shift = 0.0
-        total_shift = 0.0
-        if self._market_home_shift or self._market_away_shift:
-            total_shift = 0.5 * (
-                self._market_home_shift + self._market_away_shift
-            )
-            spread_shift = 0.5 * (
-                self._market_home_shift - self._market_away_shift
-            )
-        margin = total = None
+        spread_shift = 0.5 * (self._market_home_shift - self._market_away_shift)
+        total_shift = 0.5 * (self._market_home_shift + self._market_away_shift)
+        asked = []
         for _ in range(self.market_max_iter):
             self._set_market_shifts(spread_shift, total_shift)
-            margin, total = self._pilot_means(
+            margin, total, blowout = self._pilot_means(
                 home, away, pace, constants, sample_minutes
             )
-            margin_ok = (
-                target_margin is None
-                or abs(margin - target_margin) <= self.market_margin_tol
+            margin_gap = 0.0 if target_margin is None else target_margin - margin
+            total_gap = 0.0 if target_total is None else target_total - total
+            near = (
+                abs(margin_gap) <= MARKET_NEAR_MARGIN
+                and abs(total_gap) <= MARKET_NEAR_TOTAL
             )
-            total_ok = (
-                target_total is None
-                or abs(total - target_total) <= self.market_total_tol
+            wanted = (
+                self._clip_shift(spread_shift + margin_gap / MARKET_MARGIN_SLOPE),
+                self._clip_shift(total_shift + total_gap / MARKET_TOTAL_SLOPE),
+                blowout,
             )
-            if margin_ok and total_ok:
-                return
-            if target_margin is not None:
-                # Equal and opposite shifts move the margin by about twice
-                # one team's point response.
-                spread_shift = self._clip_shift(
-                    spread_shift
-                    + (target_margin - margin)
-                    * HOME_COURT_LOGIT_PER_POINT
-                    / 2.0
-                )
-            if target_total is not None:
-                total_shift = self._clip_shift(
-                    total_shift
-                    + (target_total - total)
-                    * HOME_COURT_LOGIT_PER_POINT
-                    / 2.0
-                )
+            if near or asked:
+                asked.append(wanted)
+                spread_shift, total_shift, blowout = np.mean(asked, axis=0).tolist()
+                if len(asked) >= pilots:
+                    self._set_market_shifts(spread_shift, total_shift)
+                    return blowout
+            else:
+                spread_shift, total_shift, _ = wanted
         self._set_market_shifts(spread_shift, total_shift)
         warnings.warn(
             "market calibration did not converge: "
@@ -534,6 +511,7 @@ class SimulateGame:
             RuntimeWarning,
             stacklevel=2,
         )
+        return blowout
 
     def _play(self, home, away, pace, constants, n, sample_minutes):
         players, games = [], []
