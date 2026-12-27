@@ -46,7 +46,7 @@ from app.domains.nba.simulation.lineups import (
     signature_from_lineup,
 )
 from app.domains.nba.simulation.precompute import listed_event_ids, listed_games
-from app.domains.nba.simulation.store import saved_result
+from app.domains.nba.simulation.store import pregame_result, saved_result
 from app.domains.nba.simulation.engine import GameSetup, SimulationEngine
 from app.domains.nba.simulation.freshness import apply_data_freshness
 from app.domains.nba.simulation.bets import price_bets
@@ -365,8 +365,31 @@ def _require_listed(espn_event_id: str) -> None:
         )
 
 
+def _listed_game(espn_event_id: str) -> dict | None:
+    for game in listed_games().get("games") or []:
+        if str(game.get("espn_event_id") or game.get("id") or "") == espn_event_id:
+            return game
+    return None
+
+
+def _game_tip(espn_event_id: str, saved: dict | None) -> str | None:
+    listed = _listed_game(espn_event_id)
+    tip = None if listed is None else listed.get("start_time_et")
+    if not tip and saved is not None:
+        tip = (saved.get("payload") or {}).get("start_time_et")
+    return tip
+
+
+def _frozen_after_tip(espn_event_id: str, saved: dict | None) -> bool:
+    listed = _listed_game(espn_event_id)
+    status = None if listed is None else listed.get("status")
+    return bool(status) and status != "scheduled"
+
+
 def _is_updating(espn_event_id: str, saved: dict | None) -> bool:
     if saved is None:
+        return False
+    if _frozen_after_tip(espn_event_id, saved):
         return False
     lineup = saved_lineup(espn_event_id)
     if not lineup_is_usable(lineup):
@@ -447,6 +470,9 @@ async def nba_simulation_setup(
                 raise _sim_http(started_exc) from started_exc
         else:
             raise _sim_http(exc) from exc
+    listed = _listed_game(espn_event_id)
+    if listed is not None and listed.get("status"):
+        payload["status"] = listed["status"]
     current = payload.get("_matched_lineup")
     if (
         saved is not None
@@ -591,7 +617,16 @@ async def nba_simulation_ready(
     if simulation_service.SIMULATION_ENGINE == "off":
         return None
     _require_listed(espn_event_id)
-    saved = saved_result(espn_event_id)
+    saved_any = saved_result(espn_event_id)
+    tip = _game_tip(espn_event_id, saved_any)
+    listed = _listed_game(espn_event_id)
+    listed_status = None if listed is None else listed.get("status")
+    if saved_any is not None:
+        saved = pregame_result(espn_event_id, tip, status=listed_status)
+        if saved is None:
+            return None
+    else:
+        saved = None
     stored = saved if saved is not None else cached_for_event(espn_event_id)
     if stored is None:
         return None
@@ -610,6 +645,12 @@ async def nba_simulation_ready(
     )
     packed = response_body.model_dump()
     packed["updating"] = _is_updating(espn_event_id, saved)
+    listed = _listed_game(espn_event_id)
+    if listed is not None and listed.get("status") == "final":
+        packed["actual_away_score"] = listed.get("away_score")
+        packed["actual_home_score"] = listed.get("home_score")
+        packed["close_margin"] = listed.get("close_margin")
+        packed["close_total"] = listed.get("close_total")
     return SimulationRunResponse.model_validate(packed)
 
 

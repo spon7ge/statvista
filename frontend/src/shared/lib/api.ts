@@ -391,6 +391,10 @@ export type ApiSimulationRun = {
   data_stale?: boolean;
   unmatched?: string[];
   updating?: boolean;
+  actual_away_score?: number | null;
+  actual_home_score?: number | null;
+  close_margin?: number | null;
+  close_total?: number | null;
 };
 
 export type ApiSimulationBet = {
@@ -434,6 +438,13 @@ export type ApiSimulationListedGame = {
   status?: string;
   away: { abbrev: string; name: string; logo_url: string | null };
   home: { abbrev: string; name: string; logo_url: string | null };
+  away_score?: number | null;
+  home_score?: number | null;
+  model_away_score?: number | null;
+  model_home_score?: number | null;
+  close_margin?: number | null;
+  close_total?: number | null;
+  pregame_saved?: boolean;
 };
 
 export type ApiSimulationGames = {

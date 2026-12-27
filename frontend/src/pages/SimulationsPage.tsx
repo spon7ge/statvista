@@ -126,6 +126,11 @@ type UpcomingGame = {
   home: UpcomingTeam;
   date: string;
   spread: string | null;
+  awayScore: number | null;
+  homeScore: number | null;
+  modelAwayScore: number | null;
+  modelHomeScore: number | null;
+  pregameSaved: boolean;
 };
 
 /** ESPN scoreboard tricodes that differ from the logo table. */
@@ -176,6 +181,10 @@ function gameWhen(game: UpcomingGame): string {
   if (game.status === "halftime") return "Halftime";
   if (game.status === "final") return "Final";
   return formatTip(game.start);
+}
+
+function formatScore(value: number | null | undefined): string {
+  return value == null ? "" : String(Math.round(value));
 }
 
 function marketLabel(game: ApiNbaOddsGame | undefined): string | null {
@@ -404,6 +413,8 @@ export function SimulationsPage() {
   const [total, setTotal] = useState(220);
   const [showRoster, setShowRoster] = useState(false);
   const [run, setRun] = useState<ApiSimulationRun | null>(null);
+  const [readyMissing, setReadyMissing] = useState(false);
+  const [readyError, setReadyError] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
   const [runSeconds, setRunSeconds] = useState(0);
@@ -473,6 +484,11 @@ export function SimulationsPage() {
             },
             date,
             spread: marketLabel(oddsGame),
+            awayScore: game.away_score ?? null,
+            homeScore: game.home_score ?? null,
+            modelAwayScore: game.model_away_score ?? null,
+            modelHomeScore: game.model_home_score ?? null,
+            pregameSaved: game.pregame_saved === true,
           });
         }
         if (!cancelled) {
@@ -499,6 +515,8 @@ export function SimulationsPage() {
     setSetup(null);
     setSetupError(null);
     setRun(null);
+    setReadyMissing(false);
+    setReadyError(false);
     setRunError(null);
     setRunning(false);
     setBets(null);
@@ -530,7 +548,14 @@ export function SimulationsPage() {
         fetchNbaSimulationReady(gameId)
           .then((ready) => {
             // Pressing Run first moves the token on, and that run wins.
-            if (cancelled || !ready || token !== runToken.current) return;
+            if (cancelled || token !== runToken.current) return;
+            if (!ready) {
+              setReadyMissing(true);
+              setReadyError(false);
+              return;
+            }
+            setReadyMissing(false);
+            setReadyError(false);
             setRunRequest({
               minutes: {},
               score: null,
@@ -540,7 +565,8 @@ export function SimulationsPage() {
             setRun(ready);
           })
           .catch(() => {
-            // Nothing is ready, so the Run button is the way in.
+            if (cancelled || token !== runToken.current) return;
+            setReadyError(true);
           });
       })
       .catch((error: Error & { status?: number }) => {
@@ -891,6 +917,12 @@ export function SimulationsPage() {
   );
   const canPageGamesBack = gamePageStart > 0;
   const canPageGamesForward = gamePageStart + gamesPerRowCount < games.length;
+  const selectedGame = games.find((game) => game.id === gameId) ?? null;
+  const finishedGame =
+    selectedGame?.status === "final" || setup?.status === "final";
+  const startedGame =
+    (selectedGame != null && selectedGame.status !== "scheduled") ||
+    (setup != null && setup.status !== "scheduled");
 
   return (
     <div className="space-y-0 overflow-x-clip pb-8">
@@ -963,8 +995,19 @@ export function SimulationsPage() {
                       />
                       <span className="min-w-0 truncate">{game.home.name}</span>
                     </span>
-                    {game.spread ? (
+                    {game.status !== "final" && game.spread ? (
                       <span className="text-[14px] text-c3/70">{game.spread}</span>
+                    ) : null}
+                    {game.status === "final" ? (
+                      game.pregameSaved ? (
+                        <span className="text-[14px] text-c3/70">
+                          Model {formatScore(game.modelAwayScore)}-{formatScore(game.modelHomeScore)}
+                          {" · "}
+                          Final {game.awayScore}-{game.homeScore}
+                        </span>
+                      ) : (
+                        <span className="text-[14px] text-c3/70">Pregame prediction was not saved</span>
+                      )
                     ) : null}
                   </button>
                 );
@@ -1217,7 +1260,13 @@ export function SimulationsPage() {
             {customRuns && staleResults ? (
               <p>You changed the setup. The results below are from your last run.</p>
             ) : null}
-            {visitor && !run ? (
+            {readyError ? (
+              <p role="alert">Could not load the pregame prediction.</p>
+            ) : null}
+            {finishedGame && readyMissing && !run && !readyError ? (
+              <p>The pregame prediction was not saved.</p>
+            ) : null}
+            {visitor && !run && !finishedGame ? (
               <p>
                 {easternHourNow() < 9
                   ? "Results are usually ready by 9 AM Eastern."
@@ -1257,6 +1306,22 @@ export function SimulationsPage() {
                     align="start"
                   />
                 </section>
+                {finishedGame &&
+                run.actual_away_score != null &&
+                run.actual_home_score != null ? (
+                  <p>
+                    Actual {run.actual_away_score}-{run.actual_home_score}
+                  </p>
+                ) : null}
+                {finishedGame && run.close_margin != null ? (
+                  <p>
+                    Close: {run.close_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by{" "}
+                    {Math.abs(run.close_margin)}
+                  </p>
+                ) : null}
+                {finishedGame && run.close_total != null ? (
+                  <p>Close total {run.close_total}</p>
+                ) : null}
                 <p className="text-[14px] text-c3/70">
                   {visitor
                     ? `Average of ${run.runs.toLocaleString("en-US")} simulated games, using My model.`
@@ -1264,8 +1329,10 @@ export function SimulationsPage() {
                 </p>
                 {visitor ? (
                   <p className="text-[14px] text-c3/70">
-                    Last run {lastRunClock(run.as_of)}. Runs again when RotoWire
-                    changes a lineup.
+                    Last run {lastRunClock(run.as_of)}.{" "}
+                    {startedGame
+                      ? "The last pre-tip run is kept."
+                      : "Runs again when RotoWire changes a lineup."}
                   </p>
                 ) : null}
                 <div className="grid gap-4 min-[720px]:grid-cols-2">
@@ -1277,11 +1344,15 @@ export function SimulationsPage() {
                         : `${setup.home.abbrev} covers ${Math.round(run.cover_pct * 100)}%`
                     }
                     bins={run.margin_hist}
-                    market={run.market_margin}
+                    market={finishedGame ? run.close_margin ?? null : run.market_margin}
                     marketLabel={
-                      run.market_margin == null
-                        ? null
-                        : `Vegas: ${run.market_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.market_margin)}`
+                      finishedGame
+                        ? run.close_margin == null
+                          ? null
+                          : `Close: ${run.close_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.close_margin)}`
+                        : run.market_margin == null
+                          ? null
+                          : `Vegas: ${run.market_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.market_margin)}`
                     }
                     mid={0}
                     labelFor={(value) =>
@@ -1304,9 +1375,15 @@ export function SimulationsPage() {
                         : `Over hits ${Math.round(run.over_pct * 100)}%`
                     }
                     bins={run.total_hist}
-                    market={run.market_total}
+                    market={finishedGame ? run.close_total ?? null : run.market_total}
                     marketLabel={
-                      run.market_total == null ? null : `Vegas: ${run.market_total}`
+                      finishedGame
+                        ? run.close_total == null
+                          ? null
+                          : `Close: ${run.close_total}`
+                        : run.market_total == null
+                          ? null
+                          : `Vegas: ${run.market_total}`
                     }
                     labelFor={(value) => `${value}`}
                     ariaLabel="Simulated total points compared with the market total"

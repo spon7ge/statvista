@@ -264,6 +264,21 @@ def _refresh_lock_for_loop() -> asyncio.Lock:
     return _refresh_lock
 
 
+async def current_nba_game_status(date_et: str, event_id: str) -> str | None:
+    """Current ESPN status for one game, bypassing the 300-second dated cache."""
+    games, usable = await _games_for_date(date_et)
+    if not usable:
+        return None
+    wanted = str(event_id)
+    for game in games:
+        if str(game.espn_event_id or "") == wanted or str(game.id) in {
+            wanted,
+            f"espn-{wanted}",
+        }:
+            return game.status
+    return None
+
+
 async def get_scoreboard_for_date(date_et: str) -> NbaScoreboardResponse:
     """Scoreboard for one ET calendar day (no overnight live carryover)."""
     cached = _date_cache.get(date_et)

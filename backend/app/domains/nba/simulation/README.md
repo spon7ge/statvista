@@ -36,15 +36,19 @@ code back.
 
 With `SIMULATION_ENGINE=nba_v1` or `placeholder`, the API runs each of today's
 games once in My model mode after RotoWire posts a usable lineup: the slate date
-is today in Eastern time and both teams have five starters. A listed game stays
-on the page after tip, through live and final, and keeps that saved result. After
-midnight Eastern the previous slate stays up until RotoWire posts the new day's
-projected lineups. A game runs again only when that matched starter list or
-RotoWire out list changes, and only while it is still scheduled. If a listed
-game starts before its first run finishes, that first run still goes ahead.
-Odds, ESPN injury status, a questionable tag, Expected versus Confirmed with
-the same players, the nightly stats refresh, a new engine version, six hours
-passing, and an API restart do not cause a rerun.
+is today in Eastern time and both teams have five starters. At tip, the last
+saved run freezes. That run used the latest RotoWire starters and outs. After
+tip the model does not rerun. A finished game shows that pre-tip score against
+the actual score, and the opened game also shows the model spread and total
+against the closing spread and total. A run that finished after tip is not
+graded. If no pre-tip run was saved, the page says the pregame prediction was
+not saved. After midnight Eastern the previous slate stays up until RotoWire
+posts the new day's projected lineups. A game runs again only when that matched
+starter list or RotoWire out list changes, and only while it is still
+scheduled. If a listed game starts before its first run finishes, that first
+run still goes ahead. Odds, ESPN injury status, a questionable tag, Expected
+versus Confirmed with the same players, the nightly stats refresh, a new engine
+version, six hours passing, and an API restart do not cause a rerun.
 
 The first run of the day waits until the engine `data_date` has reached the last
 date before today with a finished NBA game. If that has not happened by 9:00 AM

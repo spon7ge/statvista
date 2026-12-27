@@ -167,12 +167,26 @@ def test_started_game_setup_returns_the_saved_result(monkeypatch) -> None:
     }
     monkeypatch.setattr("app.domains.nba.routes.load_setup_payload", started)
     monkeypatch.setattr("app.domains.nba.routes.saved_result", lambda _event_id: saved)
+    monkeypatch.setattr(
+        "app.domains.nba.routes.listed_games",
+        lambda: {
+            "date": "2026-12-26",
+            "games": [
+                {
+                    "espn_event_id": "401810001",
+                    "id": "401810001",
+                    "status": "final",
+                }
+            ],
+        },
+    )
     response = client.get("/api/nba/simulations/401810001/setup")
     assert response.status_code == 200
     body = response.json()
     assert body["espn_event_id"] == "401810001"
     assert body["away"]["abbrev"] == "NYK"
     assert body["home"]["abbrev"] == "BOS"
+    assert body["status"] == "final"
 
 
 def test_custom_limit_uses_forwarded_ip_from_the_proxy(monkeypatch) -> None:

@@ -43,6 +43,45 @@ def saved_result(event_id: str) -> dict[str, Any] | None:
     return _results.get(event_id)
 
 
+def _parse_tip(tip: str | None) -> datetime | None:
+    if not tip:
+        return None
+    text = str(tip).strip().replace("Z", "+00:00")
+    try:
+        stamp = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if stamp.tzinfo is None:
+        stamp = stamp.replace(tzinfo=ET)
+    return stamp
+
+
+def _saved_before_start(saved: dict[str, Any], tip: str | None) -> bool:
+    status_at_save = saved.get("status_at_save")
+    if status_at_save == "scheduled":
+        return True
+    if status_at_save:
+        return False
+    finished = _parse_tip(str(saved.get("finished_at") or ""))
+    start = _parse_tip(tip)
+    return finished is not None and start is not None and finished < start
+
+
+def pregame_result(
+    event_id: str, tip: str | None = None, *, status: str | None = None
+) -> dict[str, Any] | None:
+    saved = saved_result(event_id)
+    if saved is None:
+        return None
+    # A delayed game stays scheduled after the original tip, so the latest
+    # pre-start save is still the prediction until the game actually starts.
+    if status == "scheduled":
+        return saved
+    if _saved_before_start(saved, tip):
+        return saved
+    return None
+
+
 def saved_by_run(run_id: str) -> dict[str, Any] | None:
     event_id = _by_run.get(run_id)
     if event_id is None:
@@ -156,15 +195,35 @@ def save_result(
     result: SimulationRuns,
     summary: dict[str, Any],
     payload: dict[str, Any],
+    game_status: str | None = None,
 ) -> None:
     """Replace the saved result only after the new run is complete."""
     finished_at = datetime.now(ET).isoformat()
+    existing = _results.get(event_id)
+    tip = payload.get("start_time_et")
+    if not tip and existing is not None:
+        tip = (existing.get("payload") or {}).get("start_time_et")
+    # Stamp only a current status read. Payload status is captured at run start
+    # and can still say scheduled after tip.
+    status_at_save = game_status
+    if existing is not None:
+        kept_before_start = _saved_before_start(existing, str(tip) if tip else None)
+        started = bool(status_at_save) and status_at_save != "scheduled"
+        new_finished = _parse_tip(finished_at)
+        start = _parse_tip(str(tip) if tip else None)
+        crossed_tip = (
+            new_finished is not None and start is not None and new_finished >= start
+        )
+        if kept_before_start and (started or (status_at_save is None and crossed_tip)):
+            # A run that finished after the game started must not erase the last pre-start save.
+            return
     meta = {
         "event_id": event_id,
         "run_id": summary["run_id"],
         "signature": signature,
         "slate_date": slate_date,
         "finished_at": finished_at,
+        "status_at_save": status_at_save,
         "setup": _setup_to_json(setup),
         "summary": summary,
         "default_minutes": {
@@ -230,6 +289,7 @@ def _remember(event_id, meta, setup, engine, result, summary, payload) -> None:
         "signature": meta["signature"],
         "slate_date": meta["slate_date"],
         "finished_at": meta["finished_at"],
+        "status_at_save": meta.get("status_at_save"),
         "default_minutes": meta.get("default_minutes") or {},
         "payload": payload,
         "created": time.monotonic(),

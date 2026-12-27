@@ -219,6 +219,13 @@ function listedFrom(
     status?: string;
     away: { abbrev: string; name: string; logo_url: string | null };
     home: { abbrev: string; name: string; logo_url: string | null };
+    away_score?: number | null;
+    home_score?: number | null;
+    model_away_score?: number | null;
+    model_home_score?: number | null;
+    close_margin?: number | null;
+    close_total?: number | null;
+    pregame_saved?: boolean;
   }>,
   date = "2026-12-24",
 ) {
@@ -232,6 +239,13 @@ function listedFrom(
       status: game.status,
       away: game.away,
       home: game.home,
+      away_score: game.away_score,
+      home_score: game.home_score,
+      model_away_score: game.model_away_score,
+      model_home_score: game.model_home_score,
+      close_margin: game.close_margin,
+      close_total: game.close_total,
+      pregame_saved: game.pregame_saved,
     })),
   };
 }
@@ -1359,5 +1373,216 @@ describe("SimulationsPage", () => {
     expect(
       await screen.findByText("This game isn't available yet."),
     ).toBeInTheDocument();
+  });
+
+  it("shows model and actual scores on a finished card", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom([
+          {
+            ...scoreboard.games[0],
+            status: "final",
+            away_score: 113,
+            home_score: 123,
+            model_away_score: 109.6,
+            model_home_score: 108.8,
+            pregame_saved: true,
+          },
+        ]);
+      }
+      return defaultHandler(url);
+    });
+    renderPage();
+    const card = await screen.findByRole("button", { name: /New York Knicks/ });
+    expect(card).toHaveTextContent("Model 110-109");
+    expect(card).toHaveTextContent("Final 113-123");
+    expect(card).not.toHaveTextContent("BOS -4.5");
+  });
+
+  it("says the pregame prediction was not saved", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom([
+          { ...scoreboard.games[0], status: "final", pregame_saved: false },
+        ]);
+      }
+      if (url.includes("/ready")) return null;
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByText("The pregame prediction was not saved."),
+    ).toBeInTheDocument();
+  });
+
+  it("grades a finished game against the close", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom([
+          {
+            ...scoreboard.games[0],
+            status: "final",
+            away_score: 113,
+            home_score: 123,
+            model_away_score: 109.6,
+            model_home_score: 108.8,
+            close_margin: 5.5,
+            close_total: 222.5,
+            pregame_saved: true,
+          },
+        ]);
+      }
+      if (url.includes("/ready")) {
+        return {
+          ...run,
+          actual_away_score: 113,
+          actual_home_score: 123,
+          close_margin: 5.5,
+          close_total: 222.5,
+          home_margin: -0.9,
+          total: 218.4,
+        };
+      }
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(await screen.findByText("Actual 113-123")).toBeInTheDocument();
+    expect(screen.getAllByText("Close: BOS by 5.5").length).toBeGreaterThan(0);
+    expect(screen.getByText("Close total 222.5")).toBeInTheDocument();
+    expect(screen.queryByText(/Vegas:/)).not.toBeInTheDocument();
+  });
+
+  it("leaves a missing close blank", async () => {
+    mockFetch((url) => {
+      if (url.includes("/ready")) {
+        return {
+          ...run,
+          actual_away_score: 113,
+          actual_home_score: 123,
+          close_margin: null,
+          close_total: null,
+        };
+      }
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom([{ ...scoreboard.games[0], status: "final", pregame_saved: true }]);
+      }
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(await screen.findByText("Actual 113-123")).toBeInTheDocument();
+    expect(screen.queryByText(/Close:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Close total/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Vegas:/)).not.toBeInTheDocument();
+  });
+
+  it("grades a finished game when the games list fails", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return json({ detail: "unavailable" }, 500);
+      }
+      if (url.includes("/setup")) {
+        return { ...setup, status: "final" };
+      }
+      if (url.includes("/ready")) {
+        return {
+          ...run,
+          actual_away_score: 113,
+          actual_home_score: 123,
+          close_margin: 5.5,
+          close_total: 222.5,
+        };
+      }
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(await screen.findByText("Actual 113-123")).toBeInTheDocument();
+    expect(screen.getAllByText("Close: BOS by 5.5").length).toBeGreaterThan(0);
+    expect(screen.getByText("Close total 222.5")).toBeInTheDocument();
+  });
+
+  it("says the pregame prediction was not saved when the games list fails", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return json({ detail: "unavailable" }, 500);
+      }
+      if (url.includes("/setup")) {
+        return { ...setup, status: "final" };
+      }
+      if (url.includes("/ready")) return null;
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByText("The pregame prediction was not saved."),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps the last pre-tip run on a finished visitor game", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom([
+          {
+            ...scoreboard.games[0],
+            status: "final",
+            away_score: 113,
+            home_score: 123,
+            model_away_score: 109.6,
+            model_home_score: 108.8,
+            close_margin: 5.5,
+            close_total: 222.5,
+            pregame_saved: true,
+          },
+        ]);
+      }
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          status: "final",
+          engine: { ...setup.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      if (url.includes("/ready")) {
+        return {
+          ...run,
+          actual_away_score: 113,
+          actual_home_score: 123,
+          close_margin: 5.5,
+          close_total: 222.5,
+          engine: { ...run.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByText(/Last run .+\. The last pre-tip run is kept\./),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(/Runs again when RotoWire changes a lineup/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an error when a finished game ready request fails", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom([
+          { ...scoreboard.games[0], status: "final", pregame_saved: true },
+        ]);
+      }
+      if (url.includes("/setup")) {
+        return { ...setup, status: "final" };
+      }
+      if (url.includes("/ready")) {
+        return json({ detail: "unavailable" }, 500);
+      }
+      return defaultHandler(url);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByText("Could not load the pregame prediction."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("The pregame prediction was not saved."),
+    ).not.toBeInTheDocument();
   });
 });

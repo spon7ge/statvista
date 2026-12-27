@@ -129,6 +129,10 @@ class SimulationRunResponse(BaseModel):
     unmatched: list[str] = Field(default_factory=list)
     score_mode: Literal["vegas", "model", "custom"] = "model"
     updating: bool = False
+    actual_away_score: int | None = None
+    actual_home_score: int | None = None
+    close_margin: float | None = None
+    close_total: float | None = None
 
 
 class BestPrice(BaseModel):
@@ -192,6 +196,13 @@ class SimulationListedGame(BaseModel):
     status: str = "scheduled"
     away: SimulationListedTeam
     home: SimulationListedTeam
+    away_score: int | None = None
+    home_score: int | None = None
+    model_away_score: float | None = None
+    model_home_score: float | None = None
+    close_margin: float | None = None
+    close_total: float | None = None
+    pregame_saved: bool = False
 
 
 class SimulationGamesResponse(BaseModel):
