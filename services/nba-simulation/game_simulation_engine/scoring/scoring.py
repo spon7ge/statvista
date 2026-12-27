@@ -56,9 +56,9 @@ PRIORS = {
 }
 # Logit-scale SD of one field-goal shock shared by a team in a simulated game.
 # 0.08 is about two percentage points on a 45% shooter, since the logit slope
-# there is p(1-p) ≈ 0.25. It is a scale choice, not a backtest fit: large
-# enough that teammates' make rates move together, small next to shot noise.
-TEAM_SHOOTING_SHOCK_SD = 0.08
+# there is p(1-p) ≈ 0.25. Zero turns it off: replayed 2026-27 games were already
+# more spread out than real ones, and the shock widened them further.
+TEAM_SHOOTING_SHOCK_SD = 0.0
 
 _BOX_COLUMNS = ["game_id", "game_date", "player_id", "min", "fgm", "fga", "fg3_m", "fg3_a", "ftm", "fta", "tov"]
 _TEAM_COLUMNS = ["team_id", "home_team_id", "away_team_id"]

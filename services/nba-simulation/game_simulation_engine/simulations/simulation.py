@@ -20,10 +20,13 @@ from game_simulation_engine.scoring.scoring import POINTS
 _FITTED = object()
 # Logit make-rate pull per point of margin away from the matchup's average
 # simulated margin. Independent possessions make margins too wide; this
-# couples the teams while leaving the mean total nearly unchanged. 0.003 is
-# the weaker pull requested after 0.008 over-shrunk live leads. The target
+# couples the teams while leaving the mean total nearly unchanged. Replayed
+# 2026-27 games before Dec 4 fit 0.006; 0.008 over-shrunk live leads. The target
 # is the matchup's unreverted simulated mean, not each game's play-point gap.
-MARGIN_REVERSION = 0.003
+MARGIN_REVERSION = 0.006
+# The same pull on the combined score, toward the matchup's average total. It
+# moves both offenses together, so the margin is unaffected.
+TOTAL_REVERSION = 0.003
 # Home margin edge in points. Split across the two offenses so the total stays put.
 HOME_COURT = 1.4
 # Logit make-rate shift that moves one point of a team's expected score.
@@ -213,6 +216,7 @@ class SimulateGame:
         blowout_cut=STARTER_CUT,
         blowout_lead=BLOWOUT_LEAD,
         margin_reversion=MARGIN_REVERSION,
+        total_reversion=TOTAL_REVERSION,
         home_court=HOME_COURT,
         end_game=_FITTED,
         market_pilot_n=MARKET_PILOT_N,
@@ -234,6 +238,8 @@ class SimulateGame:
         margin_reversion: logit pull per point of margin away from this
             matchup's average simulated margin. 0 leaves possessions
             independent.
+        total_reversion: the same pull on the combined score, toward this
+            matchup's average total. 0 turns it off.
         home_court: points added to the home team's expected margin through a
             scoring-rate shift. 0 turns it off.
         end_game: EndGamePolicy for the last two minutes of regulation and of
@@ -256,6 +262,7 @@ class SimulateGame:
         self.blowout_cut = _nonnegative("blowout_cut", blowout_cut)
         self.blowout_lead = _nonnegative("blowout_lead", blowout_lead)
         self.margin_reversion = _nonnegative("margin_reversion", margin_reversion)
+        self.total_reversion = _nonnegative("total_reversion", total_reversion)
         self.home_court = _finite("home_court", home_court)
         self.market_pilot_n = _positive_int("market_pilot_n", market_pilot_n)
         self.market_max_iter = _positive_int("market_max_iter", market_max_iter)
@@ -263,6 +270,7 @@ class SimulateGame:
         self._seed = seed
         self.rng = np.random.default_rng(seed)
         self._expected_margin = 0.0
+        self._expected_total = None
         self._center_rate = self.blowout_rate
         self._pace_for_progress = 1.0
         self._market_home_shift = 0.0
@@ -330,6 +338,7 @@ class SimulateGame:
         self._pilots_run = 0
         self._anchor_spread = target_spread is not None
         self._in_overtime = False
+        self._expected_total = target_total
         if target_spread is not None:
             self._expected_margin = -target_spread
         anchored = target_spread is not None or target_total is not None
@@ -385,29 +394,38 @@ class SimulateGame:
         self._center_rate = self.blowout_rate
         if not skip_mean:
             self._expected_margin = 0.0
-        needs_mean = self.margin_reversion > 0 and not skip_mean
+        needs_mean = not skip_mean and (
+            self.margin_reversion > 0 or self.total_reversion > 0
+        )
         needs_rate = (
             sample_minutes is None and self.blowout_rate > 0 and not skip_rate
         )
         if n <= 0 or not (needs_mean or needs_rate):
             return
         if needs_mean:
-            saved = self.margin_reversion
-            self.margin_reversion = 0.0
-            try:
-                _, cal_rows = self._play(
-                    home, away, pace, constants, n, sample_minutes
-                )
-            finally:
-                self.margin_reversion = saved
-            cal = pd.DataFrame(cal_rows)
-            self._expected_margin = float(
-                (cal["home_pts"] - cal["away_pts"]).mean()
+            self._expected_margin, total = self._free_means(
+                home, away, pace, constants, n, sample_minutes
             )
+            if self._expected_total is None:
+                self._expected_total = total
         if needs_rate:
             self._calibrate_blowout_rate(
                 home, away, pace, constants, n, sample_minutes
             )
+
+    def _free_means(self, home, away, pace, constants, n, sample_minutes):
+        """Mean margin and total with both reversion pulls off."""
+        saved = self.margin_reversion, self.total_reversion
+        self.margin_reversion = self.total_reversion = 0.0
+        try:
+            _, rows = self._play(home, away, pace, constants, n, sample_minutes)
+        finally:
+            self.margin_reversion, self.total_reversion = saved
+        games = pd.DataFrame(rows)
+        return (
+            float((games["home_pts"] - games["away_pts"]).mean()),
+            float((games["home_pts"] + games["away_pts"]).mean()),
+        )
 
     def _calibrate_blowout_rate(
         self, home, away, pace, constants, n, sample_minutes
@@ -611,21 +629,32 @@ class SimulateGame:
         return trips + shots
 
     def _margin_pull(self, offense, defense):
-        """Logit shift that pulls the live margin toward the matchup mean path."""
+        """Logit shift that pulls the live score toward the matchup mean path."""
+        # The mean total already includes overtime, so its pull stops there too.
+        total_on = (
+            self.total_reversion > 0
+            and self._expected_total is not None
+            and not self._in_overtime
+        )
+        played = offense.poss + defense.poss
+        progress = min(1.0, played / max(self._pace_for_progress, 1.0))
+        pull = 0.0
+        if total_on:
+            pull = self.total_reversion * (
+                self._expected_total * progress - offense.pts - defense.pts
+            )
         if self.margin_reversion <= 0:
-            return 0.0
+            return pull
         # A market spread is a regulation margin. Overtime is a new period,
         # so do not keep pulling toward the full-game number.
         if self._anchor_spread and self._in_overtime:
-            return 0.0
+            return pull
         home_pts = offense.pts if offense.is_home else defense.pts
         away_pts = defense.pts if offense.is_home else offense.pts
-        played = offense.poss + defense.poss
-        progress = min(1.0, played / max(self._pace_for_progress, 1.0))
         target = self._expected_margin * progress
         gap = target - (home_pts - away_pts)
         signed = gap if offense.is_home else -gap
-        return self.margin_reversion * signed
+        return pull + self.margin_reversion * signed
 
     def _shift_team_rates(self, team, shift):
         if shift == 0 or team.rates is None:
