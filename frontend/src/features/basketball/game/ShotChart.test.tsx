@@ -54,6 +54,29 @@ describe("ShotChart", () => {
     expect(screen.queryByText("Data: ESPN")).not.toBeInTheDocument();
   });
 
+  it("places team totals under the WNBA court at the court width", () => {
+    render(<ShotChart detail={detail} />);
+    const wrap = screen.getByTestId("shot-chart-court");
+    expect(wrap).toContainElement(
+      screen.getByRole("img", { name: /top-down court/i }),
+    );
+    expect(wrap).toContainElement(
+      screen.getByText(`${detail.away.abbrev} 1/1`),
+    );
+    expect(wrap).toContainElement(
+      screen.getByText(`${detail.home.abbrev} 0/1`),
+    );
+  });
+
+  it("aligns WNBA team totals with the hardwood, not the rims", () => {
+    render(<ShotChart detail={detail} />);
+    const totals = screen.getByText(`${detail.away.abbrev} 1/1`).parentElement;
+    expect(totals).toHaveStyle({
+      paddingLeft: `${(90 / 1189) * 100}%`,
+      paddingRight: `${((1189 - 1099) / 1189) * 100}%`,
+    });
+  });
+
   it("shows both teams' shots by default on opposite baskets", () => {
     render(<ShotChart detail={detail} />);
     expect(screen.getByRole("img", { name: /A\. Player/ })).toBeInTheDocument();
@@ -275,5 +298,25 @@ describe("NBA ShotChart", () => {
     expect(
       screen.queryByRole("img", { name: /top-down court/i }),
     ).not.toBeInTheDocument();
+  });
+
+  it("places team totals under the NBA court at the court width", () => {
+    render(<ShotChart detail={nbaDetail} />);
+    const wrap = screen.getByTestId("shot-chart-court");
+    expect(wrap).toHaveClass("-mx-[13px]");
+    expect(wrap).toContainElement(
+      screen.getByRole("img", { name: /utah jazz court/i }),
+    );
+    expect(wrap).toContainElement(screen.getByText("IND 1/1"));
+    expect(wrap).toContainElement(screen.getByText("UTAH 0/1"));
+  });
+
+  it("aligns NBA team totals with the hardwood, not the rims", () => {
+    render(<ShotChart detail={nbaDetail} />);
+    const totals = screen.getByText("IND 1/1").parentElement;
+    expect(totals).toHaveStyle({
+      paddingLeft: `${((83 - 20) / 1129) * 100}%`,
+      paddingRight: `${((20 + 1129 - 1084) / 1129) * 100}%`,
+    });
   });
 });

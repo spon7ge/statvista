@@ -122,6 +122,19 @@ export function wnbaCourtPadsUrl(): string {
   return `${import.meta.env.BASE_URL}wnba-court-pads.png`;
 }
 
+function hardwoodLabelPad(
+  visibleLeft: number,
+  visibleRight: number,
+  innerLeft: number,
+  innerRight: number,
+): { paddingLeft: string; paddingRight: string } {
+  const width = visibleRight - visibleLeft;
+  return {
+    paddingLeft: `${((innerLeft - visibleLeft) / width) * 100}%`,
+    paddingRight: `${((visibleRight - innerRight) / width) * 100}%`,
+  };
+}
+
 /** Map ESPN basket-origin shots onto the x.com top-down court. */
 export function toWnbaCourtPoint(
   shot: Pick<GameDetailShot, "x" | "y">,
@@ -431,6 +444,16 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
   const nbaCourtUrl =
     detail.league === "nba" ? nbaCourtImageUrl(detail.home.abbrev) : null;
   const wnbaCourt = detail.league === "wnba";
+  const totalsPad = wnbaCourt
+    ? hardwoodLabelPad(0, WNBA_COURT_WIDTH, WNBA_INNER.left, WNBA_INNER.right)
+    : nbaCourtUrl
+      ? hardwoodLabelPad(
+          NBA_COURT_CROP.x,
+          NBA_COURT_CROP.x + NBA_COURT_CROP.width,
+          NBA_INNER.left,
+          NBA_INNER.right,
+        )
+      : undefined;
 
   return (
     <GameSection
@@ -463,146 +486,154 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
         </div>
       </div>
 
-      {wnbaCourt ? (
-        <div
-          className="relative overflow-hidden"
-          style={{
-            aspectRatio: `${WNBA_COURT_WIDTH} / ${WNBA_COURT_HEIGHT}`,
-          }}
-        >
-          <img
-            src={wnbaCourtImageUrl()}
-            alt="Top-down court"
-            width={WNBA_COURT_WIDTH}
-            height={WNBA_COURT_HEIGHT}
-            className="absolute inset-0 h-full w-full"
-          />
+      <div
+        className={nbaCourtUrl ? "-mx-[13px]" : undefined}
+        data-testid="shot-chart-court"
+      >
+        {wnbaCourt ? (
+          <div
+            className="relative overflow-hidden"
+            style={{
+              aspectRatio: `${WNBA_COURT_WIDTH} / ${WNBA_COURT_HEIGHT}`,
+            }}
+          >
+            <img
+              src={wnbaCourtImageUrl()}
+              alt="Top-down court"
+              width={WNBA_COURT_WIDTH}
+              height={WNBA_COURT_HEIGHT}
+              className="absolute inset-0 h-full w-full"
+            />
+            <svg
+              viewBox={`0 0 ${WNBA_COURT_WIDTH} ${WNBA_COURT_HEIGHT}`}
+              className="absolute inset-0 h-full w-full"
+              role="img"
+              aria-label="Full-court shot chart"
+            >
+              <defs>
+                <filter id={padsFilterId}>
+                  <feFlood floodColor={detail.home.color} result="tint" />
+                  <feBlend
+                    in="SourceGraphic"
+                    in2="tint"
+                    mode="multiply"
+                    result="shaded"
+                  />
+                  <feComposite
+                    in="shaded"
+                    in2="SourceGraphic"
+                    operator="in"
+                  />
+                </filter>
+              </defs>
+              <image
+                href={wnbaCourtPadsUrl()}
+                width={WNBA_COURT_WIDTH}
+                height={WNBA_COURT_HEIGHT}
+                filter={`url(#${padsFilterId})`}
+                aria-hidden
+              />
+              {visibleShots.map((shot) => {
+                const { cx, cy } = toWnbaCourtPoint(
+                  shot,
+                  sideForTeam(shot.teamId),
+                );
+                return (
+                  <ShotMarker
+                    key={shot.id}
+                    shot={shot}
+                    cx={cx}
+                    cy={cy}
+                    color={teamColor(shot.teamId)}
+                    nba={false}
+                  />
+                );
+              })}
+            </svg>
+          </div>
+        ) : nbaCourtUrl ? (
+          <div
+            className="relative overflow-hidden"
+            style={{
+              aspectRatio: `${NBA_COURT_CROP.width} / ${NBA_COURT_CROP.height}`,
+            }}
+          >
+            <img
+              src={nbaCourtUrl}
+              alt={`${detail.home.name} court`}
+              width={NBA_COURT_WIDTH}
+              height={NBA_COURT_HEIGHT}
+              className="absolute max-w-none"
+              style={{
+                width: `${(NBA_COURT_WIDTH / NBA_COURT_CROP.width) * 100}%`,
+                left: `${(-NBA_COURT_CROP.x / NBA_COURT_CROP.width) * 100}%`,
+                top: `${(-NBA_COURT_CROP.y / NBA_COURT_CROP.height) * 100}%`,
+              }}
+            />
+            <svg
+              viewBox={`${NBA_COURT_CROP.x} ${NBA_COURT_CROP.y} ${NBA_COURT_CROP.width} ${NBA_COURT_CROP.height}`}
+              className="absolute inset-0 h-full w-full"
+              role="img"
+              aria-label="Full-court shot chart"
+            >
+              {visibleShots.map((shot) => {
+                const { cx, cy } = toNbaCourtPoint(
+                  shot,
+                  sideForTeam(shot.teamId),
+                );
+                return (
+                  <ShotMarker
+                    key={shot.id}
+                    shot={shot}
+                    cx={cx}
+                    cy={cy}
+                    color={teamColor(shot.teamId)}
+                    nba
+                  />
+                );
+              })}
+            </svg>
+          </div>
+        ) : (
           <svg
-            viewBox={`0 0 ${WNBA_COURT_WIDTH} ${WNBA_COURT_HEIGHT}`}
-            className="absolute inset-0 h-full w-full"
+            viewBox={`0 0 ${COURT_LENGTH} ${COURT_WIDTH}`}
+            className="mx-auto block w-full max-w-full"
             role="img"
             aria-label="Full-court shot chart"
           >
-            <defs>
-              <filter id={padsFilterId}>
-                <feFlood floodColor={detail.home.color} result="tint" />
-                <feBlend
-                  in="SourceGraphic"
-                  in2="tint"
-                  mode="multiply"
-                  result="shaded"
-                />
-                <feComposite
-                  in="shaded"
-                  in2="SourceGraphic"
-                  operator="in"
-                />
-              </filter>
-            </defs>
-            <image
-              href={wnbaCourtPadsUrl()}
-              width={WNBA_COURT_WIDTH}
-              height={WNBA_COURT_HEIGHT}
-              filter={`url(#${padsFilterId})`}
-              aria-hidden
-            />
+            <FullCourtMarkings />
+
+            <TeamLogo team={detail.away} x={COURT_LENGTH / 2 - 40} y={56} />
+            <TeamLogo team={detail.home} x={COURT_LENGTH / 2 + 40} y={56} />
+
             {visibleShots.map((shot) => {
-              const { cx, cy } = toWnbaCourtPoint(
-                shot,
-                sideForTeam(shot.teamId),
-              );
+              const color = teamColor(shot.teamId);
+              const { cx, cy } = toFullCourtPoint(shot, sideForTeam(shot.teamId));
               return (
                 <ShotMarker
                   key={shot.id}
                   shot={shot}
                   cx={cx}
                   cy={cy}
-                  color={teamColor(shot.teamId)}
+                  color={color}
                   nba={false}
                 />
               );
             })}
           </svg>
-        </div>
-      ) : nbaCourtUrl ? (
+        )}
+
         <div
-          className="relative -mx-[13px] overflow-hidden"
-          style={{
-            aspectRatio: `${NBA_COURT_CROP.width} / ${NBA_COURT_CROP.height}`,
-          }}
+          className="mt-2 flex items-center justify-between text-[13px] font-medium tabular-nums text-c3"
+          style={totalsPad}
         >
-          <img
-            src={nbaCourtUrl}
-            alt={`${detail.home.name} court`}
-            width={NBA_COURT_WIDTH}
-            height={NBA_COURT_HEIGHT}
-            className="absolute max-w-none"
-            style={{
-              width: `${(NBA_COURT_WIDTH / NBA_COURT_CROP.width) * 100}%`,
-              left: `${(-NBA_COURT_CROP.x / NBA_COURT_CROP.width) * 100}%`,
-              top: `${(-NBA_COURT_CROP.y / NBA_COURT_CROP.height) * 100}%`,
-            }}
-          />
-          <svg
-            viewBox={`${NBA_COURT_CROP.x} ${NBA_COURT_CROP.y} ${NBA_COURT_CROP.width} ${NBA_COURT_CROP.height}`}
-            className="absolute inset-0 h-full w-full"
-            role="img"
-            aria-label="Full-court shot chart"
-          >
-            {visibleShots.map((shot) => {
-              const { cx, cy } = toNbaCourtPoint(
-                shot,
-                sideForTeam(shot.teamId),
-              );
-              return (
-                <ShotMarker
-                  key={shot.id}
-                  shot={shot}
-                  cx={cx}
-                  cy={cy}
-                  color={teamColor(shot.teamId)}
-                  nba
-                />
-              );
-            })}
-          </svg>
+          <span>
+            {detail.away.abbrev} {awayFgm}/{awayFga}
+          </span>
+          <span>
+            {detail.home.abbrev} {homeFgm}/{homeFga}
+          </span>
         </div>
-      ) : (
-        <svg
-          viewBox={`0 0 ${COURT_LENGTH} ${COURT_WIDTH}`}
-          className="mx-auto block w-full max-w-full"
-          role="img"
-          aria-label="Full-court shot chart"
-        >
-          <FullCourtMarkings />
-
-          <TeamLogo team={detail.away} x={COURT_LENGTH / 2 - 40} y={56} />
-          <TeamLogo team={detail.home} x={COURT_LENGTH / 2 + 40} y={56} />
-
-          {visibleShots.map((shot) => {
-            const color = teamColor(shot.teamId);
-            const { cx, cy } = toFullCourtPoint(shot, sideForTeam(shot.teamId));
-            return (
-              <ShotMarker
-                key={shot.id}
-                shot={shot}
-                cx={cx}
-                cy={cy}
-                color={color}
-                nba={false}
-              />
-            );
-          })}
-        </svg>
-      )}
-
-      <div className="mt-2 flex items-center justify-between text-[13px] font-medium tabular-nums text-c3">
-        <span>
-          {detail.away.abbrev} {awayFgm}/{awayFga}
-        </span>
-        <span>
-          {detail.home.abbrev} {homeFgm}/{homeFga}
-        </span>
       </div>
     </GameSection>
   );
