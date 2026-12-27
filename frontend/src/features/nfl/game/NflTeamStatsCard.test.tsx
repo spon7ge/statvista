@@ -7,13 +7,20 @@ describe("NflTeamStatsCard", () => {
   it("highlights numeric leaders and leaves display-only rows unmarked", () => {
     render(<NflTeamStatsCard detail={buildNflGameDetailFixture()} />);
 
-    expect(screen.getByLabelText("Total Yards away leader")).toHaveTextContent(
+    expect(screen.getByLabelText("Total yards away leader")).toHaveTextContent(
       "199",
     );
     expect(screen.getByLabelText("Turnovers home leader")).toHaveTextContent("0");
-    expect(screen.queryByLabelText(/Comp\/Att .* leader/)).not.toBeInTheDocument();
-    expect(screen.getByText("11/17")).toBeInTheDocument();
-    expect(screen.getByText("7/15")).toBeInTheDocument();
+    expect(screen.getByText("Total yards")).toBeInTheDocument();
+    expect(screen.getByText("Passing yards")).toBeInTheDocument();
+    expect(screen.getByText("Rushing yards")).toBeInTheDocument();
+    expect(screen.getByText("First downs")).toBeInTheDocument();
+    expect(screen.getByText("3rd down")).toBeInTheDocument();
+    expect(screen.getByText("Time of poss.")).toBeInTheDocument();
+    expect(screen.getByText("6/10")).toBeInTheDocument();
+    expect(screen.getByText("5–30")).toBeInTheDocument();
+    expect(screen.queryByText("Comp/Att")).not.toBeInTheDocument();
+    expect(screen.queryByText("Red Zone")).not.toBeInTheDocument();
   });
 
   it("hides the card when team stats are missing", () => {

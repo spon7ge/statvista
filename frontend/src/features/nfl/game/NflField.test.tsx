@@ -4,11 +4,11 @@ import { buildNflGameDetailFixture } from "./testFixtures";
 import { NflField } from "./NflField";
 
 describe("NflField", () => {
-  it("orients the offense left to right toward the defense end zone", () => {
+  it("keeps the away team on the left and the home team on the right", () => {
     render(<NflField detail={buildNflGameDetailFixture()} />);
 
-    expect(screen.getByTestId("nfl-field-endzone-left")).toHaveTextContent("KC");
-    expect(screen.getByTestId("nfl-field-endzone-right")).toHaveTextContent("NE");
+    expect(screen.getByTestId("nfl-field-endzone-left")).toHaveTextContent("NE");
+    expect(screen.getByTestId("nfl-field-endzone-right")).toHaveTextContent("KC");
     expect(screen.getByTestId("nfl-field-ball")).toHaveAttribute(
       "data-yards-from-own",
       "87",
@@ -23,7 +23,35 @@ describe("NflField", () => {
     ).toBeInTheDocument();
   });
 
-  it("flips end zones when the away team has the ball", () => {
+  it("draws the x.com field image with 20/50 numbers and the home logo at midfield", () => {
+    render(
+      <NflField
+        detail={buildNflGameDetailFixture({
+          home: {
+            ...buildNflGameDetailFixture().home,
+            logoUrl: "https://a.espncdn.com/i/teamlogos/nfl/500/kc.png",
+          },
+        })}
+      />,
+    );
+
+    expect(screen.getByRole("img", { name: "Football field for NE at KC" })).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-field-surface")).toHaveAttribute(
+      "href",
+      expect.stringContaining("nfl-field.png"),
+    );
+    expect(screen.getByTestId("nfl-field-yard-20-left")).toHaveTextContent("20");
+    expect(screen.getByTestId("nfl-field-yard-50")).toHaveTextContent("50");
+    expect(screen.getByTestId("nfl-field-yard-20-right")).toHaveTextContent("20");
+    expect(screen.queryByTestId("nfl-field-midfield-mark")).not.toBeInTheDocument();
+    expect(screen.getByTestId("nfl-field-midfield-logo")).toHaveAttribute(
+      "href",
+      "https://a.espncdn.com/i/teamlogos/nfl/500/kc.png",
+    );
+    expect(screen.getByTestId("nfl-field-pin")).toBeInTheDocument();
+  });
+
+  it("keeps away on the left when the away team has the ball", () => {
     render(
       <NflField
         detail={buildNflGameDetailFixture({
@@ -61,6 +89,7 @@ describe("NflField", () => {
 
     expect(screen.getByTestId("nfl-field")).toBeInTheDocument();
     expect(screen.queryByTestId("nfl-field-ball")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("nfl-field-pin")).not.toBeInTheDocument();
     expect(screen.queryByTestId("nfl-field-los")).not.toBeInTheDocument();
     expect(screen.queryByTestId("nfl-field-first-down")).not.toBeInTheDocument();
     expect(screen.getByText("Kickoff")).toBeInTheDocument();

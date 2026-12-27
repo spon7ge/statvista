@@ -110,20 +110,26 @@ def test_normalize_maps_box_score_team_stats_and_win_probability() -> None:
     assert rushing.athletes[0].name == "Kenneth Walker III"
     labels = [row.label for row in detail.team_stats]
     assert labels == [
-        "1st Downs",
-        "Total Yards",
-        "Passing",
-        "Rushing",
-        "Comp/Att",
+        "Total yards",
+        "Passing yards",
+        "Rushing yards",
+        "First downs",
         "3rd down",
-        "Red Zone",
         "Turnovers",
         "Penalties",
-        "Possession",
+        "Time of poss.",
     ]
-    total_yards = next(row for row in detail.team_stats if row.label == "Total Yards")
-    assert total_yards.away_value == "199"
-    assert total_yards.home_value == "195"
+    by_label = {row.label: row for row in detail.team_stats}
+    assert by_label["Total yards"].away_value == "199"
+    assert by_label["Total yards"].home_value == "195"
+    assert by_label["Passing yards"].away_value == "119"
+    assert by_label["Rushing yards"].home_value == "129"
+    assert by_label["First downs"].away_value == "10"
+    assert by_label["3rd down"].away_value == "6/10"
+    assert by_label["3rd down"].home_value == "2/6"
+    assert by_label["Penalties"].away_value == "5–30"
+    assert by_label["Penalties"].home_value == "1–10"
+    assert by_label["Time of poss."].away_value == "17:47"
     assert detail.win_probability is not None
     assert detail.win_probability.timeline
     assert detail.win_probability.home_win_pct == detail.win_probability.timeline[-1].home_win_pct

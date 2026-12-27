@@ -84,16 +84,14 @@ _SEASON_TEAM_STATS = (
 _YARDS_RE = re.compile(r"([\d,]+)\s*YDS", re.IGNORECASE)
 _GENERATION_SUFFIXES = {"jr", "jr.", "sr", "sr.", "ii", "iii", "iv", "v"}
 _TEAM_STATS = (
-    ("firstDowns", "1st Downs", "first_downs"),
-    ("totalYards", "Total Yards", "total_yards"),
-    ("netPassingYards", "Passing", "passing"),
-    ("rushingYards", "Rushing", "rushing"),
-    ("completionAttempts", "Comp/Att", "comp_att"),
+    ("totalYards", "Total yards", "total_yards"),
+    ("netPassingYards", "Passing yards", "passing"),
+    ("rushingYards", "Rushing yards", "rushing"),
+    ("firstDowns", "First downs", "first_downs"),
     ("thirdDownEff", "3rd down", "third_down"),
-    ("redZoneAttempts", "Red Zone", "red_zone"),
     ("turnovers", "Turnovers", "turnovers"),
     ("totalPenaltiesYards", "Penalties", "penalties"),
-    ("possessionTime", "Possession", "possession"),
+    ("possessionTime", "Time of poss.", "possession"),
 )
 
 
@@ -666,6 +664,14 @@ def _stat_map(team_block: dict) -> dict[str, str]:
     return out
 
 
+def _format_team_stat_value(key: str, value: str) -> str:
+    if key == "third_down":
+        return value.replace("-", "/", 1)
+    if key == "penalties":
+        return value.replace("-", "–", 1)
+    return value
+
+
 def _team_stats(payload: dict) -> list[NflGameDetailTeamStat]:
     teams = ((payload.get("boxscore") or {}).get("teams") or [])
     by_side: dict[str, dict[str, str]] = {"away": {}, "home": {}}
@@ -685,8 +691,8 @@ def _team_stats(payload: dict) -> list[NflGameDetailTeamStat]:
             NflGameDetailTeamStat(
                 key=key,
                 label=label,
-                away_value=away_value or "–",
-                home_value=home_value or "–",
+                away_value=_format_team_stat_value(key, away_value) if away_value else "–",
+                home_value=_format_team_stat_value(key, home_value) if home_value else "–",
             )
         )
     return rows
