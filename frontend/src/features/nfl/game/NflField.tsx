@@ -135,14 +135,6 @@ function EndZone({
   team: NflGameDetailTeam;
   side: "left" | "right";
 }) {
-  const logoTransform =
-    side === "left"
-      ? "matrix(0.29 -0.47 1 0 119.43 304.36)"
-      : "matrix(0.29 0.47 -1 0 1040.89 240.10)";
-  const textTransform =
-    side === "left"
-      ? "matrix(0.29 -0.47 1 0 146.87 259.92)"
-      : "matrix(0.29 0.47 -1 0 1075.46 296.08)";
   return (
     <g data-testid={`nfl-field-endzone-${side}`}>
       <path
@@ -150,28 +142,6 @@ function EndZone({
         fill={team.color}
         fillOpacity="0.8"
       />
-      {team.logoUrl ? (
-        <g transform={logoTransform}>
-          <image
-            href={team.logoUrl}
-            width="63"
-            height="63"
-            x="-31.5"
-            y="-31.5"
-            preserveAspectRatio="xMidYMid meet"
-          />
-        </g>
-      ) : null}
-      <text
-        fill="#ffffff"
-        fillOpacity="0.92"
-        textAnchor="middle"
-        dominantBaseline="central"
-        transform={textTransform}
-        style={{ fontSize: "63px", fontWeight: 700, letterSpacing: "7.56px" }}
-      >
-        {team.abbrev}
-      </text>
     </g>
   );
 }
@@ -248,8 +218,8 @@ export function NflField({ detail }: { detail: NflGameDetail }) {
               const yards = index * 10;
               if (yards === 50) {
                 const farTop = projectYard(50, 0);
-                const farGap = projectYard(50, 0.21);
-                const nearGap = projectYard(50, 0.73);
+                const farGap = projectYard(50, 0.13);
+                const nearGap = projectYard(50, 0.72);
                 const nearBot = projectYard(50, 1);
                 return (
                   <g key="yard-50">
@@ -331,10 +301,10 @@ export function NflField({ detail }: { detail: NflGameDetail }) {
             <image
               data-testid="nfl-field-midfield-logo"
               href={detail.home.logoUrl}
-              x={midfield.x - 42}
-              y={midfield.y - 24}
-              width="84"
-              height="48"
+              x={midfield.x - 63}
+              y={midfield.y - 36}
+              width="126"
+              height="72"
               opacity="0.9"
               preserveAspectRatio="xMidYMid meet"
             />
@@ -347,7 +317,7 @@ export function NflField({ detail }: { detail: NflGameDetail }) {
               fillOpacity="0.88"
               textAnchor="middle"
               dominantBaseline="central"
-              style={{ fontSize: "28px", fontWeight: 700 }}
+              style={{ fontSize: "40px", fontWeight: 700 }}
             >
               {detail.home.abbrev}
             </text>

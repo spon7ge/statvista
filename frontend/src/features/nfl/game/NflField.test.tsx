@@ -7,8 +7,8 @@ describe("NflField", () => {
   it("keeps the away team on the left and the home team on the right", () => {
     render(<NflField detail={buildNflGameDetailFixture()} />);
 
-    expect(screen.getByTestId("nfl-field-endzone-left")).toHaveTextContent("NE");
-    expect(screen.getByTestId("nfl-field-endzone-right")).toHaveTextContent("KC");
+    expect(screen.getByTestId("nfl-field-endzone-left")).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-field-endzone-right")).toBeInTheDocument();
     expect(screen.getByTestId("nfl-field-ball")).toHaveAttribute(
       "data-yards-from-own",
       "87",
@@ -48,6 +48,12 @@ describe("NflField", () => {
       "href",
       "https://a.espncdn.com/i/teamlogos/nfl/500/kc.png",
     );
+    expect(
+      Number(screen.getByTestId("nfl-field-midfield-logo").getAttribute("width")),
+    ).toBeGreaterThan(84);
+    expect(
+      Number(screen.getByTestId("nfl-field-midfield-logo").getAttribute("height")),
+    ).toBeGreaterThan(48);
     expect(screen.getByTestId("nfl-field-pin")).toBeInTheDocument();
   });
 
@@ -69,8 +75,8 @@ describe("NflField", () => {
       />,
     );
 
-    expect(screen.getByTestId("nfl-field-endzone-left")).toHaveTextContent("NE");
-    expect(screen.getByTestId("nfl-field-endzone-right")).toHaveTextContent("KC");
+    expect(screen.getByTestId("nfl-field-endzone-left")).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-field-endzone-right")).toBeInTheDocument();
     expect(screen.getByTestId("nfl-field-ball")).toHaveAttribute(
       "data-yards-from-own",
       "25",
@@ -93,5 +99,34 @@ describe("NflField", () => {
     expect(screen.queryByTestId("nfl-field-los")).not.toBeInTheDocument();
     expect(screen.queryByTestId("nfl-field-first-down")).not.toBeInTheDocument();
     expect(screen.getByText("Kickoff")).toBeInTheDocument();
+  });
+
+  it("leaves both end zones blank and keeps only the home logo at midfield", () => {
+    const fixture = buildNflGameDetailFixture();
+    render(
+      <NflField
+        detail={buildNflGameDetailFixture({
+          away: {
+            ...fixture.away,
+            logoUrl: "https://a.espncdn.com/i/teamlogos/nfl/500/ne.png",
+          },
+          home: {
+            ...fixture.home,
+            logoUrl: "https://a.espncdn.com/i/teamlogos/nfl/500/kc.png",
+          },
+        })}
+      />,
+    );
+
+    const left = screen.getByTestId("nfl-field-endzone-left");
+    const right = screen.getByTestId("nfl-field-endzone-right");
+    expect(left).not.toHaveTextContent("NE");
+    expect(right).not.toHaveTextContent("KC");
+    expect(left.querySelector("image")).toBeNull();
+    expect(right.querySelector("image")).toBeNull();
+    expect(screen.getByTestId("nfl-field-midfield-logo")).toHaveAttribute(
+      "href",
+      "https://a.espncdn.com/i/teamlogos/nfl/500/kc.png",
+    );
   });
 });
