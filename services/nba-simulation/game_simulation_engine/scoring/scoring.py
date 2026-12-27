@@ -338,7 +338,7 @@ class Scoring:
         half_life=20,
         priors=None,
         team_shock_sd=TEAM_SHOOTING_SHOCK_SD,
-        defense_events=True,
+        defense_events=False,
     ):
         """
         box: one row per player per game from load_playerlogs, with
@@ -352,6 +352,7 @@ class Scoring:
              Pass 0 to draw every player's make rates independently.
         defense_events: pull opponent turnover and shooting-foul shares toward
              this defense. False leaves the play mix on the offense alone.
+             Live default is off: the Dec 4–22 replay did not improve.
         """
         self.half_life = half_life
         self.priors = {**PRIORS, **(priors or {})}

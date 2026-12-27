@@ -175,7 +175,7 @@ def _replay_game(game_id, game):
 def _engine_kwargs(args):
     kwargs = {
         "market_pilot_n": PILOT_GAMES,
-        "score_time": getattr(args, "score_time", "on") == "on",
+        "score_time": getattr(args, "score_time", "off") == "on",
     }
     if getattr(args, "margin_reversion", None) is not None:
         kwargs["margin_reversion"] = args.margin_reversion
@@ -186,11 +186,12 @@ def _engine_kwargs(args):
 
 def _load_replay_state(args):
     state = runtime.load_state()
-    if getattr(args, "defense_events", "on") == "off":
+    want_events = getattr(args, "defense_events", "off") == "on"
+    if state["models"]["scoring"].defense_events != want_events:
         from game_simulation_engine.scoring.scoring import Scoring
 
         state["models"]["scoring"] = Scoring.from_logs(
-            state["season"], defense_events=False
+            state["season"], defense_events=want_events
         )
     return state
 
@@ -324,8 +325,8 @@ def main():
     parser.add_argument("--compare", nargs="+", metavar="FILE")
     parser.add_argument("--calibrate", metavar="FILE")
     parser.add_argument("--calibration-out", default="calibration.json")
-    parser.add_argument("--score-time", choices=["on", "off"], default="on")
-    parser.add_argument("--defense-events", choices=["on", "off"], default="on")
+    parser.add_argument("--score-time", choices=["on", "off"], default="off")
+    parser.add_argument("--defense-events", choices=["on", "off"], default="off")
     parser.add_argument("--margin-reversion", type=float, default=None)
     parser.add_argument("--total-reversion", type=float, default=None)
     args = parser.parse_args()

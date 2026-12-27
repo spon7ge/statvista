@@ -228,7 +228,7 @@ class SimulateGame:
         market_pilot_n=MARKET_PILOT_N,
         market_max_iter=MARKET_MAX_ITER,
         market_max_shift=MARKET_MAX_SHIFT,
-        score_time=True,
+        score_time=False,
     ):
         """
         usage, scoring, assists, rebounds: simulator component models
@@ -259,7 +259,8 @@ class SimulateGame:
         market_max_shift: largest absolute logit shift applied to either team
         score_time: change pace, three-point share and make rates with the
             lead and quarter before the last two minutes. False keeps the
-            old fixed-possession loop.
+            old fixed-possession loop. Live default is off: it did not get
+            closer on both halftime checks, and the 98-game replay got worse.
         """
         if end_game is _FITTED:
             end_game = EndGamePolicy.load()

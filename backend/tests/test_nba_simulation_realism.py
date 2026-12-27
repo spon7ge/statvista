@@ -273,6 +273,17 @@ def test_defense_events_off_leaves_the_play_mix_alone():
     assert sum(drawn[name] for name in scoring.mix) == pytest.approx(1.0)
 
 
+def test_live_default_leaves_defense_events_off():
+    from game_simulation_engine.scoring.scoring import Scoring
+
+    box, pbp = _defense_box_and_pbp()
+    scoring = Scoring(box, pbp=pbp)
+    assert scoring.defense_events is False
+    shifts = scoring.defense(3, before="2026-12-01")
+    assert "tov" not in shifts
+    assert "ft_trip" not in shifts
+
+
 @pytest.mark.nba_engine
 @needs_data
 def test_score_time_on_changes_games_and_keeps_seed_and_points():
@@ -284,7 +295,7 @@ def test_score_time_on_changes_games_and_keeps_seed_and_points():
     original = runtime.SimulateGame
 
     def on(*args, **kwargs):
-        kwargs.setdefault("score_time", True)
+        kwargs["score_time"] = True
         return original(*args, **kwargs)
 
     def off(*args, **kwargs):
@@ -323,4 +334,4 @@ def test_score_time_on_changes_games_and_keeps_seed_and_points():
         models["rebounds"],
         models["minutes"],
     )
-    assert engine.score_time is True
+    assert engine.score_time is False
