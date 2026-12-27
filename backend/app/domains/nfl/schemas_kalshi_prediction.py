@@ -17,6 +17,7 @@ class NflKalshiPredictionPoint(BaseModel):
     ts: int
     away_win_pct: float
     home_win_pct: float
+    clock: str | None = None
 
 
 class NflKalshiPeriodMarker(BaseModel):

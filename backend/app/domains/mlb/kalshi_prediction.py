@@ -317,6 +317,31 @@ def mlb_inning_markers(feed: dict) -> list[dict]:
     return [{"label": str(inning), "start_ts": first_by_inning[inning]} for inning in sorted(first_by_inning)]
 
 
+def mlb_clock_label(inning: int, half: object) -> str:
+    half_name = str(half or "").strip().lower()
+    if half_name.startswith("bot"):
+        return f"Bot {inning}"
+    if half_name.startswith("top"):
+        return f"Top {inning}"
+    return str(inning)
+
+
+def mlb_clock_samples(feed: dict) -> list[tuple[int, str]]:
+    plays = (((feed.get("liveData") or {}).get("plays") or {}).get("allPlays") or [])
+    samples: list[tuple[int, str]] = []
+    for play in plays:
+        if not isinstance(play, dict):
+            continue
+        about = play.get("about") if isinstance(play.get("about"), dict) else {}
+        inning = int(about.get("inning") or 0)
+        parsed = _parse_datetime(about.get("startTime"))
+        if inning < 1 or parsed is None:
+            continue
+        samples.append((int(parsed.timestamp()), mlb_clock_label(inning, about.get("halfInning"))))
+    samples.sort(key=lambda item: item[0])
+    return samples
+
+
 def mlb_game_start_ts(feed: dict, kickoff_ts: int) -> int:
     plays = (((feed.get("liveData") or {}).get("plays") or {}).get("allPlays") or [])
     stamps: list[int] = []
@@ -363,6 +388,42 @@ def espn_period_markers(payload: dict) -> list[dict]:
         {"label": str(period), "start_ts": first_by_period[period]}
         for period in sorted(first_by_period)
     ]
+
+
+def espn_clock_samples(payload: dict) -> list[tuple[int, str]]:
+    samples: list[tuple[int, str]] = []
+    for play in payload.get("plays") or []:
+        if not isinstance(play, dict):
+            continue
+        period_block = play.get("period") if isinstance(play.get("period"), dict) else {}
+        period = int(period_block.get("number") or 0)
+        ts = _play_wallclock_ts(play)
+        if period < 1 or ts is None:
+            continue
+        samples.append((ts, mlb_clock_label(period, period_block.get("type"))))
+    samples.sort(key=lambda item: item[0])
+    return samples
+
+
+def attach_game_clocks(
+    timeline: list[dict],
+    samples: list[tuple[int, str]] | None,
+) -> list[dict]:
+    if not timeline or not samples:
+        return timeline
+    index = 0
+    current: str | None = None
+    attached: list[dict] = []
+    for point in timeline:
+        ts = int(point["ts"])
+        while index < len(samples) and samples[index][0] <= ts:
+            current = samples[index][1]
+            index += 1
+        row = dict(point)
+        if current is not None:
+            row["clock"] = current
+        attached.append(row)
+    return attached
 
 
 def _event_scheduled_time(event: dict) -> datetime | None:
@@ -909,6 +970,7 @@ def _build_success_payload(
     end_ts: int,
     start_ts: int | None = None,
     period_markers: list[dict] | None = None,
+    clock_samples: list[tuple[int, str]] | None = None,
 ) -> MlbKalshiPrediction | None:
     away_series, away_latest = _priced_series(
         candles_by_ticker.get(away_ticker) or [],
@@ -941,6 +1003,7 @@ def _build_success_payload(
         timeline = [point for point in timeline if point["ts"] >= start_ts]
         if not timeline:
             return None
+    timeline = attach_game_clocks(timeline, clock_samples)
     latest_candidates = [ts for ts in (away_latest, home_latest) if ts is not None]
     as_of_ts = max(latest_candidates) if latest_candidates else None
     last = timeline[-1]
@@ -1263,16 +1326,17 @@ async def _live_timing(
     detail: MlbGameDetail,
     feed: dict,
     kickoff_ts: int,
-) -> tuple[int, list[dict]]:
+) -> tuple[int, list[dict], list[tuple[int, str]]]:
     markers = mlb_inning_markers(feed)
     start_ts = mlb_game_start_ts(feed, kickoff_ts)
+    samples = mlb_clock_samples(feed)
     if markers:
-        return start_ts, markers
+        return start_ts, markers, samples
     summary = await _espn_fallback_summary(detail)
     if summary is None:
-        return start_ts, []
+        return start_ts, [], samples
     espn_markers = espn_period_markers(summary)
-    return espn_game_start_ts(summary, kickoff_ts), espn_markers
+    return espn_game_start_ts(summary, kickoff_ts), espn_markers, espn_clock_samples(summary)
 
 
 async def _load_live_kalshi_prediction(
@@ -1280,6 +1344,7 @@ async def _load_live_kalshi_prediction(
     *,
     start_ts: int,
     period_markers: list[dict],
+    clock_samples: list[tuple[int, str]] | None = None,
 ) -> MlbKalshiPrediction:
     mlb_game_pk = detail.mlb_game_pk
     now = _utc_now()
@@ -1361,6 +1426,7 @@ async def _load_live_kalshi_prediction(
         end_ts=window_end,
         start_ts=start_ts,
         period_markers=period_markers,
+        clock_samples=clock_samples,
     )
     refresh_unusable = (
         entry.get("success") is not None
@@ -1399,7 +1465,7 @@ async def _refresh_live_kalshi_prediction(detail: MlbGameDetail) -> MlbKalshiPre
     # Stats API live feed uses its own client timeout; a failure must propagate so
     # the route can return 502 instead of a Kalshi unavailable payload.
     feed = await fetch_mlb_live_feed(mlb_game_pk)
-    start_ts, period_markers = await _live_timing(detail, feed, kickoff_ts)
+    start_ts, period_markers, clock_samples = await _live_timing(detail, feed, kickoff_ts)
     timeout = (
         KALSHI_FINAL_TIMEOUT_SECONDS
         if detail.status == "final"
@@ -1411,6 +1477,7 @@ async def _refresh_live_kalshi_prediction(detail: MlbGameDetail) -> MlbKalshiPre
                 detail,
                 start_ts=start_ts,
                 period_markers=period_markers,
+                clock_samples=clock_samples,
             ),
             timeout=timeout,
         )

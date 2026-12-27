@@ -16,11 +16,13 @@ _REAL_ASYNC_CLIENT = httpx.AsyncClient
 from app.domains.nba.game_detail import clear_game_detail_cache, normalize_espn_summary
 from app.domains.nba.kalshi_prediction import (
     append_flat_endpoint,
+    attach_game_clocks,
     basketball_period_label,
     candle_price,
     canonical_nba_abbrev,
     clear_kalshi_prediction_cache,
     downsample_timeline,
+    espn_clock_samples,
     espn_game_start_ts,
     espn_period_markers,
     fetch_kalshi_candles,
@@ -497,6 +499,8 @@ def test_live_game_returns_ingame_timeline_and_started_period_markers(
     assert [marker.label for marker in payload.period_markers] == ["Q1", "Q2"]
     assert payload.period_markers[0].start_ts == Q1_START_TS
     assert payload.period_markers[1].start_ts == Q2_START_TS
+    assert payload.timeline[0].clock == "Q1 11:40"
+    assert any(point.clock == "Q2 11:50" for point in payload.timeline)
 
 
 def test_live_q2_omits_later_period_markers(
@@ -530,6 +534,7 @@ def test_live_missing_wallclock_returns_timeline_and_empty_markers(
     assert payload.timeline
     assert payload.timeline[0].ts >= KICKOFF_TS
     assert payload.period_markers == []
+    assert all(point.clock is None for point in payload.timeline)
 
 
 def test_scheduled_prediction_still_freezes_at_kickoff_and_has_empty_markers() -> None:
@@ -537,6 +542,7 @@ def test_scheduled_prediction_still_freezes_at_kickoff_and_has_empty_markers() -
     assert payload.unavailable_reason is None
     assert payload.period_markers == []
     assert payload.timeline[-1].ts <= KICKOFF_TS
+    assert all(point.clock is None for point in payload.timeline)
 
 
 def test_final_game_matches_closed_markets(monkeypatch: pytest.MonkeyPatch, _mock_prediction_io) -> None:
@@ -1090,6 +1096,42 @@ def test_espn_period_markers_use_first_wallclock_of_each_started_period() -> Non
 def test_espn_period_markers_empty_without_wallclock() -> None:
     payload = {"plays": [{"period": {"number": 1}, "clock": {"displayValue": "11:40"}}]}
     assert espn_period_markers(payload) == []
+
+
+def test_espn_clock_samples_use_period_and_display_clock() -> None:
+    payload = {
+        "plays": [
+            {
+                "period": {"number": 1},
+                "clock": {"displayValue": "11:40"},
+                "wallclock": "2026-12-24T00:35:00Z",
+            },
+            {
+                "period": {"number": 2},
+                "clock": {"displayValue": "8:12"},
+                "wallclock": "2026-12-24T01:08:00Z",
+            },
+        ]
+    }
+    assert espn_clock_samples(payload) == [
+        (int(datetime(2026, 12, 24, 0, 35, tzinfo=timezone.utc).timestamp()), "Q1 11:40"),
+        (int(datetime(2026, 12, 24, 1, 8, tzinfo=timezone.utc).timestamp()), "Q2 8:12"),
+    ]
+
+
+def test_attach_game_clocks_uses_latest_play_at_or_before_timestamp() -> None:
+    q1 = int(datetime(2026, 12, 24, 0, 35, tzinfo=timezone.utc).timestamp())
+    q2 = int(datetime(2026, 12, 24, 1, 5, tzinfo=timezone.utc).timestamp())
+    timeline = [
+        {"ts": q1, "away_win_pct": 50, "home_win_pct": 50},
+        {"ts": q1 + 60, "away_win_pct": 52, "home_win_pct": 48},
+        {"ts": q2, "away_win_pct": 55, "home_win_pct": 45},
+    ]
+    attached = attach_game_clocks(
+        timeline,
+        [(q1, "Q1 11:40"), (q2, "Q2 11:50")],
+    )
+    assert [point["clock"] for point in attached] == ["Q1 11:40", "Q1 11:40", "Q2 11:50"]
 
 
 def test_espn_game_start_falls_back_to_kickoff() -> None:

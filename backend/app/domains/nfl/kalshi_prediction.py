@@ -289,6 +289,40 @@ def espn_period_markers(payload: dict) -> list[dict]:
     ]
 
 
+def espn_clock_samples(payload: dict) -> list[tuple[int, str]]:
+    samples: list[tuple[int, str]] = []
+    for play in _plays_from_drives(payload):
+        period = int((play.get("period") or {}).get("number") or 0)
+        clock = str((play.get("clock") or {}).get("displayValue") or "").strip()
+        ts = _play_wallclock_ts(play)
+        if period < 1 or not clock or ts is None:
+            continue
+        samples.append((ts, f"{football_period_label(period)} {clock}"))
+    samples.sort(key=lambda item: item[0])
+    return samples
+
+
+def attach_game_clocks(
+    timeline: list[dict],
+    samples: list[tuple[int, str]] | None,
+) -> list[dict]:
+    if not timeline or not samples:
+        return timeline
+    index = 0
+    current: str | None = None
+    attached: list[dict] = []
+    for point in timeline:
+        ts = int(point["ts"])
+        while index < len(samples) and samples[index][0] <= ts:
+            current = samples[index][1]
+            index += 1
+        row = dict(point)
+        if current is not None:
+            row["clock"] = current
+        attached.append(row)
+    return attached
+
+
 def _event_scheduled_time(event: dict) -> datetime | None:
     for key in ("scheduled", "start_time", "occurrence_datetime"):
         parsed = _parse_datetime(event.get(key))
@@ -761,6 +795,7 @@ def _build_success_payload(
     end_ts: int,
     start_ts: int | None = None,
     period_markers: list[dict] | None = None,
+    clock_samples: list[tuple[int, str]] | None = None,
 ) -> NflKalshiPrediction | None:
     away_series, away_latest = _priced_series(
         candles_by_ticker.get(away_ticker) or [],
@@ -793,6 +828,7 @@ def _build_success_payload(
         timeline = [point for point in timeline if point["ts"] >= start_ts]
         if not timeline:
             return None
+    timeline = attach_game_clocks(timeline, clock_samples)
     latest_candidates = [ts for ts in (away_latest, home_latest) if ts is not None]
     as_of_ts = max(latest_candidates) if latest_candidates else None
     last = timeline[-1]
@@ -1138,6 +1174,7 @@ async def _load_live_kalshi_prediction(
         end_ts=window_end,
         start_ts=start_ts,
         period_markers=espn_period_markers(summary),
+        clock_samples=espn_clock_samples(summary),
     )
     refresh_unusable = (
         entry.get("success") is not None

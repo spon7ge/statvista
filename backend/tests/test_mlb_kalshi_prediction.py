@@ -23,6 +23,7 @@ from app.domains.mlb.kalshi_prediction import (
     get_kalshi_prediction,
     kalshi_event_parts,
     match_kalshi_event,
+    mlb_clock_samples,
     mlb_game_start_ts,
     mlb_inning_markers,
     team_market_ticker,
@@ -355,6 +356,14 @@ def test_mlb_inning_markers_use_first_top_start_time() -> None:
     ]
 
 
+def test_mlb_clock_samples_use_half_inning_and_start_time() -> None:
+    assert mlb_clock_samples(live_feed_payload()) == [
+        (int(datetime(2026, 8, 4, 19, 45, tzinfo=timezone.utc).timestamp()), "Top 1"),
+        (int(datetime(2026, 8, 4, 19, 58, tzinfo=timezone.utc).timestamp()), "Bot 1"),
+        (int(datetime(2026, 8, 4, 20, 10, tzinfo=timezone.utc).timestamp()), "Top 2"),
+    ]
+
+
 def test_mlb_game_start_uses_earliest_start_time() -> None:
     feed = live_feed_payload()
     assert mlb_game_start_ts(feed, START_TS) == INNING_1_START_TS
@@ -383,6 +392,8 @@ def test_live_game_returns_ingame_timeline_and_started_inning_markers(
     assert [marker.label for marker in payload.period_markers] == ["1", "2"]
     assert payload.period_markers[0].start_ts == INNING_1_START_TS
     assert payload.period_markers[1].start_ts == INNING_2_START_TS
+    assert payload.timeline[0].clock == "Top 1"
+    assert any(point.clock == "Top 2" for point in payload.timeline)
 
 
 def test_live_inning_2_omits_later_inning_markers(

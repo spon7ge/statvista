@@ -31,6 +31,22 @@ export function nearestKalshiPointIndex(
   return best;
 }
 
+export function formatKalshiChartStatus({
+  inspecting,
+  ts,
+  clock,
+  liveChart,
+}: {
+  inspecting: boolean;
+  ts: number;
+  clock?: string | null;
+  liveChart: boolean;
+}): string {
+  if (liveChart && clock) return clock;
+  if (inspecting) return formatKalshiHoverTime(ts);
+  return "Now";
+}
+
 export function formatKalshiHoverTime(ts: number, now = new Date()): string {
   const date = new Date(ts * 1000);
   const time = date.toLocaleTimeString("en-US", {

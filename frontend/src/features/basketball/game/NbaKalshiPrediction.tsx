@@ -3,7 +3,7 @@ import { GameSection } from "@/shared/ui/GameSection";
 import { useNbaKalshiPrediction } from "@/features/basketball/hooks/useNbaKalshiPrediction";
 import type { ApiNbaKalshiPrediction } from "@/shared/lib/api";
 import {
-  formatKalshiHoverTime,
+  formatKalshiChartStatus,
   nearestKalshiPointIndex,
 } from "@/shared/lib/kalshiChartHover";
 import kalshiLogo from "@/assets/kalshi-logo.svg";
@@ -306,7 +306,12 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
       : (prediction?.home_win_pct ?? active.home_win_pct),
   );
   const activeX = xForTs(active.ts, minTs, maxTs);
-  const statusLabel = inspecting ? formatKalshiHoverTime(active.ts) : "Now";
+  const statusLabel = formatKalshiChartStatus({
+    inspecting,
+    ts: active.ts,
+    clock: active.clock,
+    liveChart,
+  });
 
   function handleChartPointerMove(event: MouseEvent<SVGSVGElement>) {
     const rect = event.currentTarget.getBoundingClientRect();

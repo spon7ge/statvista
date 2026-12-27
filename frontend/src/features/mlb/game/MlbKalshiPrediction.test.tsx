@@ -88,6 +88,35 @@ describe("MlbKalshiPrediction", () => {
     expect(screen.queryByText("Dec 17")).not.toBeInTheDocument();
   });
 
+  it("shows the inning on a live predictions chart", async () => {
+    const start = 1_766_000_000;
+    fetchMlbKalshiPrediction.mockResolvedValue(
+      predictionPayload({
+        mlb_game_pk: "824971",
+        timeline: [
+          { ts: start, away_win_pct: 55, home_win_pct: 46, clock: "Top 1" },
+          { ts: start + 1800, away_win_pct: 61, home_win_pct: 40, clock: "Top 2" },
+        ],
+        period_markers: [
+          { label: "1", start_ts: start },
+          { label: "2", start_ts: start + 1500 },
+        ],
+      }),
+    );
+    renderWithClient(
+      <MlbKalshiPrediction
+        detail={{
+          ...mlbScheduledDetail,
+          mlbGamePk: "824971",
+          status: "live",
+          statusLabel: "Top 2nd",
+        }}
+      />,
+    );
+    expect(await screen.findByText("Top 2")).toBeInTheDocument();
+    expect(screen.queryByText("Now")).not.toBeInTheDocument();
+  });
+
   it("does not reuse a scheduled 3-day series after first pitch", async () => {
     const end = 1_766_400_000;
     fetchMlbKalshiPrediction

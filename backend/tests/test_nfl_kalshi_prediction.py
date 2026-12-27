@@ -538,6 +538,8 @@ def test_live_game_returns_ingame_timeline_and_started_period_markers(
     assert [marker.label for marker in payload.period_markers] == ["Q1", "Q2"]
     assert payload.period_markers[0].start_ts == Q1_START_TS
     assert payload.period_markers[1].start_ts == Q2_START_TS
+    assert payload.timeline[0].clock == "Q1 11:40"
+    assert any(point.clock == "Q2 11:50" for point in payload.timeline)
 
 
 def test_live_q2_omits_later_period_markers(

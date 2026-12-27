@@ -1713,6 +1713,8 @@ export interface components {
         MlbKalshiPredictionPoint: {
             /** Away Win Pct */
             away_win_pct: number;
+            /** Clock */
+            clock: string | null;
             /** Home Win Pct */
             home_win_pct: number;
             /** Ts */
@@ -2726,6 +2728,8 @@ export interface components {
         NbaKalshiPredictionPoint: {
             /** Away Win Pct */
             away_win_pct: number;
+            /** Clock */
+            clock: string | null;
             /** Home Win Pct */
             home_win_pct: number;
             /** Ts */
@@ -3458,6 +3462,8 @@ export interface components {
         NflKalshiPredictionPoint: {
             /** Away Win Pct */
             away_win_pct: number;
+            /** Clock */
+            clock: string | null;
             /** Home Win Pct */
             home_win_pct: number;
             /** Ts */
@@ -4582,15 +4588,37 @@ export interface components {
         /** SimulationListedGame */
         SimulationListedGame: {
             away: components["schemas"]["SimulationListedTeam"];
+            /** Away Score */
+            away_score: number | null;
+            /** Close Margin */
+            close_margin: number | null;
+            /** Close Total */
+            close_total: number | null;
             /** Espn Event Id */
             espn_event_id: string;
             /** Game Date */
             game_date: string;
             home: components["schemas"]["SimulationListedTeam"];
+            /** Home Score */
+            home_score: number | null;
             /** Id */
             id: string;
+            /** Model Away Score */
+            model_away_score: number | null;
+            /** Model Home Score */
+            model_home_score: number | null;
+            /**
+             * Pregame Saved
+             * @default false
+             */
+            pregame_saved: boolean;
             /** Start Time Et */
             start_time_et: string;
+            /**
+             * Status
+             * @default scheduled
+             */
+            status: string;
         };
         /** SimulationListedTeam */
         SimulationListedTeam: {
@@ -4648,6 +4676,10 @@ export interface components {
         };
         /** SimulationRunResponse */
         SimulationRunResponse: {
+            /** Actual Away Score */
+            actual_away_score: number | null;
+            /** Actual Home Score */
+            actual_home_score: number | null;
             /** As Of */
             as_of: string;
             /** Away Score */
@@ -4660,6 +4692,10 @@ export interface components {
             away_win_pct: number;
             /** Box Score */
             box_score: components["schemas"]["BoxScoreRow"][];
+            /** Close Margin */
+            close_margin: number | null;
+            /** Close Total */
+            close_total: number | null;
             /** Cover Pct */
             cover_pct: number | null;
             /** Data Date */
@@ -5027,6 +5063,8 @@ export interface components {
         WnbaKalshiPredictionPoint: {
             /** Away Win Pct */
             away_win_pct: number;
+            /** Clock */
+            clock: string | null;
             /** Home Win Pct */
             home_win_pct: number;
             /** Ts */

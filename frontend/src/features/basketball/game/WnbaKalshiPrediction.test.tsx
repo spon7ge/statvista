@@ -154,6 +154,33 @@ describe("WnbaKalshiPrediction", () => {
     expect(screen.queryByText("Jul 30")).not.toBeInTheDocument();
   });
 
+  it("shows the game clock on a live predictions chart", async () => {
+    const start = 1_753_900_000;
+    fetchWnbaKalshiPrediction.mockResolvedValue(
+      predictionPayload({
+        timeline: [
+          { ts: start, away_win_pct: 55, home_win_pct: 46, clock: "Q1 11:40" },
+          { ts: start + 1800, away_win_pct: 61, home_win_pct: 40, clock: "Q2 6:12" },
+        ],
+        period_markers: [
+          { label: "Q1", start_ts: start },
+          { label: "Q2", start_ts: start + 1500 },
+        ],
+      }),
+    );
+    renderWithClient(
+      <WnbaKalshiPrediction
+        detail={{
+          ...scheduledDetail(),
+          status: "live",
+          statusLabel: "Q2 6:12",
+        }}
+      />,
+    );
+    expect(await screen.findByText("Q2 6:12")).toBeInTheDocument();
+    expect(screen.queryByText("Now")).not.toBeInTheDocument();
+  });
+
   it("does not reuse a scheduled 3-day series after the game goes live", async () => {
     const end = 1_753_900_000;
     fetchWnbaKalshiPrediction

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatKalshiChartStatus,
   formatKalshiHoverTime,
   nearestKalshiPointIndex,
 } from "./kalshiChartHover";
@@ -43,5 +44,30 @@ describe("formatKalshiHoverTime", () => {
     const ts = 1_766_000_000;
     const now = new Date(2025, 11, 17, 18, 0, 0);
     expect(formatKalshiHoverTime(ts, now)).toBe("11:33 AM");
+  });
+});
+
+describe("formatKalshiChartStatus", () => {
+  it("shows the game clock on a live chart", () => {
+    expect(
+      formatKalshiChartStatus({
+        inspecting: false,
+        ts: 1_766_000_000,
+        clock: "Q2 8:12",
+        liveChart: true,
+      }),
+    ).toBe("Q2 8:12");
+  });
+
+  it("keeps wall-clock hover time on a pregame chart", () => {
+    const ts = 1_766_000_000;
+    expect(
+      formatKalshiChartStatus({
+        inspecting: true,
+        ts,
+        clock: "Q2 8:12",
+        liveChart: false,
+      }),
+    ).toBe(formatKalshiHoverTime(ts));
   });
 });
