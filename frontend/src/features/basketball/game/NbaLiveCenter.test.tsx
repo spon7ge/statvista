@@ -107,16 +107,23 @@ describe("NbaLiveCenter", () => {
 
       const boards = screen.getByTestId("nba-game-boards");
       expect(boards).toHaveAttribute("role", "tabpanel");
-      const shotChart = within(boards).getByTestId("wnba-shot-chart");
-      const playFeed = within(boards).getByTestId("nba-play-feed");
-      const quarter = within(boards).getByTestId("nba-quarter-score-card");
-      const winProb = within(boards).getByTestId("wnba-game-flow");
-      const tracker = within(boards).getByTestId("nba-line-tracker");
-      const performers = within(boards).getByRole("heading", {
+      const main = within(boards).getByTestId("nba-summary-main");
+      const side = within(boards).getByTestId("nba-summary-side");
+      expect(main.parentElement).toHaveClass("@[648px]/game:grid-cols-2");
+      expect(
+        main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const shotChart = within(main).getByTestId("wnba-shot-chart");
+      const playFeed = within(main).getByTestId("nba-play-feed");
+      const quarter = within(side).getByTestId("nba-quarter-score-card");
+      const winProb = within(side).getByTestId("wnba-game-flow");
+      const tracker = within(side).getByTestId("nba-line-tracker");
+      const performers = within(side).getByRole("heading", {
         name: "Top Performers",
       });
-      const teamStats = within(boards).getByTestId("nba-team-stats-card");
-      const gameInfo = within(boards).getByTestId("nba-game-info");
+      const teamStats = within(side).getByTestId("nba-team-stats-card");
+      const gameInfo = within(side).getByTestId("nba-game-info");
+      expect(side.firstElementChild).toBe(quarter);
       expect(within(boards).getByTestId("nba-top-performer-card-pts")).toHaveTextContent(
         "Curry",
       );
@@ -128,7 +135,6 @@ describe("NbaLiveCenter", () => {
       expect(teamStats).toHaveClass("!p-0");
       for (const [earlier, later] of [
         [shotChart, playFeed],
-        [playFeed, quarter],
         [quarter, winProb],
         [winProb, tracker],
         [tracker, performers],

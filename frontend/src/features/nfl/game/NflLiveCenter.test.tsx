@@ -31,6 +31,7 @@ describe("NflLiveCenter", () => {
     ).toBeTruthy();
 
     const quarter = within(side).getByTestId("nfl-quarter-score-card");
+    expect(side.firstElementChild).toBe(quarter);
     const winProb = within(side).getByTestId("wnba-game-flow");
     const performers = within(side).getByRole("heading", {
       name: "Top Performers",

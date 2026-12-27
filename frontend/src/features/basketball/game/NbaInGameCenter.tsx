@@ -7,7 +7,11 @@ import { NbaQuarterScoreCard } from "./NbaQuarterScoreCard";
 import { NbaTeamStatsCard } from "./NbaTeamStatsCard";
 import { ShotChart } from "./ShotChart";
 import { TopPerformers } from "./GameTopPerformers";
-import { NBA_BOARDS, NBA_HEADER_TABS } from "./nbaGameLayout";
+import {
+  NBA_HEADER_TABS,
+  NBA_PREVIEW_COLUMN,
+  NBA_PREVIEW_GRID,
+} from "./nbaGameLayout";
 import { useGameTab } from "./stats/GameTabs";
 import { NbaLineTracker } from "./NbaLineTracker";
 import { WinProbabilityPanel } from "./WinProbabilityPanel";
@@ -56,19 +60,22 @@ export function NbaInGameCenter({
         role="tabpanel"
         aria-labelledby={`nba-${active}-tab`}
         data-testid="nba-game-boards"
-        className={NBA_BOARDS}
       >
         {active === "summary" ? (
-          <>
-            <ShotChart detail={detail} />
-            <NbaPlayFeed detail={detail} />
-            <NbaQuarterScoreCard detail={detail} />
-            <WinProbabilityPanel detail={detail} />
-            <NbaLineTracker detail={detail} />
-            <TopPerformers detail={detail} />
-            <NbaTeamStatsCard detail={detail} />
-            <NbaGameInfo detail={detail} />
-          </>
+          <div className={NBA_PREVIEW_GRID}>
+            <div data-testid="nba-summary-main" className={NBA_PREVIEW_COLUMN}>
+              <ShotChart detail={detail} />
+              <NbaPlayFeed detail={detail} />
+            </div>
+            <div data-testid="nba-summary-side" className={NBA_PREVIEW_COLUMN}>
+              <NbaQuarterScoreCard detail={detail} />
+              <WinProbabilityPanel detail={detail} />
+              <NbaLineTracker detail={detail} />
+              <TopPerformers detail={detail} />
+              <NbaTeamStatsCard detail={detail} />
+              <NbaGameInfo detail={detail} />
+            </div>
+          </div>
         ) : (
           <BoxScore detail={detail} />
         )}

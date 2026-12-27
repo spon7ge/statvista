@@ -18,15 +18,21 @@ describe("MlbLiveCenter", () => {
     expect(screen.getByTestId("mlb-game-header-banner")).toBeInTheDocument();
 
     const summary = screen.getByRole("tabpanel", { name: /summary/i });
-    expect(summary).toHaveClass("@[648px]/game:columns-2");
-    const matchup = within(summary).getByTestId("mlb-live-matchup");
-    const pitchZone = within(summary).getByTestId("mlb-pitch-zone");
-    const playFeed = within(summary).getByTestId("mlb-final-play-feed");
-    const linescore = within(summary).getByTestId("mlb-final-linescore-card");
-    const teamStats = within(summary).getByTestId("mlb-final-team-stats");
-    const gameFlow = within(summary).getByTestId("mlb-game-flow");
-    const hitChart = within(summary).getByTestId("mlb-hit-chart");
-    const gameInfo = within(summary).getByTestId("mlb-game-info");
+    const main = within(summary).getByTestId("mlb-summary-main");
+    const side = within(summary).getByTestId("mlb-summary-side");
+    expect(main.parentElement).toHaveClass("@[648px]/game:grid-cols-2");
+    expect(
+      main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const matchup = within(main).getByTestId("mlb-live-matchup");
+    const pitchZone = within(main).getByTestId("mlb-pitch-zone");
+    const playFeed = within(main).getByTestId("mlb-final-play-feed");
+    const linescore = within(side).getByTestId("mlb-final-linescore-card");
+    const teamStats = within(side).getByTestId("mlb-final-team-stats");
+    const gameFlow = within(side).getByTestId("mlb-game-flow");
+    const hitChart = within(side).getByTestId("mlb-hit-chart");
+    const gameInfo = within(side).getByTestId("mlb-game-info");
+    expect(side.firstElementChild).toBe(linescore);
     expect(matchup).toHaveClass("nba-board");
     expect(pitchZone).toHaveClass("nba-board");
 

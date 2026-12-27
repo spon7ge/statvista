@@ -7,7 +7,11 @@ import { WnbaQuarterScoreCard } from "./WnbaQuarterScoreCard";
 import { WnbaTeamStatsCard } from "./WnbaTeamStatsCard";
 import { ShotChart } from "./ShotChart";
 import { TopPerformers } from "./GameTopPerformers";
-import { NBA_BOARDS, NBA_HEADER_TABS } from "./nbaGameLayout";
+import {
+  NBA_HEADER_TABS,
+  NBA_PREVIEW_COLUMN,
+  NBA_PREVIEW_GRID,
+} from "./nbaGameLayout";
 import { useGameTab } from "./stats/GameTabs";
 import { WinProbabilityPanel } from "./WinProbabilityPanel";
 
@@ -55,18 +59,21 @@ export function WnbaInGameCenter({
         role="tabpanel"
         aria-labelledby={`wnba-${active}-tab`}
         data-testid="wnba-game-boards"
-        className={NBA_BOARDS}
       >
         {active === "summary" ? (
-          <>
-            <ShotChart detail={detail} />
-            <WnbaPlayFeed detail={detail} />
-            <WnbaQuarterScoreCard detail={detail} />
-            <WinProbabilityPanel detail={detail} />
-            <TopPerformers detail={detail} />
-            <WnbaTeamStatsCard detail={detail} />
-            <WnbaGameInfo detail={detail} />
-          </>
+          <div className={NBA_PREVIEW_GRID}>
+            <div data-testid="wnba-summary-main" className={NBA_PREVIEW_COLUMN}>
+              <ShotChart detail={detail} />
+              <WnbaPlayFeed detail={detail} />
+            </div>
+            <div data-testid="wnba-summary-side" className={NBA_PREVIEW_COLUMN}>
+              <WnbaQuarterScoreCard detail={detail} />
+              <WinProbabilityPanel detail={detail} />
+              <TopPerformers detail={detail} />
+              <WnbaTeamStatsCard detail={detail} />
+              <WnbaGameInfo detail={detail} />
+            </div>
+          </div>
         ) : (
           <BoxScore detail={detail} />
         )}

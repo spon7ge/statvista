@@ -114,21 +114,27 @@ describe("WnbaLiveCenter", () => {
 
       const boards = screen.getByTestId("wnba-game-boards");
       expect(boards).toHaveAttribute("role", "tabpanel");
-      const shotChart = within(boards).getByTestId("wnba-shot-chart");
-      const playFeed = within(boards).getByTestId("wnba-play-feed");
-      const quarter = within(boards).getByTestId("wnba-quarter-score-card");
-      const winProb = within(boards).getByTestId("wnba-game-flow");
-      const performers = within(boards).getByRole("heading", {
+      const main = within(boards).getByTestId("wnba-summary-main");
+      const side = within(boards).getByTestId("wnba-summary-side");
+      expect(main.parentElement).toHaveClass("@[648px]/game:grid-cols-2");
+      expect(
+        main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const shotChart = within(main).getByTestId("wnba-shot-chart");
+      const playFeed = within(main).getByTestId("wnba-play-feed");
+      const quarter = within(side).getByTestId("wnba-quarter-score-card");
+      const winProb = within(side).getByTestId("wnba-game-flow");
+      const performers = within(side).getByRole("heading", {
         name: "Top Performers",
       });
-      const teamStats = within(boards).getByTestId("wnba-team-stats-card");
-      const gameInfo = within(boards).getByTestId("wnba-game-info");
+      const teamStats = within(side).getByTestId("wnba-team-stats-card");
+      const gameInfo = within(side).getByTestId("wnba-game-info");
+      expect(side.firstElementChild).toBe(quarter);
       expect(shotChart).toHaveClass("nba-board");
       expect(quarter).toHaveClass("!p-0");
       expect(teamStats).toHaveClass("!p-0");
       for (const [earlier, later] of [
         [shotChart, playFeed],
-        [playFeed, quarter],
         [quarter, winProb],
         [winProb, performers],
         [performers, teamStats],

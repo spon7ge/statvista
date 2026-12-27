@@ -14,7 +14,11 @@ import { MlbPitchZone } from "./MlbPitchZone";
 import { MlbLineTracker } from "./MlbLineTracker";
 import { MlbWinProbability } from "./MlbWinProbability";
 import type { MlbGameDetailView } from "../lib/types";
-import { MLB_BOARDS, MLB_GAME_WRAP } from "./mlbGameLayout";
+import {
+  MLB_GAME_WRAP,
+  MLB_PREVIEW_COLUMN,
+  MLB_PREVIEW_GRID,
+} from "./mlbGameLayout";
 
 export function MlbLiveCenter({ detail }: { detail: MlbGameDetailView }) {
   const [activeTab, setActiveTab] = useState<LiveTab>("summary");
@@ -31,19 +35,23 @@ export function MlbLiveCenter({ detail }: { detail: MlbGameDetailView }) {
           id="mlb-live-summary-panel"
           role="tabpanel"
           aria-labelledby="mlb-live-summary-tab"
-          className={`${MLB_BOARDS} text-[18px]`}
+          className={`${MLB_PREVIEW_GRID} text-[18px]`}
         >
-          <MlbLiveMatchupPanel detail={detail} />
-          {detail.situation ? (
-            <MlbPitchZone situation={detail.situation} />
-          ) : null}
-          <MlbFinalPlayFeed detail={detail} />
-          <MlbFinalLinescoreCard detail={detail} />
-          <MlbFinalTeamStats detail={detail} />
-          <MlbWinProbability detail={detail} compact />
-          <MlbLineTracker detail={detail} />
-          <MlbHitChart detail={detail} />
-          <MlbGameInfo detail={detail} />
+          <div data-testid="mlb-summary-main" className={MLB_PREVIEW_COLUMN}>
+            <MlbLiveMatchupPanel detail={detail} />
+            {detail.situation ? (
+              <MlbPitchZone situation={detail.situation} />
+            ) : null}
+            <MlbFinalPlayFeed detail={detail} />
+          </div>
+          <div data-testid="mlb-summary-side" className={MLB_PREVIEW_COLUMN}>
+            <MlbFinalLinescoreCard detail={detail} />
+            <MlbFinalTeamStats detail={detail} />
+            <MlbWinProbability detail={detail} compact />
+            <MlbLineTracker detail={detail} />
+            <MlbHitChart detail={detail} />
+            <MlbGameInfo detail={detail} />
+          </div>
         </div>
       ) : (
         <div
