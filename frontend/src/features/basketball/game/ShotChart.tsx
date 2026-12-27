@@ -17,14 +17,25 @@ const NBA_COURT_HEIGHT = 784;
 /** Visible court plus hoops; every team file shares this opaque box. */
 const NBA_COURT_CROP = { x: 20, y: 89, width: 1129, height: 599 };
 const NBA_INNER = { left: 83, right: 1084, top: 121, bot: 653 };
+/** Floor and its painted border, without the hoops that hang past the baselines. */
+const NBA_COURT_DIM = { x: 75, y: 89, width: 1019, height: 599 };
 /** ESPN y is feet from the basket; NBA rim sits 5.25 ft off the baseline. */
 const RIM_FROM_BASELINE_FT = 5.25;
-const NBA_MARKER_R = 5;
-const NBA_MISS_ARM = 4;
+
+/** Court art is about 420px wide in the card, so 1px on screen is roughly 2.7 of these units. */
+const MAKE_R = 9;
+const MISS_ARM = 5.5;
+const MISS_COLOR = "#f3ebda";
+/** Darkens the court art so markers are the brightest thing on it. */
+const COURT_DIM = "rgba(18,16,12,0.66)";
+/** Lowest relative luminance a make's fill can have and still stand out on the dimmed court. */
+const MIN_MAKE_LUMINANCE = 0.22;
 
 /** X top-down court is 1189×584; painted hardwood matches x.com's inner box. */
 const WNBA_COURT_WIDTH = 1189;
 const WNBA_COURT_HEIGHT = 584;
+/** The painted floor inside the transparent side margins. */
+const WNBA_COURT_DIM = { x: 46, width: 1097 };
 const WNBA_INNER = { left: 90, right: 1099, top: 30, bot: 550 };
 
 const NBA_COURT_CODE: Record<string, string> = {
@@ -69,6 +80,7 @@ const NBA_COURT_CODE: Record<string, string> = {
 
 type PeriodFilter = "all" | number;
 type BasketSide = "left" | "right";
+type ResultFilter = "all" | "made" | "missed";
 
 function quarterLabel(period: number): string {
   if (period <= 4) return `${period}Q`;
@@ -153,84 +165,89 @@ export function toWnbaCourtPoint(
   return { cx, cy };
 }
 
+function luminance([r, g, b]: number[]): number {
+  const [lr, lg, lb] = [r!, g!, b!].map((v) => {
+    const c = v / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lr! + 0.7152 * lg! + 0.0722 * lb!;
+}
+
+/** Lighten dark team colors (navy, black) until a make reads as filled on the dimmed court. */
+export function makeFill(color: string): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color.trim())?.[1];
+  if (!hex) return color;
+  let rgb = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  if (luminance(rgb) >= MIN_MAKE_LUMINANCE) return color;
+  // Scale up first so navy stays blue, then mix in white once a channel is full.
+  const peak = Math.max(...rgb);
+  if (peak > 0) {
+    const room = 255 / peak;
+    for (let k = 1.05; k <= room && luminance(rgb) < MIN_MAKE_LUMINANCE; k += 0.05) {
+      rgb = [0, 2, 4].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k));
+    }
+  }
+  while (luminance(rgb) < MIN_MAKE_LUMINANCE) {
+    rgb = rgb.map((v) => Math.min(255, Math.ceil(v + (255 - v) * 0.06)));
+  }
+  return `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/** Misses first, so a make is never hidden under an X. */
+function missesFirst(shots: GameDetailShot[]): GameDetailShot[] {
+  return [...shots].sort((a, b) => Number(a.made) - Number(b.made));
+}
+
+function MakeGlyph({ cx, cy, color }: { cx: number; cy: number; color: string }) {
+  return (
+    <circle
+      cx={cx}
+      cy={cy}
+      r={MAKE_R}
+      fill={color}
+      stroke="#fff"
+      strokeWidth={2}
+    />
+  );
+}
+
+function MissGlyph({ cx, cy }: { cx: number; cy: number }) {
+  return (
+    <path
+      d={`M ${cx - MISS_ARM} ${cy - MISS_ARM} l ${2 * MISS_ARM} ${2 * MISS_ARM} m 0 ${-2 * MISS_ARM} l ${-2 * MISS_ARM} ${2 * MISS_ARM}`}
+      fill="none"
+      stroke={MISS_COLOR}
+      strokeWidth={2.5}
+      strokeLinecap="round"
+      opacity={0.7}
+    />
+  );
+}
+
 function ShotMarker({
   shot,
   cx,
   cy,
   color,
-  nba,
 }: {
   shot: GameDetailShot;
   cx: number;
   cy: number;
   color: string;
-  nba: boolean;
 }) {
-  const label = `${shot.playerName} ${shot.made ? "made" : "missed"} shot`;
-  if (!nba) {
-    return (
-      <circle
-        role="img"
-        aria-label={label}
-        cx={cx}
-        cy={cy}
-        r={7}
-        fill={shot.made ? color : "none"}
-        stroke={shot.made ? "#fff" : color}
-        strokeWidth={1.75}
-        opacity={shot.made ? 0.95 : 0.85}
-      />
-    );
-  }
-
-  const cxLabel = String(Math.round(cx * 100) / 100);
-  const cyLabel = String(Math.round(cy * 100) / 100);
-  if (shot.made) {
-    return (
-      <g data-shot-id={shot.id} data-cx={cxLabel} data-cy={cyLabel}>
-        <circle
-          role="img"
-          aria-label={label}
-          cx={cx}
-          cy={cy}
-          r={NBA_MARKER_R}
-          fill={color}
-          stroke="#fff"
-          strokeWidth={1.5}
-          opacity={0.95}
-        />
-      </g>
-    );
-  }
-
   return (
     <g
       data-shot-id={shot.id}
-      data-cx={cxLabel}
-      data-cy={cyLabel}
+      data-cx={String(Math.round(cx * 100) / 100)}
+      data-cy={String(Math.round(cy * 100) / 100)}
       role="img"
-      aria-label={label}
+      aria-label={`${shot.playerName} ${shot.made ? "made" : "missed"} shot`}
     >
-      <line
-        x1={cx - NBA_MISS_ARM}
-        y1={cy - NBA_MISS_ARM}
-        x2={cx + NBA_MISS_ARM}
-        y2={cy + NBA_MISS_ARM}
-        stroke={color}
-        strokeWidth={1.75}
-        strokeLinecap="round"
-        opacity={0.9}
-      />
-      <line
-        x1={cx - NBA_MISS_ARM}
-        y1={cy + NBA_MISS_ARM}
-        x2={cx + NBA_MISS_ARM}
-        y2={cy - NBA_MISS_ARM}
-        stroke={color}
-        strokeWidth={1.75}
-        strokeLinecap="round"
-        opacity={0.9}
-      />
+      {shot.made ? (
+        <MakeGlyph cx={cx} cy={cy} color={color} />
+      ) : (
+        <MissGlyph cx={cx} cy={cy} />
+      )}
     </g>
   );
 }
@@ -401,6 +418,7 @@ function FullCourtMarkings() {
 
 export function ShotChart({ detail }: { detail: GameDetail }) {
   const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("all");
+  const [resultFilter, setResultFilter] = useState<ResultFilter>("all");
 
   const periods = useMemo(() => {
     const set = new Set(detail.shots.map((shot) => shot.period));
@@ -410,21 +428,26 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
       .sort((a, b) => a - b);
   }, [detail.shots, detail.plays]);
 
-  const visibleShots = detail.shots.filter((shot) => {
-    if (periodFilter !== "all" && shot.period !== periodFilter) return false;
-    return true;
-  });
+  const periodShots = detail.shots.filter(
+    (shot) => periodFilter === "all" || shot.period === periodFilter,
+  );
+  const visibleShots = missesFirst(
+    periodShots.filter(
+      (shot) =>
+        resultFilter === "all" || shot.made === (resultFilter === "made"),
+    ),
+  );
 
-  const awayShots = visibleShots.filter((s) => s.teamId === detail.away.id);
-  const homeShots = visibleShots.filter((s) => s.teamId === detail.home.id);
+  const awayShots = periodShots.filter((s) => s.teamId === detail.away.id);
+  const homeShots = periodShots.filter((s) => s.teamId === detail.home.id);
   const awayFgm = awayShots.filter((s) => s.made).length;
   const homeFgm = homeShots.filter((s) => s.made).length;
   const awayFga = awayShots.length;
   const homeFga = homeShots.length;
 
   function teamColor(teamId: string): string {
-    if (teamId === detail.away.id) return detail.away.color;
-    if (teamId === detail.home.id) return detail.home.color;
+    if (teamId === detail.away.id) return makeFill(detail.away.color);
+    if (teamId === detail.home.id) return makeFill(detail.home.color);
     return "#9ca3af";
   }
 
@@ -487,7 +510,7 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
       </div>
 
       <div
-        className={nbaCourtUrl ? "-mx-[13px]" : undefined}
+        className={`@container ${nbaCourtUrl ? "-mx-[13px]" : ""}`}
         data-testid="shot-chart-court"
       >
         {wnbaCourt ? (
@@ -533,6 +556,13 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
                 filter={`url(#${padsFilterId})`}
                 aria-hidden
               />
+              <rect
+                x={WNBA_COURT_DIM.x}
+                width={WNBA_COURT_DIM.width}
+                height={WNBA_COURT_HEIGHT}
+                fill={COURT_DIM}
+                aria-hidden
+              />
               {visibleShots.map((shot) => {
                 const { cx, cy } = toWnbaCourtPoint(
                   shot,
@@ -545,7 +575,6 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
                     cx={cx}
                     cy={cy}
                     color={teamColor(shot.teamId)}
-                    nba={false}
                   />
                 );
               })}
@@ -576,6 +605,14 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
               role="img"
               aria-label="Full-court shot chart"
             >
+              <rect
+                x={NBA_COURT_DIM.x}
+                y={NBA_COURT_DIM.y}
+                width={NBA_COURT_DIM.width}
+                height={NBA_COURT_DIM.height}
+                fill={COURT_DIM}
+                aria-hidden
+              />
               {visibleShots.map((shot) => {
                 const { cx, cy } = toNbaCourtPoint(
                   shot,
@@ -588,7 +625,6 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
                     cx={cx}
                     cy={cy}
                     color={teamColor(shot.teamId)}
-                    nba
                   />
                 );
               })}
@@ -616,7 +652,6 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
                   cx={cx}
                   cy={cy}
                   color={color}
-                  nba={false}
                 />
               );
             })}
@@ -624,12 +659,41 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
         )}
 
         <div
-          className="mt-2 flex items-center justify-between text-[13px] font-medium tabular-nums text-c3"
+          className="mt-2 flex flex-wrap items-center justify-between gap-y-2 text-[13px] font-medium tabular-nums text-c3"
           style={totalsPad}
         >
           <span>
             {detail.away.abbrev} {awayFgm}/{awayFga}
           </span>
+          <div
+            className="order-last flex w-full justify-center gap-1.5 @min-[380px]:order-none @min-[380px]:w-auto"
+            role="group"
+            aria-label="Makes and misses"
+          >
+            {(["made", "missed"] as const).map((result) => {
+              const selected = resultFilter === result;
+              return (
+                <button
+                  key={result}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setResultFilter(selected ? "all" : result)}
+                  className={`flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-[13px] font-semibold text-c3 transition-colors hover:border-c4 ${
+                    selected ? "border-c4" : "border-line"
+                  } ${resultFilter !== "all" && !selected ? "opacity-60" : ""}`}
+                >
+                  <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
+                    {result === "made" ? (
+                      <MakeGlyph cx={12} cy={12} color={MISS_COLOR} />
+                    ) : (
+                      <MissGlyph cx={12} cy={12} />
+                    )}
+                  </svg>
+                  {result === "made" ? "Made" : "Missed"}
+                </button>
+              );
+            })}
+          </div>
           <span>
             {detail.home.abbrev} {homeFgm}/{homeFga}
           </span>
