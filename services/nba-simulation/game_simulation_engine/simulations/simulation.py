@@ -705,14 +705,18 @@ class SimulateGame:
         for team in (home, away):
             if not team.blowout_minutes:
                 continue
+            shifted = blowout_shift(
+                team.base_minutes,
+                team.starters,
+                True,
+                cut=self.blowout_cut,
+                rate=self._center_rate,
+                caps=self._minute_caps(team),
+            )
+            # base_minutes is the draw before the visitor's minutes were held.
             team.set_minutes(
-                blowout_shift(
-                    team.base_minutes,
-                    team.starters,
-                    True,
-                    cut=self.blowout_cut,
-                    rate=self._center_rate,
-                    caps=self._minute_caps(team),
+                _apply_locked_minutes(
+                    shifted, team.ids, getattr(team, "locked_minutes", None)
                 )
             )
 

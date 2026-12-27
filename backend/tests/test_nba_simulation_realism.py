@@ -112,6 +112,23 @@ def test_out_players_are_left_out_of_the_minutes_model(monkeypatch):
 
 @pytest.mark.nba_engine
 @needs_data
+def test_set_minutes_hold_in_blowouts():
+    pytest.importorskip("xgboost")
+    import runtime
+
+    payload = _payload(runtime)
+    star = next(p["key"] for p in payload["players"] if p["starter"] and p["team"] == "home")
+    result = runtime.simulate_game({**payload, "locked_minutes": {star: 20.0}})
+    minutes = result["player_minutes"][:, result["player_keys"].tolist().index(star)]
+    score = result["team_score"].astype(int)
+    assert (np.abs(score[:, 1] - score[:, 0]) >= 20).any()
+    # Overtime adds minutes on top; a regulation game is exactly the set value.
+    assert minutes.min() == pytest.approx(20.0, abs=1e-3)
+    assert np.isclose(minutes, 20.0, atol=1e-3).mean() > 0.85
+
+
+@pytest.mark.nba_engine
+@needs_data
 def test_model_mode_uses_the_rating_but_vegas_does_not(monkeypatch):
     pytest.importorskip("xgboost")
     import runtime
