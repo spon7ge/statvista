@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildScheduledDetail } from "../lib/testFixtures";
 import { WnbaKalshiPrediction } from "./WnbaKalshiPrediction";
@@ -399,5 +399,58 @@ describe("WnbaKalshiPrediction", () => {
     expect(screen.getByTestId("wnba-prediction-away-line")).toBeInTheDocument();
     expect(screen.getByText("Lines as of Jul 29, 1:21 PM")).toBeInTheDocument();
     expect(screen.queryByText("Predictions unavailable")).not.toBeInTheDocument();
+  });
+
+  it("shows the hovered point's probabilities and time", async () => {
+    fetchWnbaKalshiPrediction.mockResolvedValue(predictionPayload());
+    renderWithClient(<WnbaKalshiPrediction detail={scheduledDetail()} />);
+
+    const chart = await screen.findByRole("img", {
+      name: "Kalshi predictions chart",
+    });
+    chart.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 640,
+        height: 300,
+        right: 640,
+        bottom: 300,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    fireEvent.mouseMove(chart, { clientX: 78, clientY: 80 });
+
+    expect(screen.getByText("70%")).toBeInTheDocument();
+    expect(screen.getByText("31%")).toBeInTheDocument();
+    expect(screen.queryByText("74%")).not.toBeInTheDocument();
+    expect(screen.queryByText("Now")).not.toBeInTheDocument();
+    expect(screen.getByText("Jul 30, 11:26 AM")).toBeInTheDocument();
+    expect(screen.getByTestId("wnba-prediction-hover-line")).toBeInTheDocument();
+
+    fireEvent.mouseLeave(chart);
+
+    expect(screen.getByText("74%")).toBeInTheDocument();
+    expect(screen.getByText("27%")).toBeInTheDocument();
+    expect(screen.getByText("Now")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("wnba-prediction-hover-line"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets keyboard users inspect an earlier predictions point", async () => {
+    fetchWnbaKalshiPrediction.mockResolvedValue(predictionPayload());
+    renderWithClient(<WnbaKalshiPrediction detail={scheduledDetail()} />);
+
+    const slider = await screen.findByRole("slider", {
+      name: "Predictions timeline",
+    });
+    fireEvent.change(slider, { target: { value: "0" } });
+
+    expect(screen.getByText("70%")).toBeInTheDocument();
+    expect(screen.getByText("31%")).toBeInTheDocument();
+    expect(screen.getByText("Jul 30, 11:26 AM")).toBeInTheDocument();
   });
 });

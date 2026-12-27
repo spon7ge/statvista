@@ -1,7 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { useNbaKalshiPrediction } from "@/features/basketball/hooks/useNbaKalshiPrediction";
 import type { ApiNbaKalshiPrediction } from "@/shared/lib/api";
+import {
+  formatKalshiHoverTime,
+  nearestKalshiPointIndex,
+} from "@/shared/lib/kalshiChartHover";
 import kalshiLogo from "@/assets/kalshi-logo.svg";
 import { NBA_BOARD } from "./nbaGameLayout";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
@@ -219,6 +223,7 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
   const lastGoodStatusRef = useRef(predictionSeriesStatus(detail.status));
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [chartLabelSize, setChartLabelSize] = useState(CHART_LABEL_PX);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   if (
     lastGoodRef.current?.espn_event_id !== detail.espnEventId ||
     lastGoodStatusRef.current !== predictionSeriesStatus(detail.status)
@@ -251,6 +256,9 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
     observer.observe(svg);
     return () => observer.disconnect();
   }, [hasChart]);
+  useEffect(() => {
+    setHoverIndex(null);
+  }, [detail.espnEventId, detail.status]);
 
   if ((query.isPending || query.isFetching) && !prediction) {
     return (
@@ -279,17 +287,33 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
   const ticks = yTicks(timeline);
   const yMax = ticks[0]!;
   const yMin = ticks[ticks.length - 1]!;
-  const awayPct = wholePct(
-    prediction?.away_win_pct ?? timeline[timeline.length - 1]!.away_win_pct,
-  );
-  const homePct = wholePct(
-    prediction?.home_win_pct ?? timeline[timeline.length - 1]!.home_win_pct,
-  );
   const labels = liveChart
     ? periodLabels(prediction?.period_markers ?? [], minTs, maxTs)
     : dateLabels(timeline, minTs, maxTs);
-  const last = timeline[timeline.length - 1]!;
-  const lastX = xForTs(last.ts, minTs, maxTs);
+  const inspecting = hoverIndex != null;
+  const activeIndex = inspecting
+    ? Math.min(Math.max(hoverIndex, 0), timeline.length - 1)
+    : timeline.length - 1;
+  const active = timeline[activeIndex]!;
+  const awayPct = wholePct(
+    inspecting
+      ? active.away_win_pct
+      : (prediction?.away_win_pct ?? active.away_win_pct),
+  );
+  const homePct = wholePct(
+    inspecting
+      ? active.home_win_pct
+      : (prediction?.home_win_pct ?? active.home_win_pct),
+  );
+  const activeX = xForTs(active.ts, minTs, maxTs);
+  const statusLabel = inspecting ? formatKalshiHoverTime(active.ts) : "Now";
+
+  function handleChartPointerMove(event: MouseEvent<SVGSVGElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setHoverIndex(
+      nearestKalshiPointIndex(event.clientX, rect, timeline, CHART),
+    );
+  }
 
   return (
     <GameSection data-testid="nba-kalshi-prediction" className={NBA_BOARD}>
@@ -300,7 +324,9 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
           role="img"
           aria-label="Kalshi predictions chart"
           viewBox={`0 0 ${CHART.width} ${CHART.height}`}
-          className="h-[240px] w-full min-w-0 @[520px]/game:h-[200px] @[520px]/game:flex-1"
+          className="h-[240px] w-full min-w-0 cursor-crosshair @[520px]/game:h-[200px] @[520px]/game:flex-1"
+          onMouseMove={handleChartPointerMove}
+          onMouseLeave={() => setHoverIndex(null)}
         >
           {ticks.map((tick) => {
             const y = yForPct(tick, yMin, yMax);
@@ -367,17 +393,29 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
               yMax,
             )}
           />
+          {inspecting ? (
+            <line
+              data-testid="nba-prediction-hover-line"
+              x1={activeX}
+              x2={activeX}
+              y1={CHART.padTop}
+              y2={CHART.padTop + PLOT_HEIGHT}
+              stroke="rgba(243,235,218,0.45)"
+              strokeDasharray="3 3"
+              pointerEvents="none"
+            />
+          ) : null}
           <circle
             data-testid="nba-prediction-away-dot"
-            cx={lastX}
-            cy={yForPct(last.away_win_pct, yMin, yMax)}
+            cx={activeX}
+            cy={yForPct(active.away_win_pct, yMin, yMax)}
             r={4}
             fill={awayColor}
           />
           <circle
             data-testid="nba-prediction-home-dot"
-            cx={lastX}
-            cy={yForPct(last.home_win_pct, yMin, yMax)}
+            cx={activeX}
+            cy={yForPct(active.home_win_pct, yMin, yMax)}
             r={4}
             fill={homeColor}
           />
@@ -408,7 +446,7 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
             </p>
           </div>
           <div className="flex items-center @[520px]/game:flex-1">
-            <p className="text-[13px] text-muted">Now</p>
+            <p className="text-[13px] text-muted">{statusLabel}</p>
           </div>
           <div className="flex flex-col items-center gap-1.5">
             <p
@@ -424,6 +462,17 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
           </div>
         </div>
       </div>
+      <input
+        type="range"
+        min={0}
+        max={timeline.length - 1}
+        step={1}
+        value={activeIndex}
+        aria-label="Predictions timeline"
+        aria-valuetext={`${statusLabel}, ${detail.away.abbrev} ${awayPct}%, ${detail.home.abbrev} ${homePct}%`}
+        className="sr-only"
+        onChange={(event) => setHoverIndex(Number(event.target.value))}
+      />
       <PoweredByKalshi />
     </GameSection>
   );
