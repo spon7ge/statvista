@@ -40,6 +40,7 @@ from game_simulation_engine.possessions.possessions import Possessions
 from game_simulation_engine.rebounds.rebounds import Rebounds
 from game_simulation_engine.scoring.scoring import Scoring
 from game_simulation_engine.simulations.simulation import SimulateGame
+from game_simulation_engine.team_outcome.team_rating import expected_margin
 from game_simulation_engine.usage.usage import Usage
 
 logger = logging.getLogger(__name__)
@@ -471,12 +472,41 @@ def _targets(payload: dict[str, Any]) -> tuple[float | None, float | None]:
     return spread, None if total is None else float(total)
 
 
+def _without_edits(payload: dict[str, Any]) -> dict[str, Any]:
+    """The same game before the visitor changed any minutes."""
+    locked = payload.get("locked_minutes") or {}
+    players = [
+        {**player, "out": _is_out(player.get("injury_status"))}
+        if player["key"] in locked
+        else player
+        for player in payload.get("players") or []
+    ]
+    return {**payload, "players": players, "locked_minutes": {}}
+
+
 def simulate_game(payload: dict[str, Any]) -> dict[str, Any]:
     prepared = prepare_game(payload)
     models = prepared["state"]["models"]
     n_sims = int(payload.get("runs") or 2000)
     seed = int(payload.get("seed") or 42)
     spread, total = _targets(payload)
+    rating_margin = baseline = None
+    if spread is None:
+        rating_margin = expected_margin(
+            prepared["state"]["logs"],
+            prepared["home"],
+            prepared["away"],
+            prepared["date"],
+        )
+        if rating_margin is not None and prepared["locked_ids"]:
+            # Measure the rating gap on the unedited lineup, so an edit still
+            # moves the score by its full amount.
+            before_edits = prepare_game(_without_edits(payload))
+            baseline = (
+                before_edits["sheets"]["home"],
+                before_edits["sheets"]["away"],
+                before_edits["pace"],
+            )
 
     def run(sheets):
         engine = SimulateGame(
@@ -497,6 +527,8 @@ def simulate_game(payload: dict[str, Any]) -> dict[str, Any]:
             target_spread=spread,
             target_total=total,
             locked_minutes=prepared["locked_ids"] or None,
+            rating_margin=rating_margin,
+            rating_baseline=baseline,
         )
 
     try:

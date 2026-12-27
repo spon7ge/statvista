@@ -15,6 +15,51 @@ DATA = SERVICE / "data" / "silver" / "nba" / "2026-27" / "regular_season" / "pla
 if str(SERVICE) not in sys.path:
     sys.path.insert(0, str(SERVICE))
 
+
+def _logs(results):
+    rows = []
+    for i, (home, away, home_pts, away_pts) in enumerate(results):
+        date = pd.Timestamp("2026-11-01") + pd.Timedelta(days=i)
+        for team, other, pts, opp, sign in (
+            (home, away, home_pts, away_pts, "vs."),
+            (away, home, away_pts, home_pts, "@"),
+        ):
+            rows.append(
+                {
+                    "season_year": "2026-27",
+                    "game_id": f"g{i}",
+                    "game_date": date,
+                    "team_id": team,
+                    "team_abbreviation": team,
+                    "matchup": f"{team} {sign} {other}",
+                    "team_pts": pts,
+                    "opp_pts": opp,
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def test_rating_favors_the_team_that_wins_and_ignores_later_games():
+    from game_simulation_engine.team_outcome.team_rating import expected_margin
+
+    results = [("AAA", "BBB", 115, 105), ("BBB", "AAA", 100, 110)] * 5
+    logs = _logs(results)
+    before = "2026-11-11"
+    strong_home = expected_margin(logs, "AAA", "BBB", before)
+    weak_home = expected_margin(logs, "BBB", "AAA", before)
+    assert strong_home > 3
+    assert weak_home < -3
+    later = _logs(results + [("BBB", "AAA", 150, 90)] * 3)
+    assert expected_margin(later, "AAA", "BBB", before) == pytest.approx(strong_home)
+
+
+def test_rating_waits_for_enough_games():
+    from game_simulation_engine.team_outcome.team_rating import expected_margin
+
+    logs = _logs([("AAA", "BBB", 115, 105)] * 4)
+    assert expected_margin(logs, "AAA", "BBB", "2026-12-01") is None
+
+
 needs_data = pytest.mark.skipif(not DATA.is_file(), reason="nba-simulation data is not installed")
 
 
@@ -63,3 +108,23 @@ def test_out_players_are_left_out_of_the_minutes_model(monkeypatch):
     assert not out & seen["ids"]
     for sheet in prepared["sheets"].values():
         assert sheet["proj_min"].sum() == pytest.approx(240)
+
+
+@pytest.mark.nba_engine
+@needs_data
+def test_model_mode_uses_the_rating_but_vegas_does_not(monkeypatch):
+    pytest.importorskip("xgboost")
+    import runtime
+
+    payload = _payload(runtime)
+    monkeypatch.setattr(runtime, "expected_margin", lambda *a: 20.0)
+    high = runtime.simulate_game(payload)["team_score"].astype(int)
+    monkeypatch.setattr(runtime, "expected_margin", lambda *a: -20.0)
+    low = runtime.simulate_game(payload)["team_score"].astype(int)
+    gap = (high[:, 1] - high[:, 0]).mean() - (low[:, 1] - low[:, 0]).mean()
+    assert 14 < gap < 26  # half of the 40-point change in the rating
+
+    line = runtime.simulate_game({**payload, "market_margin": 6.0, "market_total": 224.0})
+    score = line["team_score"].astype(int)
+    assert (score[:, 1] - score[:, 0]).mean() == pytest.approx(6.0, abs=3.5)
+    assert score.sum(axis=1).mean() == pytest.approx(224.0, abs=4.5)

@@ -53,6 +53,7 @@ from game_simulation_engine.rebounds.rebounds import Rebounds
 from game_simulation_engine.scoring.scoring import Scoring
 from game_simulation_engine.simulations.simulation import SimulateGame
 from game_simulation_engine.team_outcome.team_outcome import TeamOutcome
+from game_simulation_engine.team_outcome.team_rating import expected_margin
 from game_simulation_engine.usage.usage import Usage
 from src.scrapers.snapshot_io import read_snapshot
 
@@ -221,6 +222,7 @@ def simulate(job, models, n_sims):
             before=job["date"],
             target_spread=job["spread"],
             target_total=job["total"],
+            rating_margin=job["rating_margin"],
         )
 
     try:
@@ -450,6 +452,7 @@ def build_jobs(args, slate_date, season):
                 "spread": spread,
                 "total": total,
                 "lines_source": source,
+                "rating_margin": expected_margin(logs, home, away, slate_date),
                 "lineups": {
                     "home": "confirmed" if home_news["confirmed"] else "projected",
                     "away": "confirmed" if away_news["confirmed"] else "projected",

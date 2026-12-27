@@ -27,6 +27,10 @@ MARGIN_REVERSION = 0.006
 # The same pull on the combined score, toward the matchup's average total. It
 # moves both offenses together, so the margin is unaffected.
 TOTAL_REVERSION = 0.003
+# Share of the average margin taken from results-based team ratings when no
+# spread is given. Box-score rates alone made favorites look too weak.
+RATING_WEIGHT = 0.5
+RATING_BASELINE_N = 2000
 # Home margin edge in points. Split across the two offenses so the total stays put.
 HOME_COURT = 1.4
 # Logit make-rate shift that moves one point of a team's expected score.
@@ -217,6 +221,7 @@ class SimulateGame:
         blowout_lead=BLOWOUT_LEAD,
         margin_reversion=MARGIN_REVERSION,
         total_reversion=TOTAL_REVERSION,
+        rating_weight=RATING_WEIGHT,
         home_court=HOME_COURT,
         end_game=_FITTED,
         market_pilot_n=MARKET_PILOT_N,
@@ -240,6 +245,8 @@ class SimulateGame:
             independent.
         total_reversion: the same pull on the combined score, toward this
             matchup's average total. 0 turns it off.
+        rating_weight: share of the average margin taken from rating_margin
+            in run()
         home_court: points added to the home team's expected margin through a
             scoring-rate shift. 0 turns it off.
         end_game: EndGamePolicy for the last two minutes of regulation and of
@@ -263,6 +270,7 @@ class SimulateGame:
         self.blowout_lead = _nonnegative("blowout_lead", blowout_lead)
         self.margin_reversion = _nonnegative("margin_reversion", margin_reversion)
         self.total_reversion = _nonnegative("total_reversion", total_reversion)
+        self.rating_weight = min(1.0, _nonnegative("rating_weight", rating_weight))
         self.home_court = _finite("home_court", home_court)
         self.market_pilot_n = _positive_int("market_pilot_n", market_pilot_n)
         self.market_max_iter = _positive_int("market_max_iter", market_max_iter)
@@ -289,6 +297,8 @@ class SimulateGame:
         target_spread=None,
         target_total=None,
         locked_minutes=None,
+        rating_margin=None,
+        rating_baseline=None,
     ):
         """
         Simulate one matchup n times.
@@ -314,6 +324,11 @@ class SimulateGame:
             minute draw, those players keep the given minutes and everyone
             else is rescaled so the team still totals 240. None leaves the
             draw unchanged.
+        rating_margin: optional home margin expected from team results. Without
+            a target_spread, rating_weight of its gap to the simulated mean is
+            added to that mean. Ignored when a target_spread is given.
+        rating_baseline: optional (home sheet, away sheet, pace) to measure
+            that gap on, such as the lineup before a visitor's edits.
         Returns (players, games): player-simulation and game-simulation rows.
         """
         if target_spread is not None:
@@ -341,6 +356,28 @@ class SimulateGame:
         self._expected_total = target_total
         if target_spread is not None:
             self._expected_margin = -target_spread
+        elif rating_margin is not None and self.rating_weight > 0 and n > 0:
+            base = (home, away, pace)
+            if rating_baseline is not None:
+                base = (
+                    _Team(_playing(rating_baseline[0]), *models, before),
+                    _Team(_playing(rating_baseline[1]), *models, before),
+                    rating_baseline[2],
+                )
+                base[0].is_home, base[1].is_home = True, False
+                base[0].defense_faced = home.defense_faced
+                base[1].defense_faced = away.defense_faced
+            mean, total = self._free_means(home, away, pace, constants, n, sample_minutes)
+            base_mean = mean
+            if rating_baseline is not None:
+                base_mean, _ = self._free_means(
+                    *base, constants, RATING_BASELINE_N, sample_minutes
+                )
+            gap = _finite("rating_margin", rating_margin) - base_mean
+            self._expected_margin = mean + self.rating_weight * gap
+            target_spread = -self._expected_margin
+            if self._expected_total is None:
+                self._expected_total = total
         anchored = target_spread is not None or target_total is not None
         self._calibrate_matchup(
             home,
