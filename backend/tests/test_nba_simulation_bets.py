@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from app.domains.nba.simulation.bets import (
     american_to_decimal,
@@ -11,6 +12,13 @@ from app.domains.nba.simulation.bets import (
     settle_line,
 )
 from app.domains.nba.simulation.engine import SimulationRuns
+
+
+@pytest.fixture(autouse=True)
+def _raw_prop_chances(monkeypatch):
+    from app.domains.nba.simulation import bets
+
+    monkeypatch.setattr(bets, "_PROP_CALIBRATION", {})
 
 
 def test_ev_plus_120() -> None:
@@ -416,6 +424,89 @@ def test_stale_book_is_left_out_of_best_price() -> None:
         away_abbrev="NYK",
     )
     assert rows[0]["best_price"]["book"] == "draftkings"
+
+
+def _calibrated_over(chance: float, a: float, b: float) -> float:
+    logit = np.log(chance / (1 - chance))
+    return float(1 / (1 + np.exp(-(a + b * logit))))
+
+
+def _prop_quote(*, side: str, line: float, stat: str = "points", american: int = -110) -> dict:
+    return {
+        "kind": "prop",
+        "player_key": "player-a",
+        "player_name": "Player A",
+        "stat": stat,
+        "side": side,
+        "line": line,
+        "american": american,
+        "book": "draftkings",
+    }
+
+
+def _price(runs, quote):
+    return price_bets(
+        runs,
+        [quote],
+        books_same_line={},
+        out_keys=set(),
+        engine_stats=runs.stats,
+        score_targeted=False,
+        stale_books=set(),
+        home_abbrev="BOS",
+        away_abbrev="NYK",
+    )
+
+
+def test_calibrated_over_uses_corrected_win_and_loss(monkeypatch) -> None:
+    from app.domains.nba.simulation import bets
+
+    monkeypatch.setattr(bets, "_PROP_CALIBRATION", {"points": [-0.2, 0.8]})
+    # Player A points: 20, 22, 18, 21. Over 19.5 hits 3 of 4.
+    rows = _price(_runs(), _prop_quote(side="over", line=19.5))
+    over = _calibrated_over(0.75, -0.2, 0.8)
+    assert rows[0]["win"] == pytest.approx(over)
+    assert rows[0]["loss"] == pytest.approx(1 - over)
+    assert rows[0]["push"] == 0
+    assert rows[0]["simulated"] == pytest.approx(over)
+    decimal = american_to_decimal(-110)
+    assert rows[0]["ev"] == pytest.approx(expected_value(win=over, loss=1 - over, decimal_odds=decimal))
+
+
+def test_calibrated_under_is_one_minus_corrected_over(monkeypatch) -> None:
+    from app.domains.nba.simulation import bets
+
+    monkeypatch.setattr(bets, "_PROP_CALIBRATION", {"points": [-0.2, 0.8]})
+    # Under 21.5 hits 3 of 4, so the raw over chance among decided bets is 0.25.
+    rows = _price(_runs(), _prop_quote(side="under", line=21.5))
+    over = _calibrated_over(0.25, -0.2, 0.8)
+    assert rows[0]["win"] == pytest.approx(1 - over)
+    assert rows[0]["loss"] == pytest.approx(over)
+    assert rows[0]["simulated"] == pytest.approx(1 - over)
+
+
+def test_calibration_leaves_the_push_share(monkeypatch) -> None:
+    from app.domains.nba.simulation import bets
+
+    monkeypatch.setattr(bets, "_PROP_CALIBRATION", {"points": [-0.2, 0.8]})
+    # Over 21: one win, one push, two losses. Decided over chance is 1/3.
+    rows = _price(_runs(), _prop_quote(side="over", line=21, american=400))
+    over = _calibrated_over(1 / 3, -0.2, 0.8)
+    decided = 0.75
+    assert rows[0]["push"] == pytest.approx(0.25)
+    assert rows[0]["win"] == pytest.approx(over * decided)
+    assert rows[0]["loss"] == pytest.approx((1 - over) * decided)
+    assert rows[0]["simulated"] == pytest.approx(over)
+
+
+def test_stat_without_calibration_keeps_raw_chances(monkeypatch) -> None:
+    from app.domains.nba.simulation import bets
+
+    monkeypatch.setattr(bets, "_PROP_CALIBRATION", {"points": [-0.2, 0.8]})
+    rows = _price(_runs(), _prop_quote(side="over", line=4.5, stat="rebounds"))
+    # Rebounds: 5, 6, 4, 5. Over 4.5 hits 3 of 4.
+    assert rows[0]["win"] == pytest.approx(0.75)
+    assert rows[0]["simulated"] == pytest.approx(0.75)
 
 
 def test_ev_error_matches_repeated_samples() -> None:

@@ -28,6 +28,12 @@ from game_simulation_engine.simulations.simulation import SimulateGame
 
 KEEP = {"pts": "pts", "reb": "reb", "ast": "ast", "fg3m": "fg3_m"}
 MIN_LINE = {"pts": 6.0, "reb": 2.5, "ast": 2.0, "fg3m": 1.0}
+COMBOS = {
+    "pts_rebs": ("pts", "reb"),
+    "pts_asts": ("pts", "ast"),
+    "rebs_asts": ("reb", "ast"),
+    "pts_rebs_asts": ("pts", "reb", "ast"),
+}
 PILOT_GAMES = 250
 _ARGS = None
 
@@ -146,6 +152,20 @@ def _replay_game(game_id, game):
             line = np.floor(average) + 0.5
             values = result["player_stats"][on, column, index]
             real = float(box.at[pid, log_name])
+            prop_rows.append(
+                (game_id, pid, name, line, (values > line).mean(), real > line, values.mean(), real)
+            )
+        for name, parts in COMBOS.items():
+            average = sum(history[part].mean() for part in parts)
+            line = np.floor(average) + 0.5
+            values = np.zeros(int(on.sum()), dtype=float)
+            real = 0.0
+            for part in parts:
+                index = stat_names.index(
+                    next(site for site, engine in runtime._ENGINE_STATS.items() if engine == part)
+                )
+                values = values + result["player_stats"][on, column, index]
+                real += float(box.at[pid, part])
             prop_rows.append(
                 (game_id, pid, name, line, (values > line).mean(), real > line, values.mean(), real)
             )

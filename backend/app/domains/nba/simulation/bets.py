@@ -2,11 +2,26 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from app.domains.nba.simulation.engine import SimulationRuns
+
+_CALIBRATION_PATH = Path(__file__).with_name("prop_calibration.json")
+
+
+def _load_calibration() -> dict[str, tuple[float, float]]:
+    if not _CALIBRATION_PATH.is_file():
+        return {}
+    raw = json.loads(_CALIBRATION_PATH.read_text(encoding="utf-8"))
+    return {stat: (float(pair[0]), float(pair[1])) for stat, pair in raw.items()}
+
+
+# Loaded once. Each value is (a, b) for sigmoid(a + b * logit(over chance)).
+_PROP_CALIBRATION = _load_calibration()
 
 _COMBO = {
     "pts_rebs": ("points", "rebounds"),
@@ -79,6 +94,10 @@ def price_bets(
         side = str(quote.get("side") or "")
         line = float(quote.get("line") or 0)
         win, push, loss = settle_line(values, line=line, side=side)
+        if kind == "prop":
+            win, push, loss = _calibrate_prop(
+                win, push, loss, side=side, stat=str(quote.get("stat") or "")
+            )
         decided = win + loss
         if decided <= 0:
             continue
@@ -120,6 +139,23 @@ def price_bets(
         )
     rows.sort(key=lambda row: row["ev"], reverse=True)
     return rows
+
+
+def _calibrate_prop(
+    win: float, push: float, loss: float, *, side: str, stat: str
+) -> tuple[float, float, float]:
+    """Map the decided over chance through the fitted curve, then refill win/loss."""
+    entry = _PROP_CALIBRATION.get(stat)
+    decided = win + loss
+    if entry is None or decided <= 0:
+        return win, push, loss
+    raw_over = win / decided if side != "under" else loss / decided
+    raw_over = min(max(raw_over, 1e-6), 1 - 1e-6)
+    a, b = entry
+    corrected = 1 / (1 + np.exp(-(a + b * np.log(raw_over / (1 - raw_over)))))
+    if side == "under":
+        return (1 - corrected) * decided, push, corrected * decided
+    return corrected * decided, push, (1 - corrected) * decided
 
 
 def _values_for_quote(runs, quote, engine_stats, out_keys) -> np.ndarray | None:
