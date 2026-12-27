@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ShotChart, toFullCourtPoint, toWnbaCourtPoint } from "./ShotChart";
+import { makeFill, ShotChart, toFullCourtPoint, toWnbaCourtPoint } from "./ShotChart";
 import { detail } from "../lib/testFixtures";
 
 describe("toFullCourtPoint", () => {
@@ -195,15 +195,39 @@ describe("ShotChart", () => {
     );
   });
 
-  it("outlines makes in white", () => {
+  it("marks makes with a filled O and misses with an X", () => {
     render(<ShotChart detail={detail} />);
-    expect(screen.getByRole("img", { name: /A\. Player made shot/ })).toHaveAttribute(
-      "stroke",
-      "#fff",
+    const made = screen.getByRole("img", { name: /A\. Player made shot/ });
+    const miss = screen.getByRole("img", { name: /B\. Player missed shot/ });
+    expect(made.querySelector("circle")).toHaveAttribute("stroke", "#fff");
+    expect(miss.querySelector("path")).toBeInTheDocument();
+    expect(miss.querySelector("circle")).toBeNull();
+  });
+
+  it("draws makes on top of misses", () => {
+    const { container } = render(<ShotChart detail={detail} />);
+    const order = [...container.querySelectorAll("[data-shot-id]")].map((el) =>
+      el.getAttribute("data-shot-id"),
     );
-    expect(
-      screen.getByRole("img", { name: /B\. Player missed shot/ }),
-    ).toHaveAttribute("stroke", detail.home.color);
+    expect(order).toEqual(["s2", "s1"]);
+  });
+});
+
+describe("makeFill", () => {
+  it("keeps colors that already stand out on the dimmed court", () => {
+    expect(makeFill("#C4CED4")).toBe("#C4CED4");
+  });
+
+  it("lightens navy but keeps it blue", () => {
+    const fill = makeFill("#002B5C");
+    const [red, , blue] = [1, 3, 5].map((i) => parseInt(fill.slice(i, i + 2), 16));
+    expect(blue).toBeGreaterThan(200);
+    expect(blue! - red!).toBeGreaterThan(80);
+  });
+
+  it("lightens black and leaves non-hex colors alone", () => {
+    expect(makeFill("#000000")).not.toBe("#000000");
+    expect(makeFill("rgb(0, 0, 0)")).toBe("rgb(0, 0, 0)");
   });
 });
 
@@ -265,29 +289,41 @@ describe("NBA ShotChart", () => {
     const { container } = render(<ShotChart detail={nbaDetail} />);
     const made = container.querySelector('[data-shot-id="s1"] circle');
     const miss = container.querySelector('[data-shot-id="s2"]');
-    expect(made).toHaveAttribute("fill", nbaDetail.away.color);
-    expect(miss?.querySelectorAll("line")).toHaveLength(2);
+    expect(made).toHaveAttribute("fill", makeFill(nbaDetail.away.color));
+    expect(made).toHaveAttribute("stroke", "#fff");
+    expect(miss?.querySelector("path")).toBeInTheDocument();
     expect(miss?.querySelector("circle")).toBeNull();
   });
 
-  it("outlines makes in white", () => {
+  it("draws makes on top of misses", () => {
     const { container } = render(<ShotChart detail={nbaDetail} />);
-    const made = container.querySelector('[data-shot-id="s1"] circle');
-    expect(made).toHaveAttribute("stroke", "#fff");
+    const order = [...container.querySelectorAll("[data-shot-id]")].map((el) =>
+      el.getAttribute("data-shot-id"),
+    );
+    expect(order).toEqual(["s2", "s1"]);
   });
 
-  it("draws makes and misses smaller than the old radius of 7", () => {
+  it("shows only makes or only misses without changing the totals", async () => {
+    const user = userEvent.setup();
     const { container } = render(<ShotChart detail={nbaDetail} />);
-    const made = container.querySelector('[data-shot-id="s1"] circle');
-    expect(Number(made?.getAttribute("r"))).toBeLessThan(7);
-    const missLines = container.querySelectorAll('[data-shot-id="s2"] line');
-    const arm = Math.hypot(
-      Number(missLines[0]?.getAttribute("x2")) -
-        Number(missLines[0]?.getAttribute("x1")),
-      Number(missLines[0]?.getAttribute("y2")) -
-        Number(missLines[0]?.getAttribute("y1")),
-    );
-    expect(arm).toBeLessThan(14);
+    const ids = () =>
+      [...container.querySelectorAll("[data-shot-id]")].map((el) =>
+        el.getAttribute("data-shot-id"),
+      );
+    const made = screen.getByRole("button", { name: "Made" });
+    const missed = screen.getByRole("button", { name: "Missed" });
+
+    await user.click(made);
+    expect(made).toHaveAttribute("aria-pressed", "true");
+    expect(ids()).toEqual(["s1"]);
+    expect(screen.getByText("IND 1/1")).toBeInTheDocument();
+    expect(screen.getByText("UTAH 0/1")).toBeInTheDocument();
+
+    await user.click(missed);
+    expect(ids()).toEqual(["s2"]);
+
+    await user.click(missed);
+    expect(ids()).toEqual(["s2", "s1"]);
   });
 
   it("keeps the home-team 2D court for NBA games", () => {
