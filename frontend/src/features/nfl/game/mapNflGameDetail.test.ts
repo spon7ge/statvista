@@ -66,6 +66,38 @@ describe("mapNflGameDetail", () => {
     expect(mapped.home.alternateColor).toBe("#000000");
   });
 
+  it("separates Commanders and Vikings when both brighter colors are gold", () => {
+    const mapped = mapNflGameDetail(
+      buildApiDetail({
+        away: {
+          id: "28",
+          abbrev: "WSH",
+          name: "Washington Commanders",
+          score: 17,
+          color: "#5a1414",
+          alternate_color: "#ffb612",
+          logo_url: null,
+          record: "7-7-1",
+          last_5: null,
+        },
+        home: {
+          id: "16",
+          abbrev: "MIN",
+          name: "Minnesota Vikings",
+          score: 10,
+          color: "#4f2683",
+          alternate_color: "#ffc62f",
+          logo_url: null,
+          record: "10-5",
+          last_5: null,
+        },
+      }),
+    );
+
+    expect(mapped.away.color).toBe("#ffb612");
+    expect(mapped.home.color).toBe("#4f2683");
+  });
+
   it("maps game-leader full name beside last name", () => {
     const mapped = mapNflGameDetail(
       buildApiDetail({

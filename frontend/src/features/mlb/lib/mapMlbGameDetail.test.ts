@@ -228,7 +228,7 @@ describe("mapMlbGameDetail", () => {
       }),
     );
     expect(mapped.away.color).toBe("#FF5910");
-    expect(mapped.home.color).toBe("#EF3E42");
+    expect(mapped.home.color).toBe("#005A9C");
   });
 
   it("maps season_team_stats and injuries", () => {

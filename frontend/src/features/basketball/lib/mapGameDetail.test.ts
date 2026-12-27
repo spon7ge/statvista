@@ -145,7 +145,7 @@ describe("mapGameDetail", () => {
         score: 9,
         record: null,
         last10: null,
-        color: "#201747",
+        color: "#E56020",
         alternateColor: null,
         logoUrl: "https://a.espncdn.com/i/teamlogos/wnba/500-dark/phx.png",
       },
@@ -355,7 +355,7 @@ describe("mapGameDetail", () => {
       }),
     );
     expect(mapped.away.color).toBe("#37004D");
-    expect(mapped.home.color).toBe("#201747");
+    expect(mapped.home.color).toBe("#E56020");
   });
 
   it("resolves NBA team colors with the NBA palette", () => {
@@ -403,6 +403,30 @@ describe("mapGameDetail", () => {
 
     expect(mapped.away.color).toBe("#000000");
     expect(mapped.home.color).toBe("#FDB927");
+  });
+
+  it("separates Detroit and Chicago when both brighter colors are red", () => {
+    const nbaDetail: ApiNbaGameDetail = {
+      ...buildApiDetail(),
+      league: "nba",
+      away: {
+        ...buildApiDetail().away,
+        abbrev: "DET",
+        color: "#C8102E",
+        alternate_color: "#C8102E",
+      },
+      home: {
+        ...buildApiDetail().home,
+        abbrev: "CHI",
+        color: "#CE1141",
+        alternate_color: "#000000",
+      },
+    };
+
+    const mapped = mapGameDetail(nbaDetail);
+
+    expect(mapped.away.color).toBe("#1D42BA");
+    expect(mapped.home.color).toBe("#CE1141");
   });
 
   it("maps NBA kickoff and alternate team colors", () => {

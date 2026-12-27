@@ -1,8 +1,15 @@
 import { resolveNbaDisplayLogoUrl } from "@/features/nba/league/nbaTeamLogos";
 import type { ApiNbaGameDetail, ApiWnbaGameDetail } from "@/shared/lib/api";
 import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
-import { resolveNbaTeamColor } from "../league/nbaTeamColors";
-import { resolveWnbaTeamColor } from "../league/wnbaTeamColors";
+import { pairMatchupColors } from "@/shared/lib/pairMatchupColors";
+import {
+  nbaTeamSecondaryColor,
+  resolveNbaTeamColor,
+} from "../league/nbaTeamColors";
+import {
+  resolveWnbaTeamColor,
+  wnbaTeamSecondaryColor,
+} from "../league/wnbaTeamColors";
 import type {
   GameDetail,
   GameDetailGameLeaders,
@@ -123,7 +130,47 @@ function mapGameLeaders(
   };
 }
 
+function basketballColorOptions(
+  team: ApiBasketballGameDetail["away"],
+  league: ApiBasketballGameDetail["league"],
+  preferred: string,
+  alternateColor: string | null,
+): Array<string | null> {
+  const primary =
+    league === "nba"
+      ? resolveNbaTeamColor(team.abbrev, team.color)
+      : resolveWnbaTeamColor(team.abbrev, team.color);
+  const secondary =
+    league === "nba"
+      ? nbaTeamSecondaryColor(team.abbrev)
+      : wnbaTeamSecondaryColor(team.abbrev);
+  return [preferred, primary, alternateColor, secondary];
+}
+
 export function mapGameDetail(detail: ApiBasketballGameDetail): GameDetail {
+  const away = mapTeam(detail.away, detail.league);
+  const home = mapTeam(detail.home, detail.league);
+  const paired = pairMatchupColors({
+    away: {
+      preferred: away.color,
+      options: basketballColorOptions(
+        detail.away,
+        detail.league,
+        away.color,
+        away.alternateColor ?? null,
+      ),
+    },
+    home: {
+      preferred: home.color,
+      options: basketballColorOptions(
+        detail.home,
+        detail.league,
+        home.color,
+        home.alternateColor ?? null,
+      ),
+    },
+  });
+
   return {
     espnEventId: detail.espn_event_id,
     league: detail.league,
@@ -138,8 +185,8 @@ export function mapGameDetail(detail: ApiBasketballGameDetail): GameDetail {
     officials: detail.officials
       ? detail.officials.map((o) => ({ name: o.name, order: o.order }))
       : null,
-    away: mapTeam(detail.away, detail.league),
-    home: mapTeam(detail.home, detail.league),
+    away: { ...away, color: paired.away },
+    home: { ...home, color: paired.home },
     fgMade: detail.fg_made,
     fgAttempted: detail.fg_attempted,
     latestPlay: detail.latest_play

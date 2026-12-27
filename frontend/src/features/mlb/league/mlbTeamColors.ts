@@ -87,6 +87,10 @@ export function resolveMlbTeamColor(abbrev: string, fallback: string): string {
   return MLB_TEAM_COLORS[key] ?? fallback;
 }
 
+export function mlbTeamSecondaryColor(abbrev: string): string | null {
+  return MLB_TEAM_SECONDARY_COLORS[abbrev.trim().toUpperCase()] ?? null;
+}
+
 /** Brighter of the official primary and secondary, for marks on dark gray. */
 export function gamesMlbTeamColor(abbrev: string, fallback: string): string {
   const key = abbrev.trim().toUpperCase();

@@ -63,6 +63,10 @@ export function resolveWnbaTeamColor(abbrev: string, fallback: string): string {
   return WNBA_TEAM_COLORS[key] ?? fallback;
 }
 
+export function wnbaTeamSecondaryColor(abbrev: string): string | null {
+  return WNBA_TEAM_SECONDARY_COLORS[abbrev.trim().toUpperCase()] ?? null;
+}
+
 /** Brighter of the official primary and secondary, for marks on dark gray. */
 export function gamesWnbaTeamColor(abbrev: string): string {
   const key = abbrev.trim().toUpperCase();

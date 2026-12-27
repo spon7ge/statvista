@@ -84,6 +84,10 @@ export function resolveNflTeamColor(abbrev: string, fallback: string): string {
   return NFL_TEAM_COLORS[key] ?? fallback;
 }
 
+export function nflTeamSecondaryColor(abbrev: string): string | null {
+  return NFL_TEAM_SECONDARY_COLORS[abbrev.trim().toUpperCase()] ?? null;
+}
+
 /** Brighter of the official primary and secondary, for marks on dark gray. */
 export function gamesNflTeamColor(abbrev: string, fallback: string): string {
   const key = abbrev.trim().toUpperCase();

@@ -1,5 +1,10 @@
 import type { ApiMlbGameDetail } from "@/shared/lib/api";
-import { gamesMlbTeamColor } from "../league/mlbTeamColors";
+import { pairMatchupColors } from "@/shared/lib/pairMatchupColors";
+import {
+  gamesMlbTeamColor,
+  mlbTeamSecondaryColor,
+  resolveMlbTeamColor,
+} from "../league/mlbTeamColors";
 import type {
   MlbGameDetailView,
   MlbGameLeaders,
@@ -219,6 +224,27 @@ function mapUmpires(
 }
 
 export function mapMlbGameDetail(detail: ApiMlbGameDetail): MlbGameDetailView {
+  const away = mapTeam(detail.away);
+  const home = mapTeam(detail.home);
+  const paired = pairMatchupColors({
+    away: {
+      preferred: away.color,
+      options: [
+        away.color,
+        resolveMlbTeamColor(detail.away.abbrev, detail.away.color),
+        mlbTeamSecondaryColor(detail.away.abbrev),
+      ],
+    },
+    home: {
+      preferred: home.color,
+      options: [
+        home.color,
+        resolveMlbTeamColor(detail.home.abbrev, detail.home.color),
+        mlbTeamSecondaryColor(detail.home.abbrev),
+      ],
+    },
+  });
+
   return {
     mlbGamePk: detail.mlb_game_pk,
     league: detail.league,
@@ -233,8 +259,8 @@ export function mapMlbGameDetail(detail: ApiMlbGameDetail): MlbGameDetailView {
     venueState: detail.venue_state ?? null,
     weather: mapWeather(detail.weather),
     umpires: mapUmpires(detail.umpires),
-    away: mapTeam(detail.away),
-    home: mapTeam(detail.home),
+    away: { ...away, color: paired.away },
+    home: { ...home, color: paired.home },
     decisions: detail.decisions
       ? {
           winner: detail.decisions.winner,

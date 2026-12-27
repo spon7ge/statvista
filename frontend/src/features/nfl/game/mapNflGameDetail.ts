@@ -1,8 +1,45 @@
 import type { ApiNflGameDetail } from "@/shared/lib/api";
 import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
+import { pairMatchupColors } from "@/shared/lib/pairMatchupColors";
+import {
+  nflTeamSecondaryColor,
+  resolveNflTeamColor,
+} from "../league/nflTeamColors";
 import type { NflGameDetail } from "./types";
 
+function nflColorOptions(
+  team: ApiNflGameDetail["away"],
+  preferred: string,
+): Array<string | null> {
+  return [
+    preferred,
+    team.color,
+    team.alternate_color ?? null,
+    resolveNflTeamColor(team.abbrev, team.color),
+    nflTeamSecondaryColor(team.abbrev),
+  ];
+}
+
 export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
+  const awayPreferred = brighterTeamColor(
+    data.away.color,
+    data.away.alternate_color ?? null,
+  );
+  const homePreferred = brighterTeamColor(
+    data.home.color,
+    data.home.alternate_color ?? null,
+  );
+  const paired = pairMatchupColors({
+    away: {
+      preferred: awayPreferred,
+      options: nflColorOptions(data.away, awayPreferred),
+    },
+    home: {
+      preferred: homePreferred,
+      options: nflColorOptions(data.home, homePreferred),
+    },
+  });
+
   return {
     espnEventId: data.espn_event_id,
     league: "nfl",
@@ -26,10 +63,7 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
       abbrev: data.away.abbrev,
       name: data.away.name,
       score: data.away.score,
-      color: brighterTeamColor(
-        data.away.color,
-        data.away.alternate_color ?? null,
-      ),
+      color: paired.away,
       alternateColor: data.away.alternate_color ?? null,
       logoUrl: data.away.logo_url,
       record: data.away.record ?? null,
@@ -40,10 +74,7 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
       abbrev: data.home.abbrev,
       name: data.home.name,
       score: data.home.score,
-      color: brighterTeamColor(
-        data.home.color,
-        data.home.alternate_color ?? null,
-      ),
+      color: paired.home,
       alternateColor: data.home.alternate_color ?? null,
       logoUrl: data.home.logo_url,
       record: data.home.record ?? null,

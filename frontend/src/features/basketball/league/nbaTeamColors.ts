@@ -85,6 +85,10 @@ export function resolveNbaTeamColor(abbrev: string, fallback: string): string {
   return NBA_TEAM_COLORS[key] ?? fallback;
 }
 
+export function nbaTeamSecondaryColor(abbrev: string): string | null {
+  return NBA_TEAM_SECONDARY_COLORS[abbrev.trim().toUpperCase()] ?? null;
+}
+
 /** Brighter of the official primary and secondary, for marks on dark gray. */
 export function gamesNbaTeamColor(abbrev: string, fallback: string): string {
   const key = abbrev.trim().toUpperCase();
