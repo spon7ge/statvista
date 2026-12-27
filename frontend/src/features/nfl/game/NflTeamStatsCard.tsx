@@ -1,5 +1,6 @@
 import { GameSection } from "@/shared/ui/GameSection";
 import { slabInk } from "@/features/basketball/game/WnbaPlayFeed";
+import { NFL_BOARD_FLUSH } from "./nflGameLayout";
 import type { NflGameDetail, NflGameDetailTeam, NflGameDetailTeamStat } from "./types";
 
 type TeamSide = "away" | "home";
@@ -87,8 +88,8 @@ export function NflTeamStatsCard({ detail }: { detail: NflGameDetail }) {
   if (!detail.teamStats.length) return null;
 
   return (
-    <GameSection data-testid="nfl-team-stats-card" className="!p-3">
-      <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-x-3">
+    <GameSection data-testid="nfl-team-stats-card" className={NFL_BOARD_FLUSH}>
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 px-[13px] py-[9px]">
         <TeamMark team={detail.away} align="left" />
         <h2 className="font-semibold text-c3">Team Stats</h2>
         <TeamMark team={detail.home} align="right" />
@@ -99,7 +100,7 @@ export function NflTeamStatsCard({ detail }: { detail: NflGameDetail }) {
           return (
             <div
               key={stat.key}
-              className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 border-b border-line py-2 last:border-b-0"
+              className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 border-b border-line px-[13px] py-2 last:border-b-0"
             >
               <StatValue
                 side="away"

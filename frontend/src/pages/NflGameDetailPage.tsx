@@ -4,14 +4,19 @@ import { GamesPageFrame } from "@/app/layouts/GamesPageFrame";
 import { NflFinalCenter } from "@/features/nfl/game/NflFinalCenter";
 import { NflLiveCenter } from "@/features/nfl/game/NflLiveCenter";
 import { NflPregameCenter } from "@/features/nfl/game/NflPregameCenter";
-import { NFL_GAME_WRAP } from "@/features/nfl/game/nflGameLayout";
+import {
+  NFL_BOARD,
+  NFL_BOARDS,
+  NFL_GAME_WRAP,
+  NFL_HEADER_BANNER,
+  NFL_HEADER_TABS,
+  NFL_HEADER_TOP,
+} from "@/features/nfl/game/nflGameLayout";
 import { mapNflGameDetail } from "@/features/nfl/game/mapNflGameDetail";
 import { useNflGameDetail } from "@/features/nfl/hooks/useNflGameDetail";
 import { NflOpenPlayerProvider } from "@/features/nfl/player/openPlayer";
-import { GAME_SECTION_SURFACE } from "@/shared/ui/GameSection";
 
-const PAGE_SHELL = `w-full space-y-4 py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
-const PREGAME_PAGE_SHELL = `w-full space-y-[13px] py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
+const PAGE_SHELL = `w-full space-y-[13px] py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const PAGE_EMPTY = `w-full space-y-3 py-10 text-center ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 
 function BackLink() {
@@ -28,12 +33,20 @@ function BackLink() {
 function Skeleton() {
   return (
     <div className={PAGE_SHELL} aria-hidden>
-      <div className={GAME_SECTION_SURFACE}>
-        <span className="shell-box block h-32 animate-pulse" />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <span className="shell-box h-80 animate-pulse" />
-        <span className="shell-box h-80 animate-pulse" />
+      <div className={NFL_GAME_WRAP}>
+        <div className={NFL_HEADER_TOP}>
+          <span className="shell-box block h-4 w-24 animate-pulse" />
+        </div>
+        <div className={NFL_HEADER_BANNER}>
+          <span className="shell-box block h-full w-full animate-pulse" />
+        </div>
+        <div className={NFL_HEADER_TABS}>
+          <span className="mx-auto my-[13px] block h-6 w-40 animate-pulse" />
+        </div>
+        <div className={NFL_BOARDS}>
+          <span className={`${NFL_BOARD} block h-80 animate-pulse`} />
+          <span className={`${NFL_BOARD} block h-80 animate-pulse`} />
+        </div>
       </div>
     </div>
   );
@@ -75,23 +88,29 @@ export function NflGameDetailPage() {
   }
 
   const detail = mapNflGameDetail(data);
-  const isPregame = detail.status === "scheduled";
-  const center = isPregame ? (
-    <div data-testid="nfl-pregame-center" className={NFL_GAME_WRAP}>
+  const testId =
+    detail.status === "scheduled"
+      ? "nfl-pregame-center"
+      : detail.status === "final"
+        ? "nfl-final-center"
+        : "nfl-live-center";
+  const center =
+    detail.status === "scheduled" ? (
       <NflPregameCenter detail={detail} />
-    </div>
-  ) : detail.status === "final" ? (
-    <NflFinalCenter detail={detail} />
-  ) : (
-    <NflLiveCenter detail={detail} />
-  );
+    ) : detail.status === "final" ? (
+      <NflFinalCenter detail={detail} />
+    ) : (
+      <NflLiveCenter detail={detail} />
+    );
 
   return (
     <NflOpenPlayerProvider>
       <GamesPageFrame>
-        <div className={isPregame ? PREGAME_PAGE_SHELL : PAGE_SHELL}>
+        <div className={PAGE_SHELL}>
           <BackLink />
-          {center}
+          <div data-testid={testId} className={NFL_GAME_WRAP}>
+            {center}
+          </div>
         </div>
       </GamesPageFrame>
     </NflOpenPlayerProvider>

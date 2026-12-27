@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NflPlayerNameButton } from "@/features/nfl/player/openPlayer";
+import { NFL_BOARD_FLUSH } from "./nflGameLayout";
 import type {
   NflGameDetail,
   NflGameDetailBoxGroup,
@@ -21,8 +22,8 @@ function StatTable({ group }: { group: NflGameDetailBoxGroup }) {
   if (group.athletes.length === 0) return null;
   const label = GROUP_LABEL[group.name];
   return (
-    <GameSection className="!p-3">
-      <div className="overflow-x-auto">
+    <GameSection className={NFL_BOARD_FLUSH}>
+      <div className="overflow-x-auto px-[13px] py-[9px]">
         <table
           aria-label={label}
           className="w-max min-w-full border-collapse text-left"

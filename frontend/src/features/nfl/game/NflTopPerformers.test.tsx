@@ -30,6 +30,9 @@ describe("NflTopPerformers", () => {
     const headshot = screen.getByTestId("nfl-top-performer-headshot-pass");
 
     expect(card).toHaveClass("grid-rows-2", "rounded-[16px]", "border", "border-line");
+    expect(screen.getByTestId("nfl-top-performers")).toHaveClass("nba-board");
+    expect(card.parentElement).toHaveClass("grid-cols-2");
+    expect(card.parentElement).not.toHaveClass("sm:grid-cols-4");
     expect(photo.parentElement).toBe(card);
     expect(photo).toContainElement(headshot);
     expect(headshot).toHaveClass("h-full", "w-full");

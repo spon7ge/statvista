@@ -12,6 +12,9 @@ export const NFL_HEADER_BANNER =
 export const NFL_HEADER_TABS =
   "-mt-[13px] rounded-b-[16px] border-x border-b border-line bg-c2";
 
+export const NFL_BOARDS =
+  "gap-[13px] space-y-[13px] @[648px]/game:columns-2";
+
 export const NFL_PREVIEW_GRID =
   "grid items-start gap-[13px] @[648px]/game:grid-cols-2";
 

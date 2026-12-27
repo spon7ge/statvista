@@ -6,6 +6,7 @@ import {
   selectNflTopPerformers,
   type NflTopPerformerCard,
 } from "./selectNflTopPerformers";
+import { NFL_BOARD } from "./nflGameLayout";
 import type { NflGameDetail } from "./types";
 
 function PerformerHeadshot({ card }: { card: NflTopPerformerCard }) {
@@ -43,9 +44,9 @@ export function NflTopPerformers({ detail }: { detail: NflGameDetail }) {
   if (!cards.length) return null;
 
   return (
-    <GameSection data-testid="nfl-top-performers" className="w-full !p-3">
+    <GameSection data-testid="nfl-top-performers" className={`w-full ${NFL_BOARD}`}>
       <h2 className="text-center font-semibold text-c3">Top Performers</h2>
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         {cards.map((card) => {
           const team = card.side === "away" ? detail.away : detail.home;
           const ink = slabInk(team.color);

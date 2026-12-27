@@ -128,7 +128,15 @@ describe("NflGameDetailPage", () => {
     renderGameDetail("401873139");
 
     expect(await screen.findByTestId("nfl-live-center")).toBeInTheDocument();
-    expect(screen.getByTestId("nfl-broadcast-header")).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-live-center")).toHaveClass(
+      "@container/game",
+      "flex",
+      "w-full",
+      "flex-col",
+      "gap-[13px]",
+    );
+    expect(screen.getByTestId("nfl-game-header-meta")).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-game-header-banner")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -235,6 +243,7 @@ describe("NflGameDetailPage", () => {
     renderGameDetail("401873139");
 
     expect(await screen.findByTestId("nfl-final-center")).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-final-center")).toHaveClass("@container/game");
     expect(screen.queryByTestId("nfl-live-center")).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Summary" })).toHaveAttribute(
       "aria-selected",

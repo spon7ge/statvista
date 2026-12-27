@@ -4,6 +4,7 @@ import {
   periodClockLabel,
   relativeLuminance,
 } from "@/features/basketball/game/WnbaPlayFeed";
+import { NFL_BOARD } from "./nflGameLayout";
 import type {
   NflGameDetail,
   NflGameDetailDrive,
@@ -99,7 +100,7 @@ export function NflPlayFeed({ detail }: { detail: NflGameDetail }) {
   const drives = liveOrder ? [...detail.drives].reverse() : detail.drives;
 
   return (
-    <GameSection className="!p-3 h-fit self-start" data-testid="nfl-play-feed">
+    <GameSection className={`${NFL_BOARD} h-fit self-start`} data-testid="nfl-play-feed">
       <div className="mb-3 flex justify-center">
         <div
           className="flex rounded-full bg-c2 p-1"

@@ -9,11 +9,12 @@ import {
   formatVenueLocation,
   formatWnbaGameDate,
 } from "@/features/basketball/game/WnbaGameInfo";
+import { NFL_BOARD } from "./nflGameLayout";
 import type { NflGameDetail } from "./types";
 
 export function NflGameInfo({
   detail,
-  className = "",
+  className = NFL_BOARD,
 }: {
   detail: NflGameDetail;
   className?: string;

@@ -1,4 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
+import { NFL_BOARD } from "./nflGameLayout";
 import type { NflGameDetail, NflGameDetailTeam } from "./types";
 
 const FIELD_YARDS = 100;
@@ -177,7 +178,7 @@ export function NflField({ detail }: { detail: NflGameDetail }) {
   const midfield = projectYard(50, 0.42);
 
   return (
-    <GameSection className="!p-3" data-testid="nfl-field">
+    <GameSection className={NFL_BOARD} data-testid="nfl-field">
       {caption ? (
         <p className="mb-2 text-center text-[15px] font-semibold text-c3">
           {caption}

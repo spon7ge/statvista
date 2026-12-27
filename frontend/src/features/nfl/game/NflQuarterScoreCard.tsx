@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
+import { NFL_BOARD_FLUSH } from "./nflGameLayout";
 import type { NflGameDetail, NflGameDetailTeam } from "./types";
 
 function TeamMark({ team }: { team: NflGameDetailTeam }) {
@@ -56,8 +57,8 @@ export function NflQuarterScoreCard({ detail }: { detail: NflGameDetail }) {
   );
 
   return (
-    <GameSection className="!p-3" data-testid="nfl-quarter-score-card">
-      <div className="overflow-x-auto">
+    <GameSection className={NFL_BOARD_FLUSH} data-testid="nfl-quarter-score-card">
+      <div className="overflow-x-auto px-[13px] py-[9px]">
         <table className="w-full min-w-[12rem] border-collapse text-center text-[18px]">
           <thead>
             <tr className="text-c3">

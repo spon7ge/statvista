@@ -58,9 +58,12 @@ describe("NflLiveCenter", () => {
   it("puts the field and feed on the left and the game rail on the right", () => {
     renderCenter(<NflLiveCenter detail={buildNflGameDetailFixture()} />);
 
-    const summary = screen.getByRole("tabpanel", { name: "Summary" });
-    const main = within(summary).getByTestId("nfl-summary-main");
-    const side = within(summary).getByTestId("nfl-summary-side");
+    const boards = screen.getByTestId("nfl-game-boards");
+    expect(boards).toHaveAttribute("role", "tabpanel");
+    const main = within(boards).getByTestId("nfl-summary-main");
+    const side = within(boards).getByTestId("nfl-summary-side");
+    expect(main.parentElement).toHaveClass("@[648px]/game:grid-cols-2");
+    expect(main.parentElement).not.toHaveClass("lg:grid-cols-2");
     expect(
       main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -83,6 +86,16 @@ describe("NflLiveCenter", () => {
     expect(
       within(side).getByRole("heading", { name: "Predictions" }),
     ).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-game-header-meta")).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-game-header-banner")).toHaveClass(
+      "sticky",
+      "h-[90px]",
+    );
+    expect(screen.getByTestId("nfl-game-header-tabs")).toBeInTheDocument();
+    expect(screen.getByTestId("nfl-field")).toHaveClass("nba-board");
+    expect(screen.getByTestId("nfl-play-feed")).toHaveClass("nba-board");
+    expect(screen.getByTestId("nfl-quarter-score-card")).toHaveClass("!p-0");
+    expect(screen.getByTestId("nfl-team-stats-card")).toHaveClass("!p-0");
     expect(screen.getByTestId("nfl-top-performer-card-pass")).toHaveTextContent(
       "DeVito",
     );

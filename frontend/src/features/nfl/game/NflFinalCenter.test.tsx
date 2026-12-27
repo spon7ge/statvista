@@ -66,13 +66,14 @@ describe("NflFinalCenter", () => {
       />,
     );
 
-    expect(screen.getByTestId("nfl-final-center")).toBeInTheDocument();
     expect(screen.queryByTestId("nfl-live-center")).not.toBeInTheDocument();
-    expect(screen.getByTestId("nfl-broadcast-header")).toHaveTextContent("Final");
+    expect(screen.getByTestId("nfl-game-header-meta")).toHaveTextContent("Final");
+    expect(screen.getByTestId("nfl-game-header-banner")).toBeInTheDocument();
 
-    const summary = screen.getByRole("tabpanel", { name: "Summary" });
-    const main = within(summary).getByTestId("nfl-summary-main");
-    const side = within(summary).getByTestId("nfl-summary-side");
+    const boards = screen.getByTestId("nfl-game-boards");
+    const main = within(boards).getByTestId("nfl-summary-main");
+    const side = within(boards).getByTestId("nfl-summary-side");
+    expect(main.parentElement).toHaveClass("@[648px]/game:grid-cols-2");
     expect(
       main.compareDocumentPosition(side) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
