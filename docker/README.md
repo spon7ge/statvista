@@ -197,6 +197,8 @@ rsync -az data/ user@vps:/opt/statvista/services/nba-simulation/data/
 
 The service watches the gamelog file and reloads without a restart. If the last game in that data is more than 3 days behind, it logs a warning and the page shows the data date in gold.
 
+`SIMULATION_CUSTOM_RUNS` and `SIMULATION_GAME_BETS` default to `off`. Visitors then only read finished My model results. The API runs each of today's games once after RotoWire posts a usable lineup, and runs a game again only when that lineup's starters or out list changes. Saved results are in `data/cache/simulations/` on the API volume. To force a rerun after an engine change, delete those files and restart the API.
+
 Start the engine only when you mean to. Stop any host process already listening on `8000` or `8100` first. Local Postgres needs the local-db compose file:
 
 ```bash
@@ -207,6 +209,9 @@ nginx waits 450 seconds for `/api`, which covers a 2,000-run plus the API's 20-s
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
+| `SIMULATION_ENGINE` | `off` | `off`, `placeholder`, or `nba_v1` |
+| `SIMULATION_CUSTOM_RUNS` | `off` | On lets visitors start runs, edit lineups, and pick a score mode |
+| `SIMULATION_GAME_BETS` | `off` | On shows spread, total, and moneyline bets plus cover and over percentages |
 | `SEASON_LOGS_RUN_AT` | `03:00` | Local time of the nightly pull, `HH:MM` |
 | `SEASON_LOGS_TZ` | `America/Los_Angeles` | IANA timezone for `SEASON_LOGS_RUN_AT` |
 | `SEASON_LOGS_LEAGUES` | `all` | `nba`, `wnba`, or `all` |

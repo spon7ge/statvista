@@ -65,9 +65,23 @@ def _gamelog_path() -> Path:
     return ROOT / "data" / "silver" / "nba" / season / "regular_season" / "player_gamelogs.parquet"
 
 
+def _pbp_paths() -> list[Path]:
+    season = current_nba_season(datetime.now(PACIFIC).date())
+    return [
+        built_season_file(season, "events.parquet"),
+        built_season_file(season, "stints.parquet"),
+        built_season_file(season, "team_game.parquet"),
+        built_season_file(season, "player_game.parquet"),
+    ]
+
+
 def data_mtime() -> float:
-    path = _gamelog_path()
-    return path.stat().st_mtime if path.is_file() else 0.0
+    mtimes = [
+        path.stat().st_mtime
+        for path in [_gamelog_path(), *_pbp_paths()]
+        if path.is_file()
+    ]
+    return max(mtimes) if mtimes else 0.0
 
 
 def data_date(logs: pd.DataFrame | None = None) -> str | None:

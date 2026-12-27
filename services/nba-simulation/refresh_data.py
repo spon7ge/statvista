@@ -40,48 +40,30 @@ def _gamelog_paths(folder: Path) -> list[Path]:
 
 def _ensure_line_columns(folder: Path, previous: Path | None) -> None:
     """Keep the columns play-by-play merge expects when Rotowire lines were skipped."""
+    from src.pipeline.silver.build import keep_line_columns
+
     for path in _gamelog_paths(folder):
         logs = pd.read_parquet(path)
-        missing = [name for name in ("game_total", "player_team_spread") if name not in logs.columns]
-        if not missing and "team_spread" in logs.columns:
-            continue
+        old = None
         if previous is not None:
             old_path = previous / path.relative_to(folder)
             if old_path.is_file():
                 old = pd.read_parquet(old_path)
-                keep = [
-                    name
-                    for name in ("game_id", "player_id", "game_total", "team_spread", "player_team_spread")
-                    if name in old.columns
-                ]
-                if {"game_id", "player_id"} <= set(keep):
-                    logs = logs.drop(
-                        columns=[name for name in ("game_total", "team_spread", "player_team_spread") if name in logs.columns],
-                        errors="ignore",
-                    ).merge(old[keep], on=["game_id", "player_id"], how="left")
-        for name in ("game_total", "team_spread", "player_team_spread"):
-            if name not in logs.columns:
-                logs[name] = pd.NA
+        kept = keep_line_columns(logs, old)
         tmp = path.with_suffix(".parquet.tmp")
-        logs.to_parquet(tmp, index=False)
+        kept.to_parquet(tmp, index=False)
         tmp.replace(path)
 
 
 def _check(folder: Path) -> str:
+    from game_simulation_engine.data.loaders_helpers import current_nba_season
+    from src.pipeline.pbp import assert_pbp_ready
+
     last = _last_game(folder)
     if not last:
         raise RuntimeError("staged data has no player gamelogs")
-    pbp = list((folder / "PlayByPlay" / "built").glob("*/player_game.parquet"))
-    if not pbp:
-        raise RuntimeError("staged data has no built play-by-play")
-    built = pd.read_parquet(pbp[-1])
-    built.head(1)
-    if "game_date" in built.columns:
-        built_last = str(pd.to_datetime(built["game_date"]).max().date())
-        if built_last < last:
-            raise RuntimeError(
-                f"built play-by-play stops at {built_last}, gamelogs reach {last}"
-            )
+    season = current_nba_season(datetime.now(PACIFIC).date())
+    assert_pbp_ready(season, data_dir=folder)
     return last
 
 
@@ -117,6 +99,7 @@ def refresh() -> str:
                     "src.pipeline.pbp",
                     "--season",
                     current_nba_season(datetime.now(PACIFIC).date()),
+                    "--fetch",
                 ],
                 cwd=ROOT,
             )

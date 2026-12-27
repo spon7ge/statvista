@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from app.core.config import SIMULATION_ENGINE
+from app.core.config import SIMULATION_CUSTOM_RUNS, SIMULATION_ENGINE, SIMULATION_GAME_BETS
 from app.domains.nba.simulation.engine import (
     GameSetup,
     PlayerSetup,
@@ -51,10 +51,13 @@ class SimulationError(Exception):
         super().__init__(detail)
 
 
-def engine_info() -> dict[str, Any]:
-    engine = load_engine()
+_health_snapshot: dict[str, Any] | None = None
+_health_engine: SimulationEngine | None = None
+
+
+def _engine_fields(engine: SimulationEngine | None) -> dict[str, Any]:
     if engine is None:
-        return {
+        packed = {
             "mode": "off",
             "is_placeholder": False,
             "supports_score_target": False,
@@ -63,17 +66,53 @@ def engine_info() -> dict[str, Any]:
             "data_date": None,
             "data_stale": False,
         }
-    if hasattr(engine, "_refresh_health"):
+    else:
+        packed = {
+            "mode": engine.name,
+            "is_placeholder": engine.is_placeholder,
+            "supports_score_target": engine.supports_score_target,
+            "uses_market_lines": bool(getattr(engine, "uses_market_lines", False)),
+            "runs": int(getattr(engine, "default_runs", DEFAULT_RUNS)),
+            "data_date": getattr(engine, "data_date", None),
+            "data_stale": bool(getattr(engine, "data_stale", False)),
+        }
+    packed["custom_runs"] = bool(SIMULATION_CUSTOM_RUNS)
+    packed["game_bets"] = bool(SIMULATION_GAME_BETS)
+    return packed
+
+
+def refresh_engine_health() -> dict[str, Any]:
+    """Ask the engine for health and keep the last answer for visitor routes."""
+    global _health_snapshot, _health_engine
+    engine = load_engine()
+    _health_engine = engine
+    if engine is not None and hasattr(engine, "_refresh_health"):
         engine._refresh_health()
-    return {
-        "mode": engine.name,
-        "is_placeholder": engine.is_placeholder,
-        "supports_score_target": engine.supports_score_target,
-        "uses_market_lines": bool(getattr(engine, "uses_market_lines", False)),
-        "runs": int(getattr(engine, "default_runs", DEFAULT_RUNS)),
-        "data_date": getattr(engine, "data_date", None),
-        "data_stale": bool(getattr(engine, "data_stale", False)),
-    }
+    _health_snapshot = _engine_fields(engine)
+    return dict(_health_snapshot)
+
+
+def visitor_engine_info() -> dict[str, Any]:
+    """Last saved health. Never contacts the engine."""
+    if _health_snapshot is not None:
+        packed = dict(_health_snapshot)
+        packed["custom_runs"] = bool(SIMULATION_CUSTOM_RUNS)
+        packed["game_bets"] = bool(SIMULATION_GAME_BETS)
+        return packed
+    return _engine_fields(None if SIMULATION_ENGINE == "off" else _health_engine)
+
+
+def visitor_engine() -> SimulationEngine | None:
+    """The engine instance last refreshed by the loop. Never contacts health."""
+    return _health_engine
+
+
+def engine_info() -> dict[str, Any]:
+    engine = load_engine()
+    if engine is not None and hasattr(engine, "_refresh_health"):
+        engine._refresh_health()
+    packed = _engine_fields(engine)
+    return packed
 
 
 def load_engine() -> SimulationEngine | None:
@@ -242,14 +281,31 @@ def _run_uncached(
     return summary
 
 
+def cached_for_event(event_id: str) -> dict[str, Any] | None:
+    with _cache_lock:
+        _evict()
+        found = None
+        for stored in _cache.values():
+            setup = stored.get("setup")
+            if setup is not None and getattr(setup, "event_id", None) == event_id:
+                found = stored
+        return found
+
+
 def get_run(run_id: str) -> dict[str, Any]:
     with _cache_lock:
         _evict()
         stored = _cache.get(run_id)
-        if stored is None:
-            raise SimulationError("run not found", status_code=404)
-        stored["touched"] = time.monotonic()
-        return stored
+        if stored is not None:
+            stored["touched"] = time.monotonic()
+            return stored
+    from app.domains.nba.simulation.store import saved_by_run
+
+    saved = saved_by_run(run_id)
+    if saved is None:
+        raise SimulationError("run not found", status_code=404)
+    saved["touched"] = time.monotonic()
+    return saved
 
 
 def game_box(run_id: str, n: int) -> dict[str, Any]:
@@ -446,6 +502,8 @@ def _summarize(run_id, setup: GameSetup, engine, result) -> dict[str, Any]:
             "runs": int(result.team_score.shape[0]),
             "data_date": result.data_date or getattr(engine, "data_date", None),
             "data_stale": bool(getattr(engine, "data_stale", False)),
+            "custom_runs": bool(SIMULATION_CUSTOM_RUNS),
+            "game_bets": bool(SIMULATION_GAME_BETS),
         },
         "data_date": result.data_date or getattr(engine, "data_date", None),
         "data_stale": bool(getattr(engine, "data_stale", False)),

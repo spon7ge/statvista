@@ -40,6 +40,13 @@ DEFENSE_PRIORS = {
     "corner3": np.inf,
     "above_break3": np.inf,
 }
+# Opponent plays of league average blended into each defense's forced-turnover
+# and shooting-foul rates. Fit on 2020-21 through 2024-25; both beat the league
+# rate on 2025-26 (first half of each team's games predicting the second).
+EVENT_DEFENSE_PRIORS = {
+    "tov": 1200.0,
+    "ft_trip": 1820.0,
+}
 PRIORS = {
     "play_mix": 50,
     "fg2_pct": 50,
@@ -53,6 +60,8 @@ PRIORS = {
     "trip3_rate": 20,
     "and1_rate": 50,
     **{f"{zone}_def": prior for zone, prior in DEFENSE_PRIORS.items()},
+    "tov_def": EVENT_DEFENSE_PRIORS["tov"],
+    "ft_trip_def": EVENT_DEFENSE_PRIORS["ft_trip"],
 }
 # Logit-scale SD of one field-goal shock shared by a team in a simulated game.
 # 0.08 is about two percentage points on a 45% shooter, since the logit slope
@@ -64,6 +73,7 @@ _BOX_COLUMNS = ["game_id", "game_date", "player_id", "min", "fgm", "fga", "fg3_m
 _TEAM_COLUMNS = ["team_id", "home_team_id", "away_team_id"]
 _EVENT_COLUMNS = ["gameId", "player_id", "actionType", "subType", "shotArea", *_TEAM_COLUMNS]
 _DEFENSE_COLUMNS = [c for z in ZONE_SHOTS for c in (z, f"{z}_m")]
+_EVENT_DEFENSE_COLUMNS = ["tov", "ft_trip", "plays"]
 _COUNT_COLUMNS = ["tov", "ft_trip", "trip3", "and1", "fgm", *[c for z in ZONE_SHOTS for c in (z, f"{z}_m")]]
 
 
@@ -151,6 +161,64 @@ def pbp_defense_counts(pbp):
     keys = [rows["gameId"].astype(str), pd.Series(defense, index=rows.index).astype(int)]
     counts = flags.astype(int).groupby(keys).sum()
     return counts.rename_axis(["game_id", "team_id"]).reset_index()
+
+
+def pbp_defense_event_counts(pbp):
+    """Per (game_id, team_id): opponent turnovers, shooting-foul trips and plays.
+
+    team_id is the defense. A play is a shot, a turnover, or the first free
+    throw of a 2- or 3-shot trip. Feeds without team ids come back empty.
+    """
+    if any(column not in pbp.columns for column in _TEAM_COLUMNS):
+        return pd.DataFrame(columns=["game_id", "team_id", *_EVENT_DEFENSE_COLUMNS])
+    sub = pbp["subType"].fillna("")
+    action = pbp["actionType"]
+    shot = action.isin(["Made Shot", "Missed Shot"])
+    tov = action.eq("Turnover")
+    ft = (action == "Free Throw") & ~sub.str.contains(
+        "Technical|Flagrant|Clear Path", case=False
+    )
+    trip = ft & sub.str.contains(r"1 of [23]")
+    rows = pbp.loc[shot | tov | trip]
+    if rows.empty:
+        return pd.DataFrame(columns=["game_id", "team_id", *_EVENT_DEFENSE_COLUMNS])
+    defense = np.where(
+        rows["team_id"] == rows["home_team_id"], rows["away_team_id"], rows["home_team_id"]
+    )
+    flags = pd.DataFrame(
+        {
+            "tov": tov.loc[rows.index].astype(int),
+            "ft_trip": trip.loc[rows.index].astype(int),
+            "plays": 1,
+        },
+        index=rows.index,
+    )
+    keys = [rows["gameId"].astype(str), pd.Series(defense, index=rows.index).astype(int)]
+    counts = flags.groupby(keys).sum()
+    return counts.rename_axis(["game_id", "team_id"]).reset_index()
+
+
+def fit_defense_event_priors(counts):
+    """Prior plays for shrinking a defense's forced turnover and foul rates.
+
+    Same method of moments as fit_defense_priors: leftover spread after
+    binomial noise is the true team spread, and the prior is p(1-p) over that
+    variance. A rate with no spread beyond noise gets infinity.
+    """
+    totals = counts.groupby("team_id")[_EVENT_DEFENSE_COLUMNS].sum()
+    priors = {}
+    attempts = totals["plays"]
+    for name in ("tov", "ft_trip"):
+        used = attempts[attempts > 0]
+        if used.empty:
+            priors[name] = np.inf
+            continue
+        made = totals.loc[used.index, name]
+        league = made.sum() / used.sum()
+        noise = (league * (1 - league) / used).mean()
+        spread = (made / used).var() - noise
+        priors[name] = league * (1 - league) / spread if spread > 0 else np.inf
+    return pd.Series(priors)
 
 
 def fit_defense_priors(counts):
@@ -270,6 +338,7 @@ class Scoring:
         half_life=20,
         priors=None,
         team_shock_sd=TEAM_SHOOTING_SHOCK_SD,
+        defense_events=True,
     ):
         """
         box: one row per player per game from load_playerlogs, with
@@ -281,10 +350,13 @@ class Scoring:
         priors: overrides for PRIORS, the plays/attempts of league average blended into each player's rates
         team_shock_sd: logit-scale SD of the field-goal shock shared inside one draw_rates call.
              Pass 0 to draw every player's make rates independently.
+        defense_events: pull opponent turnover and shooting-foul shares toward
+             this defense. False leaves the play mix on the offense alone.
         """
         self.half_life = half_life
         self.priors = {**PRIORS, **(priors or {})}
         self.team_shock_sd = _shock_sd(team_shock_sd)
+        self.defense_events = bool(defense_events)
 
         box = box[box["min"] > 0].copy()
         box["game_date"] = pd.to_datetime(box["game_date"])
@@ -313,6 +385,11 @@ class Scoring:
             if box.empty:
                 raise ValueError("no play-by-play gameId/player_id matches box game_id/player_id; check id formats")
             defense = pbp_defense_counts(pbp)
+            events = pbp_defense_event_counts(pbp)
+            if not events.empty:
+                defense = defense.merge(events, on=["game_id", "team_id"], how="left")
+                for column in _EVENT_DEFENSE_COLUMNS:
+                    defense[column] = defense[column].fillna(0)
             defense["game_date"] = defense["game_id"].map(dates)
             defense = defense.dropna(subset=["game_date"])
             if not defense.empty:
@@ -413,6 +490,27 @@ class Scoring:
                 continue
             allowed = (weighted[f"{z}_m"] + prior * rate) / (weighted[z] + prior)
             shifts[f"{z}_pct"] = float(_logit(allowed) - _logit(rate))
+        if (
+            self.defense_events
+            and "plays" in team.columns
+            and float(team["plays"].sum()) > 0
+        ):
+            league_events = games[_EVENT_DEFENSE_COLUMNS].sum()
+            league_plays = float(league_events["plays"])
+            weighted_events = team[_EVENT_DEFENSE_COLUMNS].mul(
+                0.5 ** (age / self.half_life), axis=0
+            ).sum()
+            if league_plays > 0:
+                for name in ("tov", "ft_trip"):
+                    rate = float(league_events[name] / league_plays)
+                    prior = self.priors[f"{name}_def"]
+                    if rate <= 0 or not np.isfinite(prior):
+                        shifts[name] = 1.0
+                        continue
+                    allowed = (weighted_events[name] + prior * rate) / (
+                        weighted_events["plays"] + prior
+                    )
+                    shifts[name] = float(allowed / rate)
         return shifts
 
     def player_rates(self, before=None):
@@ -503,6 +601,16 @@ class Scoring:
 
         plan = posterior.plan or self._draw_plan(posterior)
         mix = _dirichlet_rows(rng, plan.alpha)
+        tov_scale = float(defense.get("tov", 1.0))
+        trip_scale = float(defense.get("ft_trip", 1.0))
+        if tov_scale != 1.0 or trip_scale != 1.0:
+            mix = mix.copy()
+            mix[:, 0] *= tov_scale
+            mix[:, 1] *= trip_scale
+            total = mix.sum(axis=1, keepdims=True)
+            if np.any(total <= 0):
+                raise ValueError("play mix sample size is zero; cannot draw a Dirichlet mix")
+            mix = mix / total
         drawn_make = plan.make_mean.copy()
         if plan.valid.any():
             drawn_make = np.where(plan.valid, rng.beta(plan.a, plan.b), drawn_make)

@@ -16,6 +16,7 @@ from game_simulation_engine.minutes.overtime import (
     overtime_period_minutes,
 )
 from game_simulation_engine.scoring.scoring import POINTS
+from game_simulation_engine.simulations.score_time import apply_to_rates, lookup as score_time_lookup
 
 _FITTED = object()
 # Logit make-rate pull per point of margin away from the matchup's average
@@ -227,6 +228,7 @@ class SimulateGame:
         market_pilot_n=MARKET_PILOT_N,
         market_max_iter=MARKET_MAX_ITER,
         market_max_shift=MARKET_MAX_SHIFT,
+        score_time=True,
     ):
         """
         usage, scoring, assists, rebounds: simulator component models
@@ -255,6 +257,9 @@ class SimulateGame:
         market_pilot_n: simulations in each market-calibration batch
         market_max_iter: cap on spread/total shooting-shift updates
         market_max_shift: largest absolute logit shift applied to either team
+        score_time: change pace, three-point share and make rates with the
+            lead and quarter before the last two minutes. False keeps the
+            old fixed-possession loop.
         """
         if end_game is _FITTED:
             end_game = EndGamePolicy.load()
@@ -275,6 +280,7 @@ class SimulateGame:
         self.market_pilot_n = _positive_int("market_pilot_n", market_pilot_n)
         self.market_max_iter = _positive_int("market_max_iter", market_max_iter)
         self.market_max_shift = _nonnegative("market_max_shift", market_max_shift)
+        self.score_time = bool(score_time)
         self._seed = seed
         self.rng = np.random.default_rng(seed)
         self._expected_margin = 0.0
@@ -748,6 +754,10 @@ class SimulateGame:
         ot = 0
         blowout = False
         self._in_overtime = False
+        if self.score_time:
+            return self._game_score_time(
+                home, away, first, second, n_poss, period_seconds, pace, constants
+            )
         while True:
             end = END_SECONDS if self.end_game is not None else 0
             # Possessions are paced per 48 minutes; the final two are on a clock.
@@ -785,6 +795,57 @@ class SimulateGame:
             n_poss = max(1, int(round(self.rng.normal(pace, self.pace_sd))))
             period_seconds = OT_MINUTES * 60
 
+    def _game_score_time(
+        self, home, away, first, second, n_poss, period_seconds, pace, constants
+    ):
+        """Regulation and overtime on a clock, with lead-and-quarter effects."""
+        clock = float(period_seconds)
+        ot = 0
+        blowout = False
+        while True:
+            end = END_SECONDS if self.end_game is not None else 0
+            # n_poss is a 48-minute count. Duration stays on that scale in OT too.
+            base_dur = 2880.0 / (2.0 * max(n_poss, 1))
+            while clock > end:
+                if ot == 0:
+                    blowout = self._maybe_blowout(
+                        home,
+                        away,
+                        blowout,
+                        late_enough=late_fourth(clock),
+                    )
+                    quarter = 1 + min(3, int((period_seconds - clock) // (12 * 60)))
+                else:
+                    quarter = 4
+                for offense, defense in ((first, second), (second, first)):
+                    if clock <= end:
+                        break
+                    effect = score_time_lookup(
+                        offense.pts - defense.pts, quarter, clock
+                    )
+                    self._possession(offense, defense, score_effect=effect)
+                    clock -= base_dur * effect.pace
+            if end:
+                blowout = self._end_phase(
+                    first, second, end, home, away, blowout, ot == 0
+                )
+            if home.pts != away.pts:
+                if ot == 0:
+                    home.reg_poss = home.poss
+                    away.reg_poss = away.poss
+                return ot, blowout
+            if ot == 0:
+                home.reg_poss = home.poss
+                away.reg_poss = away.poss
+                home.start_overtime()
+                away.start_overtime()
+                self._match(home, away, constants)
+            ot += 1
+            self._in_overtime = True
+            n_poss = max(1, int(round(self.rng.normal(pace, self.pace_sd))))
+            period_seconds = OT_MINUTES * 60
+            clock = float(period_seconds)
+
     def _end_phase(self, offense, defense, seconds, home, away, blowout, regulation):
         """The last `seconds` of a period, one EndGamePolicy lookup per possession.
 
@@ -818,18 +879,22 @@ class SimulateGame:
             offense, defense = defense, offense
         return blowout
 
-    def _possession(self, offense, defense, play=None, shift=None):
+    def _possession(self, offense, defense, play=None, shift=None, score_effect=None):
         """Plays until the offense scores, turns it over, or the defense rebounds.
 
         play: "foul" opens with a two-shot trip, "three" with a three-point
         attempt. Plays after an offensive rebound are ordinary.
         shift: (two-point, three-point) logit make shift for every shot, such
         as a contested shot at the buzzer.
+        score_effect: optional lead-and-quarter pace is applied by the caller;
+        this method uses the three-point and make-rate parts.
         """
         offense.poss += 1
         while True:
             i = offense.pick(self.rng)
             r = offense.rates[i]
+            if score_effect is not None:
+                r = apply_to_rates(r, self.scoring.shots, POINTS, score_effect)
             pull = self._margin_pull(offense, defense)
             make_shift = None
             if shift is not None or pull:

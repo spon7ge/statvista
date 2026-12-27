@@ -211,6 +211,29 @@ const oneGame = {
 
 type Handler = (url: string, init?: RequestInit) => unknown;
 
+function listedFrom(
+  games: Array<{
+    id: string;
+    espn_event_id: string;
+    start_time_et: string;
+    away: { abbrev: string; name: string; logo_url: string | null };
+    home: { abbrev: string; name: string; logo_url: string | null };
+  }>,
+  date = "2026-12-24",
+) {
+  return {
+    date,
+    games: games.map((game) => ({
+      id: game.id,
+      espn_event_id: game.espn_event_id,
+      start_time_et: game.start_time_et,
+      game_date: date,
+      away: game.away,
+      home: game.home,
+    })),
+  };
+}
+
 function slateGames(count: number) {
   return Array.from({ length: count }, (_, index) => {
     const n = index + 1;
@@ -277,9 +300,8 @@ function mockFetch(handler: Handler) {
 }
 
 function defaultHandler(url: string, init?: RequestInit) {
-  if (url.includes("/api/nba/scoreboard/today")) return scoreboard;
-  if (url.includes("/api/nba/scoreboard?")) {
-    return { ...scoreboard, date: "2026-12-25", games: [] };
+  if (url.includes("/api/nba/simulations/games")) {
+    return listedFrom(scoreboard.games);
   }
   if (url.includes("/api/nba/odds/today")) return odds;
   if (url.includes("/setup")) return setup;
@@ -317,13 +339,17 @@ describe("SimulationsPage", () => {
 
   it("shows no upcoming games", async () => {
     mockFetch((url) => {
-      if (url.includes("/scoreboard")) {
-        return { ...scoreboard, games: [] };
+      if (url.includes("/api/nba/simulations/games")) {
+        return { date: "2026-12-24", games: [] };
       }
       return defaultHandler(url);
     });
     renderPage();
-    expect(await screen.findByText("No upcoming games")).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "New games appear when RotoWire posts projected lineups, usually around midnight Eastern.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("lays upcoming games out four per row", async () => {
@@ -339,8 +365,8 @@ describe("SimulationsPage", () => {
   it("shows two upcoming games in one row on narrow screens", async () => {
     mockMatchMedia(false);
     mockFetch((url) => {
-      if (url.includes("/api/nba/scoreboard/today")) {
-        return { ...scoreboard, games: slateGames(4) };
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom(slateGames(4));
       }
       return defaultHandler(url);
     });
@@ -356,8 +382,8 @@ describe("SimulationsPage", () => {
 
   it("hides game arrows when there are four or fewer upcoming games", async () => {
     mockFetch((url) => {
-      if (url.includes("/api/nba/scoreboard/today")) {
-        return { ...scoreboard, games: slateGames(4) };
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom(slateGames(4));
       }
       return defaultHandler(url);
     });
@@ -376,8 +402,8 @@ describe("SimulationsPage", () => {
 
   it("shows four games in one row and pages the rest with arrows", async () => {
     mockFetch((url) => {
-      if (url.includes("/api/nba/scoreboard/today")) {
-        return { ...scoreboard, games: slateGames(6) };
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom(slateGames(6));
       }
       return defaultHandler(url);
     });
@@ -409,6 +435,49 @@ describe("SimulationsPage", () => {
     expect(
       screen.queryByRole("button", { name: /Away 5/ }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows odds when ESPN uses NO and the sportsbook uses NOP", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom([
+          {
+            ...scoreboard.games[0],
+            away: {
+              ...scoreboard.games[0].away,
+              abbrev: "NO",
+              name: "New Orleans Pelicans",
+            },
+            home: {
+              ...scoreboard.games[0].home,
+              abbrev: "BKN",
+              name: "Brooklyn Nets",
+            },
+          },
+        ]);
+      }
+      if (url.includes("/api/nba/odds/today")) {
+        return {
+          ...odds,
+          book_boards: [
+            {
+              ...odds.book_boards[0],
+              away_abbrev: "NOP",
+              home_abbrev: "BKN",
+              spread_team_abbrev: "BKN",
+              spread_line: -2,
+              total: 223.5,
+            },
+          ],
+        };
+      }
+      return defaultHandler(url);
+    });
+    renderPage();
+    const card = await screen.findByRole("button", {
+      name: /New Orleans Pelicans/,
+    });
+    expect(card).toHaveTextContent("BKN -2, total 223.5");
   });
 
   it("shows team logos and names on upcoming games", async () => {
@@ -829,21 +898,18 @@ describe("SimulationsPage", () => {
     const OTHER_ID = "401810002";
     let finish: (value: unknown) => void = () => {};
     mockFetch((url, init) => {
-      if (url.includes("/scoreboard/today")) {
+      if (url.includes("/api/nba/simulations/games")) {
         const [first] = scoreboard.games;
-        return {
-          ...scoreboard,
-          games: [
-            first,
-            {
-              ...first,
-              id: OTHER_ID,
-              espn_event_id: OTHER_ID,
-              away: { id: "13", abbrev: "LAL", name: "Los Angeles Lakers", logo_url: null },
-              home: { id: "7", abbrev: "DEN", name: "Denver Nuggets", logo_url: null },
-            },
-          ],
-        };
+        return listedFrom([
+          first,
+          {
+            ...first,
+            id: OTHER_ID,
+            espn_event_id: OTHER_ID,
+            away: { abbrev: "LAL", name: "Los Angeles Lakers", logo_url: null },
+            home: { abbrev: "DEN", name: "Denver Nuggets", logo_url: null },
+          },
+        ]);
       }
       if (url.includes(`${OTHER_ID}/setup`)) {
         return {
@@ -1106,5 +1172,160 @@ describe("SimulationsPage", () => {
     await user.click(screen.getByRole("button", { name: "My model" }));
     await user.click(screen.getByRole("button", { name: "Simulate game" }));
     expect(await screen.findByRole("button", { name: "Game lines" })).toBeInTheDocument();
+  });
+
+  it("hides visitor controls and keeps lineups read-only", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: { ...setup.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      if (url.includes("/ready")) {
+        return {
+          ...run,
+          engine: { ...run.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      return defaultHandler(url, init);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(await screen.findByLabelText("New York lineup")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Simulate game" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Score")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Reset/ })).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "Tap a player to swap them, change their minutes or rule them out.",
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Jayson Tatum" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByLabelText("Boston lineup")).getByText("Jayson Tatum"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show full roster" })).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "Average of 10,000 simulated games, using My model.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Last run .+\. Runs again when RotoWire changes a lineup\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Game lines" })).not.toBeInTheDocument();
+  });
+
+  it("says results are usually ready before 9 AM Eastern", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-26T08:30:00-05:00"), toFake: ["Date"] });
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: { ...setup.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      return defaultHandler(url, init);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByText("Results are usually ready by 9 AM Eastern."),
+    ).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("says the simulation is still running after 9 AM Eastern", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-26T10:00:00-05:00"), toFake: ["Date"] });
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: { ...setup.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      return defaultHandler(url, init);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByText("The simulation for this game is still running."),
+    ).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("keeps old results and hides bets while a lineup update is running", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: { ...setup.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      if (url.includes("/ready")) {
+        return {
+          ...run,
+          updating: true,
+          engine: { ...run.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      if (url.includes("/bets")) {
+        return { ...bets, updating: true, bets: [] };
+      }
+      return defaultHandler(url, init);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(await screen.findByLabelText("Projected score")).toBeInTheDocument();
+    expect(
+      screen.getByText("A lineup changed. New results are on the way."),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Bets are back when the new run finishes."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Under 16.5 points")).not.toBeInTheDocument();
+  });
+
+  it("calls ready again and never posts when bets return 404", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return {
+          ...setup,
+          engine: { ...setup.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      if (url.includes("/ready")) {
+        return {
+          ...run,
+          engine: { ...run.engine, custom_runs: false, game_bets: false },
+        };
+      }
+      if (url.includes("/bets")) return json({ detail: "run not found" }, 404);
+      return defaultHandler(url, init);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(await screen.findByLabelText("Projected score")).toBeInTheDocument();
+    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
+    await waitFor(() => {
+      expect(
+        fetchMock.mock.calls.filter((call) => String(call[0]).includes("/ready"))
+          .length,
+      ).toBeGreaterThan(1);
+    });
+    expect(
+      fetchMock.mock.calls.some(
+        (call) => (call[1] as RequestInit | undefined)?.method === "POST",
+      ),
+    ).toBe(false);
+  });
+
+  it("says a typed game link is not available yet", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) return json({ detail: "This game isn't available yet." }, 404);
+      return defaultHandler(url, init);
+    });
+    renderPage(`/simulations?game=${GAME_ID}`);
+    expect(
+      await screen.findByText("This game isn't available yet."),
+    ).toBeInTheDocument();
   });
 });

@@ -262,6 +262,11 @@
       },
       "EngineInfo": {
         "properties": {
+          "custom_runs": {
+            "default": false,
+            "title": "Custom Runs",
+            "type": "boolean"
+          },
           "data_date": {
             "anyOf": [
               {
@@ -276,6 +281,11 @@
           "data_stale": {
             "default": false,
             "title": "Data Stale",
+            "type": "boolean"
+          },
+          "game_bets": {
+            "default": false,
+            "title": "Game Bets",
             "type": "boolean"
           },
           "is_placeholder": {
@@ -309,7 +319,9 @@
           "uses_market_lines",
           "runs",
           "data_date",
-          "data_stale"
+          "data_stale",
+          "custom_runs",
+          "game_bets"
         ],
         "title": "EngineInfo",
         "type": "object"
@@ -1344,8 +1356,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "home",
-                  "away"
+                  "away",
+                  "home"
                 ],
                 "type": "string"
               },
@@ -1491,8 +1503,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "home",
-                  "away"
+                  "away",
+                  "home"
                 ],
                 "type": "string"
               },
@@ -4762,8 +4774,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "home",
-                  "away"
+                  "away",
+                  "home"
                 ],
                 "type": "string"
               },
@@ -7537,8 +7549,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "home",
-                  "away"
+                  "away",
+                  "home"
                 ],
                 "type": "string"
               },
@@ -11048,8 +11060,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "home",
-                  "away"
+                  "away",
+                  "home"
                 ],
                 "type": "string"
               },
@@ -14610,8 +14622,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "home",
-                  "away"
+                  "away",
+                  "home"
                 ],
                 "type": "string"
               },
@@ -15111,8 +15123,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "home",
-                  "away"
+                  "away",
+                  "home"
                 ],
                 "type": "string"
               },
@@ -16187,6 +16199,11 @@
               }
             ],
             "title": "Stale Message"
+          },
+          "updating": {
+            "default": false,
+            "title": "Updating",
+            "type": "boolean"
           }
         },
         "required": [
@@ -16199,6 +16216,7 @@
           "props_message",
           "lineup_changed",
           "score_targeted",
+          "updating",
           "bets"
         ],
         "title": "SimulationBetsResponse",
@@ -16238,6 +16256,100 @@
           "players"
         ],
         "title": "SimulationGameResponse",
+        "type": "object"
+      },
+      "SimulationGamesResponse": {
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "games": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationListedGame"
+            },
+            "title": "Games",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "games"
+        ],
+        "title": "SimulationGamesResponse",
+        "type": "object"
+      },
+      "SimulationListedGame": {
+        "properties": {
+          "away": {
+            "$ref": "#/components/schemas/SimulationListedTeam"
+          },
+          "espn_event_id": {
+            "title": "Espn Event Id",
+            "type": "string"
+          },
+          "game_date": {
+            "title": "Game Date",
+            "type": "string"
+          },
+          "home": {
+            "$ref": "#/components/schemas/SimulationListedTeam"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "start_time_et": {
+            "title": "Start Time Et",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "espn_event_id",
+          "start_time_et",
+          "game_date",
+          "away",
+          "home"
+        ],
+        "title": "SimulationListedGame",
+        "type": "object"
+      },
+      "SimulationListedTeam": {
+        "properties": {
+          "abbrev": {
+            "title": "Abbrev",
+            "type": "string"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "abbrev",
+          "name",
+          "logo_url"
+        ],
+        "title": "SimulationListedTeam",
         "type": "object"
       },
       "SimulationPlayer": {
@@ -16605,6 +16717,11 @@
             },
             "title": "Unmatched",
             "type": "array"
+          },
+          "updating": {
+            "default": false,
+            "title": "Updating",
+            "type": "boolean"
           }
         },
         "required": [
@@ -16635,7 +16752,8 @@
           "data_date",
           "data_stale",
           "unmatched",
-          "score_mode"
+          "score_mode",
+          "updating"
         ],
         "title": "SimulationRunResponse",
         "type": "object"
@@ -18367,8 +18485,8 @@
             "anyOf": [
               {
                 "enum": [
-                  "home",
-                  "away"
+                  "away",
+                  "home"
                 ],
                 "type": "string"
               },
@@ -21457,6 +21575,27 @@
           }
         },
         "summary": "Nba Scoreboard Today",
+        "tags": [
+          "nba"
+        ]
+      }
+    },
+    "/api/nba/simulations/games": {
+      "get": {
+        "operationId": "nba_simulation_games_api_nba_simulations_games_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationGamesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Nba Simulation Games",
         "tags": [
           "nba"
         ]

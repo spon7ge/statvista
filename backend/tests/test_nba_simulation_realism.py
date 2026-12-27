@@ -145,3 +145,182 @@ def test_model_mode_uses_the_rating_but_vegas_does_not(monkeypatch):
     score = line["team_score"].astype(int)
     assert (score[:, 1] - score[:, 0]).mean() == pytest.approx(6.0, abs=3.5)
     assert score.sum(axis=1).mean() == pytest.approx(224.0, abs=4.5)
+
+
+def test_score_time_q4_trail_is_faster_and_takes_more_threes():
+    from game_simulation_engine.simulations.score_time import lookup
+
+    trail = lookup(margin=-16, quarter=4)
+    lead = lookup(margin=10, quarter=4)
+    close_q1 = lookup(margin=0, quarter=1)
+    # Q4: a trailing team speeds up; a leading team uses more clock.
+    assert trail.pace < 1.0 < lead.pace
+    assert trail.three > lead.three
+    # Effects are centered, so a close first quarter stays near the baseline.
+    assert abs(close_q1.pace - 1.0) < 0.05
+    assert abs(close_q1.three) < 0.02
+
+
+def test_score_time_lookup_ignores_the_last_two_minutes():
+    from game_simulation_engine.simulations.score_time import lookup
+
+    live = lookup(margin=-12, quarter=4, seconds_left=180)
+    late = lookup(margin=-12, quarter=4, seconds_left=90)
+    assert live.pace != 1.0 or live.three != 0.0 or live.make != 0.0
+    assert late.pace == 1.0
+    assert late.three == 0.0
+    assert late.make == 0.0
+
+
+def _shot_row(game, action, team, home, away, n, shot_area="Restricted Area", shot_value=2):
+    side = "h" if team == home else "v"
+    return {
+        "gameId": game,
+        "player_id": 10 + (0 if team == home else 1),
+        "actionType": action,
+        "subType": "" if action != "Free Throw" else "1 of 2",
+        "shotArea": shot_area if "Shot" in action else None,
+        "team_id": team,
+        "home_team_id": home,
+        "away_team_id": away,
+        "side": side,
+        "shotValue": shot_value,
+        "actionNumber": n,
+    }
+
+
+def _defense_box_and_pbp():
+    """Two defenses: team 1 forces turnovers, team 2 does not."""
+    box_rows, events = [], []
+    home, soft, tough = 1, 2, 3
+    for i, (game, away) in enumerate((("g0", tough), ("g1", tough), ("g2", soft), ("g3", soft))):
+        date = pd.Timestamp("2026-11-01") + pd.Timedelta(days=i)
+        for team in (home, away):
+            box_rows.append(
+                {
+                    "game_id": game,
+                    "game_date": date,
+                    "player_id": 10 + (0 if team == home else 1),
+                    "min": 32,
+                    "fgm": 8,
+                    "fga": 16,
+                    "fg3_m": 2,
+                    "fg3_a": 6,
+                    "ftm": 4,
+                    "fta": 4,
+                    "tov": 2,
+                }
+            )
+        n = 0
+        for offense, defense in ((home, away), (away, home)):
+            # 40 plays: the tough defense forces 12 turnovers, the soft one 4.
+            forced = 12 if defense == tough else 4
+            trips = 6 if defense == tough else 2
+            shots = 40 - forced - trips
+            for _ in range(forced):
+                events.append(_shot_row(game, "Turnover", offense, home, away, n))
+                n += 1
+            for _ in range(trips):
+                events.append(_shot_row(game, "Free Throw", offense, home, away, n))
+                n += 1
+            for k in range(shots):
+                made = "Made Shot" if k % 2 == 0 else "Missed Shot"
+                events.append(_shot_row(game, made, offense, home, away, n))
+                n += 1
+    return pd.DataFrame(box_rows), pd.DataFrame(events)
+
+
+def test_defense_event_priors_are_finite_when_teams_differ():
+    from game_simulation_engine.scoring.scoring import fit_defense_event_priors
+
+    rows = []
+    for team, tov, plays in ((1, 80, 800), (2, 120, 800), (3, 100, 800), (4, 90, 800)):
+        rows.append({"team_id": team, "tov": tov, "ft_trip": 60, "plays": plays})
+    priors = fit_defense_event_priors(pd.DataFrame(rows))
+    assert priors["tov"] > 0
+    assert np.isfinite(priors["tov"])
+
+
+def test_forced_turnover_defense_raises_opponent_tov_share():
+    from game_simulation_engine.scoring.scoring import Scoring
+
+    box, pbp = _defense_box_and_pbp()
+    scoring = Scoring(box, pbp=pbp, defense_events=True)
+    tough = scoring.defense(3, before="2026-12-01")
+    soft = scoring.defense(2, before="2026-12-01")
+    assert tough["tov"] > 1.0 > soft["tov"]
+
+    posterior = scoring.rate_posterior([10], before="2026-12-01")
+    rng = np.random.default_rng(0)
+    vs_tough = scoring.draw_rates(posterior, rng, defense=tough)[10]
+    rng = np.random.default_rng(0)
+    vs_soft = scoring.draw_rates(posterior, rng, defense=soft)[10]
+    mix = scoring.mix
+    assert vs_tough["tov"] > vs_soft["tov"]
+    assert sum(vs_tough[name] for name in mix) == pytest.approx(1.0)
+    assert sum(vs_soft[name] for name in mix) == pytest.approx(1.0)
+
+
+def test_defense_events_off_leaves_the_play_mix_alone():
+    from game_simulation_engine.scoring.scoring import Scoring
+
+    box, pbp = _defense_box_and_pbp()
+    scoring = Scoring(box, pbp=pbp, defense_events=False)
+    shifts = scoring.defense(3, before="2026-12-01")
+    assert "tov" not in shifts
+    posterior = scoring.rate_posterior([10], before="2026-12-01")
+    drawn = scoring.draw_rates(posterior, np.random.default_rng(1), defense=shifts)[10]
+    assert sum(drawn[name] for name in scoring.mix) == pytest.approx(1.0)
+
+
+@pytest.mark.nba_engine
+@needs_data
+def test_score_time_on_changes_games_and_keeps_seed_and_points():
+    pytest.importorskip("xgboost")
+    import runtime
+    from game_simulation_engine.simulations.simulation import SimulateGame
+
+    payload = _payload(runtime, runs=80)
+    original = runtime.SimulateGame
+
+    def on(*args, **kwargs):
+        kwargs.setdefault("score_time", True)
+        return original(*args, **kwargs)
+
+    def off(*args, **kwargs):
+        kwargs["score_time"] = False
+        kwargs["margin_reversion"] = 0.006
+        kwargs["total_reversion"] = 0.003
+        return original(*args, **kwargs)
+
+    runtime.SimulateGame = on
+    try:
+        first = runtime.simulate_game(payload)
+        second = runtime.simulate_game(payload)
+    finally:
+        runtime.SimulateGame = original
+    np.testing.assert_array_equal(first["team_score"], second["team_score"])
+    away_pts = first["player_stats"][
+        :, [i for i, p in enumerate(payload["players"]) if p["team"] == "away"], 0
+    ].sum(axis=1)
+    home_pts = first["player_stats"][
+        :, [i for i, p in enumerate(payload["players"]) if p["team"] == "home"], 0
+    ].sum(axis=1)
+    np.testing.assert_array_equal(away_pts, first["team_score"][:, 0])
+    np.testing.assert_array_equal(home_pts, first["team_score"][:, 1])
+
+    runtime.SimulateGame = off
+    try:
+        baseline = runtime.simulate_game(payload)
+    finally:
+        runtime.SimulateGame = original
+    assert not np.array_equal(first["team_score"], baseline["team_score"])
+    models = runtime.load_state()["models"]
+    engine = SimulateGame(
+        models["usage"],
+        models["scoring"],
+        models["assists"],
+        models["rebounds"],
+        models["minutes"],
+    )
+    assert engine.score_time is True

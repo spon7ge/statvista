@@ -172,12 +172,35 @@ def _replay_game(game_id, game):
     return {"game_id": game_id, "game": summary, "minutes": minutes_rows, "props": prop_rows}
 
 
+def _engine_kwargs(args):
+    kwargs = {
+        "market_pilot_n": PILOT_GAMES,
+        "score_time": getattr(args, "score_time", "on") == "on",
+    }
+    if getattr(args, "margin_reversion", None) is not None:
+        kwargs["margin_reversion"] = args.margin_reversion
+    if getattr(args, "total_reversion", None) is not None:
+        kwargs["total_reversion"] = args.total_reversion
+    return kwargs
+
+
+def _load_replay_state(args):
+    state = runtime.load_state()
+    if getattr(args, "defense_events", "on") == "off":
+        from game_simulation_engine.scoring.scoring import Scoring
+
+        state["models"]["scoring"] = Scoring.from_logs(
+            state["season"], defense_events=False
+        )
+    return state
+
+
 def _init_worker(args):
     """macOS starts workers with spawn, so they do not inherit parent globals."""
     global _ARGS
     _ARGS = args
-    runtime.SimulateGame = partial(SimulateGame, market_pilot_n=PILOT_GAMES)
-    state = runtime.load_state()
+    runtime.SimulateGame = partial(SimulateGame, **_engine_kwargs(args))
+    state = _load_replay_state(args)
     runtime.maybe_reload = lambda: state
 
 
@@ -185,8 +208,8 @@ def replay(args):
     global _ARGS
     _ARGS = args
     # Smaller search batches than live runs, to keep a replay quick.
-    runtime.SimulateGame = partial(SimulateGame, market_pilot_n=PILOT_GAMES)
-    state = runtime.load_state()
+    runtime.SimulateGame = partial(SimulateGame, **_engine_kwargs(args))
+    state = _load_replay_state(args)
     runtime.maybe_reload = lambda: state
     table = games_table(state["logs"])
     dates = table["date"]
@@ -301,6 +324,10 @@ def main():
     parser.add_argument("--compare", nargs="+", metavar="FILE")
     parser.add_argument("--calibrate", metavar="FILE")
     parser.add_argument("--calibration-out", default="calibration.json")
+    parser.add_argument("--score-time", choices=["on", "off"], default="on")
+    parser.add_argument("--defense-events", choices=["on", "off"], default="on")
+    parser.add_argument("--margin-reversion", type=float, default=None)
+    parser.add_argument("--total-reversion", type=float, default=None)
     args = parser.parse_args()
     if args.compare or args.calibrate:
         runs = {}

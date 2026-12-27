@@ -128,7 +128,7 @@ class RecordingEngine:
 def _patch_engine(monkeypatch, engine: RecordingEngine, payload: dict | None = None) -> None:
     packed = payload or _payload()
 
-    async def fake_load(_event_id):
+    async def fake_load(_event_id, *_args, **_kwargs):
         return packed
 
     monkeypatch.setattr("app.domains.nba.simulation.service.SIMULATION_ENGINE", "nba_v1")
@@ -144,9 +144,29 @@ def _patch_engine(monkeypatch, engine: RecordingEngine, payload: dict | None = N
 
 
 @pytest.fixture(autouse=True)
-def _clear_cache():
+def _clear_cache(monkeypatch):
     from app.domains.nba import routes as nba_routes
 
+    monkeypatch.setattr("app.domains.nba.routes.SIMULATION_CUSTOM_RUNS", True)
+    monkeypatch.setattr("app.domains.nba.routes.SIMULATION_GAME_BETS", True)
+    monkeypatch.setattr("app.domains.nba.simulation.assemble.SIMULATION_GAME_BETS", True)
+    monkeypatch.setattr("app.domains.nba.simulation.service.SIMULATION_CUSTOM_RUNS", True)
+    monkeypatch.setattr("app.domains.nba.simulation.service.SIMULATION_GAME_BETS", True)
+    monkeypatch.setattr("app.domains.nba.routes.listed_event_ids", lambda: {EVENT})
+    monkeypatch.setattr(
+        "app.domains.nba.routes.visitor_engine_info",
+        lambda: {
+            "mode": "nba_v1",
+            "is_placeholder": False,
+            "supports_score_target": True,
+            "uses_market_lines": True,
+            "runs": 2,
+            "data_date": None,
+            "data_stale": False,
+            "custom_runs": True,
+            "game_bets": True,
+        },
+    )
     clear_simulation_cache()
     nba_routes._SIM_CUSTOM.clear()
     yield
@@ -376,7 +396,7 @@ def test_invalid_starters_are_rejected(monkeypatch, starters) -> None:
 def test_setup_players_keep_null_season_averages(monkeypatch) -> None:
     payload = _payload()
 
-    async def fake_load(_event_id):
+    async def fake_load(_event_id, *_args, **_kwargs):
         return payload
 
     monkeypatch.setattr("app.domains.nba.routes.load_setup_payload", fake_load)

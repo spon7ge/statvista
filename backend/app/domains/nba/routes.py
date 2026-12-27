@@ -39,12 +39,22 @@ from app.domains.nba.simulation.assemble import (
     quotes_for_book,
     resolve_score_mode,
 )
+from app.domains.nba.simulation.lineups import (
+    lineup_is_usable,
+    lineup_signature,
+    saved_lineup,
+    signature_from_lineup,
+)
+from app.domains.nba.simulation.precompute import listed_event_ids, listed_games
+from app.domains.nba.simulation.store import saved_result
 from app.domains.nba.simulation.engine import GameSetup, SimulationEngine
 from app.domains.nba.simulation.freshness import apply_data_freshness
 from app.domains.nba.simulation.bets import price_bets
+from app.core.config import SIMULATION_CUSTOM_RUNS, SIMULATION_GAME_BETS
 from app.domains.nba.simulation.schemas import (
     SimulationBetsResponse,
     SimulationGameResponse,
+    SimulationGamesResponse,
     SimulationRunRequest,
     SimulationRunResponse,
     SimulationSetupResponse,
@@ -53,11 +63,14 @@ from app.domains.nba.simulation.service import (
     DEFAULT_RUNS,
     SimulationError,
     engine_info,
+    cached_for_event,
     cached_run,
     game_box,
     get_run,
     load_engine,
     run_simulation,
+    visitor_engine,
+    visitor_engine_info,
 )
 from app.domains.nba.simulation.slots import SIM_SLOTS as _SIM_SLOTS
 from app.domains.nba.simulation.nba_v1 import UNAVAILABLE
@@ -343,6 +356,66 @@ def _limit_custom(ip: str) -> None:
     _SIM_CUSTOM[ip] = recent
 
 
+def _require_listed(espn_event_id: str) -> None:
+    if espn_event_id not in listed_event_ids():
+        raise HTTPException(
+            status_code=404,
+            detail="This game isn't available yet.",
+            headers=_NO_STORE,
+        )
+
+
+def _is_updating(espn_event_id: str, saved: dict | None) -> bool:
+    if saved is None:
+        return False
+    lineup = saved_lineup(espn_event_id)
+    if not lineup_is_usable(lineup):
+        return False
+    current = signature_from_lineup(lineup, saved.get("payload") or {}, espn_event_id)
+    return current is not None and current != saved.get("signature")
+
+
+def _overlay_saved_minutes(payload: dict, saved: dict | None) -> dict:
+    if not saved:
+        return payload
+    minutes = saved.get("default_minutes") or {}
+    if not minutes:
+        return payload
+    packed = dict(payload)
+
+    def apply(rows):
+        updated = []
+        for row in rows or []:
+            item = dict(row)
+            if item.get("key") in minutes:
+                item["default_minutes"] = minutes[item["key"]]
+                if "minutes" in item:
+                    item["minutes"] = minutes[item["key"]]
+            updated.append(item)
+        return updated
+
+    for side in ("away", "home"):
+        if side not in packed:
+            continue
+        team = dict(packed[side])
+        team["players"] = apply(team.get("players") or [])
+        packed[side] = team
+        private = f"_{side}_rows"
+        if private in packed:
+            packed[private] = apply(packed[private])
+    return packed
+
+
+@router.get(
+    "/nba/simulations/games",
+    response_model=SimulationGamesResponse,
+)
+async def nba_simulation_games(response: Response) -> SimulationGamesResponse:
+    response.headers["Cache-Control"] = "no-store"
+    packed = listed_games()
+    return SimulationGamesResponse.model_validate(packed)
+
+
 @router.get(
     "/nba/simulations/{espn_event_id}/setup",
     response_model=SimulationSetupResponse,
@@ -353,10 +426,22 @@ async def nba_simulation_setup(
     response.headers["Cache-Control"] = "no-store"
     if not is_valid_espn_event_id(espn_event_id):
         raise HTTPException(status_code=404, detail="Game not found", headers=_NO_STORE)
+    _require_listed(espn_event_id)
     try:
-        payload = await load_setup_payload(espn_event_id)
+        payload = await load_setup_payload(
+            espn_event_id, saved_lineup(espn_event_id), contact_engine=False
+        )
     except SimulationError as exc:
         raise _sim_http(exc) from exc
+    saved = saved_result(espn_event_id)
+    current = payload.get("_matched_lineup")
+    if (
+        saved is not None
+        and current is not None
+        and lineup_signature(current) == saved.get("signature")
+    ):
+        payload = _overlay_saved_minutes(payload, saved)
+    payload["engine"] = visitor_engine_info()
     return SimulationSetupResponse.model_validate(
         {key: payload[key] for key in SimulationSetupResponse.model_fields}
     )
@@ -373,6 +458,12 @@ async def nba_simulation_run(
     response: Response,
 ) -> SimulationRunResponse:
     response.headers["Cache-Control"] = "no-store"
+    if not SIMULATION_CUSTOM_RUNS:
+        raise HTTPException(
+            status_code=403,
+            detail="Custom simulation runs are turned off",
+            headers=_NO_STORE,
+        )
     if not is_valid_espn_event_id(espn_event_id):
         raise HTTPException(status_code=404, detail="Game not found", headers=_NO_STORE)
     engine = load_engine()
@@ -482,22 +573,31 @@ async def nba_simulation_ready(
     response.headers["Cache-Control"] = "no-store"
     if not is_valid_espn_event_id(espn_event_id):
         raise HTTPException(status_code=404, detail="Game not found", headers=_NO_STORE)
-    engine = load_engine()
-    if engine is None:
+    from app.domains.nba.simulation import service as simulation_service
+
+    if simulation_service.SIMULATION_ENGINE == "off":
         return None
-    try:
-        setup, payload = await build_run_setup(espn_event_id, {}, None)
-    except SimulationError as exc:
-        raise _sim_http(exc) from exc
-    summary = cached_run(
-        setup,
-        engine=engine,
-        runs=int(getattr(engine, "default_runs", DEFAULT_RUNS)),
-        lineup_token=payload["_lineup_token"],
+    _require_listed(espn_event_id)
+    saved = saved_result(espn_event_id)
+    stored = saved if saved is not None else cached_for_event(espn_event_id)
+    if stored is None:
+        return None
+    payload = dict(stored.get("payload") or {})
+    payload.setdefault("market_margin", stored["setup"].market_margin)
+    payload.setdefault("market_total", stored["setup"].market_total)
+    payload.setdefault("_odds", {"as_of": None})
+    payload.setdefault(
+        "_away_rows", (payload.get("away") or {}).get("players") or []
     )
-    if summary is None:
-        return None
-    return await _run_response(summary, setup, payload, engine, {})
+    payload.setdefault(
+        "_home_rows", (payload.get("home") or {}).get("players") or []
+    )
+    response_body = await _run_response(
+        stored["summary"], stored["setup"], payload, stored["engine"], {}
+    )
+    packed = response_body.model_dump()
+    packed["updating"] = _is_updating(espn_event_id, saved)
+    return SimulationRunResponse.model_validate(packed)
 
 
 async def _run_response(
@@ -519,11 +619,11 @@ async def _run_response(
     hide_market = (
         bool(getattr(engine, "uses_market_lines", False)) and mode == "vegas"
     ) or setup.score_target is not None
-    if market_margin is not None and not hide_market:
+    if SIMULATION_GAME_BETS and market_margin is not None and not hide_market:
         cover = float(((scores[:, 1] - scores[:, 0]) > market_margin).mean())
-    if market_total is not None and not hide_market:
+    if SIMULATION_GAME_BETS and market_total is not None and not hide_market:
         over = float((scores.sum(axis=1) > market_total).mean())
-    info = await apply_data_freshness(engine_info())
+    info = await apply_data_freshness(visitor_engine_info())
     packed = {
         **summary,
         "engine": info,
@@ -554,8 +654,27 @@ async def nba_simulation_bets(
     except SimulationError as exc:
         raise _sim_http(exc) from exc
     setup = stored["setup"]
+    saved = saved_result(setup.event_id)
+    updating = False
+    if saved is not None and saved["summary"]["run_id"] == run_id:
+        updating = _is_updating(setup.event_id, saved)
+        if updating:
+            return SimulationBetsResponse(
+                run_id=run_id,
+                book=book,
+                updating=True,
+                bets=[],
+            )
     try:
-        payload = await load_setup_payload(setup.event_id)
+        payload = await load_setup_payload(
+            setup.event_id, saved_lineup(setup.event_id), contact_engine=False
+        )
+        if (
+            saved is not None
+            and payload.get("_matched_lineup") is not None
+            and lineup_signature(payload["_matched_lineup"]) == saved.get("signature")
+        ):
+            payload = _overlay_saved_minutes(payload, saved)
         packed = await quotes_for_book(
             payload,
             book,
@@ -602,6 +721,7 @@ async def nba_simulation_bets(
             payload, stored["summary"]["setup"]["minutes"], setup
         ),
         score_targeted=setup.score_target is not None,
+        updating=updating,
         bets=rows,
     )
 

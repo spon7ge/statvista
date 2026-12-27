@@ -18,12 +18,10 @@ import { bookDisplayName } from "@/features/basketball/lib/wnbaBookLabels";
 import { formatAmericanOdds } from "@/features/basketball/lib/wnbaOddsBoard";
 import { NBA_BOOK_CHIP_ORDER } from "@/features/nba/league/sortNbaPropBoard";
 import {
-  fetchNbaGameLines,
   fetchNbaOdds,
-  fetchNbaScoreboard,
-  fetchNbaScoreboardByDate,
   fetchNbaSimulationBets,
   fetchNbaSimulationGame,
+  fetchNbaSimulationGames,
   fetchNbaSimulationReady,
   fetchNbaSimulationSetup,
   postNbaSimulation,
@@ -33,9 +31,7 @@ import {
   type ApiSimulationPlayer,
   type ApiSimulationRun,
   type ApiSimulationSetup,
-  type NbaScoreboardResponse,
 } from "@/shared/lib/api";
-import { shiftEtDate, slateEtDate } from "@/shared/lib/matchupSlateDate";
 import { IconChevron } from "@/shared/ui/Icons";
 import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
 import { TeamAbbrevAvatar } from "@/shared/ui/TeamAbbrevAvatar";
@@ -142,14 +138,18 @@ const ESPN_LOGO_ABBREV: Record<string, string> = {
   WSH: "WAS",
 };
 
+function canonicalSimulationAbbrev(abbrev: string): string {
+  const key = abbrev.trim().toUpperCase();
+  return ESPN_LOGO_ABBREV[key] ?? key;
+}
+
 function simulationTeamLogoUrl(
   abbrev: string,
   logoUrl: string | null | undefined,
 ): string | null {
   const fromFeed = resolveNbaDisplayLogoUrl(abbrev, logoUrl ?? null);
   if (fromFeed) return fromFeed;
-  const key = abbrev.trim().toUpperCase();
-  return nbaTeamLogoUrl(ESPN_LOGO_ABBREV[key] ?? key);
+  return nbaTeamLogoUrl(canonicalSimulationAbbrev(abbrev));
 }
 
 function rememberedBook(): string {
@@ -353,6 +353,28 @@ function runTime(stamp: string): string {
   }).format(date);
 }
 
+function lastRunClock(stamp: string): string {
+  const date = new Date(stamp);
+  if (Number.isNaN(date.getTime())) return stamp;
+  return new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function easternHourNow(): number {
+  const hour = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "numeric",
+    hourCycle: "h23",
+  }).format(new Date());
+  return Number(hour);
+}
+
+function tabVisible(): boolean {
+  return typeof document === "undefined" || document.visibilityState === "visible";
+}
+
 export function SimulationsPage() {
   const [params, setParams] = useSearchParams();
   const gameId = params.get("game");
@@ -393,110 +415,73 @@ export function SimulationsPage() {
   const [gameIndex, setGameIndex] = useState(0);
   const [oneGame, setOneGame] = useState<ApiSimulationGame | null>(null);
   const gamesPerRowCount = useGamesPerRow();
+  const customRuns = setup?.engine.custom_runs !== false;
+  const gameBets = setup?.engine.game_bets !== false;
+  const visitor = setup != null && setup.engine.custom_runs === false;
+  const lastRunId = useRef<string | null>(null);
   const wideSetup = useWideSetup();
 
   useEffect(() => {
     let cancelled = false;
-    async function loadGames() {
+    async function loadGames(keepPage: boolean) {
       try {
-        const today = slateEtDate();
-        const tomorrow = shiftEtDate(today, 1);
-        const [todayBoard, tomorrowBoard, odds] = await Promise.all([
-          fetchNbaScoreboard(),
-          fetchNbaScoreboardByDate(tomorrow),
+        const [listed, odds] = await Promise.all([
+          fetchNbaSimulationGames(),
           fetchNbaOdds().catch(() => null),
         ]);
-        const boards: { date: string; board: NbaScoreboardResponse }[] = [
-          { date: todayBoard.date || today, board: todayBoard },
-        ];
-        if (tomorrowBoard.date !== todayBoard.date) {
-          boards.push({
-            date: tomorrowBoard.date || tomorrow,
-            board: tomorrowBoard,
-          });
-        }
         const upcoming: UpcomingGame[] = [];
-        for (const { date, board } of boards) {
-          for (const game of board.games) {
-            if (game.status !== "scheduled") continue;
-            const id = game.espn_event_id || game.id;
-            let oddsGame = (
-              odds?.book_boards?.length ? odds.book_boards : odds?.games
-            )?.find(
-              (row) =>
-                row.away_abbrev === game.away.abbrev &&
-                row.home_abbrev === game.home.abbrev &&
-                (!row.game_date || row.game_date === date),
-            );
-            if (!oddsGame && date !== today) {
-              try {
-                const lines = await fetchNbaGameLines({
-                  date,
-                  away: game.away.abbrev,
-                  home: game.home.abbrev,
-                });
-                const latest = lines.books.find((row) => row.latest)?.latest;
-                if (latest) {
-                  const homeSpread = latest.home.spread?.line ?? null;
-                  oddsGame = {
-                    home_abbrev: game.home.abbrev,
-                    away_abbrev: game.away.abbrev,
-                    spread_team_abbrev:
-                      homeSpread == null
-                        ? null
-                        : homeSpread < 0
-                          ? game.home.abbrev
-                          : game.away.abbrev,
-                    spread_line:
-                      homeSpread == null ? null : -Math.abs(homeSpread),
-                    total: latest.away.total?.line ?? latest.home.total?.line ?? null,
-                    away_moneyline: latest.away.moneyline,
-                    home_moneyline: latest.home.moneyline,
-                    game_date: date,
-                    sportsbook: lines.books[0]?.sportsbook ?? null,
-                    board: latest,
-                  };
-                }
-              } catch {
-                oddsGame = undefined;
-              }
-            }
-            upcoming.push({
-              id,
-              start: game.start_time_et,
-              away: {
-                abbrev: game.away.abbrev,
-                name: game.away.name,
-                logoUrl: simulationTeamLogoUrl(
-                  game.away.abbrev,
-                  game.away.logo_url,
-                ),
-              },
-              home: {
-                abbrev: game.home.abbrev,
-                name: game.home.name,
-                logoUrl: simulationTeamLogoUrl(
-                  game.home.abbrev,
-                  game.home.logo_url,
-                ),
-              },
-              date,
-              spread: marketLabel(oddsGame),
-            });
-          }
+        for (const game of listed.games) {
+          const id = game.espn_event_id || game.id;
+          const date = game.game_date;
+          const oddsGame = (
+            odds?.book_boards?.length ? odds.book_boards : odds?.games
+          )?.find(
+            (row) =>
+              canonicalSimulationAbbrev(row.away_abbrev) ===
+                canonicalSimulationAbbrev(game.away.abbrev) &&
+              canonicalSimulationAbbrev(row.home_abbrev) ===
+                canonicalSimulationAbbrev(game.home.abbrev) &&
+              (!row.game_date || row.game_date === date),
+          );
+          upcoming.push({
+            id,
+            start: game.start_time_et,
+            away: {
+              abbrev: game.away.abbrev,
+              name: game.away.name,
+              logoUrl: simulationTeamLogoUrl(
+                game.away.abbrev,
+                game.away.logo_url,
+              ),
+            },
+            home: {
+              abbrev: game.home.abbrev,
+              name: game.home.name,
+              logoUrl: simulationTeamLogoUrl(
+                game.home.abbrev,
+                game.home.logo_url,
+              ),
+            },
+            date,
+            spread: marketLabel(oddsGame),
+          });
         }
         if (!cancelled) {
           setGames(upcoming);
-          setGamePageStart(0);
+          if (!keepPage) setGamePageStart(0);
           setGamesState(upcoming.length ? "ready" : "empty");
         }
       } catch {
         if (!cancelled) setGamesState("error");
       }
     }
-    void loadGames();
+    void loadGames(false);
+    const timer = window.setInterval(() => {
+      if (tabVisible()) void loadGames(true);
+    }, 5 * 60 * 1000);
     return () => {
       cancelled = true;
+      window.clearInterval(timer);
     };
   }, []);
 
@@ -549,13 +534,68 @@ export function SimulationsPage() {
             // Nothing is ready, so the Run button is the way in.
           });
       })
-      .catch(() => {
-        if (!cancelled) setSetupError("Could not load this game.");
+      .catch((error: Error & { status?: number }) => {
+        if (cancelled) return;
+        setSetupError(
+          error.status === 404
+            ? "This game isn't available yet."
+            : "Could not load this game.",
+        );
       });
     return () => {
       cancelled = true;
     };
   }, [gameId]);
+
+  useEffect(() => {
+    if (!gameId || !setup) return;
+    const timer = window.setInterval(() => {
+      if (!tabVisible()) return;
+      fetchNbaSimulationReady(gameId)
+        .then((ready) => {
+          if (!ready) return;
+          setRun((current) => {
+            if (
+              current &&
+              current.run_id === ready.run_id &&
+              current.updating === ready.updating
+            ) {
+              return current;
+            }
+            return ready;
+          });
+        })
+        .catch(() => {
+          // A missing result is normal until the first run finishes.
+        });
+    }, 60_000);
+    return () => window.clearInterval(timer);
+  }, [gameId, setup]);
+
+  useEffect(() => {
+    if (!run || !gameId) {
+      lastRunId.current = run?.run_id ?? null;
+      return;
+    }
+    const previous = lastRunId.current;
+    lastRunId.current = run.run_id;
+    if (!previous || previous === run.run_id) return;
+    let cancelled = false;
+    fetchNbaSimulationSetup(gameId)
+      .then((payload) => {
+        if (cancelled) return;
+        setSetup(payload);
+        const nextMinutes = defaultMinutes(payload);
+        setMinutes(nextMinutes);
+        setStarters(defaultStarters(payload, nextMinutes));
+      })
+      .catch(() => {
+        // Keep the lineups already on screen if setup cannot reload.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [run?.run_id, gameId]);
 
   useEffect(() => {
     if (!run) return;
@@ -572,6 +612,11 @@ export function SimulationsPage() {
       .catch(async (error: Error & { status?: number }) => {
         if (error.status === 404 && gameId) {
           try {
+            if (setup?.engine.custom_runs === false) {
+              const ready = await fetchNbaSimulationReady(gameId);
+              if (!cancelled && ready) setRun(ready);
+              return;
+            }
             // The run expired. Repeat it as it was, not with later edits.
             const next = await postNbaSimulation(gameId, runRequest);
             if (!cancelled) setRun(next);
@@ -592,7 +637,7 @@ export function SimulationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [run?.run_id, book]);
+  }, [run?.run_id, book, gameId, setup?.engine.custom_runs]);
 
   useEffect(() => {
     if (!run || boxMode !== "game") {
@@ -604,13 +649,23 @@ export function SimulationsPage() {
       .then((payload) => {
         if (!cancelled) setOneGame(payload);
       })
-      .catch(() => {
+      .catch(async (error: Error & { status?: number }) => {
+        if (error.status === 404 && gameId && setup?.engine.custom_runs === false) {
+          try {
+            const ready = await fetchNbaSimulationReady(gameId);
+            if (!cancelled && ready) setRun(ready);
+            return;
+          } catch {
+            if (!cancelled) setOneGame(null);
+            return;
+          }
+        }
         if (!cancelled) setOneGame(null);
       });
     return () => {
       cancelled = true;
     };
-  }, [run?.run_id, boxMode, gameIndex]);
+  }, [run?.run_id, boxMode, gameIndex, gameId, setup?.engine.custom_runs]);
 
   useEffect(() => {
     if (!gameId || !games.length) return;
@@ -841,7 +896,12 @@ export function SimulationsPage() {
         </div>
 
         {gamesState === "loading" ? <p>Loading upcoming games</p> : null}
-        {gamesState === "empty" ? <p>No upcoming games</p> : null}
+        {gamesState === "empty" ? (
+          <p>
+            New games appear when RotoWire posts projected lineups, usually
+            around midnight Eastern.
+          </p>
+        ) : null}
         {gamesState === "error" ? <p>Upcoming games are unavailable.</p> : null}
 
         {games.length ? (
@@ -921,7 +981,14 @@ export function SimulationsPage() {
 
         {setup ? (
           <>
-            <div className="grid gap-4 [grid-template-areas:'ctl'_'tabs'_'team'] min-[720px]:grid-cols-2 min-[720px]:[grid-template-areas:'ctl_ctl'_'away_home'] min-[1240px]:grid-cols-[minmax(0,1fr)_176px_minmax(0,1fr)] min-[1240px]:[grid-template-areas:'away_ctl_home']">
+            <div
+              className={
+                visitor
+                  ? "grid gap-4 [grid-template-areas:'tabs'_'team'] min-[720px]:grid-cols-2 min-[720px]:[grid-template-areas:'away_home']"
+                  : "grid gap-4 [grid-template-areas:'ctl'_'tabs'_'team'] min-[720px]:grid-cols-2 min-[720px]:[grid-template-areas:'ctl_ctl'_'away_home'] min-[1240px]:grid-cols-[minmax(0,1fr)_176px_minmax(0,1fr)] min-[1240px]:[grid-template-areas:'away_ctl_home']"
+              }
+            >
+              {customRuns ? (
               <section
                 aria-label="Set up the simulation"
                 className="flex flex-col gap-4 [grid-area:ctl] min-[1240px]:pt-3"
@@ -1055,6 +1122,7 @@ export function SimulationsPage() {
                   </button>
                 ) : null}
               </section>
+              ) : null}
               {wideSetup ? null : (
                 <div className="flex gap-1 [grid-area:tabs]">
                   {(["away", "home"] as const).map((side) => (
@@ -1103,6 +1171,7 @@ export function SimulationsPage() {
                     }}
                     onRuleOut={(player) => ruleOut(player, side)}
                     onPutBack={(player) => putBack(player, side)}
+                    readOnly={visitor}
                   />
                 </div>
               ))}
@@ -1114,11 +1183,13 @@ export function SimulationsPage() {
             >
               {showRoster ? "Hide full roster" : "Show full roster"}
             </button>
+            {customRuns ? (
             <p className="text-[14px] text-c3/70">
               Tap a player to swap them, change their minutes or rule them out.
               The rest of the team adjusts to 240 minutes.
             </p>
-            {!run && !wideSetup ? (
+            ) : null}
+            {customRuns && !run && !wideSetup ? (
               <button
                 type="button"
                 onClick={() => void runGames()}
@@ -1134,8 +1205,18 @@ export function SimulationsPage() {
             ) : null}
 
             {runError ? <p role="alert">{runError}</p> : null}
-            {staleResults ? (
+            {customRuns && staleResults ? (
               <p>You changed the setup. The results below are from your last run.</p>
+            ) : null}
+            {visitor && !run ? (
+              <p>
+                {easternHourNow() < 9
+                  ? "Results are usually ready by 9 AM Eastern."
+                  : "The simulation for this game is still running."}
+              </p>
+            ) : null}
+            {visitor && run?.updating ? (
+              <p>A lineup changed. New results are on the way.</p>
             ) : null}
 
             {run ? (
@@ -1168,9 +1249,16 @@ export function SimulationsPage() {
                   />
                 </section>
                 <p className="text-[14px] text-c3/70">
-                  Average of {run.runs.toLocaleString("en-US")} simulated games,{" "}
-                  {modeCaption(runMode(run))}
+                  {visitor
+                    ? `Average of ${run.runs.toLocaleString("en-US")} simulated games, using My model.`
+                    : `Average of ${run.runs.toLocaleString("en-US")} simulated games, ${modeCaption(runMode(run))}`}
                 </p>
+                {visitor ? (
+                  <p className="text-[14px] text-c3/70">
+                    Last run {lastRunClock(run.as_of)}. Runs again when RotoWire
+                    changes a lineup.
+                  </p>
+                ) : null}
                 <div className="grid gap-4 min-[720px]:grid-cols-2">
                   <HistogramCard
                     title={`${run.home_margin >= 0 ? setup.home.abbrev : setup.away.abbrev} by ${Math.abs(run.home_margin).toFixed(1)}`}
@@ -1491,7 +1579,9 @@ export function SimulationsPage() {
                   </div>
                   <div className="flex flex-wrap gap-1 py-3">
                     {MARKET_FILTERS.filter(
-                      (item) => item.id !== "game" || runMode(run) === "model",
+                      (item) =>
+                        item.id !== "game" ||
+                        (gameBets && runMode(run) === "model"),
                     ).map((item) => (
                       <button
                         key={item.id}
@@ -1506,11 +1596,14 @@ export function SimulationsPage() {
                       </button>
                     ))}
                   </div>
-                  {bets?.stale ? (
+                  {run.updating || bets?.updating ? (
+                    <p>Bets are back when the new run finishes.</p>
+                  ) : null}
+                  {!(run.updating || bets?.updating) && bets?.stale ? (
                     <p>{bookDisplayName(book)} odds are out of date</p>
                   ) : null}
                   {bets?.props_unavailable ? <p>{bets.props_message}</p> : null}
-                  {bets?.lineup_changed ? (
+                  {customRuns && bets?.lineup_changed ? (
                     <p className="text-[14px] text-c3/70">
                       You changed the lineups, but these odds still assume the
                       projected ones. Expect the edges to look bigger than they
@@ -1523,18 +1616,25 @@ export function SimulationsPage() {
                       model, because this score was set in advance.
                     </p>
                   ) : null}
-                  {betsState === "loading" ? <p>Loading odds</p> : null}
-                  {betsState === "error" ? <p>No odds yet</p> : null}
-                  {!bets?.stale &&
+                  {!(run.updating || bets?.updating) && betsState === "loading" ? (
+                    <p>Loading odds</p>
+                  ) : null}
+                  {!(run.updating || bets?.updating) && betsState === "error" ? (
+                    <p>No odds yet</p>
+                  ) : null}
+                  {!(run.updating || bets?.updating) &&
+                  !bets?.stale &&
                   betsState === "ready" &&
                   bets &&
                   bets.bets.length === 0 ? (
                     <p>No positive-EV bets</p>
                   ) : null}
-                  {bets?.bets.length && filteredBets.length === 0 ? (
+                  {!(run.updating || bets?.updating) &&
+                  bets?.bets.length &&
+                  filteredBets.length === 0 ? (
                     <p>No positive-EV bets in this market</p>
                   ) : null}
-                  {visibleBets.length ? (
+                  {!(run.updating || bets?.updating) && visibleBets.length ? (
                     <div className="overflow-x-auto">
                       <table className="w-full min-w-[40rem] text-left tabular-nums">
                         <thead>
@@ -1657,6 +1757,7 @@ function TeamLineupCard({
   onSwap,
   onRuleOut,
   onPutBack,
+  readOnly = false,
 }: {
   side: Side;
   team: { abbrev: string; name: string; players: ApiSimulationPlayer[] };
@@ -1671,6 +1772,7 @@ function TeamLineupCard({
   onSwap: (key: string) => void;
   onRuleOut: (player: ApiSimulationPlayer) => void;
   onPutBack: (player: ApiSimulationPlayer) => void;
+  readOnly?: boolean;
 }) {
   const color = resolveNbaTeamColor(team.abbrev, "#1e1c16");
   const byKey = new Map(team.players.map((player) => [player.key, player]));
@@ -1713,6 +1815,7 @@ function TeamLineupCard({
     const value = minutes[player.key] ?? 0;
     const selectedHere = selectedKey === player.key;
     const canSwap =
+      !readOnly &&
       selected != null &&
       selectedKey !== player.key &&
       group !== "out" &&
@@ -1728,7 +1831,7 @@ function TeamLineupCard({
             <>
               <span className="w-[13px] shrink-0" />
               <span className="min-w-0 flex-1 truncate text-c3/70">{player.name}</span>
-              {listedOut(player) ? null : (
+              {!readOnly && !listedOut(player) ? (
                 <button
                   type="button"
                   onClick={() => onPutBack(player)}
@@ -1736,10 +1839,23 @@ function TeamLineupCard({
                 >
                   Put back
                 </button>
-              )}
+              ) : null}
             </>
           ) : (
             <>
+              {readOnly ? (
+                <div className="flex min-h-[46px] min-w-0 flex-1 items-center gap-2 text-left">
+                  <span className="w-[13px] shrink-0 font-semibold tabular-nums text-c4">
+                    {index == null ? "" : index}
+                  </span>
+                  <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                    <span className="truncate font-semibold">{player.name}</span>
+                    <span className="shrink-0 text-[14px] text-c3/70">
+                      {Math.round(value)}m{player.gtd ? " GTD" : ""}
+                    </span>
+                  </span>
+                </div>
+              ) : (
               <button
                 type="button"
                 aria-pressed={selectedHere}
@@ -1761,6 +1877,7 @@ function TeamLineupCard({
                   </span>
                 </span>
               </button>
+              )}
               {canSwap ? (
                 <button
                   type="button"
@@ -1783,7 +1900,7 @@ function TeamLineupCard({
             </>
           )}
         </div>
-        {selectedHere && group !== "out" ? (
+        {!readOnly && selectedHere && group !== "out" ? (
           <div className="flex flex-col gap-2 px-3 pb-3">
             <span className="text-[14px] text-c4">
               {selectedIsStarter

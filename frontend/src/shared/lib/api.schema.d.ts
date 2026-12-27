@@ -432,6 +432,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/nba/simulations/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nba Simulation Games */
+        get: operations["nba_simulation_games_api_nba_simulations_games_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/nba/simulations/runs/{run_id}/bets": {
         parameters: {
             query?: never;
@@ -928,6 +945,11 @@ export interface components {
         };
         /** EngineInfo */
         EngineInfo: {
+            /**
+             * Custom Runs
+             * @default false
+             */
+            custom_runs: boolean;
             /** Data Date */
             data_date: string | null;
             /**
@@ -935,6 +957,11 @@ export interface components {
              * @default false
              */
             data_stale: boolean;
+            /**
+             * Game Bets
+             * @default false
+             */
+            game_bets: boolean;
             /** Is Placeholder */
             is_placeholder: boolean;
             /** Mode */
@@ -1260,7 +1287,7 @@ export interface components {
             /** Date */
             date: string;
             /** Home Away */
-            home_away: ("home" | "away") | null;
+            home_away: ("away" | "home") | null;
             /**
              * Low Min
              * @default false
@@ -1303,7 +1330,7 @@ export interface components {
             /** Fg3M */
             fg3m: number | null;
             /** Home Away */
-            home_away: ("home" | "away") | null;
+            home_away: ("away" | "home") | null;
             /** Min */
             min: number | null;
             /** Opp */
@@ -2112,7 +2139,7 @@ export interface components {
             /** Hit L5 */
             hit_l5: number | null;
             /** Home Away */
-            home_away: ("home" | "away") | null;
+            home_away: ("away" | "home") | null;
             /** Ip Pct */
             ip_pct: number | null;
             /** Line */
@@ -2747,7 +2774,7 @@ export interface components {
             hits_h2h: components["schemas"]["HitCount"] | null;
             hits_l10: components["schemas"]["HitCount"] | null;
             /** Home Away */
-            home_away: ("home" | "away") | null;
+            home_away: ("away" | "home") | null;
             /** Ip Pct */
             ip_pct: number | null;
             /** L10 Avg */
@@ -3511,7 +3538,7 @@ export interface components {
             /** Fgm */
             fgm: number | null;
             /** Home Away */
-            home_away: ("home" | "away") | null;
+            home_away: ("away" | "home") | null;
             /** Ints */
             ints: number | null;
             /** Lng */
@@ -4155,7 +4182,7 @@ export interface components {
             /** Game Id */
             game_id: string;
             /** Home Away */
-            home_away: ("home" | "away") | null;
+            home_away: ("away" | "home") | null;
             /** Min */
             min: number | null;
             /** Opp */
@@ -4250,7 +4277,7 @@ export interface components {
             /** Ftm */
             ftm: number | null;
             /** Home Away */
-            home_away: ("home" | "away") | null;
+            home_away: ("away" | "home") | null;
             /** Min */
             min: number | null;
             /** Opp */
@@ -4490,6 +4517,11 @@ export interface components {
             stale: boolean;
             /** Stale Message */
             stale_message: string | null;
+            /**
+             * Updating
+             * @default false
+             */
+            updating: boolean;
         };
         /** SimulationGameResponse */
         SimulationGameResponse: {
@@ -4503,6 +4535,35 @@ export interface components {
             players: components["schemas"]["OneGamePlayer"][];
             /** Run Id */
             run_id: string;
+        };
+        /** SimulationGamesResponse */
+        SimulationGamesResponse: {
+            /** Date */
+            date: string | null;
+            /** Games */
+            games: components["schemas"]["SimulationListedGame"][];
+        };
+        /** SimulationListedGame */
+        SimulationListedGame: {
+            away: components["schemas"]["SimulationListedTeam"];
+            /** Espn Event Id */
+            espn_event_id: string;
+            /** Game Date */
+            game_date: string;
+            home: components["schemas"]["SimulationListedTeam"];
+            /** Id */
+            id: string;
+            /** Start Time Et */
+            start_time_et: string;
+        };
+        /** SimulationListedTeam */
+        SimulationListedTeam: {
+            /** Abbrev */
+            abbrev: string;
+            /** Logo Url */
+            logo_url: string | null;
+            /** Name */
+            name: string;
         };
         /** SimulationPlayer */
         SimulationPlayer: {
@@ -4618,6 +4679,11 @@ export interface components {
             total_hist: components["schemas"]["HistBin"][];
             /** Unmatched */
             unmatched: string[];
+            /**
+             * Updating
+             * @default false
+             */
+            updating: boolean;
         };
         /** SimulationSetupResponse */
         SimulationSetupResponse: {
@@ -5038,7 +5104,7 @@ export interface components {
             /** Hit L5 */
             hit_l5: number | null;
             /** Home Away */
-            home_away: ("home" | "away") | null;
+            home_away: ("away" | "home") | null;
             /** Ip Pct */
             ip_pct: number | null;
             /** Line */
@@ -6180,6 +6246,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NbaScoreboardResponse"];
+                };
+            };
+        };
+    };
+    nba_simulation_games_api_nba_simulations_games_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationGamesResponse"];
                 };
             };
         };

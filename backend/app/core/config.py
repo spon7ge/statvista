@@ -72,3 +72,13 @@ def parse_simulation_engine(raw: str | None) -> str:
 
 
 SIMULATION_ENGINE = parse_simulation_engine(os.environ.get("SIMULATION_ENGINE"))
+
+
+def parse_simulation_flag(raw: str | None) -> bool:
+    """Visitor simulation flags stay off unless the value is an explicit on."""
+    value = (raw or "").strip().lower()
+    return value in {"1", "true", "yes", "on"}
+
+
+SIMULATION_CUSTOM_RUNS = parse_simulation_flag(os.environ.get("SIMULATION_CUSTOM_RUNS"))
+SIMULATION_GAME_BETS = parse_simulation_flag(os.environ.get("SIMULATION_GAME_BETS"))

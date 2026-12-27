@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.core.config import ODDS_PROPLINE_LEAGUES
+from app.core.config import ODDS_PROPLINE_LEAGUES, SIMULATION_GAME_BETS
 from app.core.odds_api import get_boards
 from app.core.scraper_team_odds import nba_abbrev
 from app.domains.betting.basketball_advanced_stats import canonical_nba_abbrev
@@ -20,6 +20,7 @@ from app.domains.nba.odds_lines import get_nba_odds_lines
 from app.domains.nba.prop_board import PRIZEPICKS_AMERICAN, get_nba_prop_board
 from app.domains.nba.simulation.engine import GameSetup, PlayerSetup, ScoreTarget
 from app.domains.nba.simulation.freshness import apply_data_freshness
+from app.domains.nba.simulation.lineups import match_roster_key, matched_side, saved_lineup
 from app.domains.nba.simulation.service import (
     SimulationError,
     allocate_minutes,
@@ -27,6 +28,7 @@ from app.domains.nba.simulation.service import (
     engine_info,
     is_out,
     load_engine,
+    visitor_engine_info,
 )
 
 logger = logging.getLogger(__name__)
@@ -62,23 +64,74 @@ def _et_date(raw: str | None) -> str | None:
     return stamp.astimezone(ET).date().isoformat()
 
 
-async def load_setup_payload(espn_event_id: str) -> dict[str, Any]:
+def apply_rotowire_lineup(
+    rows: list[dict[str, Any]],
+    side: dict[str, Any],
+    *,
+    event_id: str,
+) -> tuple[list[dict[str, Any]], dict[str, list[str]]]:
+    roster_keys = {row["key"] for row in rows}
+    matched = matched_side(side, roster_keys, event_id=event_id)
+    starters = set(matched["starters"])
+    outs = set(matched["out"])
+    questionable = set(matched["questionable"])
+    listed = starters | outs | questionable
+    gtd_keys: set[str] = set()
+    used: set[str] = set()
+    for item in side.get("starters") or []:
+        key = match_roster_key(str(item.get("name") or ""), roster_keys, used)
+        if key is None:
+            continue
+        used.add(key)
+        if item.get("gtd"):
+            gtd_keys.add(key)
+    packed_rows = []
+    for row in rows:
+        packed = dict(row)
+        packed["starter"] = row["key"] in starters
+        packed["gtd"] = row["key"] in questionable or row["key"] in gtd_keys
+        if row["key"] in outs:
+            packed["injury_status"] = "Out"
+        elif row["key"] in listed and is_out(packed.get("injury_status")):
+            packed["injury_status"] = None
+        packed_rows.append(packed)
+    return packed_rows, matched
+
+
+async def load_setup_payload(
+    espn_event_id: str,
+    lineup: dict[str, Any] | None = None,
+    *,
+    contact_engine: bool = True,
+) -> dict[str, Any]:
     detail = await _scheduled_game(espn_event_id)
     players = await get_nba_game_players(espn_event_id)
     away_rows = _side_rows(detail, players.away.players, "away")
     home_rows = _side_rows(detail, players.home.players, "home")
+    resolved = lineup if lineup is not None else saved_lineup(espn_event_id)
+    matched = None
+    if resolved is not None:
+        away_rows, away_matched = apply_rotowire_lineup(
+            away_rows, resolved.get("away") or {}, event_id=espn_event_id
+        )
+        home_rows, home_matched = apply_rotowire_lineup(
+            home_rows, resolved.get("home") or {}, event_id=espn_event_id
+        )
+        matched = {"away": away_matched, "home": home_matched}
     odds = await _game_odds(detail)
     market = _market_from_odds(odds, detail)
     away_rot = default_rotation(away_rows)
     home_rot = default_rotation(home_rows)
-    away_rot, home_rot = await asyncio.to_thread(
-        _engine_minutes,
-        espn_event_id,
-        detail,
-        away_rot,
-        home_rot,
-        market,
-    )
+    if contact_engine:
+        away_rot, home_rot = await asyncio.to_thread(
+            _engine_minutes,
+            espn_event_id,
+            detail,
+            away_rot,
+            home_rot,
+            market,
+        )
+    info = visitor_engine_info() if not contact_engine else engine_info()
     return {
         "espn_event_id": espn_event_id,
         "status": detail.status,
@@ -97,12 +150,16 @@ async def load_setup_payload(espn_event_id: str) -> dict[str, Any]:
         "market_margin": market["margin"],
         "market_total": market["total"],
         "books": odds["books"],
-        "engine": await apply_data_freshness(await asyncio.to_thread(engine_info)),
+        "engine": await apply_data_freshness(
+            info if not contact_engine else await asyncio.to_thread(engine_info)
+        ),
         "_away_rows": away_rot,
         "_home_rows": home_rot,
         "_detail": detail,
         "_odds": odds,
         "_lineup_token": _lineup_token(away_rows, home_rows),
+        "_matched_lineup": matched,
+        "_rotowire_lineup": resolved,
     }
 
 
@@ -158,8 +215,12 @@ async def build_run_setup(
     score: dict[str, float] | None,
     score_mode: str | None = None,
     starters: dict[str, list[str]] | None = None,
+    lineup: dict[str, Any] | None = None,
+    contact_engine: bool = True,
 ) -> tuple[GameSetup, dict[str, Any]]:
-    payload = await load_setup_payload(espn_event_id)
+    payload = await load_setup_payload(
+        espn_event_id, lineup, contact_engine=contact_engine
+    )
     engine = load_engine()
     mode = resolve_score_mode(engine, score_mode, score)
     validate_starters(payload, starters, minutes)
@@ -253,13 +314,15 @@ async def quotes_for_book(
     same_line: dict[tuple, list[dict[str, Any]]] = {}
     props_unavailable = False
     if not stale:
-        quotes.extend(_game_line_quotes(payload, book_name, score_targeted))
+        if SIMULATION_GAME_BETS:
+            quotes.extend(_game_line_quotes(payload, book_name, score_targeted))
         prop_quotes, prop_same, props_unavailable = await _prop_quotes(
             payload, book_name
         )
         quotes.extend(prop_quotes)
         same_line.update(prop_same)
-        same_line.update(_game_same_line(payload, score_targeted))
+        if SIMULATION_GAME_BETS:
+            same_line.update(_game_same_line(payload, score_targeted))
     return {
         "quotes": quotes,
         "books_same_line": same_line,
@@ -682,7 +745,9 @@ def lineup_changed(
     setup: GameSetup | None = None,
 ) -> bool:
     defaults = {}
-    for row in payload["_away_rows"] + payload["_home_rows"]:
+    away_rows = payload.get("_away_rows") or (payload.get("away") or {}).get("players") or []
+    home_rows = payload.get("_home_rows") or (payload.get("home") or {}).get("players") or []
+    for row in away_rows + home_rows:
         defaults[row["key"]] = float(row.get("default_minutes") or 0)
     for key, value in minutes.items():
         if abs(float(value) - defaults.get(key, 0)) > 0.05:

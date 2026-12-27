@@ -313,6 +313,8 @@ export type ApiSimulationEngine = {
   runs?: number;
   data_date?: string | null;
   data_stale?: boolean;
+  custom_runs?: boolean;
+  game_bets?: boolean;
 };
 
 export type ApiSimulationPlayer = {
@@ -388,6 +390,7 @@ export type ApiSimulationRun = {
   data_date?: string | null;
   data_stale?: boolean;
   unmatched?: string[];
+  updating?: boolean;
 };
 
 export type ApiSimulationBet = {
@@ -419,7 +422,22 @@ export type ApiSimulationBets = {
   props_message: string | null;
   lineup_changed: boolean;
   score_targeted: boolean;
+  updating?: boolean;
   bets: ApiSimulationBet[];
+};
+
+export type ApiSimulationListedGame = {
+  id: string;
+  espn_event_id: string;
+  start_time_et: string;
+  game_date: string;
+  away: { abbrev: string; name: string; logo_url: string | null };
+  home: { abbrev: string; name: string; logo_url: string | null };
+};
+
+export type ApiSimulationGames = {
+  date: string | null;
+  games: ApiSimulationListedGame[];
 };
 
 export type ApiSimulationGame = {
@@ -448,6 +466,14 @@ async function readApi<T>(res: Response, label: string): Promise<T> {
     throw error;
   }
   return res.json();
+}
+
+export async function fetchNbaSimulationGames(): Promise<ApiSimulationGames> {
+  const res = await fetch(`${API_BASE}/api/nba/simulations/games`, {
+    headers: { Accept: "application/json" },
+    cache: "no-store",
+  });
+  return readApi(res, "Simulation games");
 }
 
 export async function fetchNbaSimulationSetup(

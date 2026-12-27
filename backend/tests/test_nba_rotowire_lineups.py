@@ -21,7 +21,21 @@ def test_get_rotowire_starters_maps_espn_abbrevs(monkeypatch):
         "PHX": _five("Phx"),
         "WAS": _five("Was"),
     }
-    monkeypatch.setattr(rw, "_scrape_starters_by_abbr", lambda: by_abbr)
+    def fake_slate():
+        games = []
+        pairs = [("GSW", "LAL"), ("UTA", "MEM"), ("NOP", "NYK"), ("SAS", "PHX"), ("WAS", "GSW")]
+        for away, home in pairs:
+            games.append(
+                {
+                    "away_abbr": away,
+                    "home_abbr": home,
+                    "away": {"starters": by_abbr[away], "out": [], "questionable": []},
+                    "home": {"starters": by_abbr[home], "out": [], "questionable": []},
+                }
+            )
+        return {"slate_date": "2026-12-26", "games": games}
+
+    monkeypatch.setattr(rw, "_scrape_slate", fake_slate)
 
     cases = (
         ("GS", "LAL", "Gsw0", "Lal0"),

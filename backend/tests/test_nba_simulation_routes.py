@@ -2,11 +2,38 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _custom_features_on(monkeypatch) -> None:
+    monkeypatch.setattr("app.domains.nba.routes.SIMULATION_CUSTOM_RUNS", True)
+    monkeypatch.setattr("app.domains.nba.routes.SIMULATION_GAME_BETS", True)
+    monkeypatch.setattr("app.domains.nba.simulation.assemble.SIMULATION_GAME_BETS", True)
+    monkeypatch.setattr("app.domains.nba.simulation.service.SIMULATION_CUSTOM_RUNS", True)
+    monkeypatch.setattr("app.domains.nba.simulation.service.SIMULATION_GAME_BETS", True)
+    monkeypatch.setattr(
+        "app.domains.nba.routes.listed_event_ids", lambda: {"401810001", "401810099"}
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.simulation.service.visitor_engine_info",
+        lambda: {
+            "mode": "placeholder",
+            "is_placeholder": True,
+            "supports_score_target": True,
+            "uses_market_lines": False,
+            "runs": 10000,
+            "data_date": None,
+            "data_stale": False,
+            "custom_runs": True,
+            "game_bets": True,
+        },
+    )
 
 
 def test_setup_and_run_routes_exist() -> None:
@@ -87,7 +114,7 @@ def test_run_returns_503_when_nba_v1_service_is_down(monkeypatch) -> None:
 def test_started_game_setup_returns_409(monkeypatch) -> None:
     from app.domains.nba.simulation.service import SimulationError
 
-    async def started(_event_id):
+    async def started(_event_id, *_args, **_kwargs):
         raise SimulationError("Game has started", status_code=409)
 
     monkeypatch.setattr("app.domains.nba.routes.load_setup_payload", started)
@@ -206,7 +233,7 @@ def test_tomorrow_game_without_props_still_returns_game_lines(monkeypatch) -> No
         "summary": {"setup": {"minutes": {}}},
     }
 
-    async def fake_setup(_event_id):
+    async def fake_setup(_event_id, *_args, **_kwargs):
         return {
             "espn_event_id": "401810099",
             "_odds": {"as_of": "2026-12-25T00:00:00Z", "by_book": {}},
@@ -305,6 +332,18 @@ def test_ready_returns_a_finished_run_and_never_simulates(monkeypatch) -> None:
 def test_ready_is_null_when_the_engine_is_off(monkeypatch) -> None:
     monkeypatch.setattr(
         "app.domains.nba.simulation.service.SIMULATION_ENGINE", "off"
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.simulation.service.visitor_engine_info",
+        lambda: {
+            "mode": "off",
+            "is_placeholder": False,
+            "supports_score_target": False,
+            "uses_market_lines": False,
+            "runs": 10000,
+            "custom_runs": True,
+            "game_bets": True,
+        },
     )
     response = client.get("/api/nba/simulations/401810001/ready")
     assert response.status_code == 200

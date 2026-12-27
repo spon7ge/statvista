@@ -25,3 +25,28 @@ The page, endpoints, and EV code talk to one engine contract. Swap the engine by
 `nba_v1` calls the service in `services/nba-simulation/` at `SIMULATION_ENGINE_URL`.
 The API never imports that package. If the service is down, runs return 503 and
 the page says simulations are temporarily unavailable.
+
+## Visitor page
+
+`SIMULATION_CUSTOM_RUNS` and `SIMULATION_GAME_BETS` default to off. Off means
+visitors only read finished results: they cannot start a run, edit a lineup, or
+pick a score mode, and the page hides spread, total, and moneyline bets plus
+cover and over percentages. Player props stay. Turn a setting on to bring that
+code back.
+
+With `SIMULATION_ENGINE=nba_v1` or `placeholder`, the API runs each of today's
+games once in My model mode after RotoWire posts a usable lineup: the slate date
+is today in Eastern time and both teams have five starters. A game runs again
+only when that matched starter list or RotoWire out list changes. Odds, ESPN
+injury status, a questionable tag, Expected versus Confirmed with the same
+players, the nightly stats refresh, a new engine version, six hours passing, and
+an API restart do not cause a rerun.
+
+The first run of the day waits until the engine `data_date` has reached the last
+date before today with a finished NBA game. If that has not happened by 9:00 AM
+Eastern, the run goes ahead and the API logs a warning. `placeholder` has no
+`data_date`, so it skips that wait.
+
+Results live in `data/cache/simulations/` as JSON plus `.npz`. They survive a
+restart and have no time limit. To force a rerun after an engine change, delete
+those files and restart the API.

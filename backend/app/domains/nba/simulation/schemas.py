@@ -19,6 +19,8 @@ class EngineInfo(BaseModel):
     runs: int = 10000
     data_date: str | None = None
     data_stale: bool = False
+    custom_runs: bool = False
+    game_bets: bool = False
 
 
 class SimulationPlayer(BaseModel):
@@ -126,6 +128,7 @@ class SimulationRunResponse(BaseModel):
     data_stale: bool = False
     unmatched: list[str] = Field(default_factory=list)
     score_mode: Literal["vegas", "model", "custom"] = "model"
+    updating: bool = False
 
 
 class BestPrice(BaseModel):
@@ -167,7 +170,34 @@ class SimulationBetsResponse(BaseModel):
     props_message: str | None = None
     lineup_changed: bool = False
     score_targeted: bool = False
+    updating: bool = False
     bets: list[SimulationBetRow] = Field(default_factory=list)
+
+
+class SimulationListedTeam(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    abbrev: str
+    name: str
+    logo_url: str | None = None
+
+
+class SimulationListedGame(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    id: str
+    espn_event_id: str
+    start_time_et: str
+    game_date: str
+    away: SimulationListedTeam
+    home: SimulationListedTeam
+
+
+class SimulationGamesResponse(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    date: str | None = None
+    games: list[SimulationListedGame] = Field(default_factory=list)
 
 
 class OneGamePlayer(BaseModel):

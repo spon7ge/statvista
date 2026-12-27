@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -7,10 +8,26 @@ from app.api.router import api_router
 from app.core.config import CORS_ORIGINS, SIMULATION_ENGINE
 from app.core.errors import register_exception_handlers
 from app.domains.nba.simulation.precompute import start_precompute_loop
+from app.domains.nba.simulation.service import refresh_engine_health
+from app.domains.nba.simulation.store import load_saved_results
+
+
+def _show_simulation_logs() -> None:
+    sim_logger = logging.getLogger("app.domains.nba.simulation")
+    if sim_logger.handlers:
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(levelname)s %(message)s"))
+    sim_logger.addHandler(handler)
+    sim_logger.setLevel(logging.INFO)
+    sim_logger.propagate = False
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    _show_simulation_logs()
+    load_saved_results()
+    refresh_engine_health()
     start_precompute_loop()
     yield
 

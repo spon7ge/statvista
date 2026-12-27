@@ -57,3 +57,5 @@ notes.txt
 # --- Large / checkpoint leftovers (if recreated outside /data) ---
 notebooks/pbp_checkpoint.csv
 DATA/CSV_FILES/TRAIN_DATA/
+/player_gamelogs.parquet
+services/nba-simulation/*.pkl

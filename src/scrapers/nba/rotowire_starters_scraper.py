@@ -13,6 +13,8 @@ Examples::
 
 from __future__ import annotations
 
+from datetime import date, datetime
+
 import requests
 from bs4 import BeautifulSoup
 
@@ -131,6 +133,26 @@ class DailyLineups:
             if "lineup__" not in " ".join(d.get("class") or [])
         ]
 
+    def slate_date(self) -> date | None:
+        """Read ``Starting lineups for December 26, 2026`` from the page heading."""
+        heading = self.soup.find(class_="page-title__secondary")
+        text = heading.get_text(" ", strip=True) if heading is not None else ""
+        if not text:
+            text = self.soup.get_text(" ", strip=True)
+        marker = "Starting lineups for "
+        start = text.find(marker)
+        if start < 0:
+            return None
+        raw = text[start + len(marker) :].strip()
+        # Keep the month, day, and year; drop any trailing heading text.
+        parts = raw.replace(",", "").split()
+        if len(parts) < 3:
+            return None
+        try:
+            return datetime.strptime(" ".join(parts[:3]), "%B %d %Y").date()
+        except ValueError:
+            return None
+
     @staticmethod
     def _side_abbr(matchup, side: str) -> str | None:
         """Read ``POR`` / ``NYL`` from ``lineup__abbr`` under visit/home team."""
@@ -183,9 +205,16 @@ class DailyLineups:
             status_span = item.find("span", class_="lineup__inj")
             if status_span:
                 status_text = status_span.get_text(strip=True).lower()
-                if status_text == "out":
+                # OFS is out for the season. Trust the badge over the play title.
+                if status_text in ("out", "ofs"):
                     out.add(player_name)
-                elif status_text in ("ques", "gtd", "questionable", "doubtful"):
+                elif status_text in (
+                    "ques",
+                    "gtd",
+                    "questionable",
+                    "doubtful",
+                    "doubt",
+                ):
                     questionable.add(player_name)
             else:
                 title = (item.get("title") or "").lower()
@@ -224,7 +253,7 @@ class DailyLineups:
             gtd = (
                 title in gtd_titles
                 or "has-injury-status" in classes
-                or inj_text in {"gtd", "ques", "questionable", "doubtful"}
+                or inj_text in {"gtd", "ques", "questionable", "doubtful", "doubt"}
             )
             out.append(
                 {
