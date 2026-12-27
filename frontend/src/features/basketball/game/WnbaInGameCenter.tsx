@@ -13,7 +13,7 @@ import {
   NBA_PREVIEW_GRID,
 } from "./nbaGameLayout";
 import { useGameTab } from "./stats/GameTabs";
-import { WinProbabilityPanel } from "./WinProbabilityPanel";
+import { WnbaKalshiPrediction } from "./WnbaKalshiPrediction";
 
 export function WnbaInGameCenter({
   detail,
@@ -68,7 +68,7 @@ export function WnbaInGameCenter({
             </div>
             <div data-testid="wnba-summary-side" className={NBA_PREVIEW_COLUMN}>
               <WnbaQuarterScoreCard detail={detail} />
-              <WinProbabilityPanel detail={detail} />
+              <WnbaKalshiPrediction detail={detail} />
               <TopPerformers detail={detail} />
               <WnbaTeamStatsCard detail={detail} />
               <WnbaGameInfo detail={detail} />

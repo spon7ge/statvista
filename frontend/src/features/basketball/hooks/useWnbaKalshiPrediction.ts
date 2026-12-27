@@ -18,10 +18,12 @@ function beforeKickoff(
 export function useWnbaKalshiPrediction({
   espnEventId,
   kickoff,
+  status = "scheduled",
   enabled = true,
 }: {
   espnEventId: string;
   kickoff: string | null | undefined;
+  status?: "scheduled" | "live" | "halftime" | "final";
   enabled?: boolean;
 }) {
   const [visible, setVisible] = useState(
@@ -58,14 +60,20 @@ export function useWnbaKalshiPrediction({
     };
   }, [kickoff]);
 
+  const live = status === "live" || status === "halftime";
+  const seriesStatus = live ? "live" : status;
   return useQuery({
-    queryKey: ["wnba", "kalshi-prediction", espnEventId],
+    queryKey: ["wnba", "kalshi-prediction", espnEventId, seriesStatus],
     queryFn: () => fetchWnbaKalshiPrediction(espnEventId),
     enabled: Boolean(espnEventId) && enabled,
-    refetchInterval: () =>
-      Boolean(enabled) && visible && beforeKickoff(kickoff, Date.now())
-        ? REFETCH_MS
-        : false,
+    refetchInterval: () => {
+      if (!enabled || !visible) return false;
+      if (live) return REFETCH_MS;
+      if (status === "scheduled" && beforeKickoff(kickoff, Date.now())) {
+        return REFETCH_MS;
+      }
+      return false;
+    },
     refetchIntervalInBackground: false,
   });
 }

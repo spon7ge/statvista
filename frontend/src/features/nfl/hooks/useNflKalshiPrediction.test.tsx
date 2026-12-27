@@ -39,6 +39,7 @@ describe("useNflKalshiPrediction", () => {
       away_win_pct: 74,
       home_win_pct: 26,
       timeline: [{ ts: 1766000000, away_win_pct: 74, home_win_pct: 26 }],
+      period_markers: [],
       unavailable_reason: null,
     });
     vi.useFakeTimers();
@@ -58,6 +59,7 @@ describe("useNflKalshiPrediction", () => {
         useNflKalshiPrediction({
           espnEventId: "401873140",
           kickoff: new Date(kickoffMs).toISOString(),
+          status: "scheduled",
           enabled: true,
         }),
       { wrapper },
@@ -93,5 +95,43 @@ describe("useNflKalshiPrediction", () => {
     });
     await flushPromises();
     expect(fetchNflKalshiPrediction).toHaveBeenCalledTimes(callsAfterKickoff);
+  });
+
+  it("keeps polling after kickoff while the game is live", async () => {
+    vi.setSystemTime(new Date("2026-12-25T02:00:00Z"));
+    renderHook(
+      () =>
+        useNflKalshiPrediction({
+          espnEventId: "401873140",
+          kickoff: "2026-12-25T01:15:00Z",
+          status: "live",
+        }),
+      { wrapper },
+    );
+    await flushPromises();
+    expect(fetchNflKalshiPrediction).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(fetchNflKalshiPrediction.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it("does not poll a final game", async () => {
+    vi.setSystemTime(new Date("2026-12-25T00:00:00Z"));
+    renderHook(
+      () =>
+        useNflKalshiPrediction({
+          espnEventId: "401873140",
+          kickoff: "2026-12-25T01:15:00Z",
+          status: "final",
+        }),
+      { wrapper },
+    );
+    await flushPromises();
+    const calls = fetchNflKalshiPrediction.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(180_000);
+    });
+    expect(fetchNflKalshiPrediction).toHaveBeenCalledTimes(calls);
   });
 });

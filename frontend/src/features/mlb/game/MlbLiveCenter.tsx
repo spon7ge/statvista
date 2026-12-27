@@ -12,7 +12,7 @@ import { MlbGameInfo } from "./MlbGameInfo";
 import { MlbLiveMatchupPanel } from "./MlbLiveMatchupPanel";
 import { MlbPitchZone } from "./MlbPitchZone";
 import { MlbLineTracker } from "./MlbLineTracker";
-import { MlbWinProbability } from "./MlbWinProbability";
+import { MlbKalshiPrediction } from "./MlbKalshiPrediction";
 import type { MlbGameDetailView } from "../lib/types";
 import {
   MLB_GAME_WRAP,
@@ -47,7 +47,7 @@ export function MlbLiveCenter({ detail }: { detail: MlbGameDetailView }) {
           <div data-testid="mlb-summary-side" className={MLB_PREVIEW_COLUMN}>
             <MlbFinalLinescoreCard detail={detail} />
             <MlbFinalTeamStats detail={detail} />
-            <MlbWinProbability detail={detail} compact />
+            <MlbKalshiPrediction detail={detail} />
             <MlbLineTracker detail={detail} />
             <MlbHitChart detail={detail} />
             <MlbGameInfo detail={detail} />

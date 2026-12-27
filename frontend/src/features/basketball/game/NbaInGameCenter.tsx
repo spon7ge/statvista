@@ -14,7 +14,7 @@ import {
 } from "./nbaGameLayout";
 import { useGameTab } from "./stats/GameTabs";
 import { NbaLineTracker } from "./NbaLineTracker";
-import { WinProbabilityPanel } from "./WinProbabilityPanel";
+import { NbaKalshiPrediction } from "./NbaKalshiPrediction";
 
 export function NbaInGameCenter({
   detail,
@@ -69,7 +69,7 @@ export function NbaInGameCenter({
             </div>
             <div data-testid="nba-summary-side" className={NBA_PREVIEW_COLUMN}>
               <NbaQuarterScoreCard detail={detail} />
-              <WinProbabilityPanel detail={detail} />
+              <NbaKalshiPrediction detail={detail} />
               <NbaLineTracker detail={detail} />
               <TopPerformers detail={detail} />
               <NbaTeamStatsCard detail={detail} />

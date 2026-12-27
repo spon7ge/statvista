@@ -11,13 +11,18 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+_REAL_ASYNC_CLIENT = httpx.AsyncClient
+
 from app.domains.nba.game_detail import clear_game_detail_cache, normalize_espn_summary
 from app.domains.nba.kalshi_prediction import (
     append_flat_endpoint,
+    basketball_period_label,
     candle_price,
     canonical_nba_abbrev,
     clear_kalshi_prediction_cache,
     downsample_timeline,
+    espn_game_start_ts,
+    espn_period_markers,
     fetch_kalshi_candles,
     get_kalshi_prediction,
     kalshi_event_parts,
@@ -54,6 +59,15 @@ def test_candle_price_rejects_wide_or_empty_book() -> None:
         "yes_bid": {"close_dollars": "0.00"},
         "yes_ask": {"close_dollars": "1.00"},
     }) is None
+
+
+def test_candle_price_reads_historical_close_fields() -> None:
+    assert candle_price({"price": {"close": "0.38", "previous": "0.37"}}) == 0.38
+    assert candle_price({
+        "price": {"close": None, "previous": None},
+        "yes_bid": {"close": "0.48"},
+        "yes_ask": {"close": "0.52"},
+    }) == 0.50
 
 
 def test_merge_carries_the_missing_side_forward() -> None:
@@ -253,6 +267,54 @@ def live_detail():
     return scheduled_detail().model_copy(update={"status": "live"})
 
 
+LIVE_NOW = datetime(2026, 12, 24, 1, 20, tzinfo=timezone.utc)
+Q1_START = "2026-12-24T00:35:00Z"
+Q2_START = "2026-12-24T01:05:00Z"
+Q1_START_TS = int(datetime(2026, 12, 24, 0, 35, tzinfo=timezone.utc).timestamp())
+Q2_START_TS = int(datetime(2026, 12, 24, 1, 5, tzinfo=timezone.utc).timestamp())
+
+
+def live_summary_payload(*, period: int = 2) -> dict:
+    payload = _scheduled_payload()
+    competition = payload["header"]["competitions"][0]
+    competition["status"] = {
+        "period": period,
+        "displayClock": "6:12",
+        "type": {
+            "state": "in",
+            "completed": False,
+            "name": "STATUS_IN_PROGRESS",
+            "shortDetail": f"Q{period} 6:12",
+            "detail": f"Q{period} 6:12",
+        },
+    }
+    payload["plays"] = [
+        {"id": "1", "period": {"number": 1}, "clock": {"displayValue": "11:40"}, "wallclock": Q1_START, "text": "tip"},
+        {"id": "2", "period": {"number": 2}, "clock": {"displayValue": "11:50"}, "wallclock": Q2_START, "text": "q2"},
+    ]
+    return payload
+
+
+def seed_ingame_candles(kalshi, *, start_ts: int, end_ts: int) -> None:
+    prices = {HOU_TICKER: "0.61", PHI_TICKER: "0.39"}
+    page = kalshi.pages[0]
+    for market in page["body"]["markets"]:
+        ticker = market["market_ticker"]
+        if ticker not in prices:
+            continue
+        ts = start_ts
+        while ts <= end_ts:
+            market["candlesticks"].append(
+                {
+                    "end_period_ts": ts,
+                    "price": {"close_dollars": prices[ticker], "previous_dollars": prices[ticker]},
+                    "yes_bid": {"close_dollars": "0.60"},
+                    "yes_ask": {"close_dollars": "0.62"},
+                }
+            )
+            ts += 60
+
+
 def _candlestick_fixture() -> dict:
     with gzip.open(FIXTURES / "kalshi_nba_houphi_candlesticks.json.gz", "rt") as handle:
         return json.load(handle)
@@ -308,6 +370,8 @@ class _KalshiHttp:
             if self.fail_candles or (start_ts, end_ts) in self.fail_candle_windows:
                 return httpx.Response(500, json={"error": "kalshi down"})
             return httpx.Response(200, json=self._candles_body(query, start_ts, end_ts))
+        if "/historical/" in parsed.path:
+            return httpx.Response(404, json={"error": "not found"})
         if parsed.path.endswith("/markets"):
             if self.fail_markets:
                 return httpx.Response(500, json={"error": "kalshi down"})
@@ -349,7 +413,7 @@ def _mock_prediction_io(monkeypatch: pytest.MonkeyPatch) -> _KalshiHttp:
     kalshi = _KalshiHttp()
     transport = httpx.MockTransport(kalshi.handler)
 
-    class _Client(httpx.AsyncClient):
+    class _Client(_REAL_ASYNC_CLIENT):
         def __init__(self, *args, **kwargs):
             kwargs["transport"] = transport
             super().__init__(*args, **kwargs)
@@ -360,6 +424,10 @@ def _mock_prediction_io(monkeypatch: pytest.MonkeyPatch) -> _KalshiHttp:
     )
     monkeypatch.setattr(
         "app.domains.nba.game_detail.fetch_espn_summary",
+        AsyncMock(return_value=_scheduled_payload()),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
         AsyncMock(return_value=_scheduled_payload()),
     )
     monkeypatch.setattr(
@@ -408,15 +476,340 @@ def test_kalshi_prediction_route_502_when_espn_fails() -> None:
     assert response.headers["cache-control"] == "no-store"
 
 
-def test_live_game_returns_not_pregame() -> None:
-    with patch(
+def test_live_game_returns_ingame_timeline_and_started_period_markers(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(_mock_prediction_io, start_ts=Q1_START_TS, end_ts=int(LIVE_NOW.timestamp()))
+    monkeypatch.setattr(
         "app.domains.nba.kalshi_prediction.get_game_detail",
-        new=AsyncMock(return_value=live_detail()),
-    ):
-        payload = asyncio.run(get_kalshi_prediction("401910179"))
-    assert payload.unavailable_reason == "not_pregame"
-    assert payload.timeline == []
-    assert payload.as_of is None
+        AsyncMock(return_value=live_detail()),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=2)),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason is None
+    assert payload.timeline
+    assert payload.timeline[0].ts >= Q1_START_TS
+    assert [marker.label for marker in payload.period_markers] == ["Q1", "Q2"]
+    assert payload.period_markers[0].start_ts == Q1_START_TS
+    assert payload.period_markers[1].start_ts == Q2_START_TS
+
+
+def test_live_q2_omits_later_period_markers(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(_mock_prediction_io, start_ts=Q1_START_TS, end_ts=int(LIVE_NOW.timestamp()))
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.get_game_detail", AsyncMock(return_value=live_detail()))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=2)),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert "Q3" not in [marker.label for marker in payload.period_markers]
+    assert "Q4" not in [marker.label for marker in payload.period_markers]
+
+
+def test_live_missing_wallclock_returns_timeline_and_empty_markers(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(_mock_prediction_io, start_ts=KICKOFF_TS, end_ts=int(LIVE_NOW.timestamp()))
+    summary = live_summary_payload()
+    for play in summary["plays"]:
+        play.pop("wallclock", None)
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.get_game_detail", AsyncMock(return_value=live_detail()))
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.fetch_espn_summary", AsyncMock(return_value=summary))
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.timeline
+    assert payload.timeline[0].ts >= KICKOFF_TS
+    assert payload.period_markers == []
+
+
+def test_scheduled_prediction_still_freezes_at_kickoff_and_has_empty_markers() -> None:
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason is None
+    assert payload.period_markers == []
+    assert payload.timeline[-1].ts <= KICKOFF_TS
+
+
+def test_final_game_matches_closed_markets(monkeypatch: pytest.MonkeyPatch, _mock_prediction_io) -> None:
+    closed = _markets_fixture()
+    def handler(request: httpx.Request) -> httpx.Response:
+        parsed = urlparse(str(request.url))
+        query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
+        if "/historical/" in parsed.path:
+            return httpx.Response(200, json={"markets": []})
+        if parsed.path.endswith("/markets"):
+            if query.get("event_ticker") == "KXNBAGAME-26DEC23HOUPHI":
+                return httpx.Response(200, json=closed)
+            if query.get("status") == "open":
+                return httpx.Response(200, json={"markets": []})
+            return httpx.Response(200, json={"markets": []})
+        return _mock_prediction_io.handler(request)
+
+    transport = httpx.MockTransport(handler)
+
+    class _Client(_REAL_ASYNC_CLIENT):
+        def __init__(self, *args, **kwargs):
+            kwargs["transport"] = transport
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.httpx.AsyncClient", _Client)
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=Q1_START_TS,
+        end_ts=int(datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc).timestamp()),
+    )
+    final = live_detail().model_copy(update={"status": "final"})
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.get_game_detail", AsyncMock(return_value=final))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=4)),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now",
+        lambda: datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc),
+    )
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason is None
+    assert payload.timeline
+
+
+def test_live_request_does_not_join_inflight_pregame_refresh(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(_mock_prediction_io, start_ts=Q1_START_TS, end_ts=int(LIVE_NOW.timestamp()))
+    started = asyncio.Event()
+    release = asyncio.Event()
+    status = {"value": "scheduled"}
+
+    async def detail_for(_espn_event_id: str):
+        if status["value"] == "live":
+            return live_detail()
+        return scheduled_detail()
+
+    async def gated_candles(*args, **kwargs):
+        if not release.is_set() and status["value"] == "scheduled":
+            started.set()
+            await release.wait()
+        return await fetch_kalshi_candles(*args, **kwargs)
+
+    async def run_race():
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction.get_game_detail",
+            detail_for,
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+            AsyncMock(return_value=live_summary_payload(period=2)),
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction.fetch_kalshi_candles",
+            gated_candles,
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction._utc_now",
+            lambda: LIVE_NOW if status["value"] == "live" else FIXTURE_NOW,
+        )
+        scheduled_task = asyncio.create_task(get_kalshi_prediction(EVENT_ID))
+        await started.wait()
+        status["value"] = "live"
+        live_payload = await asyncio.wait_for(get_kalshi_prediction(EVENT_ID), timeout=1)
+        release.set()
+        scheduled_payload = await scheduled_task
+        return live_payload, scheduled_payload
+
+    live_payload, scheduled_payload = asyncio.run(run_race())
+    assert live_payload.unavailable_reason is None
+    assert live_payload.timeline
+    assert live_payload.timeline[0].ts >= Q1_START_TS
+    assert live_payload.period_markers
+    assert scheduled_payload.timeline[-1].ts <= KICKOFF_TS
+
+
+def test_halftime_uses_ingame_kalshi_path(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(_mock_prediction_io, start_ts=Q1_START_TS, end_ts=int(LIVE_NOW.timestamp()))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail().model_copy(update={"status": "halftime"})),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=2)),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason is None
+    assert payload.timeline
+    assert payload.timeline[0].ts >= Q1_START_TS
+    assert [marker.label for marker in payload.period_markers] == ["Q1", "Q2"]
+
+
+def test_live_success_is_cached_for_sixty_seconds(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(_mock_prediction_io, start_ts=Q1_START_TS, end_ts=int(LIVE_NOW.timestamp()) + 120)
+    now = {"value": LIVE_NOW}
+    candle_calls = {"n": 0}
+
+    async def counted_candles(*args, **kwargs):
+        candle_calls["n"] += 1
+        return await fetch_kalshi_candles(*args, **kwargs)
+
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_kalshi_candles",
+        counted_candles,
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail()),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=2)),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: now["value"])
+    first = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert first.unavailable_reason is None
+    first_calls = candle_calls["n"]
+    now["value"] = LIVE_NOW + timedelta(seconds=30)
+    second = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert second.timeline == first.timeline
+    assert candle_calls["n"] == first_calls
+    now["value"] = LIVE_NOW + timedelta(seconds=61)
+    third = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert third.unavailable_reason is None
+    assert candle_calls["n"] > first_calls
+
+
+def test_status_change_from_scheduled_to_live_evicts_pregame_cache(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    scheduled = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert scheduled.unavailable_reason is None
+    assert scheduled.timeline[-1].ts <= KICKOFF_TS
+    seed_ingame_candles(_mock_prediction_io, start_ts=Q1_START_TS, end_ts=int(LIVE_NOW.timestamp()))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail()),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=2)),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    live = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert live.unavailable_reason is None
+    assert live.timeline
+    assert live.timeline[0].ts >= Q1_START_TS
+    assert live.timeline != scheduled.timeline
+
+
+def test_final_game_falls_back_to_settled_markets(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    settled = _markets_fixture()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        parsed = urlparse(str(request.url))
+        query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
+        if "/historical/" in parsed.path:
+            return httpx.Response(200, json={"markets": []})
+        if parsed.path.endswith("/markets"):
+            if query.get("status") == "settled":
+                return httpx.Response(429, json={"error": "too many requests"})
+            if query.get("status") in {"open", "closed"}:
+                return httpx.Response(200, json={"markets": []})
+            if query.get("event_ticker") == "KXNBAGAME-26DEC23HOUPHI":
+                return httpx.Response(200, json=settled)
+            return httpx.Response(200, json={"markets": []})
+        return _mock_prediction_io.handler(request)
+
+    transport = httpx.MockTransport(handler)
+
+    class _Client(_REAL_ASYNC_CLIENT):
+        def __init__(self, *args, **kwargs):
+            kwargs["transport"] = transport
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.httpx.AsyncClient", _Client)
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=Q1_START_TS,
+        end_ts=int(datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc).timestamp()),
+    )
+    final = live_detail().model_copy(update={"status": "final"})
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.get_game_detail", AsyncMock(return_value=final))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=4)),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now",
+        lambda: datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc),
+    )
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason is None
+    assert payload.timeline
+
+
+def test_live_espn_summary_failure_propagates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail()),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(side_effect=RuntimeError("espn down")),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    with pytest.raises(RuntimeError, match="espn down"):
+        asyncio.run(get_kalshi_prediction(EVENT_ID))
+    response = client.get(f"/api/nba/games/{EVENT_ID}/kalshi-prediction")
+    assert response.status_code == 502
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_live_kalshi_timeout_does_not_include_espn_summary(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(_mock_prediction_io, start_ts=Q1_START_TS, end_ts=int(LIVE_NOW.timestamp()))
+
+    async def slow_summary(_espn_event_id: str) -> dict:
+        await asyncio.sleep(0.35)
+        return live_summary_payload(period=2)
+
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.KALSHI_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail()),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        slow_summary,
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason is None
+    assert payload.timeline
+    assert payload.timeline[0].ts >= Q1_START_TS
 
 
 def test_failed_refresh_returns_last_success() -> None:
@@ -652,7 +1045,7 @@ def test_unavailable_reasons_are_logged_separately(
     caplog.set_level(logging.INFO)
     with patch(
         "app.domains.nba.kalshi_prediction.get_game_detail",
-        new=AsyncMock(return_value=live_detail()),
+        new=AsyncMock(return_value=live_detail().model_copy(update={"status": "postponed"})),
     ):
         asyncio.run(get_kalshi_prediction(EVENT_ID))
     clear_kalshi_prediction_cache()
@@ -671,3 +1064,442 @@ def test_unavailable_reasons_are_logged_separately(
     assert "no_market" in messages
     assert "no_prices" in messages
     assert "kalshi_error" in messages
+
+
+def test_basketball_period_label_uses_quarters_then_overtime() -> None:
+    assert basketball_period_label(1) == "Q1"
+    assert basketball_period_label(4) == "Q4"
+    assert basketball_period_label(5) == "OT"
+    assert basketball_period_label(6) == "OT2"
+
+
+def test_espn_period_markers_use_first_wallclock_of_each_started_period() -> None:
+    payload = {
+        "plays": [
+            {"period": {"number": 1}, "wallclock": "2026-12-24T00:35:00Z"},
+            {"period": {"number": 1}, "wallclock": "2026-12-24T00:36:00Z"},
+            {"period": {"number": 2}, "wallclock": "2026-12-24T01:05:00Z"},
+        ]
+    }
+    assert espn_period_markers(payload) == [
+        {"label": "Q1", "start_ts": int(datetime(2026, 12, 24, 0, 35, tzinfo=timezone.utc).timestamp())},
+        {"label": "Q2", "start_ts": int(datetime(2026, 12, 24, 1, 5, tzinfo=timezone.utc).timestamp())},
+    ]
+
+
+def test_espn_period_markers_empty_without_wallclock() -> None:
+    payload = {"plays": [{"period": {"number": 1}, "clock": {"displayValue": "11:40"}}]}
+    assert espn_period_markers(payload) == []
+
+
+def test_espn_game_start_falls_back_to_kickoff() -> None:
+    assert espn_game_start_ts({"plays": []}, KICKOFF_TS) == KICKOFF_TS
+
+
+def test_empty_payload_includes_period_markers() -> None:
+    from app.domains.nba.kalshi_prediction import _empty_payload
+    payload = _empty_payload(scheduled_detail(), reason="no_market")
+    assert payload.period_markers == []
+
+
+def test_final_game_uses_historical_markets_and_candles(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    historical = _markets_fixture()
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        parsed = urlparse(str(request.url))
+        query = {key: values[-1] for key, values in parse_qs(parsed.query).items()}
+        if parsed.path.endswith("/historical/markets"):
+            if query.get("event_ticker") == "KXNBAGAME-26DEC23HOUPHI":
+                return httpx.Response(200, json=historical)
+            return httpx.Response(200, json={"markets": []})
+        if "/historical/markets/" in parsed.path and parsed.path.endswith("/candlesticks"):
+            ticker = parsed.path.split("/historical/markets/")[-1].split("/")[0]
+            start_ts = int(query["start_ts"])
+            end_ts = int(query["end_ts"])
+            body = _mock_prediction_io._candles_body(
+                {"market_tickers": ticker},
+                start_ts,
+                end_ts,
+            )
+            candles = body["markets"][0]["candlesticks"] if body["markets"] else []
+            return httpx.Response(200, json={"ticker": ticker, "candlesticks": candles})
+        if parsed.path.endswith("/markets"):
+            return httpx.Response(200, json={"markets": []})
+        if parsed.path.endswith("/markets/candlesticks"):
+            return httpx.Response(200, json={"markets": []})
+        return _mock_prediction_io.handler(request)
+
+    transport = httpx.MockTransport(handler)
+
+    class _Client(_REAL_ASYNC_CLIENT):
+        def __init__(self, *args, **kwargs):
+            kwargs["transport"] = transport
+            super().__init__(*args, **kwargs)
+
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.httpx.AsyncClient", _Client)
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=Q1_START_TS,
+        end_ts=int(datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc).timestamp()),
+    )
+    final = live_detail().model_copy(update={"status": "final"})
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.get_game_detail", AsyncMock(return_value=final))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=4)),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now",
+        lambda: datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc),
+    )
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason is None
+    assert payload.timeline
+    assert payload.period_markers
+
+
+def test_late_pregame_refresh_does_not_replace_live_cache(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=KICKOFF_TS - 15 * 60,
+        end_ts=int(LIVE_NOW.timestamp()),
+    )
+    started = asyncio.Event()
+    release = asyncio.Event()
+    status = {"value": "scheduled"}
+
+    async def detail_for(_espn_event_id: str):
+        if status["value"] == "live":
+            return live_detail()
+        return scheduled_detail()
+
+    from app.domains.nba.kalshi_prediction import _load_kalshi_prediction
+
+    async def gated_load(detail):
+        if detail.status == "scheduled" and not release.is_set():
+            started.set()
+            await release.wait()
+        return await _load_kalshi_prediction(detail)
+
+    async def run_race():
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction.get_game_detail",
+            detail_for,
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+            AsyncMock(return_value=live_summary_payload(period=2)),
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction._load_kalshi_prediction",
+            gated_load,
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction._utc_now",
+            lambda: LIVE_NOW if status["value"] == "live" else FIXTURE_NOW,
+        )
+        scheduled_task = asyncio.create_task(get_kalshi_prediction(EVENT_ID))
+        await started.wait()
+        status["value"] = "live"
+        live_payload = await asyncio.wait_for(get_kalshi_prediction(EVENT_ID), timeout=1)
+        release.set()
+        scheduled_payload = await scheduled_task
+        _mock_prediction_io.fail_candles = True
+        cached_live = await get_kalshi_prediction(EVENT_ID)
+        return live_payload, scheduled_payload, cached_live
+
+    live_payload, scheduled_payload, cached_live = asyncio.run(run_race())
+    assert live_payload.unavailable_reason is None
+    assert live_payload.timeline
+    assert live_payload.timeline[0].ts >= Q1_START_TS
+    assert live_payload.period_markers
+    assert scheduled_payload.timeline[-1].ts <= KICKOFF_TS
+    assert cached_live.unavailable_reason is None
+    assert cached_live.timeline == live_payload.timeline
+    assert cached_live.period_markers == live_payload.period_markers
+    assert cached_live.timeline[0].ts >= Q1_START_TS
+
+
+def test_scheduled_write_during_live_espn_fetch_is_not_served_as_live(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=KICKOFF_TS - 15 * 60,
+        end_ts=int(LIVE_NOW.timestamp()),
+    )
+    scheduled_started = asyncio.Event()
+    scheduled_release = asyncio.Event()
+    espn_started = asyncio.Event()
+    espn_release = asyncio.Event()
+    status = {"value": "scheduled"}
+
+    async def detail_for(_espn_event_id: str):
+        if status["value"] == "live":
+            return live_detail()
+        return scheduled_detail()
+
+    from app.domains.nba.kalshi_prediction import _load_kalshi_prediction
+
+    async def gated_load(detail):
+        if detail.status == "scheduled" and not scheduled_release.is_set():
+            scheduled_started.set()
+            await scheduled_release.wait()
+        return await _load_kalshi_prediction(detail)
+
+    async def gated_summary(_espn_event_id: str) -> dict:
+        espn_started.set()
+        await espn_release.wait()
+        return live_summary_payload(period=2)
+
+    async def run_race():
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction.get_game_detail",
+            detail_for,
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+            gated_summary,
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction._load_kalshi_prediction",
+            gated_load,
+        )
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction._utc_now",
+            lambda: LIVE_NOW if status["value"] == "live" else FIXTURE_NOW,
+        )
+        scheduled_task = asyncio.create_task(get_kalshi_prediction(EVENT_ID))
+        await scheduled_started.wait()
+        status["value"] = "live"
+        live_task = asyncio.create_task(get_kalshi_prediction(EVENT_ID))
+        await espn_started.wait()
+        scheduled_release.set()
+        scheduled_payload = await scheduled_task
+        _mock_prediction_io.fail_candles = True
+        espn_release.set()
+        live_payload = await live_task
+        _mock_prediction_io.fail_candles = False
+        monkeypatch.setattr(
+            "app.domains.nba.kalshi_prediction._utc_now",
+            lambda: LIVE_NOW + timedelta(seconds=16),
+        )
+        recovered_live = await get_kalshi_prediction(EVENT_ID)
+        return scheduled_payload, live_payload, recovered_live
+
+    scheduled_payload, live_payload, recovered_live = asyncio.run(run_race())
+    assert scheduled_payload.timeline
+    assert scheduled_payload.timeline[-1].ts <= KICKOFF_TS
+    assert live_payload.unavailable_reason == "kalshi_error" or (
+        live_payload.timeline and live_payload.timeline[0].ts >= Q1_START_TS
+    )
+    assert not (
+        live_payload.unavailable_reason is None
+        and live_payload.timeline
+        and live_payload.timeline[-1].ts <= KICKOFF_TS
+    )
+    assert recovered_live.unavailable_reason is None
+    assert recovered_live.timeline
+    assert recovered_live.timeline[0].ts >= Q1_START_TS
+    assert recovered_live.period_markers
+
+
+def test_live_q1_marker_survives_when_first_candle_is_next_minute(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    q1_start = datetime(2026, 12, 24, 0, 35, 17, tzinfo=timezone.utc)
+    first_candle = int(datetime(2026, 12, 24, 0, 36, tzinfo=timezone.utc).timestamp())
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=first_candle,
+        end_ts=int(LIVE_NOW.timestamp()),
+    )
+    summary = live_summary_payload(period=2)
+    summary["plays"][0]["wallclock"] = q1_start.strftime("%Y-%m-%dT%H:%M:%SZ")
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail()),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=summary),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.timeline
+    assert payload.timeline[0].ts == first_candle
+    assert payload.period_markers
+    assert payload.period_markers[0].label == "Q1"
+    assert payload.period_markers[0].start_ts == int(q1_start.timestamp())
+
+
+def test_final_candle_fetch_caps_at_thirty_six_hours(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    # Archived final: now is well past a next-day resumption, so the fetch must
+    # stop at the 36-hour bound rather than walking through the current timestamp.
+    final_now = datetime(2026, 12, 26, 16, 0, tzinfo=timezone.utc)
+    cap_ts = Q1_START_TS + 36 * 60 * 60
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=Q1_START_TS,
+        end_ts=cap_ts,
+    )
+    final = live_detail().model_copy(update={"status": "final"})
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.get_game_detail", AsyncMock(return_value=final))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=4)),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: final_now)
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason is None
+    assert payload.timeline
+    assert _mock_prediction_io.candle_requests
+    max_end = max(int(request["end_ts"]) for request in _mock_prediction_io.candle_requests)
+    assert max_end <= cap_ts
+    assert max_end > Q1_START_TS + 12 * 60 * 60
+    assert max_end < int(final_now.timestamp())
+
+
+def test_final_historical_candlestick_404_returns_no_prices(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    _mock_prediction_io.empty_candles = True
+    final = live_detail().model_copy(update={"status": "final"})
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.get_game_detail", AsyncMock(return_value=final))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=4)),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now",
+        lambda: datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc),
+    )
+    payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert payload.unavailable_reason == "no_prices"
+    assert payload.timeline == []
+
+
+def test_final_historical_candlestick_404_keeps_cached_success(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=Q1_START_TS,
+        end_ts=int(datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc).timestamp()),
+    )
+    final = live_detail().model_copy(update={"status": "final"})
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.get_game_detail", AsyncMock(return_value=final))
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=4)),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now",
+        lambda: datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc),
+    )
+    first = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert first.unavailable_reason is None
+    assert first.timeline
+    _mock_prediction_io.empty_candles = True
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now",
+        lambda: datetime(2026, 12, 24, 3, 26, tzinfo=timezone.utc),
+    )
+    second = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert second.unavailable_reason is None
+    assert second.timeline == first.timeline
+    assert second.as_of == first.as_of
+
+
+def test_failed_halftime_fetch_keeps_live_chart(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(_mock_prediction_io, start_ts=Q1_START_TS, end_ts=int(LIVE_NOW.timestamp()) + 120)
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail()),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=2)),
+    )
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction._utc_now", lambda: LIVE_NOW)
+    live = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert live.unavailable_reason is None
+    assert live.timeline
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail().model_copy(update={"status": "halftime"})),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now",
+        lambda: LIVE_NOW + timedelta(seconds=61),
+    )
+    _mock_prediction_io.fail_candles = True
+    halftime = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert halftime.unavailable_reason is None
+    assert halftime.timeline == live.timeline
+    assert halftime.as_of == live.as_of
+
+
+def test_final_kalshi_path_can_exceed_live_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+    _mock_prediction_io: _KalshiHttp,
+) -> None:
+    seed_ingame_candles(
+        _mock_prediction_io,
+        start_ts=Q1_START_TS,
+        end_ts=int(datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc).timestamp()),
+    )
+
+    from app.domains.nba import kalshi_prediction as nba_kalshi
+
+    original_fetch = nba_kalshi.fetch_kalshi_markets
+
+    async def slow_markets(*args, **kwargs):
+        await asyncio.sleep(0.35)
+        return await original_fetch(*args, **kwargs)
+
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.KALSHI_TIMEOUT_SECONDS", 0.2)
+    monkeypatch.setattr("app.domains.nba.kalshi_prediction.KALSHI_FINAL_TIMEOUT_SECONDS", 1.0)
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_kalshi_markets",
+        slow_markets,
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.fetch_espn_summary",
+        AsyncMock(return_value=live_summary_payload(period=4)),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now",
+        lambda: datetime(2026, 12, 24, 3, 10, tzinfo=timezone.utc),
+    )
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail()),
+    )
+    live_payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert live_payload.unavailable_reason == "kalshi_error"
+
+    clear_kalshi_prediction_cache()
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction.get_game_detail",
+        AsyncMock(return_value=live_detail().model_copy(update={"status": "final"})),
+    )
+    final_payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert final_payload.unavailable_reason is None
+    assert final_payload.timeline

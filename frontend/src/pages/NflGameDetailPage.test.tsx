@@ -64,6 +64,26 @@ function apiPayload() {
   };
 }
 
+function kalshiPredictionPayload() {
+  return {
+    espn_event_id: "401873139",
+    source_label: "Kalshi",
+    kickoff: "2026-12-22T18:00:00Z",
+    as_of: "2026-12-22T20:12:00Z",
+    away_win_pct: 61,
+    home_win_pct: 39,
+    timeline: [
+      { ts: 1766426400, away_win_pct: 55, home_win_pct: 45 },
+      { ts: 1766428200, away_win_pct: 61, home_win_pct: 39 },
+    ],
+    unavailable_reason: null,
+    period_markers: [
+      { label: "Q1", start_ts: 1766426400 },
+      { label: "Q2", start_ts: 1766427300 },
+    ],
+  };
+}
+
 function renderGameDetail(espnEventId: string) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -92,9 +112,17 @@ describe("NflGameDetailPage", () => {
   });
 
   it("renders the NFL live header and Summary/Boxscore tabs", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => apiPayload(),
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => kalshiPredictionPayload(),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => apiPayload(),
+      };
     });
 
     renderGameDetail("401873139");
@@ -141,6 +169,7 @@ describe("NflGameDetailPage", () => {
               { ts: 1766003600, away_win_pct: 74, home_win_pct: 26 },
             ],
             unavailable_reason: null,
+            period_markers: [],
           }),
         };
       }
@@ -184,15 +213,23 @@ describe("NflGameDetailPage", () => {
   });
 
   it("routes final NFL games to NflFinalCenter", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        ...apiPayload(),
-        status: "final",
-        status_label: "Final",
-        away: { ...apiPayload().away, score: 23 },
-        home: { ...apiPayload().home, score: 20 },
-      }),
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => kalshiPredictionPayload(),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          ...apiPayload(),
+          status: "final",
+          status_label: "Final",
+          away: { ...apiPayload().away, score: 23 },
+          home: { ...apiPayload().home, score: 20 },
+        }),
+      };
     });
 
     renderGameDetail("401873139");
@@ -219,28 +256,36 @@ describe("NflGameDetailPage", () => {
 
   it("links live box-score and top-performer names to the NFL profile", async () => {
     const user = userEvent.setup();
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        ...apiPayload(),
-        box_score: {
-          away: [
-            {
-              name: "passing",
-              columns: ["C/ATT", "YDS"],
-              athletes: [
-                {
-                  name: "Tommy DeVito",
-                  espn_athlete_id: "1",
-                  headshot_url: null,
-                  stats: ["11/17", "130"],
-                },
-              ],
-            },
-          ],
-          home: [],
-        },
-      }),
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => kalshiPredictionPayload(),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          ...apiPayload(),
+          box_score: {
+            away: [
+              {
+                name: "passing",
+                columns: ["C/ATT", "YDS"],
+                athletes: [
+                  {
+                    name: "Tommy DeVito",
+                    espn_athlete_id: "1",
+                    headshot_url: null,
+                    stats: ["11/17", "130"],
+                  },
+                ],
+              },
+            ],
+            home: [],
+          },
+        }),
+      };
     });
 
     renderGameDetail("401873139");
@@ -284,6 +329,7 @@ describe("NflGameDetailPage", () => {
             home_win_pct: 26,
             timeline: [],
             unavailable_reason: null,
+            period_markers: [],
           }),
         };
       }

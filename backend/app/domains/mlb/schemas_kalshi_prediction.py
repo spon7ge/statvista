@@ -19,6 +19,13 @@ class MlbKalshiPredictionPoint(BaseModel):
     home_win_pct: float
 
 
+class MlbKalshiPeriodMarker(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    label: str
+    start_ts: int
+
+
 class MlbKalshiPrediction(BaseModel):
     model_config = _RESPONSE_CONFIG
 
@@ -29,4 +36,5 @@ class MlbKalshiPrediction(BaseModel):
     away_win_pct: float | None = None
     home_win_pct: float | None = None
     timeline: list[MlbKalshiPredictionPoint]
+    period_markers: list[MlbKalshiPeriodMarker] = []
     unavailable_reason: UnavailableReason | None = None

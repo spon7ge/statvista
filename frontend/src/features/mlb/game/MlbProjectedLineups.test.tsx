@@ -20,6 +20,7 @@ vi.mock("@/shared/lib/api", async (importOriginal) => {
       away_win_pct: null,
       home_win_pct: null,
       timeline: [],
+      period_markers: [],
       unavailable_reason: "no_market",
     }),
   };

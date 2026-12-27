@@ -2845,6 +2845,24 @@
         "title": "MlbInjury",
         "type": "object"
       },
+      "MlbKalshiPeriodMarker": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "start_ts": {
+            "title": "Start Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "start_ts"
+        ],
+        "title": "MlbKalshiPeriodMarker",
+        "type": "object"
+      },
       "MlbKalshiPrediction": {
         "properties": {
           "as_of": {
@@ -2895,6 +2913,14 @@
             "title": "Mlb Game Pk",
             "type": "string"
           },
+          "period_markers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MlbKalshiPeriodMarker"
+            },
+            "title": "Period Markers",
+            "type": "array"
+          },
           "source_label": {
             "title": "Source Label",
             "type": "string"
@@ -2932,6 +2958,7 @@
           "away_win_pct",
           "home_win_pct",
           "timeline",
+          "period_markers",
           "unavailable_reason"
         ],
         "title": "MlbKalshiPrediction",
@@ -7131,6 +7158,24 @@
         "title": "NbaGameLeaders",
         "type": "object"
       },
+      "NbaKalshiPeriodMarker": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "start_ts": {
+            "title": "Start Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "start_ts"
+        ],
+        "title": "NbaKalshiPeriodMarker",
+        "type": "object"
+      },
       "NbaKalshiPrediction": {
         "properties": {
           "as_of": {
@@ -7181,6 +7226,14 @@
             ],
             "title": "Kickoff"
           },
+          "period_markers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NbaKalshiPeriodMarker"
+            },
+            "title": "Period Markers",
+            "type": "array"
+          },
           "source_label": {
             "title": "Source Label",
             "type": "string"
@@ -7218,6 +7271,7 @@
           "away_win_pct",
           "home_win_pct",
           "timeline",
+          "period_markers",
           "unavailable_reason"
         ],
         "title": "NbaKalshiPrediction",
@@ -10230,6 +10284,24 @@
         "title": "NflGameLeaders",
         "type": "object"
       },
+      "NflKalshiPeriodMarker": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "start_ts": {
+            "title": "Start Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "start_ts"
+        ],
+        "title": "NflKalshiPeriodMarker",
+        "type": "object"
+      },
       "NflKalshiPrediction": {
         "properties": {
           "as_of": {
@@ -10280,6 +10352,14 @@
             ],
             "title": "Kickoff"
           },
+          "period_markers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NflKalshiPeriodMarker"
+            },
+            "title": "Period Markers",
+            "type": "array"
+          },
           "source_label": {
             "title": "Source Label",
             "type": "string"
@@ -10317,6 +10397,7 @@
           "away_win_pct",
           "home_win_pct",
           "timeline",
+          "period_markers",
           "unavailable_reason"
         ],
         "title": "NflKalshiPrediction",
@@ -17873,6 +17954,24 @@
         "title": "WnbaGamePropsResponse",
         "type": "object"
       },
+      "WnbaKalshiPeriodMarker": {
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "start_ts": {
+            "title": "Start Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "start_ts"
+        ],
+        "title": "WnbaKalshiPeriodMarker",
+        "type": "object"
+      },
       "WnbaKalshiPrediction": {
         "properties": {
           "as_of": {
@@ -17923,6 +18022,14 @@
             ],
             "title": "Kickoff"
           },
+          "period_markers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/WnbaKalshiPeriodMarker"
+            },
+            "title": "Period Markers",
+            "type": "array"
+          },
           "source_label": {
             "title": "Source Label",
             "type": "string"
@@ -17960,6 +18067,7 @@
           "away_win_pct",
           "home_win_pct",
           "timeline",
+          "period_markers",
           "unavailable_reason"
         ],
         "title": "WnbaKalshiPrediction",

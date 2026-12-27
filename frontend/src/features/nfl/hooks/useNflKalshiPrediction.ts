@@ -18,10 +18,12 @@ function beforeKickoff(
 export function useNflKalshiPrediction({
   espnEventId,
   kickoff,
+  status = "scheduled",
   enabled = true,
 }: {
   espnEventId: string;
   kickoff: string | null | undefined;
+  status?: "scheduled" | "live" | "halftime" | "final";
   enabled?: boolean;
 }) {
   const [visible, setVisible] = useState(
@@ -58,14 +60,20 @@ export function useNflKalshiPrediction({
     };
   }, [kickoff]);
 
+  const live = status === "live" || status === "halftime";
+  const seriesStatus = live ? "live" : status;
   return useQuery({
-    queryKey: ["nfl", "kalshi-prediction", espnEventId],
+    queryKey: ["nfl", "kalshi-prediction", espnEventId, seriesStatus],
     queryFn: () => fetchNflKalshiPrediction(espnEventId),
     enabled: Boolean(espnEventId) && enabled,
-    refetchInterval: () =>
-      Boolean(enabled) && visible && beforeKickoff(kickoff, Date.now())
-        ? REFETCH_MS
-        : false,
+    refetchInterval: () => {
+      if (!enabled || !visible) return false;
+      if (live) return REFETCH_MS;
+      if (status === "scheduled" && beforeKickoff(kickoff, Date.now())) {
+        return REFETCH_MS;
+      }
+      return false;
+    },
     refetchIntervalInBackground: false,
   });
 }

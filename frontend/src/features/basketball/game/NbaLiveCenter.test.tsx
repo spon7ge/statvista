@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -7,7 +7,40 @@ import { buildGameDetailFixture } from "../lib/testFixtures";
 import { NbaFinalCenter } from "./NbaFinalCenter";
 import { NbaLiveCenter } from "./NbaLiveCenter";
 
+const fetchNbaKalshiPrediction = vi.fn();
+
+vi.mock("@/shared/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/lib/api")>();
+  return {
+    ...actual,
+    fetchNbaKalshiPrediction: (...args: unknown[]) =>
+      fetchNbaKalshiPrediction(...args),
+  };
+});
+
 describe("NbaLiveCenter", () => {
+  beforeEach(() => {
+    fetchNbaKalshiPrediction.mockReset();
+    fetchNbaKalshiPrediction.mockResolvedValue({
+      espn_event_id: "401749001",
+      source_label: "Kalshi",
+      kickoff: "2026-12-24T00:30:00Z",
+      as_of: "2026-12-24T01:12:00Z",
+      away_win_pct: 61,
+      home_win_pct: 39,
+      timeline: [
+        { ts: 1766534400, away_win_pct: 55, home_win_pct: 45 },
+        { ts: 1766536200, away_win_pct: 61, home_win_pct: 39 },
+      ],
+      unavailable_reason: null,
+      period_markers: [
+        { label: "Q1", start_ts: 1766534400 },
+        { label: "Q2", start_ts: 1766535300 },
+        { label: "Q3", start_ts: 1766536200 },
+      ],
+    });
+  });
+
   it("renders the NBA in-game shell and broadcast header", () => {
     const detail = buildGameDetailFixture({ league: "nba", status: "live" });
 
@@ -116,13 +149,15 @@ describe("NbaLiveCenter", () => {
       const shotChart = within(main).getByTestId("wnba-shot-chart");
       const playFeed = within(main).getByTestId("nba-play-feed");
       const quarter = within(side).getByTestId("nba-quarter-score-card");
-      const winProb = within(side).getByTestId("wnba-game-flow");
+      const winProb = within(side).getByTestId("nba-kalshi-prediction");
       const tracker = within(side).getByTestId("nba-line-tracker");
       const performers = within(side).getByRole("heading", {
         name: "Top Performers",
       });
       const teamStats = within(side).getByTestId("nba-team-stats-card");
       const gameInfo = within(side).getByTestId("nba-game-info");
+      expect(within(side).queryByTestId("wnba-game-flow")).not.toBeInTheDocument();
+      expect(within(side).getByRole("heading", { name: "Predictions" })).toBeInTheDocument();
       expect(side.firstElementChild).toBe(quarter);
       expect(within(boards).getByTestId("nba-top-performer-card-pts")).toHaveTextContent(
         "Curry",

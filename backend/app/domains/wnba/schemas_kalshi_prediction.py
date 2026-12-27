@@ -19,6 +19,13 @@ class WnbaKalshiPredictionPoint(BaseModel):
     home_win_pct: float
 
 
+class WnbaKalshiPeriodMarker(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    label: str
+    start_ts: int
+
+
 class WnbaKalshiPrediction(BaseModel):
     model_config = _RESPONSE_CONFIG
 
@@ -29,4 +36,5 @@ class WnbaKalshiPrediction(BaseModel):
     away_win_pct: float | None = None
     home_win_pct: float | None = None
     timeline: list[WnbaKalshiPredictionPoint]
+    period_markers: list[WnbaKalshiPeriodMarker] = []
     unavailable_reason: UnavailableReason | None = None

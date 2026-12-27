@@ -1678,6 +1678,13 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** MlbKalshiPeriodMarker */
+        MlbKalshiPeriodMarker: {
+            /** Label */
+            label: string;
+            /** Start Ts */
+            start_ts: number;
+        };
         /** MlbKalshiPrediction */
         MlbKalshiPrediction: {
             /** As Of */
@@ -1690,6 +1697,11 @@ export interface components {
             kickoff: string | null;
             /** Mlb Game Pk */
             mlb_game_pk: string;
+            /**
+             * Period Markers
+             * @default []
+             */
+            period_markers: components["schemas"]["MlbKalshiPeriodMarker"][];
             /** Source Label */
             source_label: string;
             /** Timeline */
@@ -2679,6 +2691,13 @@ export interface components {
             /** Leaders */
             leaders: components["schemas"]["NbaGameLeaderCard"][];
         };
+        /** NbaKalshiPeriodMarker */
+        NbaKalshiPeriodMarker: {
+            /** Label */
+            label: string;
+            /** Start Ts */
+            start_ts: number;
+        };
         /** NbaKalshiPrediction */
         NbaKalshiPrediction: {
             /** As Of */
@@ -2691,6 +2710,11 @@ export interface components {
             home_win_pct: number | null;
             /** Kickoff */
             kickoff: string | null;
+            /**
+             * Period Markers
+             * @default []
+             */
+            period_markers: components["schemas"]["NbaKalshiPeriodMarker"][];
             /** Source Label */
             source_label: string;
             /** Timeline */
@@ -3399,6 +3423,13 @@ export interface components {
             /** Leaders */
             leaders: components["schemas"]["NflGameLeaderCard"][];
         };
+        /** NflKalshiPeriodMarker */
+        NflKalshiPeriodMarker: {
+            /** Label */
+            label: string;
+            /** Start Ts */
+            start_ts: number;
+        };
         /** NflKalshiPrediction */
         NflKalshiPrediction: {
             /** As Of */
@@ -3411,6 +3442,11 @@ export interface components {
             home_win_pct: number | null;
             /** Kickoff */
             kickoff: string | null;
+            /**
+             * Period Markers
+             * @default []
+             */
+            period_markers: components["schemas"]["NflKalshiPeriodMarker"][];
             /** Source Label */
             source_label: string;
             /** Timeline */
@@ -4956,6 +4992,13 @@ export interface components {
             /** Home Abbrev */
             home_abbrev: string;
         };
+        /** WnbaKalshiPeriodMarker */
+        WnbaKalshiPeriodMarker: {
+            /** Label */
+            label: string;
+            /** Start Ts */
+            start_ts: number;
+        };
         /** WnbaKalshiPrediction */
         WnbaKalshiPrediction: {
             /** As Of */
@@ -4968,6 +5011,11 @@ export interface components {
             home_win_pct: number | null;
             /** Kickoff */
             kickoff: string | null;
+            /**
+             * Period Markers
+             * @default []
+             */
+            period_markers: components["schemas"]["WnbaKalshiPeriodMarker"][];
             /** Source Label */
             source_label: string;
             /** Timeline */

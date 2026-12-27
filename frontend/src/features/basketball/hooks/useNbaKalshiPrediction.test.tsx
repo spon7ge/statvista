@@ -39,6 +39,7 @@ describe("useNbaKalshiPrediction", () => {
       away_win_pct: 74,
       home_win_pct: 26,
       timeline: [{ ts: 1766000000, away_win_pct: 74, home_win_pct: 26 }],
+      period_markers: [],
       unavailable_reason: null,
     });
     vi.useFakeTimers();
@@ -58,6 +59,7 @@ describe("useNbaKalshiPrediction", () => {
         useNbaKalshiPrediction({
           espnEventId: "401910179",
           kickoff: new Date(kickoffMs).toISOString(),
+          status: "scheduled",
           enabled: true,
         }),
       { wrapper },
@@ -93,5 +95,43 @@ describe("useNbaKalshiPrediction", () => {
     });
     await flushPromises();
     expect(fetchNbaKalshiPrediction).toHaveBeenCalledTimes(callsAfterKickoff);
+  });
+
+  it("keeps polling after kickoff while the game is live", async () => {
+    vi.useFakeTimers();
+    renderHook(
+      () =>
+        useNbaKalshiPrediction({
+          espnEventId: "401910179",
+          kickoff: "2026-12-24T00:30:00Z",
+          status: "live",
+        }),
+      { wrapper },
+    );
+    await flushPromises();
+    expect(fetchNbaKalshiPrediction).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+    expect(fetchNbaKalshiPrediction.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it("does not poll a final game", async () => {
+    vi.useFakeTimers();
+    renderHook(
+      () =>
+        useNbaKalshiPrediction({
+          espnEventId: "401910179",
+          kickoff: "2026-12-24T00:30:00Z",
+          status: "final",
+        }),
+      { wrapper },
+    );
+    await flushPromises();
+    const calls = fetchNbaKalshiPrediction.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(180_000);
+    });
+    expect(fetchNbaKalshiPrediction).toHaveBeenCalledTimes(calls);
   });
 });

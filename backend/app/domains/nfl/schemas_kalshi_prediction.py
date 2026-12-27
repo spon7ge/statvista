@@ -19,6 +19,13 @@ class NflKalshiPredictionPoint(BaseModel):
     home_win_pct: float
 
 
+class NflKalshiPeriodMarker(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    label: str
+    start_ts: int
+
+
 class NflKalshiPrediction(BaseModel):
     model_config = _RESPONSE_CONFIG
 
@@ -29,4 +36,5 @@ class NflKalshiPrediction(BaseModel):
     away_win_pct: float | None = None
     home_win_pct: float | None = None
     timeline: list[NflKalshiPredictionPoint]
+    period_markers: list[NflKalshiPeriodMarker] = []
     unavailable_reason: UnavailableReason | None = None

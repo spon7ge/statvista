@@ -6,6 +6,10 @@ import kalshiLogo from "@/assets/kalshi-logo.svg";
 import { MLB_BOARD } from "./mlbGameLayout";
 import type { MlbGameDetailTeam, MlbGameDetailView } from "../lib/types";
 
+function predictionSeriesStatus(status: MlbGameDetailView["status"]): string {
+  return status === "halftime" ? "live" : status;
+}
+
 const CHART = {
   width: 640,
   height: 300,
@@ -114,6 +118,22 @@ function linePoints(
     .join(" ");
 }
 
+function periodLabels(
+  markers: Array<{ label: string; start_ts: number }>,
+  minTs: number,
+  maxTs: number,
+): Array<{ key: string; x: number; label: string }> {
+  const plotLeft = CHART.padLeft;
+  const plotRight = CHART.padLeft + PLOT_WIDTH;
+  return markers
+    .filter((marker) => marker.start_ts <= maxTs)
+    .map((marker) => ({
+      key: marker.label,
+      x: Math.min(plotRight, Math.max(plotLeft, xForTs(marker.start_ts, minTs, maxTs))),
+      label: marker.label,
+    }));
+}
+
 function dateLabels(
   points: TimelinePoint[],
   minTs: number,
@@ -192,13 +212,19 @@ export function MlbKalshiPrediction({ detail }: { detail: MlbGameDetailView }) {
   const query = useMlbKalshiPrediction({
     mlbGamePk: detail.mlbGamePk,
     kickoff: detail.startTime,
+    status: detail.status,
     enabled: true,
   });
   const lastGoodRef = useRef<ApiMlbKalshiPrediction | null>(null);
+  const lastGoodStatusRef = useRef(predictionSeriesStatus(detail.status));
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [chartLabelSize, setChartLabelSize] = useState(CHART_LABEL_PX);
-  if (lastGoodRef.current?.mlb_game_pk !== detail.mlbGamePk) {
+  if (
+    lastGoodRef.current?.mlb_game_pk !== detail.mlbGamePk ||
+    lastGoodStatusRef.current !== predictionSeriesStatus(detail.status)
+  ) {
     lastGoodRef.current = null;
+    lastGoodStatusRef.current = predictionSeriesStatus(detail.status);
   }
   const incoming =
     query.data?.mlb_game_pk === detail.mlbGamePk ? query.data : undefined;
@@ -209,7 +235,10 @@ export function MlbKalshiPrediction({ detail }: { detail: MlbGameDetailView }) {
     incoming && (incoming.timeline?.length ?? 0) > 0
       ? incoming
       : (lastGoodRef.current ?? incoming);
-  const timeline = lastThreeDays(prediction?.timeline ?? []);
+  const liveChart = detail.status !== "scheduled";
+  const timeline = liveChart
+    ? (prediction?.timeline ?? [])
+    : lastThreeDays(prediction?.timeline ?? []);
   const hasChart = timeline.length > 0;
   const lastGoodAsOf = hasChart ? (prediction?.as_of ?? null) : null;
   useEffect(() => {
@@ -256,7 +285,9 @@ export function MlbKalshiPrediction({ detail }: { detail: MlbGameDetailView }) {
   const homePct = wholePct(
     prediction?.home_win_pct ?? timeline[timeline.length - 1]!.home_win_pct,
   );
-  const labels = dateLabels(timeline, minTs, maxTs);
+  const labels = liveChart
+    ? periodLabels(prediction?.period_markers ?? [], minTs, maxTs)
+    : dateLabels(timeline, minTs, maxTs);
   const last = timeline[timeline.length - 1]!;
   const lastX = xForTs(last.ts, minTs, maxTs);
 

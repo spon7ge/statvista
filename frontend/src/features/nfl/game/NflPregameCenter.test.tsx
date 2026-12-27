@@ -168,6 +168,7 @@ describe("NflPregameCenter", () => {
         { ts: 1766003600, away_win_pct: 74, home_win_pct: 26 },
       ],
       unavailable_reason: null,
+      period_markers: [],
     });
     fetchNflTeamPreview.mockResolvedValue({
       side: "away",

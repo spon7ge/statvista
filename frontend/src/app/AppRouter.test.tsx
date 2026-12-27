@@ -323,6 +323,28 @@ describe("AppRouter", () => {
 
   it("renders NFL game detail at /nfl/games/:espnEventId", async () => {
     fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401873139",
+            source_label: "Kalshi",
+            kickoff: "2026-12-22T18:00:00Z",
+            as_of: "2026-12-22T20:12:00Z",
+            away_win_pct: 61,
+            home_win_pct: 39,
+            timeline: [
+              { ts: 1766426400, away_win_pct: 55, home_win_pct: 45 },
+              { ts: 1766428200, away_win_pct: 61, home_win_pct: 39 },
+            ],
+            unavailable_reason: null,
+            period_markers: [
+              { label: "Q1", start_ts: 1766426400 },
+              { label: "Q2", start_ts: 1766427300 },
+            ],
+          }),
+        };
+      }
       if (String(url).includes("/api/nfl/games/")) {
         return {
           ok: true,
@@ -717,6 +739,25 @@ describe("AppRouter", () => {
 
   it("renders game detail at /games/:espnEventId", async () => {
     fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401857098",
+            source_label: "Kalshi",
+            kickoff: "2026-07-29T23:00:00Z",
+            as_of: "2026-07-29T23:40:00Z",
+            away_win_pct: 46,
+            home_win_pct: 54,
+            timeline: [
+              { ts: 1753827600, away_win_pct: 48, home_win_pct: 52 },
+              { ts: 1753829400, away_win_pct: 46, home_win_pct: 54 },
+            ],
+            period_markers: [{ label: "Q1", start_ts: 1753827600 }],
+            unavailable_reason: null,
+          }),
+        };
+      }
       if (String(url).includes("/api/wnba/games/")) {
         return {
           ok: true,
@@ -776,6 +817,25 @@ describe("AppRouter", () => {
 
   it("renders win probability beneath shot chart and play-by-play", async () => {
     fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401857098",
+            source_label: "Kalshi",
+            kickoff: "2026-07-29T23:00:00Z",
+            as_of: "2026-07-29T23:40:00Z",
+            away_win_pct: 46,
+            home_win_pct: 54,
+            timeline: [
+              { ts: 1753827600, away_win_pct: 48, home_win_pct: 52 },
+              { ts: 1753829400, away_win_pct: 46, home_win_pct: 54 },
+            ],
+            period_markers: [{ label: "Q1", start_ts: 1753827600 }],
+            unavailable_reason: null,
+          }),
+        };
+      }
       if (String(url).includes("/api/wnba/games/")) {
         return {
           ok: true,
@@ -850,8 +910,6 @@ describe("AppRouter", () => {
 
     expect(await screen.findByText("Shot chart")).toBeInTheDocument();
     expect(await screen.findByText("Scoring Plays")).toBeInTheDocument();
-    expect(await screen.findByText("Win probability")).toBeInTheDocument();
-    expect(screen.getByText("FG%")).toBeInTheDocument();
-    expect(screen.getByText("14-34(41%)")).toBeInTheDocument();
+    expect(await screen.findByText("Predictions")).toBeInTheDocument();
   });
 });

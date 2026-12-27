@@ -113,11 +113,39 @@ describe("NbaGameDetailPage", () => {
     );
   });
 
-  it("routes live NBA games to NbaLiveCenter", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => nbaGameDetail("live"),
+  function mockNbaGameFetch(status: "live" | "halftime" | "final") {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: "401810001",
+            source_label: "Kalshi",
+            kickoff: "2026-12-24T00:30Z",
+            as_of: "2026-12-24T01:12:00Z",
+            away_win_pct: 61,
+            home_win_pct: 39,
+            timeline: [
+              { ts: 1766534400, away_win_pct: 55, home_win_pct: 45 },
+              { ts: 1766536200, away_win_pct: 61, home_win_pct: 39 },
+            ],
+            unavailable_reason: null,
+            period_markers: [
+              { label: "Q1", start_ts: 1766534400 },
+              { label: "Q2", start_ts: 1766535300 },
+            ],
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => nbaGameDetail(status),
+      };
     });
+  }
+
+  it("routes live NBA games to NbaLiveCenter", async () => {
+    mockNbaGameFetch("live");
 
     renderGameDetail("401810001");
 
@@ -125,10 +153,7 @@ describe("NbaGameDetailPage", () => {
   });
 
   it("routes halftime NBA games to NbaLiveCenter", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => nbaGameDetail("halftime"),
-    });
+    mockNbaGameFetch("halftime");
 
     renderGameDetail("401810001");
 
@@ -136,10 +161,7 @@ describe("NbaGameDetailPage", () => {
   });
 
   it("routes final NBA games to NbaFinalCenter", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => nbaGameDetail("final"),
-    });
+    mockNbaGameFetch("final");
 
     renderGameDetail("401810001");
 

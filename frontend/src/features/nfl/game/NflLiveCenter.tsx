@@ -1,9 +1,9 @@
 import { GameTabs, useGameTab } from "@/features/basketball/game/stats/GameTabs";
-import { WinProbabilityPanel } from "@/features/basketball/game/WinProbabilityPanel";
 import { NflBoxScore } from "./NflBoxScore";
 import { NflBroadcastHeader } from "./NflBroadcastHeader";
 import { NflField } from "./NflField";
 import { NflGameInfo } from "./NflGameInfo";
+import { NflKalshiPrediction } from "./NflKalshiPrediction";
 import { NflLineTracker } from "./NflLineTracker";
 import { NflPlayFeed } from "./NflPlayFeed";
 import { NflQuarterScoreCard } from "./NflQuarterScoreCard";
@@ -42,9 +42,7 @@ export function NflLiveCenter({
               </div>
               <div data-testid="nfl-summary-side" className="space-y-4">
                 <NflQuarterScoreCard detail={detail} />
-                {detail.winProbability?.timeline.length ? (
-                  <WinProbabilityPanel detail={detail} />
-                ) : null}
+                <NflKalshiPrediction detail={detail} />
                 <NflLineTracker detail={detail} />
                 <NflTopPerformers detail={detail} />
                 <NflTeamStatsCard detail={detail} />

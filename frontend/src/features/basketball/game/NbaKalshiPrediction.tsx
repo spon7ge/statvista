@@ -6,6 +6,10 @@ import kalshiLogo from "@/assets/kalshi-logo.svg";
 import { NBA_BOARD } from "./nbaGameLayout";
 import type { GameDetail, GameDetailTeam } from "../lib/types";
 
+function predictionSeriesStatus(status: GameDetail["status"]): string {
+  return status === "halftime" ? "live" : status;
+}
+
 const CHART = {
   width: 640,
   height: 300,
@@ -114,6 +118,22 @@ function linePoints(
     .join(" ");
 }
 
+function periodLabels(
+  markers: Array<{ label: string; start_ts: number }>,
+  minTs: number,
+  maxTs: number,
+): Array<{ key: string; x: number; label: string }> {
+  const plotLeft = CHART.padLeft;
+  const plotRight = CHART.padLeft + PLOT_WIDTH;
+  return markers
+    .filter((marker) => marker.start_ts <= maxTs)
+    .map((marker) => ({
+      key: marker.label,
+      x: Math.min(plotRight, Math.max(plotLeft, xForTs(marker.start_ts, minTs, maxTs))),
+      label: marker.label,
+    }));
+}
+
 function dateLabels(
   points: TimelinePoint[],
   minTs: number,
@@ -192,13 +212,19 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
   const query = useNbaKalshiPrediction({
     espnEventId: detail.espnEventId,
     kickoff: detail.kickoff,
+    status: detail.status,
     enabled: true,
   });
   const lastGoodRef = useRef<ApiNbaKalshiPrediction | null>(null);
+  const lastGoodStatusRef = useRef(predictionSeriesStatus(detail.status));
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [chartLabelSize, setChartLabelSize] = useState(CHART_LABEL_PX);
-  if (lastGoodRef.current?.espn_event_id !== detail.espnEventId) {
+  if (
+    lastGoodRef.current?.espn_event_id !== detail.espnEventId ||
+    lastGoodStatusRef.current !== predictionSeriesStatus(detail.status)
+  ) {
     lastGoodRef.current = null;
+    lastGoodStatusRef.current = predictionSeriesStatus(detail.status);
   }
   const incoming =
     query.data?.espn_event_id === detail.espnEventId ? query.data : undefined;
@@ -209,7 +235,10 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
     incoming && incoming.timeline.length > 0
       ? incoming
       : (lastGoodRef.current ?? incoming);
-  const timeline = lastThreeDays(prediction?.timeline ?? []);
+  const liveChart = detail.status !== "scheduled";
+  const timeline = liveChart
+    ? (prediction?.timeline ?? [])
+    : lastThreeDays(prediction?.timeline ?? []);
   const hasChart = timeline.length > 0;
   const lastGoodAsOf = hasChart ? (prediction?.as_of ?? null) : null;
   useEffect(() => {
@@ -256,7 +285,9 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
   const homePct = wholePct(
     prediction?.home_win_pct ?? timeline[timeline.length - 1]!.home_win_pct,
   );
-  const labels = dateLabels(timeline, minTs, maxTs);
+  const labels = liveChart
+    ? periodLabels(prediction?.period_markers ?? [], minTs, maxTs)
+    : dateLabels(timeline, minTs, maxTs);
   const last = timeline[timeline.length - 1]!;
   const lastX = xForTs(last.ts, minTs, maxTs);
 

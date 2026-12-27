@@ -80,6 +80,27 @@ function mlbDetail(status: "live" | "final" | "scheduled", sources = ["statsapi"
   };
 }
 
+function kalshiPredictionPayload() {
+  return {
+    mlb_game_pk: "824971",
+    source_label: "Kalshi",
+    kickoff: "2026-08-02T23:10:00Z",
+    as_of: "2026-08-02T23:40:00Z",
+    away_win_pct: 61,
+    home_win_pct: 39,
+    timeline: [
+      { ts: 1754176200, away_win_pct: 55, home_win_pct: 45 },
+      { ts: 1754178000, away_win_pct: 61, home_win_pct: 39 },
+    ],
+    unavailable_reason: null,
+    period_markers: [
+      { label: "1", start_ts: 1754176200 },
+      { label: "2", start_ts: 1754177100 },
+      { label: "3", start_ts: 1754178000 },
+    ],
+  };
+}
+
 function renderPage() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -106,9 +127,17 @@ describe("MlbGameDetailPage", () => {
   });
 
   it("shows live center sections for live MLB games", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => mlbDetail("live", ["statsapi", "espn"]),
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      if (String(input).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => kalshiPredictionPayload(),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => mlbDetail("live", ["statsapi", "espn"]),
+      };
     });
     renderPage();
     expect(await screen.findByTestId("mlb-live-center")).toBeInTheDocument();
@@ -120,7 +149,9 @@ describe("MlbGameDetailPage", () => {
     expect(screen.getByTestId("mlb-pitch-zone")).toBeInTheDocument();
     expect(screen.getByTestId("mlb-final-play-feed")).toBeInTheDocument();
     expect(screen.getByTestId("mlb-final-linescore-card")).toBeInTheDocument();
-    expect(screen.getByTestId("mlb-game-flow")).toBeInTheDocument();
+    expect(screen.getByTestId("mlb-kalshi-prediction")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Predictions" })).toBeInTheDocument();
+    expect(screen.queryByTestId("mlb-game-flow")).not.toBeInTheDocument();
     expect(screen.getByTestId("mlb-hit-chart")).toBeInTheDocument();
     expect(screen.queryByTestId("mlb-live-viz-row")).not.toBeInTheDocument();
     expect(
@@ -138,14 +169,27 @@ describe("MlbGameDetailPage", () => {
   });
 
   it("shows pregame center for scheduled MLB games", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        ...mlbDetail("scheduled"),
-        game_date_label: "Today",
-        away: { ...mlbDetail("scheduled").away, record: "55-59", last_10: "0-5" },
-        home: { ...mlbDetail("scheduled").home, record: "60-53", last_10: "3-2" },
-      }),
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      if (String(input).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            ...kalshiPredictionPayload(),
+            timeline: [],
+            period_markers: [],
+            unavailable_reason: "no_market",
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({
+          ...mlbDetail("scheduled"),
+          game_date_label: "Today",
+          away: { ...mlbDetail("scheduled").away, record: "55-59", last_10: "0-5" },
+          home: { ...mlbDetail("scheduled").home, record: "60-53", last_10: "3-2" },
+        }),
+      };
     });
     renderPage();
     expect(await screen.findByTestId("mlb-pregame-center")).toBeInTheDocument();
@@ -159,9 +203,17 @@ describe("MlbGameDetailPage", () => {
   });
 
   it("shows final center for final MLB games", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => mlbDetail("final", ["statsapi", "espn"]),
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      if (String(input).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => kalshiPredictionPayload(),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => mlbDetail("final", ["statsapi", "espn"]),
+      };
     });
     renderPage();
     expect(await screen.findByTestId("mlb-final-center")).toBeInTheDocument();
@@ -169,6 +221,9 @@ describe("MlbGameDetailPage", () => {
       screen.queryByText("Final — live center for completed games coming soon"),
     ).not.toBeInTheDocument();
     expect(screen.queryByTestId("mlb-live-center")).not.toBeInTheDocument();
+    expect(screen.getByTestId("mlb-kalshi-prediction")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Predictions" })).toBeInTheDocument();
+    expect(screen.queryByTestId("mlb-game-flow")).not.toBeInTheDocument();
     expect(
       screen.queryByText(/Data: MLB Stats API/i),
     ).not.toBeInTheDocument();

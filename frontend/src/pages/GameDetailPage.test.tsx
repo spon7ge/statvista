@@ -212,11 +212,49 @@ describe("GameDetailPage", () => {
     expect(boards.parentElement).toBe(wrap);
   });
 
-  it("routes live games to WnbaLiveCenter", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => liveGameDetail(),
+  function mockWnbaLiveFetch(
+    status: "live" | "halftime" | "final",
+    espnEventId: string,
+  ) {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (String(url).includes("/kalshi-prediction")) {
+        return {
+          ok: true,
+          json: async () => ({
+            espn_event_id: espnEventId,
+            source_label: "Kalshi",
+            kickoff: "2026-07-29T23:00:00Z",
+            as_of: "2026-07-29T23:40:00Z",
+            away_win_pct: 46,
+            home_win_pct: 54,
+            timeline: [
+              { ts: 1753827600, away_win_pct: 48, home_win_pct: 52 },
+              { ts: 1753829400, away_win_pct: 46, home_win_pct: 54 },
+            ],
+            period_markers: [{ label: "Q1", start_ts: 1753827600 }],
+            unavailable_reason: null,
+          }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () =>
+          liveGameDetail({
+            status,
+            status_label:
+              status === "final"
+                ? "Final"
+                : status === "halftime"
+                  ? "Halftime"
+                  : "4:13 - 1st",
+            espn_event_id: espnEventId,
+          }),
+      };
     });
+  }
+
+  it("routes live games to WnbaLiveCenter", async () => {
+    mockWnbaLiveFetch("live", "401857098");
 
     renderGameDetail("401857098");
 
@@ -232,15 +270,7 @@ describe("GameDetailPage", () => {
   });
 
   it("routes final games to WnbaFinalCenter", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () =>
-        liveGameDetail({
-          status: "final",
-          status_label: "Final",
-          espn_event_id: "401857100",
-        }),
-    });
+    mockWnbaLiveFetch("final", "401857100");
 
     renderGameDetail("401857100");
 
@@ -250,15 +280,7 @@ describe("GameDetailPage", () => {
   });
 
   it("routes halftime games to WnbaLiveCenter", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () =>
-        liveGameDetail({
-          status: "halftime",
-          status_label: "Halftime",
-          espn_event_id: "401857101",
-        }),
-    });
+    mockWnbaLiveFetch("halftime", "401857101");
 
     renderGameDetail("401857101");
 
@@ -266,10 +288,7 @@ describe("GameDetailPage", () => {
   });
 
   it("live detail page has no legacy #141414, amber, or violet chrome", async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => liveGameDetail(),
-    });
+    mockWnbaLiveFetch("live", "401857098");
 
     renderGameDetail("401857098");
 
