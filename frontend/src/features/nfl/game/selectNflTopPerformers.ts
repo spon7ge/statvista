@@ -1,3 +1,4 @@
+import { playerLastName } from "@/shared/lib/playerLastName";
 import type {
   NflGameDetail,
   NflGameDetailBoxAthlete,
@@ -21,9 +22,7 @@ type SideAthlete = NflGameDetailBoxAthlete & {
 };
 
 function lastName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return name;
-  return parts.slice(1).join(" ");
+  return playerLastName(name);
 }
 
 function columnIndex(group: NflGameDetailBoxGroup, column: string): number {

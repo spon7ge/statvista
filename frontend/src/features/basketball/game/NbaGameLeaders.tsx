@@ -2,13 +2,14 @@ import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { NBA_BOARD } from "./nbaGameLayout";
 import type { GameDetail, GameDetailGameLeaderCard } from "../lib/types";
+import { displayLastName } from "@/shared/lib/playerLastName";
 import { PlayerNameText } from "./stats/openPlayer";
 import { slabInk } from "./WnbaPlayFeed";
 
 function GameLeaderHeadshot({ card }: { card: GameDetailGameLeaderCard }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImg = Boolean(card.headshotUrl) && !imgFailed;
-  const initial = (card.lastName.trim()[0] ?? "?").toUpperCase();
+  const initial = (displayLastName(card.lastName, card.name).trim()[0] ?? "?").toUpperCase();
 
   return (
     <div
@@ -46,14 +47,15 @@ export function NbaGameLeaders({ detail }: { detail: GameDetail }) {
         {payload.leaders.map((card) => {
           const team = card.side === "away" ? detail.away : detail.home;
           const ink = slabInk(team.color);
+          const lastName = displayLastName(card.lastName, card.name);
           return (
             <div
               key={card.key}
               data-testid={`nba-game-leader-card-${card.key}`}
-              className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded text-center"
+              className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded-[16px] border border-line text-center"
               style={{ backgroundColor: team.color }}
             >
-              <div className="flex flex-col items-center px-2 pt-2">
+              <div className="flex w-full min-w-0 flex-col items-center px-2 pt-2">
                 <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
                   {card.label}
                 </span>
@@ -69,10 +71,10 @@ export function NbaGameLeaders({ detail }: { detail: GameDetail }) {
                   </span>
                 ) : null}
                 <PlayerNameText
-                  name={card.lastName}
+                  name={lastName}
                   fullName={card.name}
-                  title={card.lastName}
-                  className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+                  title={lastName}
+                  className={`mt-2 block w-full min-w-0 max-w-full truncate text-[14px] font-semibold uppercase ${ink}`}
                 />
                 <span
                   data-testid={`nba-game-leader-team-${card.key}`}

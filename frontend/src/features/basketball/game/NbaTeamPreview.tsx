@@ -211,7 +211,7 @@ function TeamLeadersSection({
           <div
             key={card.key}
             data-testid={`nba-team-leader-card-${card.key}`}
-            className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded text-center"
+            className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded-[16px] border border-line text-center"
             style={{ backgroundColor: accentColor }}
           >
             <div className="flex flex-col items-center px-2 pt-2">

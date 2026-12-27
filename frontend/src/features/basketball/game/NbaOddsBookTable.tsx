@@ -123,7 +123,7 @@ export function NbaOddsBookTable({
       <div
         role="tablist"
         aria-label="Odds market"
-        className="mb-3 grid h-[37px] grid-cols-3 overflow-clip rounded border border-line"
+        className="mb-3 grid h-[37px] grid-cols-3 overflow-clip rounded-[16px] border border-line"
       >
         {MARKETS.map((entry, index) => (
           <button

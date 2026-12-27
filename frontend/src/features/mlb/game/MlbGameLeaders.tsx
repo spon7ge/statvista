@@ -2,12 +2,13 @@ import { useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { MLB_BOARD, mlbSlabInk } from "./mlbGameLayout";
 import { mlbTeamLogoUrl } from "../league/mlbTeamLogos";
+import { displayLastName } from "@/shared/lib/playerLastName";
 import type { MlbGameDetailView, MlbGameLeaderCard } from "../lib/types";
 
 function GameLeaderHeadshot({ card }: { card: MlbGameLeaderCard }) {
   const [imgFailed, setImgFailed] = useState(false);
   const showImg = Boolean(card.headshotUrl) && !imgFailed;
-  const initial = (card.lastName.trim()[0] ?? "?").toUpperCase();
+  const initial = (displayLastName(card.lastName).trim()[0] ?? "?").toUpperCase();
 
   return (
     <div
@@ -48,14 +49,15 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
           const team = card.side === "away" ? detail.away : detail.home;
           const logo = team.logoUrl ?? mlbTeamLogoUrl(team.abbrev);
           const ink = mlbSlabInk(team.color);
+          const lastName = displayLastName(card.lastName);
           return (
             <div
               key={card.key}
               data-testid={`mlb-game-leader-card-${card.key}`}
-              className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded text-center"
+              className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded-[16px] border border-line text-center"
               style={{ backgroundColor: team.color }}
             >
-              <div className="flex flex-col items-center px-2 pt-2">
+              <div className="flex w-full min-w-0 flex-col items-center px-2 pt-2">
                 <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
                   {card.label}
                 </span>
@@ -73,10 +75,10 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
                     <img src={logo} alt="" className="size-4 shrink-0 object-contain" />
                   ) : null}
                   <span
-                    className={`min-w-0 truncate text-[14px] font-semibold uppercase ${ink}`}
-                    title={card.lastName}
+                    className={`min-w-0 max-w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+                    title={lastName}
                   >
-                    {card.lastName}
+                    {lastName}
                   </span>
                 </div>
                 <span

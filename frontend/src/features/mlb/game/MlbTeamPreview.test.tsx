@@ -127,6 +127,11 @@ describe("MlbTeamPreview", () => {
     expect(screen.getByTestId("mlb-team-leader-card-hr")).toHaveStyle({
       backgroundColor: "#AB0003",
     });
+    expect(screen.getByTestId("mlb-team-leader-card-hr")).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
     expect(screen.getByTestId("mlb-team-leader-card-era")).toHaveStyle({
       backgroundColor: "#AB0003",
     });

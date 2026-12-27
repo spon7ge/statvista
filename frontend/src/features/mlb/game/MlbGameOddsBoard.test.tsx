@@ -105,6 +105,11 @@ describe("MlbGameOddsBoard", () => {
       "aria-selected",
       "true",
     );
+    expect(screen.getByRole("tablist", { name: "Odds market" })).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
     expect(screen.getAllByText("+1.5").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("tab", { name: "Total" }));

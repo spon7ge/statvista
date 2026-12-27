@@ -100,6 +100,11 @@ describe("WnbaGameLeaders", () => {
     expect(screen.getByTestId("wnba-game-leader-card-ppg")).toHaveStyle({
       backgroundColor: scheduled.away.color,
     });
+    expect(screen.getByTestId("wnba-game-leader-card-ppg")).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
     expect(screen.getByTestId("wnba-game-leader-card-rpg")).toHaveStyle({
       backgroundColor: scheduled.home.color,
     });
@@ -234,7 +239,7 @@ describe("WnbaGameLeaders", () => {
     const card = screen.getByTestId("wnba-game-leader-card-ppg");
     const name = within(card).getByText("Gilgeous-Alexander");
     expect(card).toHaveClass("min-w-0");
-    expect(name).toHaveClass("truncate", "w-full");
+    expect(name).toHaveClass("truncate", "w-full", "min-w-0", "max-w-full");
     expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
 

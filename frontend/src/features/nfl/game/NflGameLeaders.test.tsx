@@ -46,7 +46,7 @@ describe("NflGameLeaders", () => {
     const photo = screen.getByTestId("nfl-game-leader-photo-pass_yds");
     const headshot = screen.getByTestId("nfl-game-leader-headshot-pass_yds");
 
-    expect(card).toHaveClass("grid-rows-2");
+    expect(card).toHaveClass("grid-rows-2", "rounded-[16px]", "border", "border-line");
     expect(photo.parentElement).toBe(card);
     expect(photo).toContainElement(headshot);
     expect(headshot).toHaveClass("h-full", "w-full");
@@ -70,5 +70,28 @@ describe("NflGameLeaders", () => {
     render(<NflGameLeaders detail={detail} />);
     expect(screen.getByText("Stroud")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Stroud" })).toBeNull();
+  });
+
+  it("keeps a long last name on one line", () => {
+    render(
+      <NflGameLeaders
+        detail={{
+          ...detail,
+          gameLeaders: {
+            leaders: [
+              {
+                ...detail.gameLeaders!.leaders[0]!,
+                name: "Shai Gilgeous-Alexander",
+                lastName: "Gilgeous-Alexander",
+              },
+            ],
+          },
+        }}
+      />,
+    );
+
+    const name = screen.getByText("Gilgeous-Alexander");
+    expect(name).toHaveClass("truncate", "w-full", "min-w-0", "max-w-full");
+    expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
 });

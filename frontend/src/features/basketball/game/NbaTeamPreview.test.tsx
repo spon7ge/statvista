@@ -192,7 +192,7 @@ describe("NbaTeamPreview", () => {
     const photo = screen.getByTestId("nba-team-leader-photo-ppg");
     const headshot = screen.getByTestId("nba-team-leader-headshot-ppg");
 
-    expect(card).toHaveClass("grid-rows-2");
+    expect(card).toHaveClass("grid-rows-2", "rounded-[16px]", "border", "border-line");
     expect(photo.parentElement).toBe(card);
     expect(photo).toContainElement(headshot);
     expect(headshot).toHaveClass("h-full", "w-full");

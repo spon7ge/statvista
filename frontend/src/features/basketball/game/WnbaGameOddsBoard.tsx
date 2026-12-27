@@ -68,7 +68,7 @@ function OddsTile({ tile }: { tile: WnbaOddsBoardTile }) {
 
   if (tile.kind === "money") {
     return (
-      <div className="flex min-h-[3.25rem] min-w-0 items-center justify-center rounded bg-c2 px-2 py-1.5 text-center">
+      <div className="flex min-h-[3.25rem] min-w-0 items-center justify-center rounded-[16px] border border-line bg-c2 px-2 py-1.5 text-center">
         <p className="truncate text-sm font-semibold leading-tight text-c3">
           {price ?? "–"}
         </p>
@@ -77,7 +77,7 @@ function OddsTile({ tile }: { tile: WnbaOddsBoardTile }) {
   }
 
   return (
-    <div className="flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center rounded bg-c2 px-2 py-1.5 text-center">
+    <div className="flex min-h-[3.25rem] min-w-0 flex-col items-center justify-center rounded-[16px] border border-line bg-c2 px-2 py-1.5 text-center">
       <p className="truncate text-sm font-semibold leading-tight text-c3">
         {line ?? "–"}
       </p>

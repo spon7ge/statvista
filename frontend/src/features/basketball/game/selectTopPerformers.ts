@@ -1,3 +1,4 @@
+import { playerLastName } from "@/shared/lib/playerLastName";
 import { statValue } from "./stats/closingLines";
 import type { GameDetail, GameDetailBoxScorePlayer } from "../lib/types";
 
@@ -22,8 +23,7 @@ const STATS: { key: TopPerformerKey; label: TopPerformerCard["label"]; column: s
 type SidePlayer = GameDetailBoxScorePlayer & { side: "away" | "home" };
 
 function lastName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  return parts[parts.length - 1] ?? name;
+  return playerLastName(name);
 }
 
 function headshotUrl(league: GameDetail["league"], athleteId: string | null | undefined): string | null {

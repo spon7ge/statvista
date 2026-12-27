@@ -23,7 +23,7 @@ describe("selectNflTopPerformers", () => {
       label: "Rush Yds",
       value: "109",
       name: "Kenneth Walker III",
-      lastName: "Walker III",
+      lastName: "Walker",
       side: "home",
     });
     expect(cards[2]).toMatchObject({
@@ -37,8 +37,19 @@ describe("selectNflTopPerformers", () => {
       label: "Scrim TD",
       value: "2",
       name: "Kenneth Walker III",
-      lastName: "Walker III",
+      lastName: "Walker",
       side: "home",
+    });
+  });
+
+  it("uses the last name when the player has a generation suffix", () => {
+    const detail = buildNflGameDetailFixture();
+    detail.boxScore!.away[0]!.athletes[0]!.name = "Will Anderson Jr.";
+
+    const pass = selectNflTopPerformers(detail).find((card) => card.key === "pass");
+    expect(pass).toMatchObject({
+      name: "Will Anderson Jr.",
+      lastName: "Anderson",
     });
   });
 

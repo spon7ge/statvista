@@ -128,4 +128,20 @@ describe("selectTopPerformers", () => {
     );
     expect(card?.lastName).toBe("Wilson");
   });
+
+  it("uses the last name when the player has a generation suffix", () => {
+    const cards = selectTopPerformers(
+      detailWith({
+        columns,
+        away: [player("Scotty Pippen Jr.", ["30", "22", "4", "5"])],
+        home: [player("Gary Payton II", ["30", "18", "8", "9"])],
+      }),
+    );
+
+    expect(cards.map((card) => card.lastName)).toEqual([
+      "Pippen",
+      "Payton",
+      "Payton",
+    ]);
+  });
 });

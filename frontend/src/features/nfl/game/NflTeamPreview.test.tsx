@@ -397,7 +397,7 @@ describe("NflTeamPreview", () => {
     const photo = screen.getByTestId("nfl-team-leader-photo-pass_yds");
     const headshot = screen.getByTestId("nfl-team-leader-headshot-pass_yds");
 
-    expect(card).toHaveClass("grid-rows-2");
+    expect(card).toHaveClass("grid-rows-2", "rounded-[16px]", "border", "border-line");
     expect(photo.parentElement).toBe(card);
     expect(photo).toContainElement(headshot);
     expect(headshot).toHaveClass("h-full", "w-full");

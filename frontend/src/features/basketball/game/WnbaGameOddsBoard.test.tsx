@@ -66,6 +66,11 @@ describe("WnbaGameOddsBoard", () => {
     ).toBeTruthy();
     expect(screen.getByText("+165")).toBeInTheDocument();
     expect(screen.getByText("-195")).toBeInTheDocument();
+    expect(screen.getByText("+165").parentElement).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
   });
 
   it("shows the FanDuel mark beside the bold top-left FanDuel label", () => {

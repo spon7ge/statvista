@@ -29,7 +29,7 @@ describe("NflTopPerformers", () => {
     const photo = screen.getByTestId("nfl-top-performer-photo-pass");
     const headshot = screen.getByTestId("nfl-top-performer-headshot-pass");
 
-    expect(card).toHaveClass("grid-rows-2");
+    expect(card).toHaveClass("grid-rows-2", "rounded-[16px]", "border", "border-line");
     expect(photo.parentElement).toBe(card);
     expect(photo).toContainElement(headshot);
     expect(headshot).toHaveClass("h-full", "w-full");
@@ -53,5 +53,24 @@ describe("NflTopPerformers", () => {
     render(<NflTopPerformers detail={detail} />);
     expect(screen.getByText("DeVito")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "DeVito" })).toBeNull();
+  });
+
+  it("shows the last name when the performer has a generation suffix", () => {
+    render(<NflTopPerformers detail={detail} />);
+    expect(
+      screen.getByTestId("nfl-top-performer-card-rush"),
+    ).toHaveTextContent("Walker");
+    expect(screen.queryByText("Walker III")).not.toBeInTheDocument();
+    expect(screen.queryByText("III")).not.toBeInTheDocument();
+  });
+
+  it("keeps a long last name on one line", () => {
+    const longName = buildNflGameDetailFixture();
+    longName.boxScore!.away[0]!.athletes[0]!.name = "Shai Gilgeous-Alexander";
+    render(<NflTopPerformers detail={longName} />);
+
+    const name = screen.getByText("Gilgeous-Alexander");
+    expect(name).toHaveClass("truncate", "w-full", "min-w-0", "max-w-full");
+    expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
 });

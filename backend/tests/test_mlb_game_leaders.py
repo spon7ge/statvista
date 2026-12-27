@@ -8,6 +8,9 @@ from app.providers.mlb_stats.game_leaders import (
 def test_last_name_from_full():
     assert last_name_from_full("Matt Olson") == "Olson"
     assert last_name_from_full("Olson") == "Olson"
+    assert last_name_from_full("Fernando Tatis Jr.") == "Tatis"
+    assert last_name_from_full("Vladimir Guerrero Jr.") == "Guerrero"
+    assert last_name_from_full("Cal Ripken Sr.") == "Ripken"
 
 
 def test_pick_game_leader_first_roster_hit():

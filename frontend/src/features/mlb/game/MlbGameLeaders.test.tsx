@@ -77,6 +77,11 @@ describe("MlbGameLeaders", () => {
     expect(screen.getByTestId("mlb-game-leader-card-hr")).toHaveStyle({
       backgroundColor: mlbScheduledDetail.home.color,
     });
+    expect(screen.getByTestId("mlb-game-leader-card-hr")).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
     expect(screen.getByTestId("mlb-game-leader-card-avg")).toHaveStyle({
       backgroundColor: mlbScheduledDetail.away.color,
     });
@@ -208,7 +213,7 @@ describe("MlbGameLeaders", () => {
     const card = screen.getByTestId("mlb-game-leader-card-hr");
     const name = within(card).getByText("Gilgeous-Alexander");
     expect(card).toHaveClass("min-w-0");
-    expect(name).toHaveClass("truncate");
+    expect(name).toHaveClass("truncate", "min-w-0", "max-w-full");
     expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
 

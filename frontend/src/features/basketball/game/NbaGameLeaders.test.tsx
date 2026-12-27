@@ -86,6 +86,11 @@ describe("NbaGameLeaders", () => {
     expect(screen.getByTestId("nba-game-leader-card-ppg")).toHaveTextContent(
       "Durant",
     );
+    expect(screen.getByTestId("nba-game-leader-card-ppg")).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
     expect(screen.getByTestId("nba-game-leader-team-ppg")).toHaveTextContent(
       "HOU",
     );
@@ -119,6 +124,28 @@ describe("NbaGameLeaders", () => {
     ).toBeTruthy();
   });
 
+  it("shows the last name when the leader has a generation suffix", () => {
+    render(
+      <NbaGameLeaders
+        detail={{
+          ...scheduled,
+          gameLeaders: {
+            leaders: [
+              {
+                ...gameLeadersPayload.leaders[0]!,
+                name: "Jabari Smith Jr.",
+                lastName: "Jr.",
+              },
+            ],
+          },
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Smith")).toBeInTheDocument();
+    expect(screen.queryByText("Jr.")).not.toBeInTheDocument();
+  });
+
   it("keeps a long last name on one line", () => {
     render(
       <NbaGameLeaders
@@ -139,7 +166,7 @@ describe("NbaGameLeaders", () => {
     const card = screen.getByTestId("nba-game-leader-card-ppg");
     const name = within(card).getByText("Gilgeous-Alexander");
     expect(card).toHaveClass("min-w-0");
-    expect(name).toHaveClass("truncate", "w-full");
+    expect(name).toHaveClass("truncate", "w-full", "min-w-0", "max-w-full");
     expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
 

@@ -121,6 +121,11 @@ describe("WnbaTeamPreview", () => {
     expect(screen.getByTestId("wnba-team-leader-card-ppg")).toHaveStyle({
       backgroundColor: "#78BE20",
     });
+    expect(screen.getByTestId("wnba-team-leader-card-ppg")).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
     expect(screen.getByTestId("wnba-team-leader-card-bpg")).toBeInTheDocument();
     expect(screen.getByTestId("wnba-team-leader-card-spg")).toBeInTheDocument();
     expect(screen.queryByTestId("wnba-team-leader-card-fg_pct")).not.toBeInTheDocument();

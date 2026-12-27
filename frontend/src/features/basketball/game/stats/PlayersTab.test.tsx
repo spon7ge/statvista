@@ -91,6 +91,7 @@ describe("PlayersTab team leaders", () => {
 
     const card = screen.getByTestId("nba-players-leader-card-ppg");
     expect(card).toHaveStyle({ backgroundColor: "#EF3B24" });
+    expect(card).toHaveClass("rounded-[16px]", "border", "border-line");
     expect(card).toHaveTextContent("PPG");
     expect(card).toHaveTextContent("31.2");
     expect(card).toHaveTextContent("#4");

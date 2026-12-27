@@ -58,6 +58,7 @@ describe("TopPerformers", () => {
     expect(points).toHaveTextContent("Durant");
     expect(points).toHaveTextContent(live.home.abbrev);
     expect(points).toHaveStyle({ backgroundColor: live.home.color });
+    expect(points).toHaveClass("rounded-[16px]", "border", "border-line");
     expect(screen.getByTestId("nba-top-performer-headshot-fallback-pts")).toHaveTextContent(
       "D",
     );
@@ -102,7 +103,7 @@ describe("TopPerformers", () => {
 
     const points = screen.getByTestId("nba-top-performer-card-pts");
     const name = within(points).getByText("Gilgeous-Alexander");
-    expect(name).toHaveClass("truncate");
+    expect(name).toHaveClass("truncate", "w-full", "min-w-0", "max-w-full");
     expect(name).toHaveAttribute("title", "Gilgeous-Alexander");
   });
 
@@ -114,6 +115,32 @@ describe("TopPerformers", () => {
     expect(
       screen.getByTestId("nba-top-performer-headshot-fallback-ast"),
     ).toHaveTextContent("C");
+  });
+
+  it("shows the last name when the performer has a generation suffix", () => {
+    render(
+      <TopPerformers
+        detail={{
+          ...live,
+          boxScore: {
+            ...live.boxScore!,
+            away: [
+              {
+                name: "Scotty Pippen Jr.",
+                didNotPlay: false,
+                values: ["32", "40", "4", "6"],
+                espnAthleteId: null,
+              },
+            ],
+          },
+        }}
+      />,
+    );
+
+    expect(
+      within(screen.getByTestId("nba-top-performer-card-pts")).getByText("Pippen"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Jr.")).not.toBeInTheDocument();
   });
 
   it("uses the league in test ids", () => {

@@ -27,8 +27,13 @@ GAME_BOARD_LIMIT = 100
 _LABEL: dict[GameLeaderKey, str] = {"hr": "HR", "avg": "AVG", "ops": "OPS"}
 
 
+_GENERATION_SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
+
+
 def last_name_from_full(full_name: str) -> str:
     parts = full_name.strip().split()
+    while len(parts) > 1 and parts[-1].rstrip(".").lower() in _GENERATION_SUFFIXES:
+        parts.pop()
     return parts[-1] if parts else full_name
 
 

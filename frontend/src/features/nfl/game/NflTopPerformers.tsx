@@ -53,10 +53,10 @@ export function NflTopPerformers({ detail }: { detail: NflGameDetail }) {
             <div
               key={card.key}
               data-testid={`nfl-top-performer-card-${card.key}`}
-              className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded text-center"
+              className="grid min-h-[220px] min-w-0 grid-rows-2 overflow-hidden rounded-[16px] border border-line text-center"
               style={{ backgroundColor: team.color }}
             >
-              <div className="flex flex-col items-center px-2 pt-2">
+              <div className="flex w-full min-w-0 flex-col items-center px-2 pt-2">
                 <span className={`text-[14px] font-semibold tracking-wide ${ink}`}>
                   {card.label}
                 </span>
@@ -67,7 +67,7 @@ export function NflTopPerformers({ detail }: { detail: NflGameDetail }) {
                   name={card.lastName}
                   fullName={card.name}
                   title={card.lastName}
-                  className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+                  className={`mt-2 block w-full min-w-0 max-w-full truncate text-[14px] font-semibold uppercase ${ink}`}
                 />
                 <span
                   className={`text-[12px] font-semibold uppercase tracking-wide ${ink}`}
