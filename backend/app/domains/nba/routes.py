@@ -427,13 +427,26 @@ async def nba_simulation_setup(
     if not is_valid_espn_event_id(espn_event_id):
         raise HTTPException(status_code=404, detail="Game not found", headers=_NO_STORE)
     _require_listed(espn_event_id)
+    saved = saved_result(espn_event_id)
     try:
         payload = await load_setup_payload(
             espn_event_id, saved_lineup(espn_event_id), contact_engine=False
         )
     except SimulationError as exc:
-        raise _sim_http(exc) from exc
-    saved = saved_result(espn_event_id)
+        if exc.status_code == 409 and saved is not None and saved.get("payload"):
+            payload = dict(saved["payload"])
+        elif exc.status_code == 409:
+            try:
+                payload = await load_setup_payload(
+                    espn_event_id,
+                    saved_lineup(espn_event_id),
+                    contact_engine=False,
+                    allow_started=True,
+                )
+            except SimulationError as started_exc:
+                raise _sim_http(started_exc) from started_exc
+        else:
+            raise _sim_http(exc) from exc
     current = payload.get("_matched_lineup")
     if (
         saved is not None
@@ -681,7 +694,25 @@ async def nba_simulation_bets(
             score_targeted=setup.score_target is not None,
         )
     except SimulationError as exc:
-        raise _sim_http(exc) from exc
+        if exc.status_code == 409 and saved is not None and saved.get("payload"):
+            payload = dict(saved["payload"])
+            payload.setdefault("_odds", {"as_of": None})
+            payload.setdefault(
+                "_away_rows", (payload.get("away") or {}).get("players") or []
+            )
+            payload.setdefault(
+                "_home_rows", (payload.get("home") or {}).get("players") or []
+            )
+            try:
+                packed = await quotes_for_book(
+                    payload,
+                    book,
+                    score_targeted=setup.score_target is not None,
+                )
+            except SimulationError as fallback_exc:
+                raise _sim_http(fallback_exc) from fallback_exc
+        else:
+            raise _sim_http(exc) from exc
     if packed["stale"]:
         return SimulationBetsResponse(
             run_id=run_id,

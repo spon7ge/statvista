@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -20,11 +20,24 @@ def calendar_et_date(*, now: datetime | None = None) -> str:
     return current.date().isoformat()
 
 
+def previous_et_date(day: str) -> str:
+    return (datetime.fromisoformat(day).date() - timedelta(days=1)).isoformat()
+
+
+def slate_day_is_active(slate_date: str | None, *, today: str | None = None) -> bool:
+    """Today's slate, or yesterday's until RotoWire posts the new day."""
+    if not slate_date:
+        return False
+    day = today or calendar_et_date()
+    if slate_date == day:
+        return True
+    return today is None and slate_date == previous_et_date(day)
+
+
 def lineup_is_usable(lineup: dict[str, Any] | None, *, today: str | None = None) -> bool:
     if not lineup:
         return False
-    day = today or calendar_et_date()
-    if lineup.get("slate_date") != day:
+    if not slate_day_is_active(lineup.get("slate_date"), today=today):
         return False
     for side in ("away", "home"):
         starters = (lineup.get(side) or {}).get("starters") or []
@@ -44,8 +57,7 @@ def saved_lineup(event_id: str, *, today: str | None = None) -> dict[str, Any] |
     packed = _saved.get(event_id)
     if packed is None:
         return None
-    day = today or calendar_et_date()
-    if packed.get("slate_date") != day:
+    if not slate_day_is_active(packed.get("slate_date"), today=today):
         return None
     return packed.get("lineup")
 

@@ -118,8 +118,61 @@ def test_started_game_setup_returns_409(monkeypatch) -> None:
         raise SimulationError("Game has started", status_code=409)
 
     monkeypatch.setattr("app.domains.nba.routes.load_setup_payload", started)
+    monkeypatch.setattr("app.domains.nba.routes.saved_result", lambda _event_id: None)
     response = client.get("/api/nba/simulations/401810001/setup")
     assert response.status_code == 409
+
+
+def test_started_game_setup_returns_the_saved_result(monkeypatch) -> None:
+    from app.domains.nba.simulation.service import SimulationError
+
+    async def started(_event_id, *_args, **_kwargs):
+        raise SimulationError("Game has started", status_code=409)
+
+    saved = {
+        "payload": {
+            "espn_event_id": "401810001",
+            "status": "scheduled",
+            "start_time_et": "2026-12-26T19:00:00",
+            "game_date": "2026-12-26",
+            "away": {
+                "abbrev": "NYK",
+                "name": "Knicks",
+                "players": [
+                    {
+                        "key": "away 0",
+                        "name": "Away 0",
+                        "starter": True,
+                        "default_minutes": 30,
+                    }
+                ],
+            },
+            "home": {
+                "abbrev": "BOS",
+                "name": "Celtics",
+                "players": [
+                    {
+                        "key": "home 0",
+                        "name": "Home 0",
+                        "starter": True,
+                        "default_minutes": 30,
+                    }
+                ],
+            },
+            "market_margin": None,
+            "market_total": None,
+            "books": [],
+        },
+        "default_minutes": {},
+    }
+    monkeypatch.setattr("app.domains.nba.routes.load_setup_payload", started)
+    monkeypatch.setattr("app.domains.nba.routes.saved_result", lambda _event_id: saved)
+    response = client.get("/api/nba/simulations/401810001/setup")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["espn_event_id"] == "401810001"
+    assert body["away"]["abbrev"] == "NYK"
+    assert body["home"]["abbrev"] == "BOS"
 
 
 def test_custom_limit_uses_forwarded_ip_from_the_proxy(monkeypatch) -> None:
@@ -208,6 +261,62 @@ def test_expired_run_returns_404(monkeypatch) -> None:
     monkeypatch.setattr("app.domains.nba.routes.get_run", missing)
     response = client.get("/api/nba/simulations/runs/missing/bets?book=draftkings")
     assert response.status_code == 404
+
+
+def test_started_game_bets_use_the_saved_payload(monkeypatch) -> None:
+    from app.domains.nba.simulation.engine import GameSetup, SimulationRuns
+    from app.domains.nba.simulation.service import SimulationError
+    import numpy as np
+
+    setup = GameSetup(
+        event_id="401810001",
+        away_abbrev="NYK",
+        home_abbrev="BOS",
+        players=(),
+        score_target=None,
+    )
+    stored = {
+        "setup": setup,
+        "engine": type("E", (), {"stats": ("points", "rebounds", "assists", "threes")})(),
+        "result": SimulationRuns(
+            team_score=np.array([[100, 110], [98, 120]], dtype=np.int16),
+            player_stats=np.zeros((2, 0, 4), dtype=np.int16),
+            player_keys=(),
+            stats=("points", "rebounds", "assists", "threes"),
+        ),
+        "summary": {"setup": {"minutes": {}}},
+    }
+    saved = {
+        "summary": {"run_id": "abc"},
+        "signature": {"away": {"starters": [], "out": []}, "home": {"starters": [], "out": []}},
+        "payload": {
+            "espn_event_id": "401810001",
+            "_odds": {"as_of": "2026-12-26T00:00:00Z", "by_book": {}},
+            "_away_rows": [],
+            "_home_rows": [],
+        },
+    }
+
+    async def started(_event_id, *_args, **_kwargs):
+        raise SimulationError("Game has started", status_code=409)
+
+    async def fake_quotes(payload, book, score_targeted=False):
+        assert payload["espn_event_id"] == "401810001"
+        return {
+            "quotes": [],
+            "books_same_line": {},
+            "stale_books": set(),
+            "stale": False,
+            "props_unavailable": False,
+            "odds_as_of": "2026-12-26T00:00:00Z",
+        }
+
+    monkeypatch.setattr("app.domains.nba.routes.get_run", lambda _run_id: stored)
+    monkeypatch.setattr("app.domains.nba.routes.saved_result", lambda _event_id: saved)
+    monkeypatch.setattr("app.domains.nba.routes.load_setup_payload", started)
+    monkeypatch.setattr("app.domains.nba.routes.quotes_for_book", fake_quotes)
+    response = client.get("/api/nba/simulations/runs/abc/bets?book=draftkings")
+    assert response.status_code == 200
 
 
 def test_tomorrow_game_without_props_still_returns_game_lines(monkeypatch) -> None:

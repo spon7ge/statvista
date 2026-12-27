@@ -189,6 +189,7 @@ class SimulationListedGame(BaseModel):
     espn_event_id: str
     start_time_et: str
     game_date: str
+    status: str = "scheduled"
     away: SimulationListedTeam
     home: SimulationListedTeam
 

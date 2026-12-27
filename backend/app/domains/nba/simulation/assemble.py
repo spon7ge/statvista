@@ -103,8 +103,9 @@ async def load_setup_payload(
     lineup: dict[str, Any] | None = None,
     *,
     contact_engine: bool = True,
+    allow_started: bool = False,
 ) -> dict[str, Any]:
-    detail = await _scheduled_game(espn_event_id)
+    detail = await _scheduled_game(espn_event_id, allow_started=allow_started)
     players = await get_nba_game_players(espn_event_id)
     away_rows = _side_rows(detail, players.away.players, "away")
     home_rows = _side_rows(detail, players.home.players, "home")
@@ -217,9 +218,10 @@ async def build_run_setup(
     starters: dict[str, list[str]] | None = None,
     lineup: dict[str, Any] | None = None,
     contact_engine: bool = True,
+    allow_started: bool = False,
 ) -> tuple[GameSetup, dict[str, Any]]:
     payload = await load_setup_payload(
-        espn_event_id, lineup, contact_engine=contact_engine
+        espn_event_id, lineup, contact_engine=contact_engine, allow_started=allow_started
     )
     engine = load_engine()
     mode = resolve_score_mode(engine, score_mode, score)
@@ -333,12 +335,14 @@ async def quotes_for_book(
     }
 
 
-async def _scheduled_game(espn_event_id: str):
+async def _scheduled_game(espn_event_id: str, *, allow_started: bool = False):
     try:
         detail = await get_game_detail(espn_event_id)
     except LookupError as exc:
         raise SimulationError("Game not found", status_code=404) from exc
-    if detail.status != "scheduled":
+    if detail.status != "scheduled" and not (
+        allow_started and detail.status in {"live", "halftime", "final"}
+    ):
         raise SimulationError("Game has started", status_code=409)
     return detail
 

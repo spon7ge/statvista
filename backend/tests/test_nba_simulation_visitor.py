@@ -139,15 +139,15 @@ def store(tmp_path, monkeypatch):
     set_listed_games(None, [])
 
 
-def _patch_loop(monkeypatch, engine, lineup, games=None, board_games=None):
+def _patch_loop(monkeypatch, engine, lineup, games=None, board_games=None, today="2026-12-26"):
     monkeypatch.setattr("app.domains.nba.simulation.precompute.SIMULATION_ENGINE", "nba_v1")
     monkeypatch.setattr("app.domains.nba.simulation.precompute.load_engine", lambda: engine)
     monkeypatch.setattr("app.domains.nba.simulation.precompute.refresh_engine_health", lambda: {})
     monkeypatch.setattr(
-        "app.domains.nba.simulation.precompute.calendar_et_date", lambda: "2026-12-26"
+        "app.domains.nba.simulation.precompute.calendar_et_date", lambda: today
     )
     monkeypatch.setattr(
-        "app.domains.nba.simulation.lineups.calendar_et_date", lambda: "2026-12-26"
+        "app.domains.nba.simulation.lineups.calendar_et_date", lambda: today
     )
 
     async def slate():
@@ -161,7 +161,7 @@ def _patch_loop(monkeypatch, engine, lineup, games=None, board_games=None):
     async def game_lineup(*, away_abbr, home_abbr):
         return lineup
 
-    async def fake_setup(event_id, passed=None, contact_engine=True):
+    async def fake_setup(event_id, passed=None, contact_engine=True, allow_started=False):
         resolved = passed or lineup
         players = []
         for side, prefix in (("away", "away"), ("home", "home")):
@@ -225,7 +225,7 @@ def _patch_loop(monkeypatch, engine, lineup, games=None, board_games=None):
             "_rotowire_lineup": resolved,
         }
 
-    async def fake_build(event_id, minutes, score, score_mode=None, starters=None, lineup=None, contact_engine=True):
+    async def fake_build(event_id, minutes, score, score_mode=None, starters=None, lineup=None, contact_engine=True, allow_started=False):
         payload = await fake_setup(event_id, lineup)
         matched = payload.get("_matched_lineup") or {}
         players = []
@@ -637,7 +637,25 @@ async def test_new_games_listed_only_when_rotowire_date_matches(store, monkeypat
     set_listed_games(None, [])
     _patch_loop(monkeypatch, engine, _lineup(slate="2026-12-25"))
     await precompute_today()
-    assert listed_games()["games"] == []
+    assert [game["espn_event_id"] for game in listed_games()["games"]] == [EVENT]
+
+
+@pytest.mark.asyncio
+async def test_yesterday_slate_stays_after_midnight_until_rotowire_flips(store, monkeypatch) -> None:
+    engine = RecordingEngine()
+    _patch_loop(
+        monkeypatch,
+        engine,
+        _lineup(slate="2026-12-26"),
+        board_games=[_game(status="live")],
+        today="2026-12-27",
+    )
+    await precompute_today()
+    listed = listed_games()
+    assert listed["date"] == "2026-12-26"
+    assert [game["espn_event_id"] for game in listed["games"]] == [EVENT]
+    assert listed["games"][0]["status"] == "live"
+    assert engine.calls == 1
 
 
 @pytest.mark.asyncio
@@ -663,3 +681,25 @@ async def test_listed_game_stays_when_the_next_scrape_fails(store, monkeypatch) 
     _patch_loop(monkeypatch, engine, None)
     await precompute_today()
     assert [game["espn_event_id"] for game in listed_games()["games"]] == [EVENT]
+
+
+@pytest.mark.asyncio
+async def test_listed_game_stays_from_live_through_final(store, monkeypatch) -> None:
+    engine = RecordingEngine()
+    _patch_loop(monkeypatch, engine, _lineup())
+    await precompute_today()
+    assert engine.calls == 1
+    assert [game["espn_event_id"] for game in listed_games()["games"]] == [EVENT]
+
+    for status in ("live", "halftime", "final"):
+        _patch_loop(
+            monkeypatch,
+            engine,
+            _lineup(),
+            board_games=[_game(status=status)],
+        )
+        await precompute_today()
+        listed = listed_games()["games"]
+        assert [game["espn_event_id"] for game in listed] == [EVENT]
+        assert listed[0]["status"] == status
+        assert engine.calls == 1

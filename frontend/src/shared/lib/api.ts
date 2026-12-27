@@ -431,6 +431,7 @@ export type ApiSimulationListedGame = {
   espn_event_id: string;
   start_time_et: string;
   game_date: string;
+  status?: string;
   away: { abbrev: string; name: string; logo_url: string | null };
   home: { abbrev: string; name: string; logo_url: string | null };
 };

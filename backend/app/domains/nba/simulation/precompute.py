@@ -17,6 +17,7 @@ from app.domains.nba.simulation.lineups import (
     calendar_et_date,
     lineup_is_usable,
     lineup_signature,
+    previous_et_date,
     save_usable_lineup,
     saved_lineup,
 )
@@ -66,6 +67,7 @@ def _game_card(game, slate_date: str) -> dict[str, Any]:
         "espn_event_id": event_id,
         "start_time_et": game.start_time_et,
         "game_date": slate_date,
+        "status": game.status,
         "away": {
             "abbrev": game.away.abbrev,
             "name": game.away.name,
@@ -139,20 +141,28 @@ def _change_reason(old: dict[str, Any] | None, new: dict[str, Any]) -> str:
     return ", ".join(changed) if changed else "lineup"
 
 
+_DAY_STATUSES = {"scheduled", "live", "halftime", "final"}
+
+
 async def _refresh_listed(slate_date: str, board) -> list[Any]:
     listed = []
-    scheduled = [
-        game
-        for game in board.games
-        if game.status == "scheduled"
-    ]
-    scheduled.sort(key=_tip_sort)
-    today = calendar_et_date()
-    for game in scheduled:
+    games = [game for game in board.games if game.status in _DAY_STATUSES]
+    games.sort(key=_tip_sort)
+    today = slate_date
+    for game in games:
         event_id = game.espn_event_id or game.id
         scraped = await _lineup_for_game(game)
         if lineup_is_usable(scraped, today=today) and scraped.get("slate_date") == slate_date:
             save_usable_lineup(event_id, scraped)
+        if game.status != "scheduled":
+            # Keep the pregame result on the slate after tip. Do not start a
+            # new run once the game is live or final.
+            if (
+                saved_result(event_id) is not None
+                or saved_lineup(event_id, today=today) is not None
+            ):
+                listed.append(game)
+            continue
         kept = saved_lineup(event_id, today=today)
         if kept is None and saved_result(event_id) is None:
             continue
@@ -178,10 +188,16 @@ async def precompute_today() -> None:
         logger.warning("precompute kept the last slate; RotoWire scrape was not usable")
         return
     slate_date = str(slate["slate_date"])
-    if slate_date != today:
+    if slate_date not in {today, previous_et_date(today)}:
         logger.info("precompute skipped; RotoWire slate %s is not today %s", slate_date, today)
         set_listed_games(slate_date, [])
         return
+    if slate_date != today:
+        logger.info(
+            "keeping RotoWire slate %s after midnight; today is %s",
+            slate_date,
+            today,
+        )
     try:
         board = await get_scoreboard_for_date(slate_date)
     except Exception:
@@ -189,16 +205,21 @@ async def precompute_today() -> None:
         return
     games = await _refresh_listed(slate_date, board)
     ready = await _stats_ready(engine)
+    today = slate_date
     for game in games:
         event_id = game.espn_event_id or game.id
         saved = saved_result(event_id)
+        if game.status != "scheduled" and saved is not None:
+            continue
         lineup = saved_lineup(event_id, today=today)
         if lineup is None:
             continue
         if not lineup_is_usable(lineup, today=today):
             continue
         try:
-            payload = await load_setup_payload(event_id, lineup, contact_engine=True)
+            payload = await load_setup_payload(
+                event_id, lineup, contact_engine=True, allow_started=True
+            )
         except Exception:
             logger.warning("precompute skipped %s", event_id, exc_info=True)
             continue
@@ -223,7 +244,7 @@ async def precompute_today() -> None:
         started = time.monotonic()
         try:
             setup, payload = await build_run_setup(
-                event_id, {}, None, "model", None, lineup=lineup
+                event_id, {}, None, "model", None, lineup=lineup, allow_started=True
             )
             matched = payload.get("_matched_lineup") or {}
             signature = lineup_signature(matched)

@@ -216,6 +216,7 @@ function listedFrom(
     id: string;
     espn_event_id: string;
     start_time_et: string;
+    status?: string;
     away: { abbrev: string; name: string; logo_url: string | null };
     home: { abbrev: string; name: string; logo_url: string | null };
   }>,
@@ -228,6 +229,7 @@ function listedFrom(
       espn_event_id: game.espn_event_id,
       start_time_et: game.start_time_et,
       game_date: date,
+      status: game.status,
       away: game.away,
       home: game.home,
     })),
@@ -478,6 +480,36 @@ describe("SimulationsPage", () => {
       name: /New Orleans Pelicans/,
     });
     expect(card).toHaveTextContent("BKN -2, total 223.5");
+  });
+
+  it("keeps today's games on the slate from live through final", async () => {
+    mockFetch((url) => {
+      if (url.includes("/api/nba/simulations/games")) {
+        return listedFrom([
+          { ...scoreboard.games[0], status: "live" },
+          {
+            ...scoreboard.games[0],
+            id: "401810002",
+            espn_event_id: "401810002",
+            status: "final",
+            away: {
+              ...scoreboard.games[0].away,
+              name: "Miami Heat",
+            },
+            home: {
+              ...scoreboard.games[0].home,
+              name: "Chicago Bulls",
+            },
+          },
+        ]);
+      }
+      return defaultHandler(url);
+    });
+    renderPage();
+    const live = await screen.findByRole("button", { name: /New York Knicks/ });
+    const done = screen.getByRole("button", { name: /Miami Heat/ });
+    expect(live).toHaveTextContent("Live");
+    expect(done).toHaveTextContent("Final");
   });
 
   it("shows team logos and names on upcoming games", async () => {

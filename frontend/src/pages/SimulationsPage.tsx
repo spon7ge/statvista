@@ -121,6 +121,7 @@ type UpcomingTeam = {
 type UpcomingGame = {
   id: string;
   start: string;
+  status: string;
   away: UpcomingTeam;
   home: UpcomingTeam;
   date: string;
@@ -168,6 +169,13 @@ function formatTip(start: string): string {
     hour: "numeric",
     minute: "2-digit",
   }).format(date);
+}
+
+function gameWhen(game: UpcomingGame): string {
+  if (game.status === "live") return "Live";
+  if (game.status === "halftime") return "Halftime";
+  if (game.status === "final") return "Final";
+  return formatTip(game.start);
 }
 
 function marketLabel(game: ApiNbaOddsGame | undefined): string | null {
@@ -446,6 +454,7 @@ export function SimulationsPage() {
           upcoming.push({
             id,
             start: game.start_time_et,
+            status: game.status || "scheduled",
             away: {
               abbrev: game.away.abbrev,
               name: game.away.name,
@@ -895,14 +904,14 @@ export function SimulationsPage() {
           </div>
         </div>
 
-        {gamesState === "loading" ? <p>Loading upcoming games</p> : null}
+        {gamesState === "loading" ? <p>Loading today's games</p> : null}
         {gamesState === "empty" ? (
           <p>
             New games appear when RotoWire posts projected lineups, usually
             around midnight Eastern.
           </p>
         ) : null}
-        {gamesState === "error" ? <p>Upcoming games are unavailable.</p> : null}
+        {gamesState === "error" ? <p>Today's games are unavailable.</p> : null}
 
         {games.length ? (
           <div className="flex items-center gap-2">
@@ -937,7 +946,7 @@ export function SimulationsPage() {
                       selected ? "border-c4" : "border-c2"
                     }`}
                   >
-                    <span className="text-[14px] text-c3/70">{formatTip(game.start)}</span>
+                    <span className="text-[14px] text-c3/70">{gameWhen(game)}</span>
                     <span className="flex min-w-0 items-center gap-2 font-semibold">
                       <TeamAbbrevAvatar
                         abbrev={game.away.abbrev}

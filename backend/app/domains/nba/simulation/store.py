@@ -296,7 +296,8 @@ def load_saved_results(*, today: str | None = None) -> None:
                     missing_ok=True
                 )
                 continue
-            if slate and slate != day:
+            yesterday = (datetime.fromisoformat(day).date() - timedelta(days=1)).isoformat()
+            if slate and slate not in {day, yesterday}:
                 continue
             _load_one(json_path)
         except Exception:
