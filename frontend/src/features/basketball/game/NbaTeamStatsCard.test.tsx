@@ -33,9 +33,11 @@ describe("NbaTeamStatsCard", () => {
         teamStats: [
           {
             key: "field_goal_pct",
-            label: "Field goal %",
+            label: "FG%",
             awayValue: 52,
             homeValue: 44,
+            awayDisplay: "42-81(52%)",
+            homeDisplay: "38-86(44%)",
           },
           {
             key: "rebounds",
@@ -49,7 +51,8 @@ describe("NbaTeamStatsCard", () => {
 
     render(<NbaTeamStatsCard detail={detail} />);
 
-    const spurs = screen.getByLabelText("Field goal % away leader");
+    const spurs = screen.getByLabelText("FG% away leader");
+    expect(spurs).toHaveTextContent("42-81(52%)");
     expect(spurs).toHaveStyle({ backgroundColor: "#C4CED4" });
     expect(spurs).toHaveClass("text-c1");
 

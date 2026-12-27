@@ -132,7 +132,7 @@ function ShotMarker({
         cy={cy}
         r={7}
         fill={shot.made ? color : "none"}
-        stroke={color}
+        stroke={shot.made ? "#fff" : color}
         strokeWidth={1.75}
         opacity={shot.made ? 0.95 : 0.85}
       />
@@ -151,7 +151,7 @@ function ShotMarker({
           cy={cy}
           r={NBA_MARKER_R}
           fill={color}
-          stroke={color}
+          stroke="#fff"
           strokeWidth={1.5}
           opacity={0.95}
         />

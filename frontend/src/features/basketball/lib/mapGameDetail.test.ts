@@ -225,9 +225,11 @@ describe("mapGameDetail", () => {
           team_stats: [
             {
               key: "field_goal_pct",
-              label: "Field goal %",
+              label: "FG%",
               away_value: 41,
               home_value: 49,
+              away_display: "14-34(41%)",
+              home_display: "18-37(49%)",
             },
           ],
         },
@@ -249,9 +251,11 @@ describe("mapGameDetail", () => {
     });
     expect(mapped.winProbability?.teamStats[0]).toEqual({
       key: "field_goal_pct",
-      label: "Field goal %",
+      label: "FG%",
       awayValue: 41,
       homeValue: 49,
+      awayDisplay: "14-34(41%)",
+      homeDisplay: "18-37(49%)",
     });
   });
 

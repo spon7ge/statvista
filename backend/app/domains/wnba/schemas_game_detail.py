@@ -172,6 +172,8 @@ class GameDetailTeamStat(BaseModel):
     label: str
     away_value: int
     home_value: int
+    away_display: str | None = None
+    home_display: str | None = None
 
 
 class GameDetailWinProbability(BaseModel):

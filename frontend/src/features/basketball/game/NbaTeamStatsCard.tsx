@@ -48,7 +48,7 @@ function StatValue({
   label,
 }: {
   side: TeamSide;
-  value: number;
+  value: string;
   isLeader: boolean;
   color: string;
   label: string;
@@ -74,6 +74,12 @@ function StatValue({
   );
 }
 
+function displayValue(stat: GameDetailTeamStat, side: TeamSide): string {
+  const formatted = side === "away" ? stat.awayDisplay : stat.homeDisplay;
+  if (formatted) return formatted;
+  return String(side === "away" ? stat.awayValue : stat.homeValue);
+}
+
 function StatRow({
   stat,
   detail,
@@ -86,7 +92,7 @@ function StatRow({
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 border-b border-line px-[13px] py-2 last:border-b-0">
       <StatValue
         side="away"
-        value={stat.awayValue}
+        value={displayValue(stat, "away")}
         isLeader={winningSide === "away"}
         color={detail.away.color}
         label={stat.label}
@@ -96,7 +102,7 @@ function StatRow({
       </span>
       <StatValue
         side="home"
-        value={stat.homeValue}
+        value={displayValue(stat, "home")}
         isLeader={winningSide === "home"}
         color={detail.home.color}
         label={stat.label}

@@ -128,6 +128,8 @@ export type GameDetailTeamStat = {
   label: string;
   awayValue: number;
   homeValue: number;
+  awayDisplay?: string | null;
+  homeDisplay?: string | null;
 };
 
 export type GameDetailWinProbability = {

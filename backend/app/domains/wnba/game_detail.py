@@ -463,9 +463,9 @@ def _detail_status(status_block: dict) -> tuple[GameStatus, str]:
 
 
 _TEAM_STAT_BY_NAME = {
-    "fieldgoalpct": ("field_goal_pct", "Field goal %"),
-    "threepointfieldgoalpct": ("three_point_pct", "Three point %"),
-    "freethrowpct": ("free_throw_pct", "Free throw %"),
+    "fieldgoalpct": ("field_goal_pct", "FG%"),
+    "threepointfieldgoalpct": ("three_point_pct", "3P%"),
+    "freethrowpct": ("free_throw_pct", "FT%"),
     "totalrebounds": ("rebounds", "Rebounds"),
     "offensiverebounds": ("offensive_rebounds", "Offensive rebounds"),
     "assists": ("assists", "Assists"),
@@ -478,9 +478,9 @@ _TEAM_STAT_BY_NAME = {
 }
 
 _TEAM_STAT_BY_LABEL = {
-    "field goal %": ("field_goal_pct", "Field goal %"),
-    "three point %": ("three_point_pct", "Three point %"),
-    "free throw %": ("free_throw_pct", "Free throw %"),
+    "field goal %": ("field_goal_pct", "FG%"),
+    "three point %": ("three_point_pct", "3P%"),
+    "free throw %": ("free_throw_pct", "FT%"),
     "rebounds": ("rebounds", "Rebounds"),
     "offensive rebounds": ("offensive_rebounds", "Offensive rebounds"),
     "assists": ("assists", "Assists"),
@@ -506,6 +506,27 @@ def _parse_stat_int(raw: object) -> int | None:
         return None
 
 
+_SHOOTING_MADE_ATT_BY_NAME = {
+    "fieldgoalsmadefieldgoalsattempted": "field_goal_pct",
+    "threepointfieldgoalsmadethreepointfieldgoalsattempted": "three_point_pct",
+    "freethrowsmadefreethrowsattempted": "free_throw_pct",
+}
+
+
+def _parse_made_attempted(raw: object) -> str | None:
+    text = str(raw or "").strip()
+    made, separator, attempted = text.partition("-")
+    if not separator or not made.isdigit() or not attempted.isdigit():
+        return None
+    return f"{int(made)}-{int(attempted)}"
+
+
+def _shooting_display(made_attempted: str | None, pct: int) -> str | None:
+    if not made_attempted:
+        return None
+    return f"{made_attempted}({pct}%)"
+
+
 def _resolve_team_stat_key(stat: dict) -> tuple[str, str] | None:
     name_key = str(stat.get("name") or "").replace("-", "").replace("_", "").lower()
     if name_key in _TEAM_STAT_BY_NAME:
@@ -517,12 +538,22 @@ def _resolve_team_stat_key(stat: dict) -> tuple[str, str] | None:
 def _normalize_team_stats(payload: dict) -> list[GameDetailTeamStat]:
     teams = ((payload.get("boxscore") or {}).get("teams") or [])
     by_side: dict[str, dict[str, int]] = {"away": {}, "home": {}}
+    made_att: dict[str, dict[str, str]] = {"away": {}, "home": {}}
     for team in teams:
         side = str(team.get("homeAway") or "").lower()
         if side not in by_side:
             continue
         for stat in team.get("statistics") or []:
-            resolved = _resolve_team_stat_key(stat if isinstance(stat, dict) else {})
+            if not isinstance(stat, dict):
+                continue
+            name_key = str(stat.get("name") or "").replace("-", "").replace("_", "").lower()
+            shooting_key = _SHOOTING_MADE_ATT_BY_NAME.get(name_key)
+            if shooting_key:
+                parsed = _parse_made_attempted(stat.get("displayValue"))
+                if parsed:
+                    made_att[side][shooting_key] = parsed
+                continue
+            resolved = _resolve_team_stat_key(stat)
             if not resolved:
                 continue
             key, _label = resolved
@@ -535,9 +566,9 @@ def _normalize_team_stats(payload: dict) -> list[GameDetailTeamStat]:
 
     ordered: list[GameDetailTeamStat] = []
     for key, label in (
-        ("field_goal_pct", "Field goal %"),
-        ("three_point_pct", "Three point %"),
-        ("free_throw_pct", "Free throw %"),
+        ("field_goal_pct", "FG%"),
+        ("three_point_pct", "3P%"),
+        ("free_throw_pct", "FT%"),
         ("rebounds", "Rebounds"),
         ("offensive_rebounds", "Offensive rebounds"),
         ("assists", "Assists"),
@@ -552,15 +583,21 @@ def _normalize_team_stats(payload: dict) -> list[GameDetailTeamStat]:
             continue
         away_value = by_side["away"][key]
         home_value = by_side["home"][key]
+        away_display = None
+        home_display = None
         if key.endswith("_pct"):
             away_value = _clamp_pct(away_value)
             home_value = _clamp_pct(home_value)
+            away_display = _shooting_display(made_att["away"].get(key), away_value)
+            home_display = _shooting_display(made_att["home"].get(key), home_value)
         ordered.append(
             GameDetailTeamStat(
                 key=key,
                 label=label,
                 away_value=away_value,
                 home_value=home_value,
+                away_display=away_display,
+                home_display=home_display,
             )
         )
     return ordered

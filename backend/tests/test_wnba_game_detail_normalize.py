@@ -44,21 +44,27 @@ def test_normalize_includes_win_probability_and_team_stats():
     assert detail.win_probability.team_stats == [
         GameDetailTeamStat(
             key="field_goal_pct",
-            label="Field goal %",
+            label="FG%",
             away_value=41,
             home_value=49,
+            away_display="14-34(41%)",
+            home_display="18-37(49%)",
         ),
         GameDetailTeamStat(
             key="three_point_pct",
-            label="Three point %",
+            label="3P%",
             away_value=36,
             home_value=31,
+            away_display="5-14(36%)",
+            home_display="4-13(31%)",
         ),
         GameDetailTeamStat(
             key="free_throw_pct",
-            label="Free throw %",
+            label="FT%",
             away_value=79,
             home_value=74,
+            away_display="11-14(79%)",
+            home_display="14-19(74%)",
         ),
         GameDetailTeamStat(
             key="rebounds",
@@ -145,7 +151,8 @@ def test_normalize_win_probability_allows_team_stats_only():
     assert detail.win_probability is not None
     assert detail.win_probability.timeline == []
     assert len(detail.win_probability.team_stats) == 12
-    assert detail.win_probability.team_stats[0].label == "Field goal %"
+    assert detail.win_probability.team_stats[0].label == "FG%"
+    assert detail.win_probability.team_stats[0].away_display == "14-34(41%)"
     assert detail.win_probability.team_stats[-1].label == "Fouls"
 
 

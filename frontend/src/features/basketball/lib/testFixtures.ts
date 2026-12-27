@@ -27,9 +27,27 @@ const winProbabilityFixture: GameDetailWinProbability = {
   teamStats: [
     {
       key: "field_goal_pct",
-      label: "Field goal %",
+      label: "FG%",
       awayValue: 41,
       homeValue: 49,
+      awayDisplay: "14-34(41%)",
+      homeDisplay: "18-37(49%)",
+    },
+    {
+      key: "three_point_pct",
+      label: "3P%",
+      awayValue: 36,
+      homeValue: 31,
+      awayDisplay: "5-14(36%)",
+      homeDisplay: "4-13(31%)",
+    },
+    {
+      key: "free_throw_pct",
+      label: "FT%",
+      awayValue: 79,
+      homeValue: 74,
+      awayDisplay: "11-14(79%)",
+      homeDisplay: "14-19(74%)",
     },
   ],
 };

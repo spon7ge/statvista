@@ -823,9 +823,11 @@ describe("AppRouter", () => {
               team_stats: [
                 {
                   key: "field_goal_pct",
-                  label: "Field goal %",
+                  label: "FG%",
                   away_value: 41,
                   home_value: 49,
+                  away_display: "14-34(41%)",
+                  home_display: "18-37(49%)",
                 },
               ],
             },
@@ -849,6 +851,7 @@ describe("AppRouter", () => {
     expect(await screen.findByText("Shot chart")).toBeInTheDocument();
     expect(await screen.findByText("Scoring Plays")).toBeInTheDocument();
     expect(await screen.findByText("Win probability")).toBeInTheDocument();
-    expect(screen.getByText("Field goal %")).toBeInTheDocument();
+    expect(screen.getByText("FG%")).toBeInTheDocument();
+    expect(screen.getByText("14-34(41%)")).toBeInTheDocument();
   });
 });

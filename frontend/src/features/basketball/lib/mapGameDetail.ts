@@ -190,6 +190,8 @@ export function mapGameDetail(detail: ApiBasketballGameDetail): GameDetail {
             label: stat.label,
             awayValue: stat.away_value,
             homeValue: stat.home_value,
+            awayDisplay: stat.away_display ?? null,
+            homeDisplay: stat.home_display ?? null,
           })),
         }
       : null,

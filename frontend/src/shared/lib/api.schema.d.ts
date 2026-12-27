@@ -1154,8 +1154,12 @@ export interface components {
         };
         /** GameDetailTeamStat */
         GameDetailTeamStat: {
+            /** Away Display */
+            away_display?: string | null;
             /** Away Value */
             away_value: number;
+            /** Home Display */
+            home_display?: string | null;
             /** Home Value */
             home_value: number;
             /** Key */

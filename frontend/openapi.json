@@ -951,9 +951,31 @@
       },
       "GameDetailTeamStat": {
         "properties": {
+          "away_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Away Display"
+          },
           "away_value": {
             "title": "Away Value",
             "type": "integer"
+          },
+          "home_display": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Display"
           },
           "home_value": {
             "title": "Home Value",

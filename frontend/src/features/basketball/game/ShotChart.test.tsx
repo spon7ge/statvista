@@ -140,6 +140,17 @@ describe("ShotChart", () => {
     const court = container.querySelector("svg rect");
     expect(court).toHaveAttribute("fill", COURT_FILL);
   });
+
+  it("outlines makes in white", () => {
+    render(<ShotChart detail={detail} />);
+    expect(screen.getByRole("img", { name: /A\. Player made shot/ })).toHaveAttribute(
+      "stroke",
+      "#fff",
+    );
+    expect(
+      screen.getByRole("img", { name: /B\. Player missed shot/ }),
+    ).toHaveAttribute("stroke", detail.home.color);
+  });
 });
 
 const nbaDetail = {
@@ -203,6 +214,12 @@ describe("NBA ShotChart", () => {
     expect(made).toHaveAttribute("fill", nbaDetail.away.color);
     expect(miss?.querySelectorAll("line")).toHaveLength(2);
     expect(miss?.querySelector("circle")).toBeNull();
+  });
+
+  it("outlines makes in white", () => {
+    const { container } = render(<ShotChart detail={nbaDetail} />);
+    const made = container.querySelector('[data-shot-id="s1"] circle');
+    expect(made).toHaveAttribute("stroke", "#fff");
   });
 
   it("draws makes and misses smaller than the old radius of 7", () => {

@@ -50,7 +50,8 @@ def test_game_detail_route_includes_win_probability():
     assert body["win_probability"]["timeline"][-1]["home_win_pct"] == 54
     assert body["win_probability"]["timeline"][-1]["away_win_pct"] == 46
     assert body["win_probability"]["timeline"][-1]["id"] == "40185709811"
-    assert body["win_probability"]["team_stats"][0]["label"] == "Field goal %"
+    assert body["win_probability"]["team_stats"][0]["label"] == "FG%"
+    assert body["win_probability"]["team_stats"][0]["away_display"] == "14-34(41%)"
 
 
 def test_game_detail_route_allows_null_win_probability():

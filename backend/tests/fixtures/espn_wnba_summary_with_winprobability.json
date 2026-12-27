@@ -44,14 +44,29 @@
         "team": { "id": "129153" },
         "statistics": [
           {
+            "name": "fieldGoalsMade-fieldGoalsAttempted",
+            "label": "FG",
+            "displayValue": "14-34"
+          },
+          {
             "name": "fieldGoalPct",
             "label": "Field Goal %",
             "displayValue": "41"
           },
           {
+            "name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+            "label": "3PT",
+            "displayValue": "5-14"
+          },
+          {
             "name": "threePointFieldGoalPct",
             "label": "Three Point %",
             "displayValue": "36"
+          },
+          {
+            "name": "freeThrowsMade-freeThrowsAttempted",
+            "label": "FT",
+            "displayValue": "11-14"
           },
           {
             "name": "freeThrowPct",
@@ -110,14 +125,29 @@
         "team": { "id": "21" },
         "statistics": [
           {
+            "name": "fieldGoalsMade-fieldGoalsAttempted",
+            "label": "FG",
+            "displayValue": "18-37"
+          },
+          {
             "name": "fieldGoalPct",
             "label": "Field Goal %",
             "displayValue": "49"
           },
           {
+            "name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+            "label": "3PT",
+            "displayValue": "4-13"
+          },
+          {
             "name": "threePointFieldGoalPct",
             "label": "Three Point %",
             "displayValue": "31"
+          },
+          {
+            "name": "freeThrowsMade-freeThrowsAttempted",
+            "label": "FT",
+            "displayValue": "14-19"
           },
           {
             "name": "freeThrowPct",

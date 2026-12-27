@@ -240,3 +240,107 @@ def test_sixers_use_default_logo_instead_of_dark_logo() -> None:
     assert teams["HOU"].logo_url == (
         "https://a.espncdn.com/i/teamlogos/nba/500-dark/hou.png"
     )
+
+
+def test_normalize_team_stats_formats_shooting_lines() -> None:
+    payload = {
+        "header": {
+            "competitions": [
+                {
+                    "status": {
+                        "type": {
+                            "name": "STATUS_FINAL",
+                            "state": "post",
+                            "completed": True,
+                        }
+                    },
+                    "competitors": [
+                        {
+                            "homeAway": "away",
+                            "score": "108",
+                            "team": {
+                                "id": "24",
+                                "abbreviation": "SA",
+                                "displayName": "San Antonio Spurs",
+                            },
+                        },
+                        {
+                            "homeAway": "home",
+                            "score": "114",
+                            "team": {
+                                "id": "18",
+                                "abbreviation": "NY",
+                                "displayName": "New York Knicks",
+                            },
+                        },
+                    ],
+                }
+            ]
+        },
+        "boxscore": {
+            "teams": [
+                {
+                    "homeAway": "away",
+                    "statistics": [
+                        {
+                            "name": "fieldGoalsMade-fieldGoalsAttempted",
+                            "displayValue": "28-83",
+                        },
+                        {"name": "fieldGoalPct", "displayValue": "34"},
+                        {
+                            "name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+                            "displayValue": "11-40",
+                        },
+                        {"name": "threePointFieldGoalPct", "displayValue": "28"},
+                        {
+                            "name": "freeThrowsMade-freeThrowsAttempted",
+                            "displayValue": "26-33",
+                        },
+                        {"name": "freeThrowPct", "displayValue": "79"},
+                        {"name": "totalRebounds", "displayValue": "46"},
+                    ],
+                },
+                {
+                    "homeAway": "home",
+                    "statistics": [
+                        {
+                            "name": "fieldGoalsMade-fieldGoalsAttempted",
+                            "displayValue": "36-85",
+                        },
+                        {"name": "fieldGoalPct", "displayValue": "42"},
+                        {
+                            "name": "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+                            "displayValue": "6-29",
+                        },
+                        {"name": "threePointFieldGoalPct", "displayValue": "21"},
+                        {
+                            "name": "freeThrowsMade-freeThrowsAttempted",
+                            "displayValue": "13-17",
+                        },
+                        {"name": "freeThrowPct", "displayValue": "76"},
+                        {"name": "totalRebounds", "displayValue": "49"},
+                    ],
+                },
+            ]
+        },
+    }
+
+    detail = normalize_espn_summary(
+        payload,
+        espn_event_id="401909097",
+        fetched_at="2026-12-26T00:00:00Z",
+    )
+
+    assert detail.win_probability is not None
+    shooting = {
+        row.key: row for row in detail.win_probability.team_stats if row.key.endswith("_pct")
+    }
+    assert shooting["field_goal_pct"].label == "FG%"
+    assert shooting["field_goal_pct"].away_display == "28-83(34%)"
+    assert shooting["field_goal_pct"].home_display == "36-85(42%)"
+    assert shooting["three_point_pct"].label == "3P%"
+    assert shooting["three_point_pct"].away_display == "11-40(28%)"
+    assert shooting["three_point_pct"].home_display == "6-29(21%)"
+    assert shooting["free_throw_pct"].label == "FT%"
+    assert shooting["free_throw_pct"].away_display == "26-33(79%)"
+    assert shooting["free_throw_pct"].home_display == "13-17(76%)"
