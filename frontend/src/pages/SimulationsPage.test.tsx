@@ -671,6 +671,21 @@ describe("SimulationsPage", () => {
     );
   });
 
+  it("shows Underdog when setup lists that book", async () => {
+    mockFetch((url, init) => {
+      if (url.includes("/setup")) {
+        return { ...setup, books: ["draftkings", "underdog"] };
+      }
+      return defaultHandler(url, init);
+    });
+    const user = userEvent.setup();
+    renderPage(`/simulations?game=${GAME_ID}`);
+    await user.click(await screen.findByRole("button", { name: "Simulate game" }));
+    expect(
+      await screen.findByRole("button", { name: /Underdog/ }),
+    ).toBeInTheDocument();
+  });
+
   it("switches books without posting another run", async () => {
     const user = userEvent.setup();
     renderPage(`/simulations?game=${GAME_ID}`);

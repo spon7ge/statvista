@@ -743,9 +743,8 @@ export function SimulationsPage() {
   };
   const staleResults =
     run != null && JSON.stringify(request) !== JSON.stringify(runRequest);
-  const books = (setup?.books ?? []).filter(
-    (name) =>
-      name !== "underdog" && NBA_BOOK_CHIP_ORDER.includes(name as never),
+  const books = (setup?.books ?? []).filter((name) =>
+    NBA_BOOK_CHIP_ORDER.includes(name as never),
   );
 
   function selectGame(id: string) {

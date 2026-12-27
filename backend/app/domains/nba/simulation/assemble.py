@@ -33,7 +33,7 @@ from app.domains.nba.simulation.service import (
 
 logger = logging.getLogger(__name__)
 ET = ZoneInfo("America/New_York")
-_SKIP_BOOKS = {"underdog"}
+_DFS_BOOKS = ("prizepicks", "underdog")
 _MINUTES_CACHE: dict[str, dict[str, float]] = {}
 
 
@@ -308,8 +308,6 @@ async def quotes_for_book(
     score_targeted: bool,
 ) -> dict[str, Any]:
     book_name = book.strip().lower()
-    if book_name in _SKIP_BOOKS:
-        raise SimulationError("unknown book", status_code=422)
     stale_books = _stale_books()
     stale = book_name in stale_books
     quotes: list[dict[str, Any]] = []
@@ -517,14 +515,14 @@ async def _game_odds(detail) -> dict[str, Any]:
             if not _same_game(game, detail, game_date):
                 continue
             book = (game.sportsbook or "").strip().lower()
-            if not book or book in _SKIP_BOOKS:
+            if not book:
                 continue
             books[book] = _board_payload(game)
     if game_date and game_date != today:
         lines = get_nba_odds_lines(game_date, detail.away.abbrev, detail.home.abbrev)
         for book in lines.books:
             name = book.sportsbook.strip().lower()
-            if name in _SKIP_BOOKS or book.latest is None:
+            if book.latest is None:
                 continue
             books[name] = _latest_payload(book)
             as_of = as_of or book.latest_at
@@ -535,15 +533,16 @@ async def _game_odds(detail) -> dict[str, Any]:
         for game in odds.book_boards or odds.games:
             if _same_game(game, detail, game_date):
                 book = (game.sportsbook or "").strip().lower()
-                if book and book not in _SKIP_BOOKS:
+                if book:
                     books[book] = _board_payload(game)
     names = sorted(books)
-    try:
-        prize = await get_nba_prop_board("prizepicks", game_id=detail.espn_event_id)
-        if prize.rows and "prizepicks" not in names:
-            names.append("prizepicks")
-    except Exception:
-        logger.warning("prizepicks board unavailable for %s", detail.espn_event_id)
+    for dfs_book in _DFS_BOOKS:
+        try:
+            board = await get_nba_prop_board(dfs_book, game_id=detail.espn_event_id)
+            if board.rows and dfs_book not in names:
+                names.append(dfs_book)
+        except Exception:
+            logger.warning("%s board unavailable for %s", dfs_book, detail.espn_event_id)
     return {"books": names, "by_book": books, "as_of": as_of, "game_date": game_date}
 
 
@@ -613,7 +612,7 @@ def _market_from_odds(odds: dict[str, Any], detail) -> dict[str, float | None]:
 
 
 def _game_line_quotes(payload, book, score_targeted) -> list[dict[str, Any]]:
-    if score_targeted or book == "prizepicks":
+    if score_targeted or book in _DFS_BOOKS:
         return []
     row = payload["_odds"]["by_book"].get(book)
     if not row:
@@ -724,7 +723,7 @@ async def _prop_quotes(payload, book) -> tuple[list[dict[str, Any]], dict, bool]
             price = chip.american
             if chip.book == "prizepicks" and price is None:
                 price = PRIZEPICKS_AMERICAN
-            if chip.book in _SKIP_BOOKS or not isinstance(price, int):
+            if not isinstance(price, int):
                 continue
             chip_line = chip.line if chip.line is not None else row.line
             bucket.append({"book": chip.book, "american": price, "line": chip_line})
@@ -738,8 +737,14 @@ def _stale_books() -> set[str]:
     stale: set[str] = set()
     for kind in ("prop", "game"):
         for board in get_boards("nba", kind):
-            if board.get("stale") and board.get("book"):
-                stale.add(str(board["book"]).strip().lower())
+            book = str(board.get("book") or "").strip().lower()
+            if not book or not board.get("stale"):
+                continue
+            # Simulations price DFS books from props only. A leftover game
+            # board from the old scrapers must not hide a fresh prop board.
+            if kind == "game" and book in _DFS_BOOKS:
+                continue
+            stale.add(book)
     return stale
 
 

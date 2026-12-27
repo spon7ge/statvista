@@ -392,6 +392,75 @@ def test_fake_engine_runs_pass_through_bets() -> None:
     assert rows[0]["kind"] == "prop"
 
 
+def test_underdog_prop_is_priced_from_the_stored_american() -> None:
+    runs = _runs()
+    quotes = [
+        {
+            "kind": "prop",
+            "player_key": "player-a",
+            "player_name": "Player A",
+            "stat": "points",
+            "side": "over",
+            "line": 10.5,
+            "american": -127,
+            "book": "underdog",
+        }
+    ]
+    rows = price_bets(
+        runs,
+        quotes,
+        books_same_line={},
+        out_keys=set(),
+        engine_stats=runs.stats,
+        score_targeted=False,
+        stale_books=set(),
+        home_abbrev="BOS",
+        away_abbrev="NYK",
+    )
+    assert len(rows) == 1
+    assert rows[0]["book"] == "underdog"
+    assert rows[0]["american"] == -127
+    decimal = american_to_decimal(-127)
+    assert rows[0]["ev"] == pytest.approx(
+        expected_value(win=rows[0]["win"], loss=rows[0]["loss"], decimal_odds=decimal)
+    )
+
+
+def test_underdog_can_be_the_best_price_on_the_same_line() -> None:
+    runs = _runs()
+    quotes = [
+        {
+            "kind": "prop",
+            "player_key": "player-a",
+            "player_name": "Player A",
+            "stat": "points",
+            "side": "over",
+            "line": 10.5,
+            "american": -110,
+            "book": "draftkings",
+        }
+    ]
+    books_same_line = {
+        ("player-a", "points", "over", 10.5): [
+            {"book": "draftkings", "american": -110, "line": 10.5},
+            {"book": "underdog", "american": -105, "line": 10.5},
+        ]
+    }
+    rows = price_bets(
+        runs,
+        quotes,
+        books_same_line=books_same_line,
+        out_keys=set(),
+        engine_stats=runs.stats,
+        score_targeted=False,
+        stale_books=set(),
+        home_abbrev="BOS",
+        away_abbrev="NYK",
+    )
+    assert rows[0]["best_price"]["book"] == "underdog"
+    assert rows[0]["best_price"]["american"] == -105
+
+
 def test_stale_book_is_left_out_of_best_price() -> None:
     runs = _runs()
     quotes = [

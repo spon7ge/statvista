@@ -82,7 +82,7 @@ def price_bets(
         kind = str(quote.get("kind") or "")
         book = str(quote.get("book") or "")
         american = quote.get("american")
-        if book in stale_books or book == "underdog":
+        if book in stale_books:
             continue
         if not isinstance(american, int):
             continue
@@ -223,7 +223,7 @@ def _best_price(candidates, stale_books, american, book, line) -> dict[str, Any]
         other_line = row.get("line")
         if other_line is not None and float(other_line) != float(line):
             continue
-        if other in stale_books or other == "underdog" or not isinstance(price, int):
+        if other in stale_books or not isinstance(price, int):
             continue
         decimal = american_to_decimal(price)
         if decimal > best_decimal:
