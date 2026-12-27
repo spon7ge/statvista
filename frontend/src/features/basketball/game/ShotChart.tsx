@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { GameSection } from "@/shared/ui/GameSection";
 import { nbaBoardClass } from "./nbaGameLayout";
 import type { GameDetail, GameDetailShot, GameDetailTeam } from "../lib/types";
@@ -21,6 +21,11 @@ const NBA_INNER = { left: 83, right: 1084, top: 121, bot: 653 };
 const RIM_FROM_BASELINE_FT = 5.25;
 const NBA_MARKER_R = 5;
 const NBA_MISS_ARM = 4;
+
+/** X top-down court is 1189×584; painted hardwood matches x.com's inner box. */
+const WNBA_COURT_WIDTH = 1189;
+const WNBA_COURT_HEIGHT = 584;
+const WNBA_INNER = { left: 90, right: 1099, top: 30, bot: 550 };
 
 const NBA_COURT_CODE: Record<string, string> = {
   ATL: "atl",
@@ -106,6 +111,32 @@ export function toNbaCourtPoint(
       ? fromLeft
       : NBA_INNER.right - (alongFt / 94) * innerLength;
   const cy = NBA_INNER.top + (widthFt / 50) * innerWidth;
+  return { cx, cy };
+}
+
+export function wnbaCourtImageUrl(): string {
+  return `${import.meta.env.BASE_URL}wnba-court.webp`;
+}
+
+export function wnbaCourtPadsUrl(): string {
+  return `${import.meta.env.BASE_URL}wnba-court-pads.png`;
+}
+
+/** Map ESPN basket-origin shots onto the x.com top-down court. */
+export function toWnbaCourtPoint(
+  shot: Pick<GameDetailShot, "x" | "y">,
+  side: BasketSide,
+): { cx: number; cy: number } {
+  const alongFt = Math.min(94, Math.max(0, shot.y + RIM_FROM_BASELINE_FT));
+  const widthFt = Math.min(50, Math.max(0, shot.x));
+  const innerLength = WNBA_INNER.right - WNBA_INNER.left;
+  const innerWidth = WNBA_INNER.bot - WNBA_INNER.top;
+  const fromLeft = WNBA_INNER.left + (alongFt / 94) * innerLength;
+  const cx =
+    side === "left"
+      ? fromLeft
+      : WNBA_INNER.right - (alongFt / 94) * innerLength;
+  const cy = WNBA_INNER.top + (widthFt / 50) * innerWidth;
   return { cx, cy };
 }
 
@@ -396,8 +427,10 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
     })),
   ];
 
+  const padsFilterId = useId().replace(/:/g, "");
   const nbaCourtUrl =
     detail.league === "nba" ? nbaCourtImageUrl(detail.home.abbrev) : null;
+  const wnbaCourt = detail.league === "wnba";
 
   return (
     <GameSection
@@ -430,7 +463,68 @@ export function ShotChart({ detail }: { detail: GameDetail }) {
         </div>
       </div>
 
-      {nbaCourtUrl ? (
+      {wnbaCourt ? (
+        <div
+          className="relative overflow-hidden"
+          style={{
+            aspectRatio: `${WNBA_COURT_WIDTH} / ${WNBA_COURT_HEIGHT}`,
+          }}
+        >
+          <img
+            src={wnbaCourtImageUrl()}
+            alt="Top-down court"
+            width={WNBA_COURT_WIDTH}
+            height={WNBA_COURT_HEIGHT}
+            className="absolute inset-0 h-full w-full"
+          />
+          <svg
+            viewBox={`0 0 ${WNBA_COURT_WIDTH} ${WNBA_COURT_HEIGHT}`}
+            className="absolute inset-0 h-full w-full"
+            role="img"
+            aria-label="Full-court shot chart"
+          >
+            <defs>
+              <filter id={padsFilterId}>
+                <feFlood floodColor={detail.home.color} result="tint" />
+                <feBlend
+                  in="SourceGraphic"
+                  in2="tint"
+                  mode="multiply"
+                  result="shaded"
+                />
+                <feComposite
+                  in="shaded"
+                  in2="SourceGraphic"
+                  operator="in"
+                />
+              </filter>
+            </defs>
+            <image
+              href={wnbaCourtPadsUrl()}
+              width={WNBA_COURT_WIDTH}
+              height={WNBA_COURT_HEIGHT}
+              filter={`url(#${padsFilterId})`}
+              aria-hidden
+            />
+            {visibleShots.map((shot) => {
+              const { cx, cy } = toWnbaCourtPoint(
+                shot,
+                sideForTeam(shot.teamId),
+              );
+              return (
+                <ShotMarker
+                  key={shot.id}
+                  shot={shot}
+                  cx={cx}
+                  cy={cy}
+                  color={teamColor(shot.teamId)}
+                  nba={false}
+                />
+              );
+            })}
+          </svg>
+        </div>
+      ) : nbaCourtUrl ? (
         <div
           className="relative -mx-[13px] overflow-hidden"
           style={{

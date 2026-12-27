@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { COURT_FILL, ShotChart, toFullCourtPoint } from "./ShotChart";
+import { ShotChart, toFullCourtPoint, toWnbaCourtPoint } from "./ShotChart";
 import { detail } from "../lib/testFixtures";
 
 describe("toFullCourtPoint", () => {
@@ -17,6 +17,20 @@ describe("toFullCourtPoint", () => {
       cx: 890,
       cy: 250,
     });
+  });
+});
+
+describe("toWnbaCourtPoint", () => {
+  it("maps a rim shot from the basket onto the left rim", () => {
+    const point = toWnbaCourtPoint({ x: 25, y: 0 }, "left");
+    expect(point.cx).toBeCloseTo(146.35, 2);
+    expect(point.cy).toBe(290);
+  });
+
+  it("maps home shots mirrored from the right basket", () => {
+    const point = toWnbaCourtPoint({ x: 25, y: 0 }, "right");
+    expect(point.cx).toBeCloseTo(1042.65, 2);
+    expect(point.cy).toBe(290);
   });
 });
 
@@ -135,10 +149,27 @@ describe("ShotChart", () => {
     );
   });
 
-  it("paints the court with a hardwood fill", () => {
-    const { container } = render(<ShotChart detail={detail} />);
-    const court = container.querySelector("svg rect");
-    expect(court).toHaveAttribute("fill", COURT_FILL);
+  it("draws the x.com top-down court without a center logo", () => {
+    const withLogo = {
+      ...detail,
+      home: {
+        ...detail.home,
+        logoUrl: "https://example.com/mercury.png",
+      },
+    };
+    const { container } = render(<ShotChart detail={withLogo} />);
+    const court = screen.getByRole("img", { name: /top-down court/i });
+    expect(court).toHaveAttribute(
+      "src",
+      expect.stringContaining("wnba-court.webp"),
+    );
+    expect(
+      container.querySelector('image[href="https://example.com/mercury.png"]'),
+    ).toBeNull();
+    expect(container.querySelector("svg image")).toHaveAttribute(
+      "href",
+      expect.stringContaining("wnba-court-pads.png"),
+    );
   });
 
   it("outlines makes in white", () => {
@@ -236,12 +267,13 @@ describe("NBA ShotChart", () => {
     expect(arm).toBeLessThan(14);
   });
 
-  it("keeps the hardwood court for WNBA games", () => {
-    const { container } = render(<ShotChart detail={detail} />);
-    expect(container.querySelector("img")).toBeNull();
-    expect(container.querySelector("svg rect")).toHaveAttribute(
-      "fill",
-      COURT_FILL,
-    );
+  it("keeps the home-team 2D court for NBA games", () => {
+    render(<ShotChart detail={nbaDetail} />);
+    expect(
+      screen.getByRole("img", { name: /utah jazz court/i }),
+    ).toHaveAttribute("src", expect.stringContaining("nba-courts/uta.webp"));
+    expect(
+      screen.queryByRole("img", { name: /top-down court/i }),
+    ).not.toBeInTheDocument();
   });
 });
