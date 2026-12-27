@@ -140,7 +140,7 @@ function HalfInningCard({
 
   return (
     <li
-      className="overflow-hidden rounded"
+      className="overflow-hidden rounded-[16px] border border-line"
       data-testid={`mlb-play-half-${group.half}-${group.inning}`}
       style={{ backgroundColor: teamColor }}
     >

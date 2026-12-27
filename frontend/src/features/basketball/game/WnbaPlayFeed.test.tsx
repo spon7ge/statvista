@@ -89,6 +89,15 @@ describe("WnbaPlayFeed", () => {
     expect(screen.getByText("2-0")).toBeInTheDocument();
   });
 
+  it("matches the game board border on play cards", () => {
+    render(<WnbaPlayFeed detail={detail} />);
+    expect(screen.getByTestId("wnba-play-card-pl2")).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
+  });
+
   it("lists scoring plays from the most recent play", () => {
     render(<WnbaPlayFeed detail={detail} />);
     const cards = screen.getAllByTestId(/wnba-play-card-/);

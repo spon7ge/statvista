@@ -18,6 +18,7 @@ describe("NflPlayFeed", () => {
     ]);
     expect(cards[0]).toHaveTextContent("Kenneth Walker III 10 Yd Rush");
     expect(cards[0]).toHaveTextContent("10-14");
+    expect(cards[0]).toHaveClass("rounded-[16px]", "border", "border-line");
   });
 
   it("shows drive cards with result and description", async () => {
@@ -35,6 +36,7 @@ describe("NflPlayFeed", () => {
     expect(cards[0]).toHaveTextContent("11 plays, 59 yards, 5:23");
     expect(cards[1]).toHaveTextContent("Punt");
     expect(cards[1]).toHaveTextContent("3 plays, 3 yards, 1:22");
+    expect(cards[0]).toHaveClass("rounded-[16px]", "border", "border-line");
   });
 
   it("shows empty copy when there are no scoring plays or drives", async () => {

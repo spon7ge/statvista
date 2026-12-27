@@ -14,6 +14,15 @@ describe("NbaPlayFeed", () => {
     ]);
   });
 
+  it("matches the game board border on play cards", () => {
+    render(<NbaPlayFeed detail={detail} />);
+    expect(screen.getByTestId("nba-play-card-pl2")).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
+  });
+
   it("lists all plays from the most recent play", async () => {
     const user = userEvent.setup();
     render(<NbaPlayFeed detail={detail} />);

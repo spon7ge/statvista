@@ -91,7 +91,7 @@ function PlayCard({
   return (
     <li
       data-testid={`wnba-play-card-${play.id}`}
-      className="rounded px-4 py-3"
+      className="rounded-[16px] border border-line px-4 py-3"
       style={{ backgroundColor }}
     >
       <div className="flex items-start justify-between gap-3">

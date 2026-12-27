@@ -39,7 +39,7 @@ function ScoringCard({
   return (
     <li
       data-testid={`nfl-scoring-play-${play.id}`}
-      className="rounded px-4 py-3"
+      className="rounded-[16px] border border-line px-4 py-3"
       style={{ backgroundColor }}
     >
       <div className="flex items-start justify-between gap-3">
@@ -75,7 +75,7 @@ function DriveCard({
   return (
     <li
       data-testid={`nfl-drive-card-${drive.id}`}
-      className="rounded px-4 py-3"
+      className="rounded-[16px] border border-line px-4 py-3"
       style={{ backgroundColor }}
     >
       <div className="flex items-start justify-between gap-3">

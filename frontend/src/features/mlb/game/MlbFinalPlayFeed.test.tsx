@@ -102,6 +102,11 @@ describe("MlbFinalPlayFeed", () => {
     expect(screen.getAllByText("Top 4th")).toHaveLength(1);
     expect(halfInningCard).toHaveTextContent("Marte singles");
     expect(halfInningCard).toHaveTextContent("Carroll walks");
+    expect(halfInningCard).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+    );
   });
 
   it("omits batter summary when null", () => {
