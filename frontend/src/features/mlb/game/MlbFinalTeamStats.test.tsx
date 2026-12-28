@@ -61,7 +61,8 @@ describe("MlbFinalTeamStats", () => {
 
     const awayMark = screen.getByTestId("mlb-team-stats-away-mark");
     const homeMark = screen.getByTestId("mlb-team-stats-home-mark");
-    expect(awayMark.firstElementChild?.tagName).toBe("IMG");
+    expect(awayMark.firstElementChild?.tagName).toBe("SPAN");
+    expect(awayMark.lastElementChild?.tagName).toBe("IMG");
     expect(homeMark.lastElementChild?.tagName).toBe("IMG");
   });
 

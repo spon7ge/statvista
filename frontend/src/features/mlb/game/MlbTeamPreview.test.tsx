@@ -138,6 +138,10 @@ describe("MlbTeamPreview", () => {
 
     const battingTable = screen.getByTestId("mlb-team-batting-table");
     expect(battingTable.className).toContain("overflow-x-auto");
+    expect(battingTable.closest("section")?.className).toContain("!p-0");
+    expect(
+      screen.getByTestId("mlb-team-pitching-table").closest("section")?.className,
+    ).toContain("!p-0");
     for (const col of [
       "G",
       "AVG",

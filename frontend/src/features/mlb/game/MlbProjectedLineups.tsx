@@ -15,7 +15,7 @@ import { MlbKalshiPrediction } from "./MlbKalshiPrediction";
 import { MlbSeasonTeamStats } from "./MlbSeasonTeamStats";
 import type { MlbOddsBookBoardView } from "../lib/mlbOddsBoard";
 import {
-  MLB_BOARD,
+  MLB_BOARD_FLUSH,
   MLB_PREVIEW_COLUMN,
   MLB_PREVIEW_GRID,
 } from "./mlbGameLayout";
@@ -170,7 +170,7 @@ function PitcherCard({
   const handLetter = formatPitcherHand(pitcher.hand);
 
   return (
-    <div className="shell-box p-3">
+    <div className="rounded-[16px] border border-line p-3">
       <h3
         aria-label={formatPitcherTitle(pitcher.hand, pitcher.name)}
         className="text-center font-semibold text-c3"
@@ -305,10 +305,10 @@ export function MlbProjectedLineups({
           className={MLB_PREVIEW_COLUMN}
         >
           <GameSection
-            className={`w-full ${MLB_BOARD}`}
+            className={`w-full ${MLB_BOARD_FLUSH}`}
             data-testid="mlb-projected-lineups"
           >
-            <div className="mb-3 flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-2 px-[13px] py-[9px]">
               <h2 className="text-center font-semibold leading-snug text-c3">
                 Projected Starters
               </h2>
@@ -327,16 +327,18 @@ export function MlbProjectedLineups({
                 />
               </div>
             </div>
-            {isPending ? (
-              <p className="text-[18px] text-c3">Loading lineups…</p>
-            ) : !game ? (
-              <p className="text-[18px] text-c3">Lineups unavailable</p>
-            ) : (
-              <LineupSideView
-                slateSide={game[side]}
-                matchupSide={matchup?.[side] ?? null}
-              />
-            )}
+            <div className="px-[13px] pb-[9px]">
+              {isPending ? (
+                <p className="text-[18px] text-c3">Loading lineups…</p>
+              ) : !game ? (
+                <p className="text-[18px] text-c3">Lineups unavailable</p>
+              ) : (
+                <LineupSideView
+                  slateSide={game[side]}
+                  matchupSide={matchup?.[side] ?? null}
+                />
+              )}
+            </div>
           </GameSection>
           <MlbGameLeaders detail={detail} />
           <MlbSeasonTeamStats detail={detail} />

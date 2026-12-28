@@ -1,5 +1,5 @@
 import { GameSection } from "@/shared/ui/GameSection";
-import { MLB_BOARD } from "./mlbGameLayout";
+import { MLB_BOARD_FLUSH } from "./mlbGameLayout";
 import type {
   MlbGameDetailTeam,
   MlbGameDetailView,
@@ -10,28 +10,16 @@ type MlbInjuryReportProps = {
   detail: MlbGameDetailView;
 };
 
-function InjuryRow({
-  injury,
-  align,
-}: {
-  injury: MlbInjury;
-  align: "left" | "right";
-}) {
+function InjuryRow({ injury }: { injury: MlbInjury }) {
   return (
-    <li
-      className={`text-sm text-c3 ${align === "right" ? "text-right" : ""}`}
-    >
-      <div
-        className={`flex items-baseline gap-1.5 ${
-          align === "right" ? "justify-end" : ""
-        }`}
-      >
+    <li className="text-[18px] text-c3">
+      <div className="flex items-baseline gap-1.5">
         <span>{injury.name}</span>
         {injury.position ? (
           <span className="text-c3">{injury.position}</span>
         ) : null}
       </div>
-      <div className="mt-0.5 text-xs">
+      <div className="mt-0.5 text-[18px]">
         <span className="font-medium text-c3">{injury.status}</span>
         {injury.detail ? (
           <span className="text-c3">{` · ${injury.detail}`}</span>
@@ -41,52 +29,35 @@ function InjuryRow({
   );
 }
 
-function TeamMark({
-  team,
-  align,
-}: {
-  team: MlbGameDetailTeam;
-  align: "left" | "right";
-}) {
-  return (
-    <div
-      className={`flex items-center gap-1.5 ${
-        align === "right" ? "justify-end" : ""
-      }`}
-    >
-      {team.logoUrl ? (
-        <img
-          src={team.logoUrl}
-          alt=""
-          className="size-5 object-contain"
-        />
-      ) : null}
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-c3">
-        {team.abbrev}
-      </h3>
-    </div>
-  );
-}
-
 function InjuryColumn({
+  team,
   injuries,
   showEmptyPlaceholder,
-  align,
 }: {
+  team: MlbGameDetailTeam;
   injuries: MlbInjury[];
   showEmptyPlaceholder: boolean;
-  align: "left" | "right";
 }) {
   return (
-    <div className={align === "right" ? "flex flex-col items-end" : undefined}>
+    <div>
+      <h3 className="mb-2 flex items-center gap-2 font-semibold text-c3">
+        {team.logoUrl ? (
+          <img
+            src={team.logoUrl}
+            alt=""
+            className="size-6 shrink-0 object-contain"
+          />
+        ) : null}
+        <span>{team.abbrev}</span>
+      </h3>
       {injuries.length > 0 ? (
         <ul className="space-y-2">
           {injuries.map((injury) => (
-            <InjuryRow key={injury.name} injury={injury} align={align} />
+            <InjuryRow key={injury.name} injury={injury} />
           ))}
         </ul>
       ) : showEmptyPlaceholder ? (
-        <p className="text-sm text-c3">None listed</p>
+        <p className="text-[18px] text-c3">None listed</p>
       ) : null}
     </div>
   );
@@ -106,27 +77,21 @@ export function MlbInjuryReport({ detail }: MlbInjuryReportProps) {
   return (
     <GameSection
       data-testid="mlb-injury-report"
-      className={`w-full ${MLB_BOARD}`}
+      className={`w-full ${MLB_BOARD_FLUSH}`}
     >
-      <div className="mb-3 grid grid-cols-[1fr_auto_1fr] items-center gap-x-3">
-        <TeamMark team={detail.away} align="left" />
-        <h2 className="text-center font-semibold text-c3">
-          Injuries
-        </h2>
-        <TeamMark team={detail.home} align="right" />
-      </div>
-
-      <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-x-3">
+      <h2 className="px-[13px] py-[9px] text-center font-semibold text-c3">
+        Injury report
+      </h2>
+      <div className="grid gap-6 px-[13px] pb-[9px] md:grid-cols-2">
         <InjuryColumn
+          team={detail.away}
           injuries={injuries.away}
           showEmptyPlaceholder={eitherSideHasInjuries && !awayHasInjuries}
-          align="left"
         />
-        <div aria-hidden="true" />
         <InjuryColumn
+          team={detail.home}
           injuries={injuries.home}
           showEmptyPlaceholder={eitherSideHasInjuries && !homeHasInjuries}
-          align="right"
         />
       </div>
     </GameSection>

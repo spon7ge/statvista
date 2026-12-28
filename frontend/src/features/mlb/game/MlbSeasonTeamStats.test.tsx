@@ -86,10 +86,24 @@ describe("MlbSeasonTeamStats", () => {
     expect(screen.getByText("WSH")).toBeInTheDocument();
     expect(screen.getByText("PHI")).toBeInTheDocument();
     expect(screen.getByTestId("mlb-team-stats-away-mark").firstElementChild?.tagName).toBe(
+      "SPAN",
+    );
+    expect(screen.getByTestId("mlb-team-stats-away-mark").lastElementChild?.tagName).toBe(
       "IMG",
     );
     expect(screen.getByTestId("mlb-team-stats-home-mark").lastElementChild?.tagName).toBe(
       "IMG",
+    );
+  });
+
+  it("uses the NBA team-stats row layout", () => {
+    render(<MlbSeasonTeamStats detail={detailWithSeasonStats} />);
+
+    const section = screen.getByTestId("mlb-season-team-stats");
+    expect(section.className).toContain("!p-0");
+    expect(screen.getByText("HR")).toHaveClass("text-[18px]");
+    expect(screen.getByTestId("mlb-season-stat-era-away")).toHaveClass(
+      "rounded-full",
     );
   });
 

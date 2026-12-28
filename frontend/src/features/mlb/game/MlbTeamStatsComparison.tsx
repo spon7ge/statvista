@@ -46,16 +46,6 @@ function TeamMark({
   team: MlbGameDetailTeam;
   align: "left" | "right";
 }) {
-  const logo = team.logoUrl ? (
-    <img
-      src={team.logoUrl}
-      alt=""
-      role="presentation"
-      className="size-[18px] object-contain"
-    />
-  ) : null;
-  const abbrev = <span className="text-c3">{team.abbrev}</span>;
-
   return (
     <div
       data-testid={
@@ -63,21 +53,19 @@ function TeamMark({
           ? "mlb-team-stats-away-mark"
           : "mlb-team-stats-home-mark"
       }
-      className={`absolute top-[9px] flex items-center gap-[9px] ${
-        align === "left" ? "left-[13px]" : "right-[13px]"
+      className={`flex items-center gap-1.5 ${
+        align === "right" ? "justify-end" : ""
       }`}
     >
-      {align === "left" ? (
-        <>
-          {logo}
-          {abbrev}
-        </>
-      ) : (
-        <>
-          {abbrev}
-          {logo}
-        </>
-      )}
+      <span className="text-[18px] font-semibold text-c3">{team.abbrev}</span>
+      {team.logoUrl ? (
+        <img
+          src={team.logoUrl}
+          alt=""
+          role="presentation"
+          className="size-5 object-contain"
+        />
+      ) : null}
     </div>
   );
 }
@@ -104,7 +92,7 @@ function Rank({
   );
 }
 
-function StatChip({
+function StatValue({
   side,
   statKey,
   value,
@@ -122,48 +110,30 @@ function StatChip({
   testIdPrefix: string;
 }) {
   const display = value ?? "–";
-  const pill = (
-    <span
-      aria-label={isLeader ? `${statKey} ${side} leader` : undefined}
-      data-testid={
-        isLeader ? `${testIdPrefix}-${statKey}-${side}` : undefined
-      }
-      className={`px-[9px] text-c3 ${isLeader ? "rounded-full py-0.5" : ""}`}
-      style={
-        isLeader ? { backgroundColor: color, color: "#FFFFFF" } : undefined
-      }
-    >
-      {display}
-    </span>
-  );
-
   return (
     <div
-      className={`absolute top-1 flex items-center gap-1 ${
-        side === "away" ? "left-1" : "right-1"
+      className={`flex items-center gap-1.5 text-[18px] tabular-nums text-c3 ${
+        side === "home" ? "justify-end" : ""
       }`}
     >
-      {side === "away" ? (
-        <>
-          {pill}
-          <Rank
-            rank={rank}
-            statKey={statKey}
-            side={side}
-            testIdPrefix={testIdPrefix}
-          />
-        </>
+      {isLeader ? (
+        <span
+          aria-label={`${statKey} ${side} leader`}
+          data-testid={`${testIdPrefix}-${statKey}-${side}`}
+          className="rounded-full px-2.5 py-0.5 text-c3"
+          style={{ backgroundColor: color }}
+        >
+          {display}
+        </span>
       ) : (
-        <>
-          <Rank
-            rank={rank}
-            statKey={statKey}
-            side={side}
-            testIdPrefix={testIdPrefix}
-          />
-          {pill}
-        </>
+        <span>{display}</span>
       )}
+      <Rank
+        rank={rank}
+        statKey={statKey}
+        side={side}
+        testIdPrefix={testIdPrefix}
+      />
     </div>
   );
 }
@@ -183,12 +153,12 @@ export function MlbTeamStatsComparison({
 }) {
   return (
     <GameSection data-testid={testId} className={`w-full ${MLB_BOARD_FLUSH}`}>
-      <div className="relative flex justify-center py-[9px]">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 px-[13px] py-[9px]">
         <TeamMark team={away} align="left" />
-        <h2 className="whitespace-pre font-semibold text-c3">Team Stats</h2>
+        <h2 className="font-semibold text-c3">Team Stats</h2>
         <TeamMark team={home} align="right" />
       </div>
-      <div className="divide-y divide-line border-t border-line">
+      <div>
         {rows.map((stat) => {
           const winningSide = statLeader(
             stat.awayValue,
@@ -199,9 +169,9 @@ export function MlbTeamStatsComparison({
           return (
             <div
               key={stat.key}
-              className="relative flex justify-center px-1 py-1"
+              className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-3 border-b border-line px-[13px] py-2 last:border-b-0"
             >
-              <StatChip
+              <StatValue
                 side="away"
                 statKey={stat.key}
                 value={stat.awayValue}
@@ -210,8 +180,10 @@ export function MlbTeamStatsComparison({
                 color={away.color}
                 testIdPrefix={leaderTestIdPrefix}
               />
-              <p className="text-c3">{stat.label}</p>
-              <StatChip
+              <span className="min-w-[4.5rem] text-center text-[18px] font-medium tracking-wide text-c3">
+                {stat.label}
+              </span>
+              <StatValue
                 side="home"
                 statKey={stat.key}
                 value={stat.homeValue}

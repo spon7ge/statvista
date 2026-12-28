@@ -176,6 +176,9 @@ describe("MlbProjectedLineups", () => {
     expect(screen.getByTestId("mlb-projected-lineups")).not.toHaveClass(
       "sm:w-1/2",
     );
+    expect(screen.getByTestId("mlb-projected-lineups").className).toContain(
+      "!p-0",
+    );
   });
 
   it("shows 'Lineups unavailable' when no matched game exists", () => {
@@ -211,6 +214,9 @@ describe("MlbProjectedLineups", () => {
     expect(screen.getByText("K/9")).toBeInTheDocument();
     expect(screen.getByText("BB/9")).toBeInTheDocument();
     expect(screen.getByText("K/BB")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "MacKenzie Gore - L" }).parentElement,
+    ).not.toHaveClass("shell-box");
     expect(screen.getByText("10.52")).toBeInTheDocument();
     expect(screen.getByText("3.10")).toBeInTheDocument();
     expect(screen.getByText("3.39")).toBeInTheDocument();

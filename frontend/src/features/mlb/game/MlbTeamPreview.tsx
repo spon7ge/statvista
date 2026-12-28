@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ApiMlbTeamPreviewResponse } from "@/shared/lib/api";
 import { GameSection } from "@/shared/ui/GameSection";
-import { MLB_BOARD } from "./mlbGameLayout";
+import { MLB_BOARD, MLB_BOARD_FLUSH } from "./mlbGameLayout";
 import { gamesMlbTeamColor } from "../league/mlbTeamColors";
 import { mlbSlabInk } from "./mlbGameLayout";
 
@@ -295,9 +295,12 @@ function SeasonTable({
   valuesFor: (index: number) => Array<string | number>;
 }) {
   return (
-    <GameSection className={`w-full ${MLB_BOARD}`}>
-      <h2 className="font-semibold text-c3">{title}</h2>
-      <div data-testid={testId} className="mt-2 overflow-x-auto">
+    <GameSection className={`w-full ${MLB_BOARD_FLUSH}`}>
+      <h2 className="px-[13px] py-[9px] font-semibold text-c3">{title}</h2>
+      <div
+        data-testid={testId}
+        className="overflow-x-auto px-[13px] pb-[9px]"
+      >
         {rows.length === 0 ? (
           <p className="text-[14px] text-c3">No season stats available</p>
         ) : (
