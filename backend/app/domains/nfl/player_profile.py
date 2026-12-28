@@ -15,6 +15,7 @@ from app.core.outbound_cache import get_json
 from app.domains.betting.nfl_log_cache import load_nfl_table
 from app.domains.betting.player_match_keys import match_player_key
 from app.domains.nfl.kalshi_prediction import canonical_nfl_abbrev
+from app.domains.nfl.player_advanced import cached_advanced, espn_advanced
 from app.domains.nfl.player_slug import (
     nfl_slug_is_collision,
     player_slug,
@@ -509,6 +510,7 @@ def _seasons_tab(
     if current_rows:
         line = _cache_season_line(group, current_rows, str(season_year))
         if line is not None:
+            line.advanced = cached_advanced(group, current_rows, line.gp)
             lines.append(line)
             cache_years.add(season_year)
     previous_rows = _season_cache_rows(gsis_id, previous=True)
@@ -517,14 +519,18 @@ def _seasons_tab(
         year = _int(previous_rows[0].get("season")) or previous_year
         line = _cache_season_line(group, previous_rows, str(year))
         if line is not None:
+            line.advanced = cached_advanced(group, previous_rows, line.gp)
             lines.append(line)
             cache_years.add(year)
     if stats_payload is not None:
+        espn_maps = _espn_season_maps(stats_payload)
         for line in _espn_seasons(group, stats_payload):
             year = _int(line.label)
             # ESPN fills any season year the cache did not supply.
             if year is not None and year in cache_years:
                 continue
+            if year is not None and year in espn_maps:
+                line.advanced = espn_advanced(group, espn_maps[year]["maps"], line.gp)
             lines.append(line)
     lines.sort(key=lambda row: _int(row.label) or 0, reverse=True)
     return lines

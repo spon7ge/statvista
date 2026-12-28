@@ -10488,6 +10488,386 @@
         "title": "NflKalshiPredictionPoint",
         "type": "object"
       },
+      "NflPlayerAdvancedStats": {
+        "properties": {
+          "catch_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catch Pct"
+          },
+          "cpoe": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpoe"
+          },
+          "epa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epa"
+          },
+          "forced_fumbles": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Forced Fumbles"
+          },
+          "fumble_recoveries": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fumble Recoveries"
+          },
+          "fumbles_lost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fumbles Lost"
+          },
+          "interception_yards": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interception Yards"
+          },
+          "kicking_points_per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kicking Points Per Game"
+          },
+          "long_fg_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Long Fg Pct"
+          },
+          "net_punt_avg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Punt Avg"
+          },
+          "pass_int_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Int Pct"
+          },
+          "pass_td_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Td Pct"
+          },
+          "pass_yards_per_att": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Yards Per Att"
+          },
+          "pass_yards_per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Yards Per Game"
+          },
+          "punt_inside20_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Punt Inside20 Pct"
+          },
+          "punts_per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Punts Per Game"
+          },
+          "rec_td_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rec Td Pct"
+          },
+          "rec_yards_per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rec Yards Per Game"
+          },
+          "rec_yards_per_target": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rec Yards Per Target"
+          },
+          "return_td_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Td Pct"
+          },
+          "return_yards_per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Yards Per Game"
+          },
+          "sack_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sack Pct"
+          },
+          "sacks_per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sacks Per Game"
+          },
+          "scrimmage_yards": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scrimmage Yards"
+          },
+          "scrimmage_yards_per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scrimmage Yards Per Game"
+          },
+          "tackles_per_game": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tackles Per Game"
+          },
+          "target_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Share"
+          },
+          "touches": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Touches"
+          },
+          "xp_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Xp Pct"
+          },
+          "yards_per_return": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yards Per Return"
+          },
+          "yards_per_touch": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yards Per Touch"
+          }
+        },
+        "required": [
+          "pass_yards_per_att",
+          "pass_td_pct",
+          "pass_int_pct",
+          "sack_pct",
+          "pass_yards_per_game",
+          "epa",
+          "cpoe",
+          "touches",
+          "scrimmage_yards",
+          "yards_per_touch",
+          "scrimmage_yards_per_game",
+          "catch_pct",
+          "rec_yards_per_target",
+          "rec_yards_per_game",
+          "rec_td_pct",
+          "target_share",
+          "fumbles_lost",
+          "tackles_per_game",
+          "sacks_per_game",
+          "forced_fumbles",
+          "fumble_recoveries",
+          "interception_yards",
+          "long_fg_pct",
+          "xp_pct",
+          "kicking_points_per_game",
+          "net_punt_avg",
+          "punt_inside20_pct",
+          "punts_per_game",
+          "yards_per_return",
+          "return_yards_per_game",
+          "return_td_pct"
+        ],
+        "title": "NflPlayerAdvancedStats",
+        "type": "object"
+      },
       "NflPlayerProfileBio": {
         "properties": {
           "age": {
@@ -12357,6 +12737,16 @@
       },
       "NflPlayerProfileSeasonLine": {
         "properties": {
+          "advanced": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NflPlayerAdvancedStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "ast": {
             "anyOf": [
               {
@@ -12863,7 +13253,8 @@
           "ret_td",
           "label",
           "team_abbrev",
-          "gp"
+          "gp",
+          "advanced"
         ],
         "title": "NflPlayerProfileSeasonLine",
         "type": "object"
@@ -14943,6 +15334,218 @@
         "title": "PlayerLogsResponse",
         "type": "object"
       },
+      "PlayerProfileAdvancedStats": {
+        "properties": {
+          "ast_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast Pct"
+          },
+          "ast_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast Ratio"
+          },
+          "ast_to": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ast To"
+          },
+          "def_rtg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Def Rtg"
+          },
+          "dreb_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dreb Pct"
+          },
+          "efg_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Efg Pct"
+          },
+          "gp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gp"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "net_rtg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net Rtg"
+          },
+          "off_rtg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Off Rtg"
+          },
+          "oreb_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oreb Pct"
+          },
+          "pace": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace"
+          },
+          "pie": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pie"
+          },
+          "reb_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reb Pct"
+          },
+          "to_ratio": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Ratio"
+          },
+          "ts_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ts Pct"
+          },
+          "usg_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usg Pct"
+          }
+        },
+        "required": [
+          "gp",
+          "min",
+          "off_rtg",
+          "def_rtg",
+          "net_rtg",
+          "ast_pct",
+          "ast_to",
+          "ast_ratio",
+          "oreb_pct",
+          "dreb_pct",
+          "reb_pct",
+          "to_ratio",
+          "efg_pct",
+          "ts_pct",
+          "usg_pct",
+          "pace",
+          "pie"
+        ],
+        "title": "PlayerProfileAdvancedStats",
+        "type": "object"
+      },
       "PlayerProfileAverages": {
         "properties": {
           "apg": {
@@ -15724,6 +16327,16 @@
       },
       "PlayerProfileSeasonLine": {
         "properties": {
+          "advanced": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerProfileAdvancedStats"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "apg": {
             "anyOf": [
               {
@@ -15867,7 +16480,8 @@
           "ft_pct",
           "ts_pct",
           "label",
-          "team_abbrev"
+          "team_abbrev",
+          "advanced"
         ],
         "title": "PlayerProfileSeasonLine",
         "type": "object"

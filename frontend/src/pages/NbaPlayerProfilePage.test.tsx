@@ -310,6 +310,83 @@ describe("NbaPlayerProfilePage", () => {
     expect(within(stats as HTMLElement).getByText("70")).toBeInTheDocument();
   });
 
+  it("switches between basic and advanced stats beside Career averages", async () => {
+    const user = userEvent.setup();
+    const profile = {
+      ...FLAG,
+      seasons: [
+        {
+          ...FLAG.seasons[0],
+          advanced: {
+            gp: 24,
+            min: 32.8,
+            off_rtg: 112.7,
+            def_rtg: 112.4,
+            net_rtg: 0.3,
+            ast_pct: 31.5,
+            ast_to: 2.69,
+            ast_ratio: 27.5,
+            oreb_pct: 1.6,
+            dreb_pct: 17.7,
+            reb_pct: 10.1,
+            to_ratio: 10.2,
+            efg_pct: 58.4,
+            ts_pct: 61.2,
+            usg_pct: 22.9,
+            pace: 99.04,
+            pie: 14.8,
+          },
+        },
+        { ...FLAG.seasons[1], advanced: null },
+      ],
+    };
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => profile });
+    renderProfile();
+    await screen.findByRole("heading", { name: "Cooper Flagg" });
+    expect(screen.queryByRole("group", { name: "Stat view" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Stats" }));
+
+    const heading = screen.getByRole("heading", { name: "Career averages" });
+    const group = screen.getByRole("group", { name: "Stat view" });
+    expect(heading.parentElement).toBe(group.parentElement);
+    const basic = within(group).getByRole("button", { name: "Basic" });
+    const advanced = within(group).getByRole("button", { name: "Advanced" });
+    expect(basic).toHaveAttribute("aria-pressed", "true");
+    expect(advanced).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("columnheader", { name: "PPG" })).toBeInTheDocument();
+
+    advanced.focus();
+    await user.keyboard("{Enter}");
+    expect(advanced).toHaveAttribute("aria-pressed", "true");
+    expect(basic).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("columnheader", { name: "PPG" })).not.toBeInTheDocument();
+    const table = screen.getByRole("table");
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+    const rows = within(table).getAllByRole("row");
+    const current = within(rows[1]).getAllByRole("cell");
+    const previous = within(rows[2]).getAllByRole("cell");
+    expect(headers).toEqual([
+      "Season", "GP", "MIN", "OffRtg", "DefRtg", "NetRtg", "AST%", "AST/TO",
+      "AST Ratio", "OREB%", "DREB%", "REB%", "TO Ratio", "eFG%", "TS%",
+      "USG%", "PACE", "PIE",
+    ]);
+    expect(current.map((cell) => cell.textContent)).toEqual([
+      "2026-27", "24", "32.8", "112.7", "112.4", "0.3", "31.5", "2.69",
+      "27.5", "1.6", "17.7", "10.1", "10.2", "58.4", "61.2", "22.9",
+      "99.04", "14.8",
+    ]);
+    expect(previous[0]).toHaveTextContent("2025-26");
+    expect(previous[headers.indexOf("eFG%")]).toHaveTextContent("—");
+
+    await user.click(basic);
+    expect(screen.getByRole("columnheader", { name: "PPG" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "eFG%" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Splits" }));
+    expect(screen.queryByRole("group", { name: "Stat view" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Location" })).toBeInTheDocument();
+  });
+
   it("shows season split tables on the Splits tab", async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => FLAG });

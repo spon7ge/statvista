@@ -51,6 +51,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         if code != 0:
             failed = True
+        elif league == "nba":
+            from app.jobs import refresh_nba_advanced
+
+            if not refresh_nba_advanced.refresh():
+                failed = True
     return 1 if failed else 0
 
 

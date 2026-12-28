@@ -3473,6 +3473,71 @@ export interface components {
             /** Ts */
             ts: number;
         };
+        /** NflPlayerAdvancedStats */
+        NflPlayerAdvancedStats: {
+            /** Catch Pct */
+            catch_pct: number | null;
+            /** Cpoe */
+            cpoe: number | null;
+            /** Epa */
+            epa: number | null;
+            /** Forced Fumbles */
+            forced_fumbles: number | null;
+            /** Fumble Recoveries */
+            fumble_recoveries: number | null;
+            /** Fumbles Lost */
+            fumbles_lost: number | null;
+            /** Interception Yards */
+            interception_yards: number | null;
+            /** Kicking Points Per Game */
+            kicking_points_per_game: number | null;
+            /** Long Fg Pct */
+            long_fg_pct: number | null;
+            /** Net Punt Avg */
+            net_punt_avg: number | null;
+            /** Pass Int Pct */
+            pass_int_pct: number | null;
+            /** Pass Td Pct */
+            pass_td_pct: number | null;
+            /** Pass Yards Per Att */
+            pass_yards_per_att: number | null;
+            /** Pass Yards Per Game */
+            pass_yards_per_game: number | null;
+            /** Punt Inside20 Pct */
+            punt_inside20_pct: number | null;
+            /** Punts Per Game */
+            punts_per_game: number | null;
+            /** Rec Td Pct */
+            rec_td_pct: number | null;
+            /** Rec Yards Per Game */
+            rec_yards_per_game: number | null;
+            /** Rec Yards Per Target */
+            rec_yards_per_target: number | null;
+            /** Return Td Pct */
+            return_td_pct: number | null;
+            /** Return Yards Per Game */
+            return_yards_per_game: number | null;
+            /** Sack Pct */
+            sack_pct: number | null;
+            /** Sacks Per Game */
+            sacks_per_game: number | null;
+            /** Scrimmage Yards */
+            scrimmage_yards: number | null;
+            /** Scrimmage Yards Per Game */
+            scrimmage_yards_per_game: number | null;
+            /** Tackles Per Game */
+            tackles_per_game: number | null;
+            /** Target Share */
+            target_share: number | null;
+            /** Touches */
+            touches: number | null;
+            /** Xp Pct */
+            xp_pct: number | null;
+            /** Yards Per Return */
+            yards_per_return: number | null;
+            /** Yards Per Touch */
+            yards_per_touch: number | null;
+        };
         /** NflPlayerProfileBio */
         NflPlayerProfileBio: {
             /** Age */
@@ -3768,6 +3833,7 @@ export interface components {
         };
         /** NflPlayerProfileSeasonLine */
         NflPlayerProfileSeasonLine: {
+            advanced: components["schemas"]["NflPlayerAdvancedStats"] | null;
             /** Ast */
             ast: number | null;
             /** Att */
@@ -4260,6 +4326,43 @@ export interface components {
             /** Team Abbrev */
             team_abbrev: string | null;
         };
+        /** PlayerProfileAdvancedStats */
+        PlayerProfileAdvancedStats: {
+            /** Ast Pct */
+            ast_pct: number | null;
+            /** Ast Ratio */
+            ast_ratio: number | null;
+            /** Ast To */
+            ast_to: number | null;
+            /** Def Rtg */
+            def_rtg: number | null;
+            /** Dreb Pct */
+            dreb_pct: number | null;
+            /** Efg Pct */
+            efg_pct: number | null;
+            /** Gp */
+            gp: number | null;
+            /** Min */
+            min: number | null;
+            /** Net Rtg */
+            net_rtg: number | null;
+            /** Off Rtg */
+            off_rtg: number | null;
+            /** Oreb Pct */
+            oreb_pct: number | null;
+            /** Pace */
+            pace: number | null;
+            /** Pie */
+            pie: number | null;
+            /** Reb Pct */
+            reb_pct: number | null;
+            /** To Ratio */
+            to_ratio: number | null;
+            /** Ts Pct */
+            ts_pct: number | null;
+            /** Usg Pct */
+            usg_pct: number | null;
+        };
         /** PlayerProfileAverages */
         PlayerProfileAverages: {
             /** Apg */
@@ -4406,6 +4509,7 @@ export interface components {
         };
         /** PlayerProfileSeasonLine */
         PlayerProfileSeasonLine: {
+            advanced: components["schemas"]["PlayerProfileAdvancedStats"] | null;
             /** Apg */
             apg: number | null;
             /** Bpg */

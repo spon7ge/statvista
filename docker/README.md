@@ -229,7 +229,7 @@ One shot, from the repo root, without Docker:
 PYTHONPATH=backend:. python -m app.jobs.refresh_season_logs --league all
 ```
 
-Add `--force-prev` to re-pull last season even when `{league}_prev.json` already matches.
+Add `--force-prev` to re-pull last season even when `{league}_prev.json` already matches. The NBA refresh also updates `nba_advanced_seasons.json` for player profiles. Run `PYTHONPATH=backend:. python -m app.jobs.refresh_nba_advanced` to refresh only those advanced stats.
 
 ## Compose profiles
 

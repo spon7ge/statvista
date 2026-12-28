@@ -24,9 +24,11 @@ from app.domains.betting.season_log_cache import (
 )
 from app.domains.betting.season_log_index import cached_player_index
 from app.domains.nba.game_players import _float
+from app.domains.nba.player_advanced import attach_advanced
 from app.domains.nba.player_slug import player_slug, resolve_nba_player_key
 from app.domains.nba.player_splits import season_splits
 from app.domains.nba.schemas_player_profile import (
+    PlayerProfileAdvancedStats,
     PlayerProfileAverages,
     PlayerProfileBio,
     PlayerProfileGame,
@@ -122,6 +124,7 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
 
     newest = rows[0] if rows else None
     name = _name(bio_payload, newest, key)
+    seasons = attach_advanced(seasons, key=key, name=name, logs=logs)
     team_abbrev, team_name = _team(bio_payload, espn_entry, newest)
     team_color, team_alternate_color = _team_colors(bio_payload)
     headshot = headshot_url_for(espn_id) if espn_id else None
@@ -340,9 +343,10 @@ def _seasons(payload: dict) -> list[PlayerProfileSeasonLine]:
         chosen = next((row for row in rows if _is_totals_row(row)), None)
         picked = [chosen] if chosen is not None else rows
         for row in picked:
+            totals = totals_by_key.get((key, str(row.get("teamSlug") or "")))
             averages_line = _averages_from_maps(
                 _stat_map(avg_names, row.get("stats")),
-                totals_by_key.get((key, str(row.get("teamSlug") or ""))),
+                totals,
             )
             if averages_line is None:
                 continue
@@ -352,10 +356,43 @@ def _seasons(payload: dict) -> list[PlayerProfileSeasonLine]:
                 PlayerProfileSeasonLine(
                     label=key[1],
                     team_abbrev=team_abbrev,
+                    advanced=_advanced(averages_line, totals),
                     **averages_line.model_dump(),
                 )
             )
     return lines
+
+
+def _ratio(
+    numerator: float | None,
+    denominator: float | None,
+    scale: float = 1.0,
+    digits: int = 1,
+) -> float | None:
+    if numerator is None or denominator is None or denominator <= 0:
+        return None
+    return round(numerator / denominator * scale, digits)
+
+
+def _advanced(
+    averages: PlayerProfileAverages, totals: dict[str, Any] | None
+) -> PlayerProfileAdvancedStats | None:
+    if not totals:
+        return None
+    fgm, fga = _made_attempted(totals.get("fieldGoalsMade-fieldGoalsAttempted"))
+    fg3m, _fg3a = _made_attempted(
+        totals.get("threePointFieldGoalsMade-threePointFieldGoalsAttempted")
+    )
+    assists = _float(totals.get("assists"))
+    turnovers = _float(totals.get("turnovers"))
+    efg = fgm + 0.5 * fg3m if fgm is not None and fg3m is not None else None
+    return PlayerProfileAdvancedStats(
+        gp=averages.gp,
+        min=averages.mpg,
+        ts_pct=averages.ts_pct,
+        efg_pct=_ratio(efg, fga, 100),
+        ast_to=_ratio(assists, turnovers, digits=2),
+    )
 
 
 def _season(rows: list[dict[str, Any]]) -> PlayerProfileSeason | None:

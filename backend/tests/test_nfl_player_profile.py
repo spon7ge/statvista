@@ -848,3 +848,75 @@ async def test_stats_tab_uses_week_player_id_when_espn_join_misses(monkeypatch):
     assert current.gp == 17
     previous = next(row for row in profile.seasons if row.label == "2025")
     assert previous.pass_yds == 4100
+
+
+@pytest.mark.asyncio
+async def test_nfl_advanced_stats_follow_each_seasons_source(monkeypatch):
+    tables = _tables()
+    current = _reg_row(
+        STROUD_GSIS,
+        "C.J. Stroud",
+        "QB",
+        "HOU",
+        passing_epa=80.0,
+        passing_cpoe=2.0,
+        sacks_suffered=30,
+    )
+    post = _reg_row(
+        STROUD_GSIS,
+        "C.J. Stroud",
+        "QB",
+        "HOU",
+        games=1,
+        completions=24,
+        attempts=34,
+        passing_yards=310,
+        passing_tds=2,
+        passing_interceptions=0,
+        passing_epa=10.0,
+        passing_cpoe=2.0,
+        sacks_suffered=2,
+    )
+    receiver = _reg_row(
+        COLLINS_GSIS,
+        "Nico Collins",
+        "WR",
+        "HOU",
+        games=15,
+        receptions=80,
+        targets=110,
+        receiving_yards=1100,
+        receiving_tds=7,
+        receiving_epa=20.0,
+        target_share=0.25,
+    )
+    tables[("player_reg", False)] = pl.DataFrame([current, receiver])
+    tables[("player_post", False)] = pl.DataFrame([post])
+    await _world(monkeypatch, tables=tables)
+
+    qb = await get_player_profile("cj-stroud")
+    seasons = {row.label: row for row in qb.seasons}
+    advanced = seasons["2026"].advanced
+    assert advanced is not None
+    # Current cached seasons combine regular season and playoffs.
+    assert advanced.pass_yards_per_att == round(3910 / 514, 1)
+    assert advanced.pass_td_pct == round(26 / 514 * 100, 1)
+    assert advanced.pass_int_pct == round(8 / 514 * 100, 1)
+    assert advanced.sack_pct == round(32 / (514 + 32) * 100, 1)
+    assert advanced.epa == 90.0
+    assert advanced.cpoe == 2.0
+
+    older = seasons["2023"].advanced
+    assert older is not None
+    assert older.pass_yards_per_att == round(4108 / 499, 1)
+    assert older.pass_td_pct == round(23 / 499 * 100, 1)
+    assert older.epa is None
+    assert older.cpoe is None
+
+    wr = await get_player_profile("nico-collins")
+    receiving = wr.seasons[0].advanced
+    assert receiving is not None
+    assert receiving.catch_pct == round(80 / 110 * 100, 1)
+    assert receiving.rec_yards_per_target == 10.0
+    assert receiving.target_share == 25.0
+    assert receiving.epa == 20.0

@@ -279,6 +279,67 @@ describe("NflPlayerProfilePage", () => {
     expect(screen.getByText("4100")).toBeInTheDocument();
   });
 
+  it("switches between basic and position-specific advanced stats", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...STROUD,
+        seasons: [
+          {
+            ...STROUD.seasons[0],
+            advanced: { pass_yards_per_att: 7.5, pass_td_pct: 5.0, epa: 80.2, cpoe: -1.3 },
+          },
+          { ...STROUD.seasons[1], advanced: null },
+        ],
+      }),
+    });
+    mountPage("cj-stroud", "?tab=stats");
+    const heading = await screen.findByRole("heading", { name: "Career averages" });
+    const group = screen.getByRole("group", { name: "Stat view" });
+    expect(heading.parentElement).toBe(group.parentElement);
+    const basic = within(group).getByRole("button", { name: "Basic" });
+    const advanced = within(group).getByRole("button", { name: "Advanced" });
+    expect(basic).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("columnheader", { name: "CMP" })).toBeInTheDocument();
+
+    advanced.focus();
+    await user.keyboard(" ");
+    expect(advanced).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("columnheader", { name: "CMP" })).not.toBeInTheDocument();
+    const table = screen.getByRole("table");
+    const headers = within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+    const rows = within(table).getAllByRole("row");
+    const current = within(rows[1]).getAllByRole("cell");
+    const previous = within(rows[2]).getAllByRole("cell");
+    expect(current[headers.indexOf("Y/A")]).toHaveTextContent("7.5");
+    expect(current[headers.indexOf("EPA")]).toHaveTextContent("80.2");
+    expect(current[headers.indexOf("CPOE")]).toHaveTextContent("-1.3");
+    expect(previous[headers.indexOf("EPA")]).toHaveTextContent("—");
+
+    await user.click(basic);
+    expect(screen.getByRole("columnheader", { name: "CMP" })).toBeInTheDocument();
+  });
+
+  it("shows receiving advanced stats for a wide receiver", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...COLLINS,
+        seasons: [{ ...COLLINS.seasons[0], advanced: { catch_pct: 72.7 } }],
+      }),
+    });
+    mountPage("nico-collins", "?tab=stats");
+    await screen.findByRole("heading", { name: "Career averages" });
+    await user.click(screen.getByRole("button", { name: "Advanced" }));
+    expect(screen.getByRole("columnheader", { name: "CATCH%" })).toBeInTheDocument();
+    expect(screen.getByText("72.7")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "CPOE" })).not.toBeInTheDocument();
+  });
+
   it("opens Splits from the query string", async () => {
     renderPage("cj-stroud", "?tab=splits");
     expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();

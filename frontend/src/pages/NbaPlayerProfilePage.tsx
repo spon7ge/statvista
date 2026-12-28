@@ -29,6 +29,7 @@ import type { ApiNbaPlayerProfile } from "@/shared/lib/api";
 import { excludeStartedPropRows, usePregameNow } from "@/shared/lib/pregameProps";
 import { IconChevron } from "@/shared/ui/Icons";
 import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
+import { PlayerStatsHeader, type PlayerStatsView } from "@/shared/ui/PlayerStatsHeader";
 
 const PAGE_SHELL = `w-full overflow-x-clip py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const COLUMN = `${NBA_GAME_WRAP} mx-auto w-full max-w-[860px]`;
@@ -364,13 +365,91 @@ function ProfileTabs({
   );
 }
 
+const ADVANCED_SEASON_COLUMNS = [
+  ["gp", "GP", "Games played"],
+  ["min", "MIN", "Minutes per game"],
+  ["off_rtg", "OffRtg", "Points scored per 100 possessions"],
+  ["def_rtg", "DefRtg", "Points allowed per 100 possessions"],
+  ["net_rtg", "NetRtg", "Offensive rating minus defensive rating"],
+  ["ast_pct", "AST%", "Percentage of teammate field goals the player assisted"],
+  ["ast_to", "AST/TO", "Assists per turnover"],
+  ["ast_ratio", "AST Ratio", "Assists per 100 possessions"],
+  ["oreb_pct", "OREB%", "Offensive rebound percentage"],
+  ["dreb_pct", "DREB%", "Defensive rebound percentage"],
+  ["reb_pct", "REB%", "Rebound percentage"],
+  ["to_ratio", "TO Ratio", "Turnovers per 100 possessions used"],
+  ["efg_pct", "eFG%", "Effective field goal percentage"],
+  ["ts_pct", "TS%", "True shooting percentage"],
+  ["usg_pct", "USG%", "Usage percentage"],
+  ["pace", "PACE", "Possessions per 48 minutes"],
+  ["pie", "PIE", "Player impact estimate"],
+] as const;
+
+function advancedCell(row: SeasonLine, key: (typeof ADVANCED_SEASON_COLUMNS)[number][0]): string {
+  if (key === "gp") return dash(row.advanced?.gp ?? row.gp);
+  if (key === "min") return oneDecimal(row.advanced?.min ?? row.mpg);
+  const value = row.advanced?.[key];
+  if (value == null) return "—";
+  return key === "ast_to" || key === "pace" ? value.toFixed(2) : oneDecimal(value);
+}
+
+function AdvancedSeasonTable({ seasons }: { seasons: SeasonLine[] }) {
+  return (
+    <div
+      className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-c4"
+      role="region"
+      aria-label="Advanced season stats"
+      tabIndex={0}
+    >
+      <table className="w-full min-w-[1500px] border-collapse text-center text-[18px] text-c3">
+        <thead>
+          <tr className="border-b border-line">
+            <th
+              scope="col"
+              className="sticky left-0 bg-c2 px-[9px] py-[9px] text-[14px] font-medium"
+            >
+              <span className="opacity-80">Season</span>
+            </th>
+            {ADVANCED_SEASON_COLUMNS.map(([key, label, description]) => (
+              <th
+                key={key}
+                scope="col"
+                title={description}
+                className="whitespace-nowrap px-[9px] py-[9px] text-[14px] font-medium opacity-80"
+              >
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {seasons.map((row) => (
+            <tr
+              key={`${row.label}-${row.team_abbrev ?? ""}`}
+              className="border-b border-line last:border-b-0"
+            >
+              <td className="sticky left-0 bg-c2 px-[9px] py-[9px] tabular-nums whitespace-nowrap">
+                {dash(row.label)}
+              </td>
+              {ADVANCED_SEASON_COLUMNS.map(([key]) => (
+                <td key={key} className="px-[9px] py-[9px] tabular-nums">
+                  {advancedCell(row, key)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function SeasonStats({ seasons }: { seasons: SeasonLine[] }) {
+  const [view, setView] = useState<PlayerStatsView>("basic");
   if (seasons.length === 0) {
     return (
       <section className="overflow-clip rounded-[16px] border border-line bg-c2 px-[13px] py-[9px]">
-        <h2 className="font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
-          Career averages
-        </h2>
+        <PlayerStatsHeader view={view} onChange={setView} padded={false} />
         <p className="py-[13px] text-[18px] text-c3">Season stats unavailable</p>
       </section>
     );
@@ -392,44 +471,46 @@ function SeasonStats({ seasons }: { seasons: SeasonLine[] }) {
   ] as const;
   return (
     <section className="overflow-clip rounded-[16px] border border-line bg-c2">
-      <h2 className="px-[13px] py-[9px] font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
-        Career averages
-      </h2>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-center text-[18px] text-c3">
-          <thead>
-            <tr className="border-b border-line">
-              {columns.map(([key, label]) => (
-                <th
-                  key={key}
-                  scope="col"
-                  className="px-[9px] py-[9px] text-[14px] font-medium opacity-80"
-                >
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {seasons.map((row) => (
-              <tr key={`${row.label}-${row.team_abbrev ?? ""}`} className="border-b border-line last:border-b-0">
-                {columns.map(([key]) => (
-                  <td
+      <PlayerStatsHeader view={view} onChange={setView} />
+      {view === "advanced" ? (
+        <AdvancedSeasonTable seasons={seasons} />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-center text-[18px] text-c3">
+            <thead>
+              <tr className="border-b border-line">
+                {columns.map(([key, label]) => (
+                  <th
                     key={key}
-                    className={`px-[9px] py-[9px] tabular-nums ${
-                      key === "label" || key === "team_abbrev" ? "whitespace-nowrap" : ""
-                    }`}
+                    scope="col"
+                    className="px-[9px] py-[9px] text-[14px] font-medium opacity-80"
                   >
-                    {key === "label" || key === "team_abbrev" || key === "gp"
-                      ? dash(row[key])
-                      : oneDecimal(row[key])}
-                  </td>
+                    {label}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {seasons.map((row) => (
+                <tr key={`${row.label}-${row.team_abbrev ?? ""}`} className="border-b border-line last:border-b-0">
+                  {columns.map(([key]) => (
+                    <td
+                      key={key}
+                      className={`px-[9px] py-[9px] tabular-nums ${
+                        key === "label" || key === "team_abbrev" ? "whitespace-nowrap" : ""
+                      }`}
+                    >
+                      {key === "label" || key === "team_abbrev" || key === "gp"
+                        ? dash(row[key])
+                        : oneDecimal(row[key])}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

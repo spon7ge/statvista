@@ -110,6 +110,12 @@ else
   fi
 fi
 
+# Populate player-profile advanced stats on the first start after an upgrade.
+advanced_json=/app/data/cache/season_logs/nba_advanced_seasons.json
+if { [ "$leagues" = "all" ] || [ "$leagues" = "nba" ]; } && [ ! -f "$advanced_json" ]; then
+  python -m app.jobs.refresh_nba_advanced || echo "NBA advanced stats refresh failed; waiting for the next night" >&2
+fi
+
 # Exactly 7 days old is not stale; the next weekday run will refresh it.
 nfl_json=/app/data/cache/season_logs/nfl.json
 nfl_week=604800

@@ -70,10 +70,47 @@ class NflPlayerProfileCareer(NflPlayerStatFields):
     gp: int
 
 
+class NflPlayerAdvancedStats(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    pass_yards_per_att: float | None = None
+    pass_td_pct: float | None = None
+    pass_int_pct: float | None = None
+    sack_pct: float | None = None
+    pass_yards_per_game: float | None = None
+    epa: float | None = None
+    cpoe: float | None = None
+    touches: float | None = None
+    scrimmage_yards: float | None = None
+    yards_per_touch: float | None = None
+    scrimmage_yards_per_game: float | None = None
+    catch_pct: float | None = None
+    rec_yards_per_target: float | None = None
+    rec_yards_per_game: float | None = None
+    rec_td_pct: float | None = None
+    target_share: float | None = None
+    fumbles_lost: float | None = None
+    tackles_per_game: float | None = None
+    sacks_per_game: float | None = None
+    forced_fumbles: float | None = None
+    fumble_recoveries: float | None = None
+    interception_yards: float | None = None
+    long_fg_pct: float | None = None
+    xp_pct: float | None = None
+    kicking_points_per_game: float | None = None
+    net_punt_avg: float | None = None
+    punt_inside20_pct: float | None = None
+    punts_per_game: float | None = None
+    yards_per_return: float | None = None
+    return_yards_per_game: float | None = None
+    return_td_pct: float | None = None
+
+
 class NflPlayerProfileSeasonLine(NflPlayerStatFields):
     label: str
     team_abbrev: str | None = None
     gp: int
+    advanced: NflPlayerAdvancedStats | None = None
 
 
 class NflPlayerProfileSplitLine(NflPlayerStatFields):

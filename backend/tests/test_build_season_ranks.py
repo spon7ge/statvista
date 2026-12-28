@@ -15,6 +15,13 @@ from app.jobs import build_season_ranks as ranks_job
 from app.jobs import refresh_season_logs as refresh_job
 
 
+@pytest.fixture(autouse=True)
+def _isolate_advanced_seasons(monkeypatch):
+    from app.jobs import refresh_nba_advanced
+
+    monkeypatch.setattr(refresh_nba_advanced, "refresh", lambda: True)
+
+
 def _player(name: str, game_id: str, **stats) -> dict:
     row = {
         "PLAYER_NAME": name,

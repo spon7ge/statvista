@@ -134,6 +134,12 @@ stats.nba.com often blocks cloud and datacenter IPs. Run the job on your own mac
 PYTHONPATH=backend:. python -m app.jobs.refresh_season_logs --league all
 ```
 
+The same job also writes official NBA advanced regular-season stats for player profiles to `nba_advanced_seasons.json`. The first run backfills every season since 1996-97; later runs refresh the current and previous seasons. A failed pull keeps the last good data. To refresh only these stats:
+
+```bash
+PYTHONPATH=backend:. python -m app.jobs.refresh_nba_advanced
+```
+
 Rebuild ranks from the logs already on disk, without calling stats.nba.com. Run it from the same directory the API uses (`backend/` for the server on port 8001):
 
 ```bash

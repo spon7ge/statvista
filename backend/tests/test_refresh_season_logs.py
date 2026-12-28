@@ -13,6 +13,13 @@ from app.domains.betting import season_log_fetch as fetch
 from app.jobs import refresh_season_logs as job
 
 
+@pytest.fixture(autouse=True)
+def _isolate_advanced_seasons(monkeypatch):
+    from app.jobs import refresh_nba_advanced
+
+    monkeypatch.setattr(refresh_nba_advanced, "refresh", lambda: True)
+
+
 def _row(name: str = "A'ja Wilson") -> dict:
     return {"PLAYER_NAME": name, "PTS": 20}
 

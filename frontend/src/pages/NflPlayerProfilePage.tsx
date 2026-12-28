@@ -14,6 +14,7 @@ import { brighterTeamColor } from "@/shared/lib/brighterTeamColor";
 import { nflTeamLogoUrl } from "@/features/nfl/league/nflTeamLogos";
 import { nflTeamName } from "@/features/nfl/league/nflTeamNames";
 import {
+  advancedTableStatCells,
   formatNflStat,
   hasCountingStats,
   headerStatCells,
@@ -40,6 +41,7 @@ import type { ApiNflPlayerProfile } from "@/shared/lib/api";
 import { excludeStartedPropRows, usePregameNow } from "@/shared/lib/pregameProps";
 import { IconChevron } from "@/shared/ui/Icons";
 import { OddsBookmakerLabel } from "@/shared/ui/OddsBookmakerLabel";
+import { PlayerStatsHeader, type PlayerStatsView } from "@/shared/ui/PlayerStatsHeader";
 
 const PAGE_SHELL = `w-full overflow-x-clip py-6 ${CHROME_PAGE_X} ${CHROME_GAMES_MAIN}`;
 const COLUMN = `${NFL_GAME_WRAP} mx-auto w-full max-w-[860px]`;
@@ -364,6 +366,12 @@ function ProfileTabs({
   );
 }
 
+function advancedNflValue(row: SeasonLine, key: string): number | null | undefined {
+  const advanced = row.advanced;
+  if (!advanced || !(key in advanced)) return null;
+  return advanced[key as keyof typeof advanced];
+}
+
 function SeasonStats({
   seasons,
   group,
@@ -371,63 +379,84 @@ function SeasonStats({
   seasons: SeasonLine[];
   group: string;
 }) {
+  const [view, setView] = useState<PlayerStatsView>("basic");
   if (seasons.length === 0) {
     return (
       <section className="overflow-clip rounded-[16px] border border-line bg-c2 px-[13px] py-[9px]">
-        <h2 className="text-center font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
-          Career averages
-        </h2>
+        <PlayerStatsHeader view={view} onChange={setView} centered padded={false} />
         <p className="py-[13px] text-[18px] text-c3">Season stats unavailable</p>
       </section>
     );
   }
-  const statColumns = tableStatCells(group, seasons);
-  const columns: Array<[string, string, NflStatCell["kind"] | "text"]> = [
+  const statColumns: Array<NflStatCell & { description?: string }> =
+    view === "advanced" ? advancedTableStatCells(group) : tableStatCells(group, seasons);
+  const columns: Array<[string, string, NflStatCell["kind"] | "text", string?]> = [
     ["label", "Season", "text"],
     ["team_abbrev", "Team", "text"],
     ["gp", "GP", "count"],
-    ...statColumns.map((cell) => [cell.key, cell.label, cell.kind] as [string, string, NflStatCell["kind"]]),
+    ...statColumns.map(
+      (cell) =>
+        [cell.key, cell.label, cell.kind, cell.description] as [
+          string,
+          string,
+          NflStatCell["kind"],
+          string?,
+        ],
+    ),
   ];
+  const advancedUnavailable =
+    view === "advanced" &&
+    seasons.every((row) =>
+      statColumns.every((cell) => advancedNflValue(row, cell.key) == null),
+    );
   return (
     <section className="overflow-clip rounded-[16px] border border-line bg-c2">
-      <h2 className="px-[13px] py-[9px] text-center font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
-        Career averages
-      </h2>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[720px] border-collapse text-center text-[18px] text-c3">
-          <thead>
-            <tr className="border-b border-line">
-              {columns.map(([key, label]) => (
-                <th
-                  key={`${key}-${label}`}
-                  scope="col"
-                  className="px-[9px] py-[9px] text-[14px] font-medium opacity-80"
-                >
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {seasons.map((row) => (
-              <tr key={`${row.label}-${row.team_abbrev ?? ""}`} className="border-b border-line last:border-b-0">
-                {columns.map(([key, label, kind]) => (
-                  <td
+      <PlayerStatsHeader view={view} onChange={setView} centered />
+      {advancedUnavailable ? (
+        <p className="px-[13px] py-[13px] text-[18px] text-c3">Advanced stats unavailable</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-center text-[18px] text-c3">
+            <thead>
+              <tr className="border-b border-line">
+                {columns.map(([key, label, , description]) => (
+                  <th
                     key={`${key}-${label}`}
-                    className={`px-[9px] py-[9px] tabular-nums ${
-                      key === "label" || key === "team_abbrev" ? "whitespace-nowrap" : ""
-                    }`}
+                    scope="col"
+                    title={description}
+                    className="px-[9px] py-[9px] text-[14px] font-medium opacity-80"
                   >
-                    {kind === "text"
-                      ? dash(row[key as "label" | "team_abbrev"])
-                      : formatNflStat(sampleValue(row, key), kind)}
-                  </td>
+                    {label}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {seasons.map((row) => (
+                <tr key={`${row.label}-${row.team_abbrev ?? ""}`} className="border-b border-line last:border-b-0">
+                  {columns.map(([key, label, kind]) => (
+                    <td
+                      key={`${key}-${label}`}
+                      className={`px-[9px] py-[9px] tabular-nums ${
+                        key === "label" || key === "team_abbrev" ? "whitespace-nowrap" : ""
+                      }`}
+                    >
+                      {kind === "text"
+                        ? dash(row[key as "label" | "team_abbrev"])
+                        : formatNflStat(
+                            view === "advanced" && key !== "gp"
+                              ? advancedNflValue(row, key)
+                              : sampleValue(row, key),
+                            kind,
+                          )}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </section>
   );
 }

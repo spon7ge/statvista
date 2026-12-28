@@ -241,6 +241,80 @@ export function tableStatCells(
   return [...baseCells(resolved), ...uniqueExtras];
 }
 
+export type NflAdvancedStatCell = NflStatCell & { description: string };
+
+function advancedCell(
+  key: string,
+  label: string,
+  description: string,
+  kind: NflStatKind = "rate",
+): NflAdvancedStatCell {
+  return { key, label, description, kind };
+}
+
+const EPA = advancedCell("epa", "EPA", "Expected points added");
+const CATCH = advancedCell("catch_pct", "CATCH%", "Receptions per target");
+const FUMBLES_LOST = advancedCell("fumbles_lost", "FUM-L", "Fumbles lost", "count");
+
+const ADVANCED_STATS: Record<NflPositionGroup, NflAdvancedStatCell[]> = {
+  qb: [
+    advancedCell("pass_yards_per_att", "Y/A", "Passing yards per attempt"),
+    advancedCell("pass_td_pct", "TD%", "Passing touchdowns per attempt"),
+    advancedCell("pass_int_pct", "INT%", "Interceptions per attempt"),
+    advancedCell("sack_pct", "SACK%", "Sacks per pass attempt and sack"),
+    advancedCell("pass_yards_per_game", "YDS/G", "Passing yards per game"),
+    EPA,
+    advancedCell("cpoe", "CPOE", "Completion percentage over expected"),
+  ],
+  rb: [
+    advancedCell("touches", "TOUCH", "Carries and receptions", "count"),
+    advancedCell("scrimmage_yards", "SCRIM", "Rushing and receiving yards", "count"),
+    advancedCell("yards_per_touch", "Y/TCH", "Scrimmage yards per touch"),
+    advancedCell("scrimmage_yards_per_game", "SCRIM/G", "Scrimmage yards per game"),
+    CATCH,
+    FUMBLES_LOST,
+    EPA,
+  ],
+  wr: [
+    CATCH,
+    advancedCell("rec_yards_per_target", "Y/TGT", "Receiving yards per target"),
+    advancedCell("rec_yards_per_game", "YDS/G", "Receiving yards per game"),
+    advancedCell("rec_td_pct", "TD%", "Receiving touchdowns per target"),
+    advancedCell("target_share", "TGT%", "Share of team targets"),
+    FUMBLES_LOST,
+    EPA,
+  ],
+  te: [],
+  def: [
+    advancedCell("tackles_per_game", "TKL/G", "Combined tackles per game"),
+    advancedCell("sacks_per_game", "SACK/G", "Sacks per game"),
+    advancedCell("forced_fumbles", "FF", "Forced fumbles", "count"),
+    advancedCell("fumble_recoveries", "FR", "Fumble recoveries", "count"),
+    advancedCell("interception_yards", "INT YDS", "Interception return yards", "count"),
+  ],
+  k: [
+    advancedCell("long_fg_pct", "50+ FG%", "Field goal percentage from 50 yards or longer"),
+    advancedCell("xp_pct", "XP%", "Extra point percentage"),
+    advancedCell("kicking_points_per_game", "PTS/G", "Kicking points per game"),
+  ],
+  p: [
+    advancedCell("net_punt_avg", "NET", "Net yards per punt"),
+    advancedCell("punt_inside20_pct", "IN20%", "Punts inside the 20-yard line"),
+    advancedCell("punts_per_game", "P/G", "Punts per game"),
+  ],
+  ret: [
+    advancedCell("yards_per_return", "Y/RET", "Yards per return"),
+    advancedCell("return_yards_per_game", "YDS/G", "Return yards per game"),
+    advancedCell("return_td_pct", "TD%", "Return touchdowns per return"),
+  ],
+  other: [],
+};
+
+export function advancedTableStatCells(group: string): NflAdvancedStatCell[] {
+  const resolved = asGroup(group);
+  return ADVANCED_STATS[resolved === "te" ? "wr" : resolved];
+}
+
 export function lastFiveStatCells(group: string, sample?: Sample): NflStatCell[] {
   const resolved = asGroup(group);
   if (resolved === "qb") {

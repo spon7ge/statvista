@@ -41,9 +41,32 @@ class PlayerProfileSeason(PlayerProfileAverages):
     label: str
 
 
+class PlayerProfileAdvancedStats(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    gp: int | None = None
+    min: float | None = None
+    off_rtg: float | None = None
+    def_rtg: float | None = None
+    net_rtg: float | None = None
+    ast_pct: float | None = None
+    ast_to: float | None = None
+    ast_ratio: float | None = None
+    oreb_pct: float | None = None
+    dreb_pct: float | None = None
+    reb_pct: float | None = None
+    to_ratio: float | None = None
+    efg_pct: float | None = None
+    ts_pct: float | None = None
+    usg_pct: float | None = None
+    pace: float | None = None
+    pie: float | None = None
+
+
 class PlayerProfileSeasonLine(PlayerProfileAverages):
     label: str
     team_abbrev: str | None = None
+    advanced: PlayerProfileAdvancedStats | None = None
 
 
 class PlayerProfileSplitLine(BaseModel):

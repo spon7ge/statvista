@@ -454,3 +454,191 @@ async def test_profile_cache_header(monkeypatch):
     profile = await nba_player_profile("cooper-flagg", response)
     assert profile.slug == "cooper-flagg"
     assert response.headers["Cache-Control"] == "private, max-age=300"
+
+
+
+
+def _nba_advanced_row(**overrides):
+    row = {
+        "PLAYER_ID": 1642843,
+        "PLAYER_NAME": "Cooper Flagg",
+        "TEAM_ABBREVIATION": "DAL",
+        "TEAM_COUNT": 1,
+        "GP": 24,
+        "MIN": 32.8,
+        "OFF_RATING": 112.7,
+        "DEF_RATING": 112.4,
+        "NET_RATING": 0.3,
+        "AST_PCT": 0.315,
+        "AST_TO": 2.69,
+        "AST_RATIO": 27.5,
+        "OREB_PCT": 0.016,
+        "DREB_PCT": 0.177,
+        "REB_PCT": 0.101,
+        "TM_TOV_PCT": 10.2,
+        "EFG_PCT": 0.584,
+        "TS_PCT": 0.612,
+        "USG_PCT": 0.229,
+        "PACE": 99.04,
+        "PIE": 0.148,
+    }
+    row.update(overrides)
+    return row
+
+
+@pytest.mark.asyncio
+async def test_seasons_include_official_nba_advanced_stats(monkeypatch, tmp_path):
+    await _espn_ok(monkeypatch)
+    (tmp_path / "nba_advanced_seasons.json").write_text(json.dumps({
+        "seasons": {
+            "2026-27": [
+                _nba_advanced_row(PLAYER_ID=1, PLAYER_NAME="Other Player", OFF_RATING=90),
+                _nba_advanced_row(),
+            ],
+            "2025-26": [
+                _nba_advanced_row(GP=70, OFF_RATING=108.0, NET_RATING=-7.0),
+            ],
+        }
+    }))
+    profile = await get_player_profile("cooper-flagg")
+    current, previous = profile.seasons
+    assert current.advanced.model_dump() == {
+        "gp": 24,
+        "min": 32.8,
+        "off_rtg": 112.7,
+        "def_rtg": 112.4,
+        "net_rtg": 0.3,
+        "ast_pct": 31.5,
+        "ast_to": 2.69,
+        "ast_ratio": 27.5,
+        "oreb_pct": 1.6,
+        "dreb_pct": 17.7,
+        "reb_pct": 10.1,
+        "to_ratio": 10.2,
+        "efg_pct": 58.4,
+        "ts_pct": 61.2,
+        "usg_pct": 22.9,
+        "pace": 99.04,
+        "pie": 14.8,
+    }
+    assert previous.advanced.off_rtg == 108.0
+    assert previous.advanced.net_rtg == -7.0
+    assert current.ppg == 26.7
+
+
+@pytest.mark.asyncio
+async def test_advanced_stats_use_combined_nba_row_for_traded_player(monkeypatch, tmp_path):
+    await _espn_ok(monkeypatch, slug="luka-doncic", espn_id="3945274", team="LAL")
+    (tmp_path / "nba_advanced_seasons.json").write_text(json.dumps({
+        "seasons": {
+            "2024-25": [
+                _nba_advanced_row(
+                    PLAYER_ID=1629029,
+                    PLAYER_NAME="Luka Dončić",
+                    TEAM_ABBREVIATION="LAL",
+                    TEAM_COUNT=2,
+                    GP=50,
+                    OFF_RATING=119.6,
+                )
+            ]
+        }
+    }))
+    profile = await get_player_profile("luka-doncic")
+    split = next(row for row in profile.seasons if row.label == "2024-25")
+    assert split.team_abbrev == "TOT"
+    assert split.advanced.gp == 50
+    assert split.advanced.off_rtg == 119.6
+
+
+@pytest.mark.asyncio
+async def test_advanced_stats_fall_back_to_cached_regular_season(monkeypatch, tmp_path):
+    await _espn_ok(monkeypatch)
+    path = tmp_path / "nba.json"
+    payload = json.loads(path.read_text())
+    payload["logs"]["player_adv"] = [
+        {
+            "PLAYER_NAME": "Cooper Flagg", "SEASON_YEAR": "2026-27",
+            "SEASON_TYPE": "Regular Season", "TEAM_ABBREVIATION": "DAL",
+            "MIN": 30, "POSS": 60, "OFF_RATING": 110, "DEF_RATING": 105,
+            "NET_RATING": 5, "USG_PCT": 0.25, "TM_TOV_PCT": 10,
+            "PACE": 99, "PIE": 0.12,
+        },
+        {
+            "PLAYER_NAME": "Cooper Flagg", "SEASON_YEAR": "2026-27",
+            "SEASON_TYPE": "Regular Season", "TEAM_ABBREVIATION": "DAL",
+            "MIN": 40, "POSS": 60, "OFF_RATING": 120, "DEF_RATING": 105,
+            "NET_RATING": 15, "USG_PCT": 0.35, "TM_TOV_PCT": 12,
+            "PACE": 101, "PIE": 0.16,
+        },
+        {
+            "PLAYER_NAME": "Cooper Flagg", "SEASON_YEAR": "2026-27",
+            "SEASON_TYPE": "Playoffs", "TEAM_ABBREVIATION": "DAL",
+            "MIN": 48, "POSS": 90, "OFF_RATING": 200, "USG_PCT": 0.9,
+        },
+    ]
+    for row in payload["logs"]["player_base"]:
+        row["SEASON_YEAR"] = "2026-27"
+    path.write_text(json.dumps(payload))
+    clear_player_index_cache()
+
+    profile = await get_player_profile("cooper-flagg")
+    current, previous = profile.seasons
+    assert current.advanced.gp == 2
+    assert current.advanced.min == 35.0
+    assert current.advanced.off_rtg == 115.0
+    assert current.advanced.usg_pct == 30.0
+    assert current.advanced.to_ratio == 11.0
+    assert current.advanced.ast_to == 2.5
+    assert current.advanced.efg_pct == 69.5
+    assert previous.advanced.off_rtg is None
+    assert previous.advanced.ast_to == 1.96
+
+
+def test_advanced_stats_are_missing_when_totals_are_missing_or_zero():
+    from app.domains.nba.player_profile import _seasons
+
+    payload = {
+        "categories": [
+            {
+                "name": "averages",
+                "names": ["gamesPlayed", "avgMinutes"],
+                "statistics": [
+                    {
+                        "season": {"year": 2027, "displayName": "2026-27"},
+                        "teamId": "6",
+                        "teamSlug": "dallas-mavericks",
+                        "stats": ["1", "0"],
+                    },
+                    {
+                        "season": {"year": 2026, "displayName": "2025-26"},
+                        "teamId": "6",
+                        "teamSlug": "dallas-mavericks",
+                        "stats": ["1", "10"],
+                    },
+                ],
+            },
+            {
+                "name": "totals",
+                "names": [
+                    "fieldGoalsMade-fieldGoalsAttempted",
+                    "threePointFieldGoalsMade-threePointFieldGoalsAttempted",
+                    "assists",
+                    "turnovers",
+                    "points",
+                ],
+                "statistics": [
+                    {
+                        "season": {"year": 2027, "displayName": "2026-27"},
+                        "teamId": "6",
+                        "teamSlug": "dallas-mavericks",
+                        "stats": ["0-0", "0-0", "2", "0", "0"],
+                    }
+                ],
+            },
+        ]
+    }
+    current, previous = _seasons(payload)
+    assert current.advanced is not None
+    assert current.advanced.efg_pct is None
+    assert current.advanced.ast_to is None
+    assert previous.advanced is None
