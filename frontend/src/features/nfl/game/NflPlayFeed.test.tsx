@@ -39,6 +39,21 @@ describe("NflPlayFeed", () => {
     expect(cards[0]).toHaveClass("rounded-[16px]", "border", "border-line");
   });
 
+  it("stretches across the summary column for scoring plays and drives", async () => {
+    const user = userEvent.setup();
+    render(
+      <div className="flex min-w-0 flex-col">
+        <NflPlayFeed detail={buildNflGameDetailFixture()} />
+      </div>,
+    );
+
+    const feed = screen.getByTestId("nfl-play-feed");
+    expect(feed).not.toHaveClass("self-start");
+    await user.click(screen.getByRole("button", { name: "All Drives" }));
+    expect(screen.getAllByTestId(/nfl-drive-card-/)).toHaveLength(2);
+    expect(feed).not.toHaveClass("self-start");
+  });
+
   it("shows empty copy when there are no scoring plays or drives", async () => {
     const user = userEvent.setup();
     render(
