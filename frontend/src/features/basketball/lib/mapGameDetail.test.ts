@@ -192,7 +192,39 @@ describe("mapGameDetail", () => {
       boxScore: null,
       seasonTeamStats: null,
       gameLeaders: null,
+      hotStreaks: null,
     });
+  });
+
+  it("returns null hot streaks for a WNBA payload", () => {
+    expect(mapGameDetail(buildApiDetail()).hotStreaks).toBeNull();
+  });
+
+  it("maps WNBA hot streaks when the payload includes them", () => {
+    const mapped = mapGameDetail(
+      buildApiDetail({
+        hot_streaks: {
+          players: [
+            {
+              stat: "pts",
+              label: "points",
+              player_id: "4432831",
+              player_key: "aja wilson",
+              name: "A'ja Wilson",
+              team_abbrev: "LVA",
+              side: "away",
+              headshot_url: null,
+              last5_avg: "28.4",
+              season_avg: "24.1",
+              diff: "4.3",
+              games: [26, 30, 28, 29, 29],
+            },
+          ],
+        },
+      }),
+    );
+    expect(mapped.hotStreaks?.players[0]?.name).toBe("A'ja Wilson");
+    expect(mapped.hotStreaks?.players[0]?.last5Avg).toBe("28.4");
   });
 
   it("maps a null latest_play to null", () => {

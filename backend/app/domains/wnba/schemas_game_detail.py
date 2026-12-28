@@ -30,6 +30,8 @@ __all__ = [
     "WnbaGameDetail",
     "WnbaGameLeaderCard",
     "WnbaGameLeaders",
+    "WnbaHotStreakPlayer",
+    "WnbaHotStreaks",
     "WnbaSeasonTeamStatLine",
     "WnbaSeasonTeamStatsPair",
 ]
@@ -123,6 +125,29 @@ class WnbaGameLeaders(BaseModel):
     model_config = _RESPONSE_CONFIG
 
     leaders: list[WnbaGameLeaderCard]
+
+
+class WnbaHotStreakPlayer(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    stat: Literal["pts", "reb", "ast", "fg3m", "blk", "stl"]
+    label: str
+    player_id: str | None = None
+    player_key: str
+    name: str
+    team_abbrev: str
+    side: Literal["away", "home"]
+    headshot_url: str | None = None
+    last5_avg: str
+    season_avg: str
+    diff: str
+    games: list[float]
+
+
+class WnbaHotStreaks(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    players: list[WnbaHotStreakPlayer]
 
 
 class GameDetailShot(BaseModel):
@@ -275,6 +300,7 @@ class WnbaGameDetail(BaseModel):
     season_leaders: GameDetailSeasonLeaders | None
     season_team_stats: WnbaSeasonTeamStatsPair | None = None
     game_leaders: WnbaGameLeaders | None = None
+    hot_streaks: WnbaHotStreaks | None = None
     injuries: GameDetailInjuries | None
     box_score: GameDetailBoxScore | None
     fetched_at: str

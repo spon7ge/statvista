@@ -259,6 +259,7 @@ describe("WnbaPregameCenter", () => {
     const starters = within(left).getByRole("heading", {
       name: "Projected Starters",
     });
+    const streaks = within(left).queryByRole("heading", { name: "Hot streaks" });
     const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
     const teamStats = within(left).getByRole("heading", { name: "Team Stats" });
     const prediction = within(right).getByRole("heading", {
@@ -271,6 +272,7 @@ describe("WnbaPregameCenter", () => {
     const gameInfo = within(right).getByRole("heading", { name: "Game Info" });
 
     expect(follows(starters, leaders)).toBe(true);
+    expect(streaks).not.toBeInTheDocument();
     expect(follows(leaders, teamStats)).toBe(true);
     expect(follows(prediction, odds)).toBe(true);
     expect(follows(odds, injuries)).toBe(true);
@@ -290,6 +292,42 @@ describe("WnbaPregameCenter", () => {
 
     expect(screen.queryByText(/Season leaders/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Shot chart/i)).not.toBeInTheDocument();
+  });
+
+  it("places Hot streaks between Projected Starters and Game Leaders", () => {
+    const detail = buildScheduledDetail({
+      projectedStarters: scheduledWithPreview.projectedStarters,
+      gameLeaders,
+      hotStreaks: {
+        players: [
+          {
+            stat: "pts",
+            label: "points",
+            playerId: "1",
+            playerKey: "aja wilson",
+            name: "A'ja Wilson",
+            teamAbbrev: "LVA",
+            side: "away",
+            headshotUrl: null,
+            last5Avg: "28.4",
+            seasonAvg: "24.1",
+            diff: "4.3",
+            games: [26, 30, 28, 29, 29],
+          },
+        ],
+      },
+    });
+
+    renderWithClient(<WnbaPregameCenter detail={detail} />);
+
+    const left = screen.getByTestId("wnba-preview-left-column");
+    const starters = within(left).getByRole("heading", {
+      name: "Projected Starters",
+    });
+    const streaks = within(left).getByRole("heading", { name: "Hot streaks" });
+    const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
+    expect(follows(starters, streaks)).toBe(true);
+    expect(follows(streaks, leaders)).toBe(true);
   });
 
   it("does not fetch team preview on Preview tab", async () => {

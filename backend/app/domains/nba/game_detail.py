@@ -12,7 +12,8 @@ import httpx
 
 from app.domains.betting.player_match_keys import match_player_key
 from app.domains.betting.season_log_aggregates import team_form
-from app.domains.betting.season_log_cache import read_cached_logs
+from app.domains.betting.season_log_cache import read_cached_logs, season_logs_status
+from app.domains.nba.hot_streaks import pick_hot_streaks
 from app.domains.betting.season_ranks import (
     game_leader_picks,
     summary_athlete_index,
@@ -41,6 +42,8 @@ from app.domains.nba.schemas_game_detail import (
     GameDetailWinProbabilityPoint,
     NbaGameDetail,
     NbaGameLeaders,
+    NbaHotStreakPlayer,
+    NbaHotStreaks,
     NbaSeasonTeamStatLine,
     NbaSeasonTeamStatsPair,
 )
@@ -289,6 +292,14 @@ async def _refresh_game_detail(espn_event_id: str) -> NbaGameDetail:
                 espn_event_id,
                 exc,
             )
+        try:
+            detail = await _attach_hot_streaks(detail)
+        except Exception as exc:
+            logger.warning(
+                "NBA hot streaks unavailable for game %s: %s",
+                espn_event_id,
+                exc,
+            )
 
     _cache[espn_event_id] = {
         "response": detail,
@@ -455,6 +466,78 @@ async def _attach_game_leaders(detail: NbaGameDetail, payload: dict) -> NbaGameD
         logger.warning("NBA game leaders unavailable: %s", exc)
         return detail
     return attach_game_leaders(detail, leaders)
+
+
+def _one_decimal(value: float) -> str:
+    return f"{value:.1f}"
+
+
+def _roster_teams(roster: dict[str, dict]) -> dict[str, str]:
+    teams: dict[str, str] = {}
+    for key, entry in roster.items():
+        abbrev = str((entry or {}).get("team_abbrev") or "").strip()
+        match_key = match_player_key(key)
+        if abbrev and match_key and match_key not in teams:
+            teams[match_key] = abbrev
+    return teams
+
+
+def _injury_pairs(detail: NbaGameDetail) -> list[tuple[str, str]]:
+    block = detail.injuries
+    if block is None:
+        return []
+    rows = list(block.away) + list(block.home)
+    return [(injury.name, injury.status) for injury in rows]
+
+
+async def _attach_hot_streaks(detail: NbaGameDetail) -> NbaGameDetail:
+    """Last-five heaters for a scheduled NBA preview. Failures stay off the page."""
+    if detail.status != "scheduled":
+        return detail
+    logs = read_cached_logs("nba")
+    status = season_logs_status("nba")
+    try:
+        roster = await get_nba_player_index()
+    except Exception as exc:
+        logger.warning("NBA hot streak roster unavailable: %s", exc)
+        roster = {}
+    identities = _profile_identities_from_roster(roster)
+    picks = pick_hot_streaks(
+        list(logs.get("player_base") or []),
+        list(logs.get("team_base") or []),
+        away_abbrev=detail.away.abbrev,
+        home_abbrev=detail.home.abbrev,
+        tip_date=_tip_date(detail.game_date),
+        roster_teams=_roster_teams(roster),
+        injuries=_injury_pairs(detail),
+        fetched_at=status["fetched_at"],
+    )
+    if not picks:
+        return detail
+    players: list[NbaHotStreakPlayer] = []
+    for pick in picks:
+        identity = identities.get(pick["player_key"]) or {}
+        team = detail.away if pick["side"] == "away" else detail.home
+        last5 = _one_decimal(float(pick["last5_avg"]))
+        season = _one_decimal(float(pick["season_avg"]))
+        diff = _one_decimal(float(last5) - float(season))
+        players.append(
+            NbaHotStreakPlayer(
+                stat=pick["stat"],
+                label=pick["label"],
+                player_id=identity.get("player_id"),
+                player_key=pick["player_key"],
+                name=pick["name"],
+                team_abbrev=team.abbrev,
+                side=pick["side"],
+                headshot_url=identity.get("headshot_url"),
+                last5_avg=last5,
+                season_avg=season,
+                diff=diff,
+                games=[float(value) for value in pick["games"]],
+            )
+        )
+    return detail.model_copy(update={"hot_streaks": NbaHotStreaks(players=players)})
 
 
 def _hex_color(raw: str | None, fallback: str) -> str:

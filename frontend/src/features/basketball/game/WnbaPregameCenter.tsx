@@ -6,6 +6,7 @@ import { InjuryReport } from "./InjuryReport";
 import { WnbaKalshiPrediction } from "./WnbaKalshiPrediction";
 import { WnbaGameInfo } from "./WnbaGameInfo";
 import { WnbaGameLeaders } from "./WnbaGameLeaders";
+import { NbaHotStreaks } from "./NbaHotStreaks";
 import { WnbaGameOddsBoard } from "./WnbaGameOddsBoard";
 import { WnbaPregameBroadcastHeader } from "./WnbaPregameBroadcastHeader";
 import { WnbaSeasonTeamStats } from "./WnbaSeasonTeamStats";
@@ -74,6 +75,7 @@ export function WnbaPregameCenter({ detail }: { detail: GameDetail }) {
               className={NBA_PREVIEW_COLUMN}
             >
               <ProjectedStarters detail={detail} />
+              <NbaHotStreaks detail={detail} />
               <WnbaGameLeaders detail={detail} />
               <WnbaSeasonTeamStats detail={detail} />
             </div>

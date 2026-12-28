@@ -13,6 +13,7 @@ import {
 import type {
   GameDetail,
   GameDetailGameLeaders,
+  GameDetailHotStreaks,
   GameDetailSeasonTeamStatLine,
 } from "./types";
 
@@ -126,6 +127,28 @@ function mapGameLeaders(
       teamAbbrev: leader.team_abbrev,
       side: leader.side,
       headshotUrl: leader.headshot_url,
+    })),
+  };
+}
+
+function mapHotStreaks(
+  detail: ApiBasketballGameDetail,
+): GameDetailHotStreaks | null {
+  if (!("hot_streaks" in detail) || !detail.hot_streaks) return null;
+  return {
+    players: detail.hot_streaks.players.map((player) => ({
+      stat: player.stat,
+      label: player.label,
+      playerId: player.player_id,
+      playerKey: player.player_key,
+      name: player.name,
+      teamAbbrev: player.team_abbrev,
+      side: player.side,
+      headshotUrl: player.headshot_url,
+      last5Avg: player.last5_avg,
+      seasonAvg: player.season_avg,
+      diff: player.diff,
+      games: player.games,
     })),
   };
 }
@@ -322,5 +345,6 @@ export function mapGameDetail(detail: ApiBasketballGameDetail): GameDetail {
         }
       : null,
     gameLeaders: mapGameLeaders(detail.game_leaders),
+    hotStreaks: mapHotStreaks(detail),
   };
 }

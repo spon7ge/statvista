@@ -289,6 +289,9 @@ describe("NbaPregameCenter", () => {
 
     expect(follows(starters, leaders)).toBe(true);
     expect(follows(leaders, teamStats)).toBe(true);
+    expect(
+      within(left).queryByRole("heading", { name: "Hot streaks" }),
+    ).not.toBeInTheDocument();
     expect(follows(prediction, odds)).toBe(true);
     expect(follows(odds, injuries)).toBe(true);
     expect(follows(injuries, gameInfo)).toBe(true);
@@ -303,6 +306,65 @@ describe("NbaPregameCenter", () => {
       "break-inside-avoid-column",
     );
     expect(screen.getByTestId("nba-season-team-stats")).toHaveClass("!p-0");
+  });
+
+  it("places Hot streaks after Projected Starters and before Game Leaders", () => {
+    const detail = buildScheduledDetail({
+      league: "nba",
+      projectedStarters: {
+        note: "from each team's last game",
+        away: [
+          { jersey: "7", name: "Kevin Durant", position: "SF", gtd: false },
+        ],
+        home: [
+          { jersey: "14", name: "Zach Edey", position: "C", gtd: false },
+        ],
+      },
+      gameLeaders: {
+        leaders: [
+          {
+            key: "ppg",
+            label: "PPG",
+            rank: 1,
+            value: "28.4",
+            playerId: "p1",
+            lastName: "Durant",
+            teamAbbrev: "HOU",
+            side: "away",
+            headshotUrl: null,
+          },
+        ],
+      },
+      hotStreaks: {
+        players: [
+          {
+            stat: "pts",
+            label: "points",
+            playerId: "1",
+            playerKey: "devin booker",
+            name: "Devin Booker",
+            teamAbbrev: "PHX",
+            side: "home",
+            headshotUrl: null,
+            last5Avg: "36.4",
+            seasonAvg: "26.5",
+            diff: "9.9",
+            games: [30, 34, 38, 40, 40],
+          },
+        ],
+      },
+    });
+
+    renderWithClient(<NbaPregameCenter detail={detail} />);
+
+    const left = screen.getByTestId("nba-preview-left-column");
+    const starters = within(left).getByRole("heading", {
+      name: "Projected Starters",
+    });
+    const streaks = within(left).getByRole("heading", { name: "Hot streaks" });
+    const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
+    expect(follows(starters, streaks)).toBe(true);
+    expect(follows(streaks, leaders)).toBe(true);
   });
 
   it("loads the away team season averages from the team tab", async () => {

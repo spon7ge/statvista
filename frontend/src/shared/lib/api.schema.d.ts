@@ -2439,6 +2439,7 @@ export interface components {
             game_date?: string | null;
             game_leaders?: components["schemas"]["NbaGameLeaders"] | null;
             home: components["schemas"]["GameDetailTeam"];
+            hot_streaks?: components["schemas"]["NbaHotStreaks"] | null;
             injuries: components["schemas"]["GameDetailInjuries"] | null;
             /** Kickoff */
             kickoff?: string | null;
@@ -2508,6 +2509,44 @@ export interface components {
         NbaGameLeaders: {
             /** Leaders */
             leaders: components["schemas"]["NbaGameLeaderCard"][];
+        };
+        /** NbaHotStreakPlayer */
+        NbaHotStreakPlayer: {
+            /** Diff */
+            diff: string;
+            /** Games */
+            games: number[];
+            /** Headshot Url */
+            headshot_url: string | null;
+            /** Label */
+            label: string;
+            /** Last5 Avg */
+            last5_avg: string;
+            /** Name */
+            name: string;
+            /** Player Id */
+            player_id: string | null;
+            /** Player Key */
+            player_key: string;
+            /** Season Avg */
+            season_avg: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "away" | "home";
+            /**
+             * Stat
+             * @enum {string}
+             */
+            stat: "pts" | "reb" | "ast" | "fg3m" | "blk" | "stl";
+            /** Team Abbrev */
+            team_abbrev: string;
+        };
+        /** NbaHotStreaks */
+        NbaHotStreaks: {
+            /** Players */
+            players: components["schemas"]["NbaHotStreakPlayer"][];
         };
         /** NbaKalshiPeriodMarker */
         NbaKalshiPeriodMarker: {
@@ -4500,6 +4539,7 @@ export interface components {
             game_date?: string | null;
             game_leaders?: components["schemas"]["WnbaGameLeaders"] | null;
             home: components["schemas"]["GameDetailTeam"];
+            hot_streaks?: components["schemas"]["WnbaHotStreaks"] | null;
             injuries: components["schemas"]["GameDetailInjuries"] | null;
             /** Kickoff */
             kickoff?: string | null;
@@ -4612,6 +4652,44 @@ export interface components {
             espn_event_id: string;
             /** Home Abbrev */
             home_abbrev: string;
+        };
+        /** WnbaHotStreakPlayer */
+        WnbaHotStreakPlayer: {
+            /** Diff */
+            diff: string;
+            /** Games */
+            games: number[];
+            /** Headshot Url */
+            headshot_url: string | null;
+            /** Label */
+            label: string;
+            /** Last5 Avg */
+            last5_avg: string;
+            /** Name */
+            name: string;
+            /** Player Id */
+            player_id: string | null;
+            /** Player Key */
+            player_key: string;
+            /** Season Avg */
+            season_avg: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "away" | "home";
+            /**
+             * Stat
+             * @enum {string}
+             */
+            stat: "pts" | "reb" | "ast" | "fg3m" | "blk" | "stl";
+            /** Team Abbrev */
+            team_abbrev: string;
+        };
+        /** WnbaHotStreaks */
+        WnbaHotStreaks: {
+            /** Players */
+            players: components["schemas"]["WnbaHotStreakPlayer"][];
         };
         /** WnbaKalshiPeriodMarker */
         WnbaKalshiPeriodMarker: {

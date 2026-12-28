@@ -162,6 +162,7 @@ export const detail: GameDetail = {
   boxScore: null,
   seasonTeamStats: null,
   gameLeaders: null,
+  hotStreaks: null,
 };
 
 export function buildGameDetailFixture(
@@ -217,6 +218,7 @@ export function buildScheduledDetail(
     boxScore: null,
     seasonTeamStats: null,
     gameLeaders: null,
+    hotStreaks: null,
     ...overrides,
   });
 }

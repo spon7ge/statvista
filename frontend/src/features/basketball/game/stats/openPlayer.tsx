@@ -59,11 +59,15 @@ export function PlayerNameText({
   fullName,
   className,
   title,
+  hoverClassName,
+  focusClassName,
 }: {
   name: string;
   fullName?: string;
   className?: string;
   title?: string;
+  hoverClassName?: string;
+  focusClassName?: string;
 }) {
   const links = useContext(NbaPlayerLinksContext);
   if (!links) {
@@ -77,7 +81,7 @@ export function PlayerNameText({
     <Link
       to={`/nba/players/${playerSlug(fullName ?? name)}`}
       title={title}
-      className={`${className ?? ""} no-underline hover:text-c4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4`}
+      className={`${className ?? ""} no-underline ${hoverClassName ?? "hover:text-c4"} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${focusClassName ?? "focus-visible:outline-c4"}`}
     >
       {name}
     </Link>

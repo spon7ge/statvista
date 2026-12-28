@@ -81,6 +81,25 @@ export type GameDetailGameLeaders = {
   leaders: GameDetailGameLeaderCard[];
 };
 
+export type GameDetailHotStreakPlayer = {
+  stat: "pts" | "reb" | "ast" | "fg3m" | "blk" | "stl";
+  label: string;
+  playerId: string | null;
+  playerKey: string;
+  name: string;
+  teamAbbrev: string;
+  side: "away" | "home";
+  headshotUrl: string | null;
+  last5Avg: string;
+  seasonAvg: string;
+  diff: string;
+  games: number[];
+};
+
+export type GameDetailHotStreaks = {
+  players: GameDetailHotStreakPlayer[];
+};
+
 export type GameDetailShot = {
   id: string;
   teamId: string;
@@ -238,4 +257,5 @@ export type GameDetail = {
   boxScore: GameDetailBoxScore | null;
   seasonTeamStats: GameDetailSeasonTeamStats | null;
   gameLeaders: GameDetailGameLeaders | null;
+  hotStreaks: GameDetailHotStreaks | null;
 };
