@@ -5,6 +5,7 @@ import { collectNflOddsBookBoards } from "../lib/nflOddsBoard";
 import type { NflGameDetail } from "./types";
 import { NflGameInfo } from "./NflGameInfo";
 import { NflGameLeaders } from "./NflGameLeaders";
+import { NflHotStreaks } from "./NflHotStreaks";
 import { NflGameOddsBoard } from "./NflGameOddsBoard";
 import { NflInjuryReport } from "./NflInjuryReport";
 import { NflKalshiPrediction } from "./NflKalshiPrediction";
@@ -77,6 +78,7 @@ export function NflPregameCenter({ detail }: { detail: NflGameDetail }) {
               className={NFL_PREVIEW_COLUMN}
             >
               <NflProjectedStarters detail={detail} />
+              <NflHotStreaks detail={detail} />
               <NflGameLeaders detail={detail} />
               <NflSeasonTeamStats detail={detail} />
             </div>

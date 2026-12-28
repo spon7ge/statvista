@@ -9216,6 +9216,16 @@
           "home": {
             "$ref": "#/components/schemas/NflGameDetailTeam"
           },
+          "hot_streaks": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NflHotStreaks"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "injuries": {
             "anyOf": [
               {
@@ -9416,6 +9426,7 @@
           "projected_starters",
           "season_team_stats",
           "game_leaders",
+          "hot_streaks",
           "injuries",
           "fetched_at"
         ],
@@ -10286,6 +10297,119 @@
           "leaders"
         ],
         "title": "NflGameLeaders",
+        "type": "object"
+      },
+      "NflHotStreakPlayer": {
+        "properties": {
+          "diff": {
+            "title": "Diff",
+            "type": "string"
+          },
+          "games": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Games",
+            "type": "array"
+          },
+          "headshot_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headshot Url"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "last3_avg": {
+            "title": "Last3 Avg",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "player_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Player Id"
+          },
+          "player_key": {
+            "title": "Player Key",
+            "type": "string"
+          },
+          "season_avg": {
+            "title": "Season Avg",
+            "type": "string"
+          },
+          "side": {
+            "enum": [
+              "away",
+              "home"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "stat": {
+            "enum": [
+              "pass_yds",
+              "rush_yds",
+              "rec_yds",
+              "tackles",
+              "sacks",
+              "ints"
+            ],
+            "title": "Stat",
+            "type": "string"
+          },
+          "team_abbrev": {
+            "title": "Team Abbrev",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stat",
+          "label",
+          "player_id",
+          "player_key",
+          "name",
+          "team_abbrev",
+          "side",
+          "headshot_url",
+          "last3_avg",
+          "season_avg",
+          "diff",
+          "games"
+        ],
+        "title": "NflHotStreakPlayer",
+        "type": "object"
+      },
+      "NflHotStreaks": {
+        "properties": {
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/NflHotStreakPlayer"
+            },
+            "title": "Players",
+            "type": "array"
+          }
+        },
+        "required": [
+          "players"
+        ],
+        "title": "NflHotStreaks",
         "type": "object"
       },
       "NflKalshiPeriodMarker": {

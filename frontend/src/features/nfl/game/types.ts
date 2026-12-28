@@ -48,6 +48,25 @@ export type NflGameLeaders = {
   leaders: NflGameLeaderCard[];
 };
 
+export type NflHotStreakPlayer = {
+  stat: "pass_yds" | "rush_yds" | "rec_yds" | "tackles" | "sacks" | "ints";
+  label: string;
+  playerId: string | null;
+  playerKey: string;
+  name: string;
+  teamAbbrev: string;
+  side: "away" | "home";
+  headshotUrl: string | null;
+  last3Avg: string;
+  seasonAvg: string;
+  diff: string;
+  games: number[];
+};
+
+export type NflHotStreaks = {
+  players: NflHotStreakPlayer[];
+};
+
 export type NflSeasonTeamStatLine = {
   pts: number | null;
   ypg: number | null;
@@ -196,6 +215,7 @@ export type NflGameDetail = {
   projectedStarters: NflGameDetailProjectedStarters | null;
   seasonTeamStats: NflSeasonTeamStatsPair | null;
   gameLeaders: NflGameLeaders | null;
+  hotStreaks: NflHotStreaks | null;
   injuries: NflGameDetailInjuries | null;
   fetchedAt: string;
 };

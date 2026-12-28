@@ -2994,6 +2994,7 @@ export interface components {
             game_date: string | null;
             game_leaders: components["schemas"]["NflGameLeaders"] | null;
             home: components["schemas"]["NflGameDetailTeam"];
+            hot_streaks: components["schemas"]["NflHotStreaks"] | null;
             injuries: components["schemas"]["NflGameDetailInjuries"] | null;
             /** Kickoff */
             kickoff: string | null;
@@ -3283,6 +3284,44 @@ export interface components {
         NflGameLeaders: {
             /** Leaders */
             leaders: components["schemas"]["NflGameLeaderCard"][];
+        };
+        /** NflHotStreakPlayer */
+        NflHotStreakPlayer: {
+            /** Diff */
+            diff: string;
+            /** Games */
+            games: number[];
+            /** Headshot Url */
+            headshot_url: string | null;
+            /** Label */
+            label: string;
+            /** Last3 Avg */
+            last3_avg: string;
+            /** Name */
+            name: string;
+            /** Player Id */
+            player_id: string | null;
+            /** Player Key */
+            player_key: string;
+            /** Season Avg */
+            season_avg: string;
+            /**
+             * Side
+             * @enum {string}
+             */
+            side: "away" | "home";
+            /**
+             * Stat
+             * @enum {string}
+             */
+            stat: "pass_yds" | "rush_yds" | "rec_yds" | "tackles" | "sacks" | "ints";
+            /** Team Abbrev */
+            team_abbrev: string;
+        };
+        /** NflHotStreaks */
+        NflHotStreaks: {
+            /** Players */
+            players: components["schemas"]["NflHotStreakPlayer"][];
         };
         /** NflKalshiPeriodMarker */
         NflKalshiPeriodMarker: {

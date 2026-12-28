@@ -51,6 +51,7 @@ function buildApiDetail(
     projected_starters: null,
     season_team_stats: null,
     game_leaders: null,
+    hot_streaks: null,
     injuries: null,
     fetched_at: "2026-12-24T00:00:00Z",
     ...overrides,
@@ -124,5 +125,32 @@ describe("mapNflGameDetail", () => {
       name: "C.J. Stroud",
       lastName: "Stroud",
     });
+  });
+
+  it("maps NFL hot streaks when the payload includes them", () => {
+    const mapped = mapNflGameDetail(
+      buildApiDetail({
+        hot_streaks: {
+          players: [
+            {
+              stat: "rec_yds",
+              label: "receiving yards",
+              player_id: "1",
+              player_key: "nico collins",
+              name: "Nico Collins",
+              team_abbrev: "HOU",
+              side: "away",
+              headshot_url: null,
+              last3_avg: "128.0",
+              season_avg: "84.0",
+              diff: "44.0",
+              games: [120, 131, 133],
+            },
+          ],
+        },
+      }),
+    );
+    expect(mapped.hotStreaks?.players[0]?.name).toBe("Nico Collins");
+    expect(mapped.hotStreaks?.players[0]?.last3Avg).toBe("128.0");
   });
 });

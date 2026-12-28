@@ -211,6 +211,25 @@ export function mapNflGameDetail(data: ApiNflGameDetail): NflGameDetail {
           })),
         }
       : null,
+    hotStreaks:
+      "hot_streaks" in data && data.hot_streaks
+        ? {
+            players: data.hot_streaks.players.map((player) => ({
+              stat: player.stat,
+              label: player.label,
+              playerId: player.player_id ?? null,
+              playerKey: player.player_key,
+              name: player.name,
+              teamAbbrev: player.team_abbrev,
+              side: player.side,
+              headshotUrl: player.headshot_url ?? null,
+              last3Avg: player.last3_avg,
+              seasonAvg: player.season_avg,
+              diff: player.diff,
+              games: player.games,
+            })),
+          }
+        : null,
     injuries: data.injuries
       ? {
           away: data.injuries.away.map((injury) => ({

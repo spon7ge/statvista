@@ -10,6 +10,9 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from app.domains.betting.nfl_log_cache import load_nfl_table
+from app.domains.betting.player_match_keys import match_player_key
+from app.domains.nfl.hot_streaks import pick_hot_streaks
 from app.domains.nfl.schemas_game_detail import (
     NflGameDetail,
     NflGameDetailBoxAthlete,
@@ -31,6 +34,8 @@ from app.domains.nfl.schemas_game_detail import (
     NflGameDetailWinProbabilityPoint,
     NflGameLeaderCard,
     NflGameLeaders,
+    NflHotStreakPlayer,
+    NflHotStreaks,
     NflSeasonTeamStatLine,
     NflSeasonTeamStatsPair,
 )
@@ -184,6 +189,14 @@ async def get_game_detail(espn_event_id: str) -> NflGameDetail:
     )
     if detail.status == "scheduled":
         detail = await _attach_projected_starters(detail)
+        try:
+            detail = await _attach_hot_streaks(detail)
+        except Exception as exc:
+            logger.warning(
+                "NFL hot streaks unavailable for game %s: %s",
+                espn_event_id,
+                exc,
+            )
     _cache[espn_event_id] = {
         "response": detail,
         "expires_at": now + cache_ttl_seconds(detail),
@@ -1035,6 +1048,119 @@ async def _attach_projected_starters(detail: NflGameDetail) -> NflGameDetail:
     if starters is None:
         return detail
     return detail.model_copy(update={"projected_starters": starters})
+
+
+async def get_nfl_player_index() -> dict:
+    # nfl_roster imports last_name_from_full from this module.
+    from app.providers.espn.nfl_roster import get_nfl_player_index as load_index
+
+    return await load_index()
+
+
+def headshot_url_for(espn_id: str) -> str:
+    from app.providers.espn.nfl_roster import headshot_url_for as roster_headshot
+
+    return roster_headshot(espn_id)
+
+
+def _tip_date(game_date: str | None) -> date:
+    text = (game_date or "")[:10]
+    try:
+        return date.fromisoformat(text)
+    except ValueError:
+        return datetime.now(ET).date()
+
+
+def _one_decimal(value: float) -> str:
+    return f"{value:.1f}"
+
+
+def _table_rows(name: str) -> list[dict]:
+    table = load_nfl_table(name)
+    if hasattr(table, "to_dicts"):
+        return list(table.to_dicts())
+    return [row for row in table if isinstance(row, dict)]
+
+
+def _roster_teams(roster: dict[str, dict]) -> dict[str, str]:
+    teams: dict[str, str] = {}
+    for key, entry in roster.items():
+        abbrev = str((entry or {}).get("team_abbrev") or "").strip()
+        match_key = match_player_key(str((entry or {}).get("name") or key))
+        if abbrev and match_key and match_key not in teams:
+            teams[match_key] = abbrev
+    return teams
+
+
+def _identities_from_roster(roster: dict[str, dict]) -> dict[str, dict[str, str | None]]:
+    found: dict[str, dict[str, str | None]] = {}
+    for key, entry in roster.items():
+        espn_id = str((entry or {}).get("espn_id") or "").strip()
+        match_key = match_player_key(str((entry or {}).get("name") or key))
+        if not espn_id or not match_key or match_key in found:
+            continue
+        found[match_key] = {
+            "player_id": espn_id,
+            "headshot_url": (entry or {}).get("headshot_url") or headshot_url_for(espn_id),
+        }
+    return found
+
+
+def _injury_pairs(detail: NflGameDetail) -> list[tuple[str, str]]:
+    block = detail.injuries
+    if block is None:
+        return []
+    rows = list(block.away) + list(block.home)
+    return [(injury.name, injury.status) for injury in rows]
+
+
+async def _attach_hot_streaks(detail: NflGameDetail) -> NflGameDetail:
+    """Last-three heaters for a scheduled NFL preview. Failures stay off the page."""
+    if detail.status != "scheduled":
+        return detail
+    player_rows = _table_rows("player_week")
+    schedules = _table_rows("schedules")
+    try:
+        roster = await get_nfl_player_index()
+    except Exception as exc:
+        logger.warning("NFL hot streak roster unavailable: %s", exc)
+        roster = {}
+    identities = _identities_from_roster(roster)
+    picks = pick_hot_streaks(
+        player_rows,
+        schedules,
+        away_abbrev=detail.away.abbrev,
+        home_abbrev=detail.home.abbrev,
+        tip_date=_tip_date(detail.game_date),
+        roster_teams=_roster_teams(roster),
+        injuries=_injury_pairs(detail),
+    )
+    if not picks:
+        return detail
+    players: list[NflHotStreakPlayer] = []
+    for pick in picks:
+        identity = identities.get(pick["player_key"]) or {}
+        team = detail.away if pick["side"] == "away" else detail.home
+        last3 = _one_decimal(float(pick["last3_avg"]))
+        season = _one_decimal(float(pick["season_avg"]))
+        diff = _one_decimal(float(last3) - float(season))
+        players.append(
+            NflHotStreakPlayer(
+                stat=pick["stat"],
+                label=pick["label"],
+                player_id=identity.get("player_id"),
+                player_key=pick["player_key"],
+                name=pick["name"],
+                team_abbrev=team.abbrev,
+                side=pick["side"],
+                headshot_url=identity.get("headshot_url"),
+                last3_avg=last3,
+                season_avg=season,
+                diff=diff,
+                games=[float(value) for value in pick["games"]],
+            )
+        )
+    return detail.model_copy(update={"hot_streaks": NflHotStreaks(players=players)})
 
 
 def normalize_espn_summary(

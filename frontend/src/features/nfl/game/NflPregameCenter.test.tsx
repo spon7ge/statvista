@@ -226,6 +226,9 @@ describe("NflPregameCenter", () => {
     const gameInfo = within(right).getByRole("heading", { name: "Game Info" });
 
     expect(follows(starters, leaders)).toBe(true);
+    expect(
+      within(left).queryByRole("heading", { name: "Hot streaks" }),
+    ).not.toBeInTheDocument();
     expect(follows(leaders, teamStats)).toBe(true);
     expect(follows(prediction, odds)).toBe(true);
     expect(follows(odds, injuries)).toBe(true);
@@ -236,6 +239,39 @@ describe("NflPregameCenter", () => {
     expect(
       within(right).queryByRole("heading", { name: "Team Stats" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("places Hot streaks between Projected Starters and Game Leaders", () => {
+    const detail = scheduledDetail();
+    detail.hotStreaks = {
+      players: [
+        {
+          stat: "rec_yds",
+          label: "receiving yards",
+          playerId: "1",
+          playerKey: "nico collins",
+          name: "Nico Collins",
+          teamAbbrev: "HOU",
+          side: "away",
+          headshotUrl: null,
+          last3Avg: "128.0",
+          seasonAvg: "84.0",
+          diff: "44.0",
+          games: [120, 131, 133],
+        },
+      ],
+    };
+    renderWithClient(<NflPregameCenter detail={detail} />);
+
+    const left = screen.getByTestId("nfl-preview-left-column");
+    const starters = within(left).getByRole("heading", {
+      name: "Projected Starters",
+    });
+    const streaks = within(left).getByRole("heading", { name: "Hot streaks" });
+    const leaders = within(left).getByRole("heading", { name: "Game Leaders" });
+    expect(follows(starters, streaks)).toBe(true);
+    expect(follows(streaks, leaders)).toBe(true);
+    expect(screen.getByText("Last 3 games vs season average")).toBeInTheDocument();
   });
 
   it("loads the away team season averages from the team tab", async () => {

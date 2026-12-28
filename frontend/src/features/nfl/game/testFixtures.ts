@@ -217,6 +217,7 @@ export function buildNflGameDetailFixture(
     projectedStarters: null,
     seasonTeamStats: null,
     gameLeaders: null,
+    hotStreaks: null,
     injuries: null,
     fetchedAt: "2026-12-21T19:00:00-08:00",
     ...overrides,

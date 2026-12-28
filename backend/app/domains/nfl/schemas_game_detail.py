@@ -69,6 +69,29 @@ class NflGameLeaders(BaseModel):
     leaders: list[NflGameLeaderCard]
 
 
+class NflHotStreakPlayer(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    stat: Literal["pass_yds", "rush_yds", "rec_yds", "tackles", "sacks", "ints"]
+    label: str
+    player_id: str | None = None
+    player_key: str
+    name: str
+    team_abbrev: str
+    side: Literal["away", "home"]
+    headshot_url: str | None = None
+    last3_avg: str
+    season_avg: str
+    diff: str
+    games: list[float]
+
+
+class NflHotStreaks(BaseModel):
+    model_config = _RESPONSE_CONFIG
+
+    players: list[NflHotStreakPlayer]
+
+
 class NflSeasonTeamStatLine(BaseModel):
     model_config = _RESPONSE_CONFIG
 
@@ -249,5 +272,6 @@ class NflGameDetail(BaseModel):
     projected_starters: NflGameDetailProjectedStarters | None = None
     season_team_stats: NflSeasonTeamStatsPair | None = None
     game_leaders: NflGameLeaders | None = None
+    hot_streaks: NflHotStreaks | None = None
     injuries: NflGameDetailInjuries | None = None
     fetched_at: str
