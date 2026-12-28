@@ -176,7 +176,7 @@ def collect_board_quotes() -> list[BoardQuote]:
             )
         )
 
-    for book in ("hardrock", "fanatics", "betmgm", "betrivers", "thescore", "fliff", "bet365"):
+    for book in ("hardrock", "fanatics", "betmgm", "betrivers", "thescore", "fliff"):
         rows = fetch_latest_book_prop("nba", book)
         _remember_names(names, rows)
         quotes.extend(

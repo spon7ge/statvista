@@ -93,7 +93,6 @@ def test_wnba_props_board_route_passes_book(monkeypatch):
 def test_wnba_board_includes_propline_sportsbooks():
     assert "hardrock" in BOOK_CHIP_ORDER
     assert "fliff" in BOOK_CHIP_ORDER
-    assert "bet365" in BOOK_CHIP_ORDER
     assert "caesars" not in BOOK_CHIP_ORDER
     assert resolve_board_book("betmgm") == "betmgm"
 

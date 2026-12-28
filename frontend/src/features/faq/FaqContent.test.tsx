@@ -29,7 +29,7 @@ describe("FaqContent", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /ProphetX, Novig, Pinnacle, DraftKings, FanDuel, Kalshi, Polymarket, Bovada, Hard Rock Bet, Fanatics, BetMGM, BetRivers, theScore Bet, Fliff, bet365, PrizePicks, and Underdog/,
+        /ProphetX, Novig, Pinnacle, DraftKings, FanDuel, Kalshi, Polymarket, Bovada, Hard Rock Bet, Fanatics, BetMGM, BetRivers, theScore Bet, Fliff, PrizePicks, and Underdog/,
       ),
     ).toBeInTheDocument();
     expect(
