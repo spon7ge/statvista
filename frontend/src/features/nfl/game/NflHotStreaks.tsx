@@ -115,7 +115,7 @@ function HeroPlayer({ player }: { player: NflHotStreakPlayer }) {
             <span className="text-[18px] font-semibold">{player.label}</span>
           </p>
           <p className="mt-2 text-[16px] font-medium">
-            {player.diff} above the usual {player.seasonAvg}
+            season avg: {player.seasonAvg}
           </p>
         </div>
         <HotStreakPhoto player={player} variant="hero" />
@@ -147,7 +147,7 @@ function CellPlayer({ player }: { player: NflHotStreakPlayer }) {
         <span className="text-[16px] font-semibold text-c3">{player.label}</span>
       </p>
       <p className="mt-1 text-[14px] tracking-tight text-[#bdb6a6]">
-        {player.diff} above the usual {player.seasonAvg}
+        season avg: {player.seasonAvg}
       </p>
     </div>
   );

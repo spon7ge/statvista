@@ -96,6 +96,10 @@ describe("NbaHotStreaks", () => {
     expect(box).toHaveTextContent("36.4");
     expect(box).toHaveTextContent("7.2");
     expect(box).toHaveTextContent("3.6");
+    expect(box).toHaveTextContent("season avg: 26.5");
+    expect(box).toHaveTextContent("season avg: 5.2");
+    expect(box).toHaveTextContent("season avg: 2.2");
+    expect(box).not.toHaveTextContent("above the usual");
     expect(screen.getByTestId("nba-hot-streak-cell-2")).toBeInTheDocument();
     expect(screen.getByTestId("nba-hot-streak-cell-3")).toBeInTheDocument();
   });

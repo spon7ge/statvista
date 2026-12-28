@@ -272,6 +272,8 @@ describe("NflPregameCenter", () => {
     expect(follows(starters, streaks)).toBe(true);
     expect(follows(streaks, leaders)).toBe(true);
     expect(screen.getByText("Last 3 games vs season average")).toBeInTheDocument();
+    expect(screen.getByText("season avg: 84.0")).toBeInTheDocument();
+    expect(screen.queryByText(/above the usual/)).not.toBeInTheDocument();
   });
 
   it("loads the away team season averages from the team tab", async () => {
