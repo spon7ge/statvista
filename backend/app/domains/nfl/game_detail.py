@@ -979,7 +979,12 @@ def _offense_positions(payload: dict) -> dict[str, dict]:
     return {}
 
 
-def _starter_from_slot(positions: dict, slot: str, label: str) -> NflGameDetailStarter | None:
+def _starter_from_slot(
+    positions: dict,
+    slot: str,
+    label: str,
+    jerseys: dict[str, str] | None = None,
+) -> NflGameDetailStarter | None:
     block = positions.get(slot) or {}
     athletes = block.get("athletes") or [] if isinstance(block, dict) else []
     athlete = athletes[0] if athletes and isinstance(athletes[0], dict) else None
@@ -990,6 +995,9 @@ def _starter_from_slot(positions: dict, slot: str, label: str) -> NflGameDetailS
         return None
     jersey_raw = athlete.get("jersey")
     jersey = str(jersey_raw).strip() if jersey_raw not in (None, "") else None
+    if jersey is None and jerseys:
+        player_id = str(athlete.get("id") or "").strip()
+        jersey = jerseys.get(player_id)
     gtd = False
     for injury in athlete.get("injuries") or []:
         if not isinstance(injury, dict):
@@ -1009,18 +1017,23 @@ def _starter_from_slot(positions: dict, slot: str, label: str) -> NflGameDetailS
 def projected_starters_from_depth_charts(
     away_chart: dict,
     home_chart: dict,
+    *,
+    away_jerseys: dict[str, str] | None = None,
+    home_jerseys: dict[str, str] | None = None,
 ) -> NflGameDetailProjectedStarters | None:
     away_pos = _offense_positions(away_chart)
     home_pos = _offense_positions(home_chart)
     away = [
         starter
         for slot, label in _OFFENSE_STARTER_SLOTS
-        if (starter := _starter_from_slot(away_pos, slot, label)) is not None
+        if (starter := _starter_from_slot(away_pos, slot, label, away_jerseys))
+        is not None
     ]
     home = [
         starter
         for slot, label in _OFFENSE_STARTER_SLOTS
-        if (starter := _starter_from_slot(home_pos, slot, label)) is not None
+        if (starter := _starter_from_slot(home_pos, slot, label, home_jerseys))
+        is not None
     ]
     if not away or not home:
         return None
@@ -1031,11 +1044,25 @@ def projected_starters_from_depth_charts(
     )
 
 
+async def _safe_roster_jerseys(team_id: str) -> dict[str, str]:
+    # nfl_roster imports last_name_from_full from this module.
+    from app.providers.espn.nfl_roster import fetch_espn_roster, jersey_by_player_id
+
+    try:
+        payload = await fetch_espn_roster(team_id)
+    except Exception as exc:
+        logger.warning("NFL roster unavailable for team %s: %s", team_id, exc)
+        return {}
+    return jersey_by_player_id(payload if isinstance(payload, dict) else {})
+
+
 async def _attach_projected_starters(detail: NflGameDetail) -> NflGameDetail:
     try:
-        away_chart, home_chart = await asyncio.gather(
+        away_chart, home_chart, away_jerseys, home_jerseys = await asyncio.gather(
             fetch_espn_depth_chart(detail.away.id),
             fetch_espn_depth_chart(detail.home.id),
+            _safe_roster_jerseys(detail.away.id),
+            _safe_roster_jerseys(detail.home.id),
         )
     except Exception as exc:
         logger.warning(
@@ -1044,7 +1071,12 @@ async def _attach_projected_starters(detail: NflGameDetail) -> NflGameDetail:
             exc,
         )
         return detail
-    starters = projected_starters_from_depth_charts(away_chart, home_chart)
+    starters = projected_starters_from_depth_charts(
+        away_chart,
+        home_chart,
+        away_jerseys=away_jerseys,
+        home_jerseys=home_jerseys,
+    )
     if starters is None:
         return detail
     return detail.model_copy(update={"projected_starters": starters})

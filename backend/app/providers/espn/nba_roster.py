@@ -127,6 +127,41 @@ def norm_player_name(name: str) -> str:
     return s.casefold().strip()
 
 
+_GENERATION_SUFFIXES = frozenset({"jr", "sr", "ii", "iii", "iv", "v"})
+
+
+def _name_without_generation_suffix(key: str) -> str:
+    parts = key.split()
+    while len(parts) > 1 and parts[-1].rstrip(".") in _GENERATION_SUFFIXES:
+        parts.pop()
+    return " ".join(parts)
+
+
+def lookup_roster_entry(
+    index: dict[str, dict[str, str | None]],
+    name: str,
+) -> dict[str, str | None]:
+    """Exact roster name, then a unique match after dropping Jr./III suffixes.
+
+    RotoWire often omits the suffix ESPN keeps (``Michael Porter`` vs
+    ``Michael Porter Jr.``). Exact keys stay first so ``Michael Carter`` does
+    not take ``Michael Carter II``.
+    """
+    key = norm_player_name(name)
+    exact = index.get(key)
+    if exact:
+        return exact
+    bare = _name_without_generation_suffix(key)
+    matches = [
+        entry
+        for roster_key, entry in index.items()
+        if _name_without_generation_suffix(roster_key) == bare
+    ]
+    if len(matches) == 1:
+        return matches[0]
+    return {}
+
+
 def roster_player_index(payload: dict) -> dict[str, dict[str, str | None]]:
     index: dict[str, dict[str, str | None]] = {}
     for athlete in payload.get("athletes") or []:
@@ -157,7 +192,7 @@ def enrich_starters(
     for starter in starters:
         name = str(starter.get("name") or "").strip()
         rw_position = str(starter.get("position") or "").strip()
-        roster_entry = index.get(norm_player_name(name), {})
+        roster_entry = lookup_roster_entry(index, name)
         jersey = roster_entry.get("jersey") or None
         position = rw_position or roster_entry.get("position")
         gtd = bool(starter.get("gtd"))

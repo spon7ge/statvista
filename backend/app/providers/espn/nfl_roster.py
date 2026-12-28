@@ -111,6 +111,15 @@ def parse_roster_athletes(payload: dict[str, Any]) -> list[NflRosterAthlete]:
     return _parse_roster_athletes(payload, allowed_groups=_ACTIVE_GROUPS)
 
 
+def jersey_by_player_id(payload: dict[str, Any]) -> dict[str, str]:
+    """Map ESPN athlete id to jersey. Depth charts omit jersey numbers."""
+    jerseys: dict[str, str] = {}
+    for athlete in parse_roster_athletes(payload):
+        if athlete.jersey:
+            jerseys[athlete.player_id] = athlete.jersey
+    return jerseys
+
+
 async def fetch_espn_roster(team_id: str) -> dict:
     url = ESPN_ROSTER_URL.format(team_id=team_id)
     payload = await get_json(

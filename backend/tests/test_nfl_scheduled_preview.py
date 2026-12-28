@@ -114,6 +114,17 @@ def test_scheduled_route_includes_projected_starters_from_depth_charts() -> None
     async def fake_depth(team_id: str) -> dict:
         return depth[team_id]
 
+    async def fake_roster(team_id: str) -> dict:
+        jerseys = {
+            "34": [("4432577", "C.J. Stroud", "7")],
+            "21": [("4360698", "Joe Milton III", "2")],
+        }
+        items = [
+            {"id": player_id, "displayName": name, "jersey": jersey}
+            for player_id, name, jersey in jerseys.get(team_id, [])
+        ]
+        return {"athletes": [{"position": "offense", "items": items}]}
+
     with (
         patch(
             "app.domains.nfl.game_detail.fetch_espn_summary",
@@ -122,6 +133,10 @@ def test_scheduled_route_includes_projected_starters_from_depth_charts() -> None
         patch(
             "app.domains.nfl.game_detail.fetch_espn_depth_chart",
             new=AsyncMock(side_effect=fake_depth),
+        ),
+        patch(
+            "app.providers.espn.nfl_roster.fetch_espn_roster",
+            new=AsyncMock(side_effect=fake_roster),
         ),
     ):
         res = client.get("/api/nfl/games/401873140")
@@ -135,3 +150,5 @@ def test_scheduled_route_includes_projected_starters_from_depth_charts() -> None
     assert "C.J. Stroud" in away_names
     assert "Joe Milton III" in home_names
     assert starters["away"][0]["position"] == "QB"
+    assert starters["away"][0]["jersey"] == "7"
+    assert starters["home"][0]["jersey"] == "2"

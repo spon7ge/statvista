@@ -488,6 +488,10 @@ def _mock_prediction_io(monkeypatch: pytest.MonkeyPatch) -> _KalshiHttp:
         AsyncMock(return_value={}),
     )
     monkeypatch.setattr(
+        "app.providers.espn.nfl_roster.fetch_espn_roster",
+        AsyncMock(return_value={}),
+    )
+    monkeypatch.setattr(
         "app.domains.nfl.kalshi_prediction._utc_now",
         lambda: FIXTURE_NOW,
     )

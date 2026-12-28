@@ -39,6 +39,17 @@ def test_enrich_starters_null_jersey_when_unmatched():
     assert enriched[0].name == "Unknown Player"
 
 
+def test_enrich_starters_matches_roster_name_with_generation_suffix():
+    index = {
+        norm_player_name("Dearica Hamby Jr."): {"jersey": "5", "position": "F"},
+    }
+    enriched = enrich_starters(
+        [{"name": "Dearica Hamby", "position": "F"}],
+        index,
+    )
+    assert enriched[0].jersey == "5"
+
+
 def test_roster_index_sea_flaujae_accent_match():
     payload = json.loads((FIXTURES / "espn_wnba_roster_sea.json").read_text())
     index = roster_player_index(payload)

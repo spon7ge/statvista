@@ -297,6 +297,10 @@ async def _refresh_with(monkeypatch, payload: dict, picker):
 
     monkeypatch.setattr(svc, "fetch_espn_summary", fake_fetch)
     monkeypatch.setattr(svc, "fetch_espn_depth_chart", AsyncMock(return_value={}))
+    monkeypatch.setattr(
+        "app.providers.espn.nfl_roster.fetch_espn_roster",
+        AsyncMock(return_value={}),
+    )
     monkeypatch.setattr(svc, "pick_hot_streaks", picker)
     return await svc.get_game_detail("401873140")
 
