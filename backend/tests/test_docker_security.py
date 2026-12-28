@@ -15,7 +15,6 @@ DOCKERFILES = (
     ROOT / "docker" / "Dockerfile.api",
     ROOT / "docker" / "Dockerfile.web",
     ROOT / "docker" / "Dockerfile.odds",
-    ROOT / "docker" / "Dockerfile.simulation",
 )
 COMPOSE_FILES = (
     ROOT / "docker-compose.yml",
@@ -173,7 +172,7 @@ def test_compose_limits_logs_and_checks_api_on_ipv4() -> None:
     text = (ROOT / "docker-compose.yml").read_text()
     local = (ROOT / "docker-compose.local-db.yml").read_text()
     assert "x-logging: &logging" in text
-    assert text.count("logging: *logging") == 7
+    assert text.count("logging: *logging") == 6
     assert 'max-size: "10m"' in local
     assert text.count("mem_limit: 512m") == 5
     assert local.count("mem_limit: 512m") == 1
@@ -376,9 +375,6 @@ def test_nginx_sets_cache_gzip_and_security_headers() -> None:
     # would otherwise leave the origin uncompressed.
     assert "gzip_proxied any;" in text
     assert "client_max_body_size 1m;" in text
-    # nba_v1 waits up to 420s for the engine, plus 20s for a free slot.
-    # 180s cut the Docker page off while a 2,000-run was still going.
-    assert "proxy_read_timeout 450s;" in text
     assert "X-Content-Type-Options" in text
     assert "Referrer-Policy" in text
     assert "X-Frame-Options" in text
@@ -441,20 +437,6 @@ def test_odds_healthcheck_watches_the_scrape_loop_stamp() -> None:
 def test_stats_healthcheck_watches_the_refresh_loop_stamp() -> None:
     entry = (ROOT / "docker" / "stats-entrypoint.sh").read_text()
     assert ".stats-alive" in entry
-
-
-def test_readme_starts_the_simulation_stack_with_local_postgres() -> None:
-    """The short compose command leaves the API unable to reach local Postgres.
-
-    Host uvicorn on 8000 and 8100 also blocks the published ports.
-    """
-    text = (ROOT / "docker" / "README.md").read_text()
-    assert (
-        "SIMULATION_ENGINE=nba_v1 docker compose -f docker-compose.yml "
-        "-f docker-compose.local-db.yml --profile local-db --profile simulation "
-        "up -d --build simulation api web"
-    ) in text
-    assert "8000" in text and "8100" in text
 
 
 def test_readme_has_a_vps_deploy_section() -> None:

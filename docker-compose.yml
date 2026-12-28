@@ -53,10 +53,6 @@ services:
       # is the API process, so quote reads have to use the odds-api hostname.
       ODDS_API_URL: http://odds-api:8100
       ODDS_API_TOKEN: ${ODDS_API_TOKEN:?set ODDS_API_TOKEN in .env}
-      SIMULATION_ENGINE: ${SIMULATION_ENGINE:-off}
-      SIMULATION_ENGINE_URL: ${SIMULATION_ENGINE_URL:-http://simulation:8200}
-      SIMULATION_CUSTOM_RUNS: ${SIMULATION_CUSTOM_RUNS:-off}
-      SIMULATION_GAME_BETS: ${SIMULATION_GAME_BETS:-off}
     depends_on:
       odds-api:
         condition: service_healthy
@@ -68,26 +64,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
-    restart: unless-stopped
-
-  simulation:
-    profiles: ["simulation"]
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.simulation
-    logging: *logging
-    # Peak measured near 481 MB for one game. 1g leaves room for FastAPI and 10,000-game runs.
-    mem_limit: 1g
-    ports:
-      - "127.0.0.1:${SIMULATION_PORT:-8200}:8200"
-    volumes:
-      - ./services/nba-simulation/data:/app/data
-    healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8200/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 90s
     restart: unless-stopped
 
   web:

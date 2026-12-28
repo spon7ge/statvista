@@ -12,9 +12,6 @@ data/credentials/
 /data/
 /backend/data/
 /tml-data/
-services/nba-simulation/data/
-services/nba-simulation/data.staging/
-services/nba-simulation/data.backup/
 
 # --- Virtualenvs ---
 .venv/
@@ -58,4 +55,3 @@ notes.txt
 notebooks/pbp_checkpoint.csv
 DATA/CSV_FILES/TRAIN_DATA/
 /player_gamelogs.parquet
-services/nba-simulation/*.pkl

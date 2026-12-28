@@ -25,7 +25,6 @@ Published ports bind to `127.0.0.1` only. Put a TLS proxy on the host (Caddy, or
 | `api` | `docker/Dockerfile.api` | 127.0.0.1:8000 | Live FastAPI (`/api/mlb/*`, `/api/wnba/*`, health, `/docs`) |
 | `odds` | `docker/Dockerfile.odds` | — | PropLine pulls every `ODDS_INTERVAL_SECONDS` |
 | `stats` | `docker/Dockerfile.api` | — | NBA/WNBA season logs, once a night |
-| `simulation` | `docker/Dockerfile.simulation` | 127.0.0.1:8200 | NBA game engine. Profile `simulation`. Off unless `SIMULATION_ENGINE=nba_v1`. |
 | `odds-api` | `docker/Dockerfile.api` | 127.0.0.1:8100 | Read-only `/v1` quotes. Health is `/v1/health`. |
 | `redis` | `redis:7.4.12-alpine` | 127.0.0.1:6380 | Current-board projection |
 | `postgres` | `postgres:15.19-alpine` | 127.0.0.1:5433 | Local DB; first boot applies `src/odds/store/schema.sql` |
@@ -185,33 +184,8 @@ docker compose run --rm --entrypoint python odds -m src.odds.propline --league n
 
 stats.nba.com often blocks cloud and datacenter IPs. Run the pull on your own machine, or in Docker on that machine. A blocked pull keeps the last good file.
 
-The NBA simulation service reads `services/nba-simulation/data/`. That folder is not in git. Refresh it on your own machine, then copy it over:
-
-```bash
-cd services/nba-simulation
-python refresh_data.py
-# Keep it current after games finish:
-python nightly.py
-rsync -az data/ user@vps:/opt/statvista/services/nba-simulation/data/
-```
-
-The service watches the gamelog file and reloads without a restart. If the last game in that data is more than 3 days behind, it logs a warning and the page shows the data date in gold.
-
-`SIMULATION_CUSTOM_RUNS` and `SIMULATION_GAME_BETS` default to `off`. Visitors then only read finished My model results. The API runs each of today's games once after RotoWire posts a usable lineup, and runs a game again only when that lineup's starters or out list changes. Saved results are in `data/cache/simulations/` on the API volume. To force a rerun after an engine change, delete those files and restart the API.
-
-Start the engine only when you mean to. Stop any host process already listening on `8000` or `8100` first. Local Postgres needs the local-db compose file:
-
-```bash
-SIMULATION_ENGINE=nba_v1 docker compose -f docker-compose.yml -f docker-compose.local-db.yml --profile local-db --profile simulation up -d --build simulation api web
-```
-
-nginx waits 450 seconds for `/api`, which covers a 2,000-run plus the API's 20-second slot wait.
-
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `SIMULATION_ENGINE` | `off` | `off`, `placeholder`, or `nba_v1` |
-| `SIMULATION_CUSTOM_RUNS` | `off` | On lets visitors start runs, edit lineups, and pick a score mode |
-| `SIMULATION_GAME_BETS` | `off` | On shows spread, total, and moneyline bets plus cover and over percentages |
 | `SEASON_LOGS_RUN_AT` | `03:00` | Local time of the nightly pull, `HH:MM` |
 | `SEASON_LOGS_TZ` | `America/Los_Angeles` | IANA timezone for `SEASON_LOGS_RUN_AT` |
 | `SEASON_LOGS_LEAGUES` | `all` | `nba`, `wnba`, or `all` |
@@ -237,7 +211,6 @@ Add `--force-prev` to re-pull last season even when `{league}_prev.json` already
 |---------|----------------|----------|
 | *(default)* | `web`, `api`, `odds` | Reads `POSTGRES_*` from `.env` |
 | `local-db` | `postgres` | Add `-f docker-compose.local-db.yml`. Postgres on 127.0.0.1:5433 |
-| `simulation` | `simulation` | NBA engine on 127.0.0.1:8200. Start with local-db plus `--profile simulation` and `SIMULATION_ENGINE=nba_v1`. |
 
 ## Volumes
 

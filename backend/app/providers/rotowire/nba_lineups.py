@@ -135,11 +135,6 @@ def _cached_by_abbr() -> dict[str, list[dict[str, str | None]]] | None:
     return _starters_by_abbr(slate)
 
 
-def _canon_abbr(abbrev: str) -> str:
-    raw = str(abbrev or "").strip().upper()
-    return _ESPN_TO_ROTOWIRE.get(raw, raw)
-
-
 def _lookup_starters(
     by_abbr: dict[str, list[dict[str, str | None]]], abbrev: str
 ) -> list[dict[str, str | None]] | None:
@@ -152,48 +147,6 @@ def _lookup_starters(
         rows = by_abbr.get(key)
         if rows:
             return rows
-    return None
-
-
-def _same_team(left: str | None, right: str | None) -> bool:
-    if not left or not right:
-        return False
-    return _canon_abbr(left) == _canon_abbr(right) or str(left).upper() == str(right).upper()
-
-
-async def get_rotowire_slate() -> dict[str, Any] | None:
-    """The cached slate scrape, or None when the scrape failed."""
-    return await asyncio.to_thread(_cached_slate)
-
-
-async def get_rotowire_game_lineup(
-    *, away_abbr: str, home_abbr: str
-) -> dict[str, Any] | None:
-    """One matchup card: starters, out, questionable, and the slate date."""
-    slate = await asyncio.to_thread(_cached_slate)
-    if not slate:
-        return None
-    for game in slate.get("games") or []:
-        if _same_team(game.get("away_abbr"), away_abbr) and _same_team(
-            game.get("home_abbr"), home_abbr
-        ):
-            away = game.get("away") or {}
-            home = game.get("home") or {}
-            return {
-                "slate_date": slate.get("slate_date"),
-                "away_abbr": game.get("away_abbr"),
-                "home_abbr": game.get("home_abbr"),
-                "away": {
-                    "starters": list(away.get("starters") or []),
-                    "out": list(away.get("out") or []),
-                    "questionable": list(away.get("questionable") or []),
-                },
-                "home": {
-                    "starters": list(home.get("starters") or []),
-                    "out": list(home.get("out") or []),
-                    "questionable": list(home.get("questionable") or []),
-                },
-            }
     return None
 
 

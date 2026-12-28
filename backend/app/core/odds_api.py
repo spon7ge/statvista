@@ -24,7 +24,6 @@ _CLOSING_FINAL_SECONDS = 86400.0
 _CLOSING_GAME_SECONDS = 60.0
 _LOG_EVERY_SECONDS = 30.0
 _memo: dict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = {}
-_boards_memo: dict[tuple[str, str], tuple[float, list[dict[str, Any]]]] = {}
 _body_memo: dict[tuple[str, str], tuple[float, dict[str, Any] | None]] = {}
 _closing_memo: dict[tuple[str, str, str, str, str, str], tuple[float, list[dict[str, Any]]]] = {}
 _last_unavailable = 0.0
@@ -42,7 +41,6 @@ def client() -> httpx.Client:
 
 def clear_memo() -> None:
     _memo.clear()
-    _boards_memo.clear()
     _body_memo.clear()
     _closing_memo.clear()
 
@@ -100,21 +98,6 @@ def get_quotes(league: str, kind: str) -> list[dict[str, Any]]:
     return quotes
 
 
-def get_boards(league: str, kind: str) -> list[dict[str, Any]]:
-    """Board rows from ``/v1/quotes``, including the per-book ``stale`` flag.
-
-    ``get_quotes`` still returns only the quotes list.
-    """
-    key = (league.strip().lower(), kind)
-    now = time.monotonic()
-    cached = _boards_memo.get(key)
-    if cached is not None and now - cached[0] < _MEMO_SECONDS:
-        return cached[1]
-    boards = _boards_from_body(_quotes_body(key[0], kind))
-    _boards_memo[key] = (now, boards)
-    return boards
-
-
 def legacy_rows(
     league: str,
     *,
@@ -139,7 +122,7 @@ def legacy_rows(
 
 
 def _quotes_body(league: str, kind: str) -> dict[str, Any] | None:
-    """One ``/v1/quotes`` response per league and kind, shared by quotes and boards."""
+    """One ``/v1/quotes`` response per league and kind."""
     key = (league, kind)
     now = time.monotonic()
     cached = _body_memo.get(key)
@@ -160,15 +143,6 @@ def _quotes_from_body(
         _log_unavailable(league, kind)
         return []
     return [quote for quote in quotes if isinstance(quote, dict)]
-
-
-def _boards_from_body(body: dict[str, Any] | None) -> list[dict[str, Any]]:
-    if body is None:
-        return []
-    boards = body.get("boards")
-    if not isinstance(boards, list):
-        return []
-    return [board for board in boards if isinstance(board, dict)]
 
 
 def _fetch_quotes_body(league: str, kind: str) -> dict[str, Any] | None:
