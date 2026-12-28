@@ -101,6 +101,43 @@ function mockBoard(rows: ApiWnbaPropBoardRow[]) {
 }
 
 describe("LeaguePropPicksPage", () => {
+
+  it("shows when the displayed odds were last pulled", () => {
+    const now = new Date();
+    mockUseWnbaPropBoard.mockReturnValue({
+      data: {
+        as_of: new Date(now.getTime()).toISOString(),
+        odds_as_of: "2020-01-02T23:15:00Z",
+        warnings: [],
+        rows: [row()],
+      },
+      isLoading: false,
+      isError: false,
+    });
+    const view = renderPage();
+
+    const header = screen.getByRole("heading", { name: "Props" }).parentElement!;
+    expect(within(header).getByText("Odds as of Jan 2, 3:15 PM")).toBeInTheDocument();
+    view.unmount();
+
+    mockUseWnbaPropBoard.mockReturnValue({
+      data: { as_of: now.toISOString(), odds_as_of: null, warnings: [], rows: [row()] },
+      isLoading: false,
+      isError: false,
+    });
+    const missing = renderPage();
+    expect(screen.queryByText(/Odds as of/)).not.toBeInTheDocument();
+    missing.unmount();
+
+    mockUseWnbaPropBoard.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+    });
+    renderPage();
+    expect(screen.queryByText(/Odds as of/)).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     mockUseWnbaPropBoard.mockClear();
     window.matchMedia = vi.fn().mockImplementation((query: string) => ({

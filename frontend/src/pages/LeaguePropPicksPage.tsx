@@ -98,7 +98,7 @@ export function LeaguePropPicksPage() {
       <section
         className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}
       >
-        <WnbaPropPicksHeader>
+        <WnbaPropPicksHeader oddsAsOf={data?.rows.length ? data.odds_as_of : null}>
           {showBoardFilters ? (
             <WnbaPropPicksFilters
               tone="pill"

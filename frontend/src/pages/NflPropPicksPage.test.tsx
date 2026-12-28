@@ -89,6 +89,43 @@ function renderPage() {
 }
 
 describe("NflPropPicksPage", () => {
+
+  it("shows when the displayed odds were last pulled", () => {
+    const now = new Date();
+    mockUseNflPropBoard.mockReturnValue({
+      data: {
+        as_of: new Date(now.getTime()).toISOString(),
+        odds_as_of: "2020-01-02T23:15:00Z",
+        warnings: [],
+        rows: [stroud],
+      },
+      isLoading: false,
+      isError: false,
+    });
+    const view = renderPage();
+
+    const header = screen.getByRole("heading", { name: "Props" }).parentElement!;
+    expect(within(header).getByText("Odds as of Jan 2, 3:15 PM")).toBeInTheDocument();
+    view.unmount();
+
+    mockUseNflPropBoard.mockReturnValue({
+      data: { as_of: now.toISOString(), odds_as_of: null, warnings: [], rows: [stroud] },
+      isLoading: false,
+      isError: false,
+    });
+    const missing = renderPage();
+    expect(screen.queryByText(/Odds as of/)).not.toBeInTheDocument();
+    missing.unmount();
+
+    mockUseNflPropBoard.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+    });
+    renderPage();
+    expect(screen.queryByText(/Odds as of/)).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     mockUseNflPropBoard.mockReset();
     mockUseNflPropBoard.mockReturnValue({

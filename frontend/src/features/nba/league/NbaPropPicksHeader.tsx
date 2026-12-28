@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { CHROME_STICKY_HEAD, CHROME_TITLE_TOP } from "@/app/layouts/chrome";
+import { PropOddsAsOf } from "@/features/props/PropOddsAsOf";
 import { PropPicksLeagueSwitcher } from "@/features/home/PropPicksLeagueSwitcher";
 
 export type NbaPropAppTab = "prizepicks" | "underdog";
@@ -10,10 +11,11 @@ export function appFromSearch(value: string | null): NbaPropAppTab {
 }
 
 type NbaPropPicksHeaderProps = {
+  oddsAsOf?: string | null;
   children?: ReactNode;
 };
 
-export function NbaPropPicksHeader({ children }: NbaPropPicksHeaderProps) {
+export function NbaPropPicksHeader({ children, oddsAsOf }: NbaPropPicksHeaderProps) {
   return (
     <div
       data-testid="nba-prop-picks-header"
@@ -21,6 +23,7 @@ export function NbaPropPicksHeader({ children }: NbaPropPicksHeaderProps) {
     >
       <div className="chrome-title-row">
         <h1 className="chrome-title">Props</h1>
+        <PropOddsAsOf asOf={oddsAsOf} />
       </div>
       <PropPicksLeagueSwitcher />
       {children ? (

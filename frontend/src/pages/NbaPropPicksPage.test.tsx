@@ -75,6 +75,43 @@ function renderPage(path = "/nba/prop_picks") {
 }
 
 describe("NbaPropPicksPage", () => {
+
+  it("shows when the displayed odds were last pulled", () => {
+    const now = new Date();
+    mockUseNbaPropBoard.mockReturnValue({
+      data: {
+        as_of: new Date(now.getTime()).toISOString(),
+        odds_as_of: "2020-01-02T23:15:00Z",
+        warnings: [],
+        rows: [tatum],
+      },
+      isLoading: false,
+      isError: false,
+    });
+    const view = renderPage();
+
+    const header = screen.getByRole("heading", { name: "Props" }).parentElement!;
+    expect(within(header).getByText("Odds as of Jan 2, 3:15 PM")).toBeInTheDocument();
+    view.unmount();
+
+    mockUseNbaPropBoard.mockReturnValue({
+      data: { as_of: now.toISOString(), odds_as_of: null, warnings: [], rows: [tatum] },
+      isLoading: false,
+      isError: false,
+    });
+    const missing = renderPage();
+    expect(screen.queryByText(/Odds as of/)).not.toBeInTheDocument();
+    missing.unmount();
+
+    mockUseNbaPropBoard.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+    });
+    renderPage();
+    expect(screen.queryByText(/Odds as of/)).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     mockUseNbaPropBoard.mockReset();
     mockUseNbaPropBoard.mockReturnValue({

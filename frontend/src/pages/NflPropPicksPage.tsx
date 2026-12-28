@@ -101,7 +101,7 @@ export function NflPropPicksPage() {
         <section
           className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}
         >
-          <NbaPropPicksHeader>
+          <NbaPropPicksHeader oddsAsOf={data?.rows.length ? data.odds_as_of : null}>
             {showBoardFilters ? (
               <NbaPropPicksFilters
                 tone="pill"

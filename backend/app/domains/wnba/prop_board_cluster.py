@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from app.domains.wnba.prop_fair import american_to_fair_pct
@@ -45,6 +46,7 @@ class BoardQuote:
     over_american: int | None
     under_american: int | None
     url: str | None = None
+    scraped_at: datetime | None = None
 
 
 @dataclass(frozen=True)

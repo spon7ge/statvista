@@ -25,6 +25,7 @@ from app.core.odds_snapshots import (
     fetch_latest_prophetx,
     fetch_latest_underdog,
 )
+from app.core.prop_pull_time import selected_book_pull_time, with_pull_time
 from app.domains.betting.player_match_keys import lookup_keys, match_player_key
 from app.domains.betting.pregame_props import prop_still_upcoming
 from app.domains.betting.prop_stat_keys import display_stat_label
@@ -95,15 +96,18 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
         _remember_names(names, rows)
         _remember_starts(starts, rows)
         quotes.extend(
-            _quotes_from_mains(
-                book,
-                _main_from_snapshot_rows(
-                    rows,
-                    player_field="player_name",
-                    stat_field="stat_name",
-                    canonicalize=canonical_nfl_stat_key,
+            with_pull_time(
+                _quotes_from_mains(
+                    book,
+                    _main_from_snapshot_rows(
+                        rows,
+                        player_field="player_name",
+                        stat_field="stat_name",
+                        canonicalize=canonical_nfl_stat_key,
+                    ),
+                    names,
                 ),
-                names,
+                rows,
             )
         )
 
@@ -124,15 +128,18 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
         _remember_names(names, rows)
         _remember_starts(starts, rows)
         quotes.extend(
-            _quotes_from_mains(
-                book,
-                _main_from_snapshot_rows(
-                    rows,
-                    player_field="player_name",
-                    stat_field="market_type",
-                    canonicalize=canonical_nfl_stat_key,
+            with_pull_time(
+                _quotes_from_mains(
+                    book,
+                    _main_from_snapshot_rows(
+                        rows,
+                        player_field="player_name",
+                        stat_field="market_type",
+                        canonicalize=canonical_nfl_stat_key,
+                    ),
+                    names,
                 ),
-                names,
+                rows,
             )
         )
 
@@ -141,15 +148,18 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
         _remember_names(names, rows)
         _remember_starts(starts, rows)
         quotes.extend(
-            _quotes_from_mains(
-                book,
-                _main_from_snapshot_rows(
-                    rows,
-                    player_field="player_name",
-                    stat_field="market_type",
-                    canonicalize=canonical_nfl_stat_key,
+            with_pull_time(
+                _quotes_from_mains(
+                    book,
+                    _main_from_snapshot_rows(
+                        rows,
+                        player_field="player_name",
+                        stat_field="market_type",
+                        canonicalize=canonical_nfl_stat_key,
+                    ),
+                    names,
                 ),
-                names,
+                rows,
             )
         )
 
@@ -245,6 +255,7 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
     rows.sort(key=_row_sort_key)
     return NbaPropBoardResponse(
         as_of=datetime.now(timezone.utc),
+        odds_as_of=selected_book_pull_time(clusters, anchor_book),
         warnings=["gamelogs_unavailable"] if context.unavailable else [],
         rows=rows,
     )
@@ -325,7 +336,7 @@ def _prizepicks_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
                 under_american=None,
             )
         )
-    return quotes
+    return with_pull_time(quotes, rows)
 
 
 def _underdog_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
@@ -363,7 +374,7 @@ def _underdog_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
             over_american=over,
             under_american=under,
         )
-    return list(merged.values())
+    return with_pull_time(list(merged.values()), rows)
 
 
 def _parse_line(raw: Any) -> float | None:

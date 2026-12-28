@@ -60,5 +60,6 @@ class MlbPropBoardResponse(BaseModel):
     model_config = _RESPONSE_CONFIG
 
     as_of: datetime
+    odds_as_of: datetime | None = None
     warnings: list[str] = Field(default_factory=list)
     rows: list[MlbPropBoardRow] = Field(default_factory=list)

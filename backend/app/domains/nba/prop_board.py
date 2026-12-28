@@ -23,6 +23,7 @@ from app.core.odds_snapshots import (
     fetch_latest_prophetx,
     fetch_latest_underdog,
 )
+from app.core.prop_pull_time import selected_book_pull_time, with_pull_time
 from app.domains.betting.player_match_keys import match_player_key
 from app.domains.betting.basketball_advanced_stats import canonical_nba_abbrev
 from app.domains.betting.season_log_aggregates import allowed_table
@@ -131,14 +132,17 @@ def collect_board_quotes() -> list[BoardQuote]:
         rows = fetcher("nba", mains_only=True)
         _remember_names(names, rows)
         quotes.extend(
-            _quotes_from_mains(
-                book,
-                _main_from_snapshot_rows(
-                    rows,
-                    player_field="player_name",
-                    stat_field="stat_name",
+            with_pull_time(
+                _quotes_from_mains(
+                    book,
+                    _main_from_snapshot_rows(
+                        rows,
+                        player_field="player_name",
+                        stat_field="stat_name",
+                    ),
+                    names,
                 ),
-                names,
+                rows,
             )
         )
 
@@ -158,14 +162,17 @@ def collect_board_quotes() -> list[BoardQuote]:
         )
         _remember_names(names, rows)
         quotes.extend(
-            _quotes_from_mains(
-                book,
-                _main_from_snapshot_rows(
-                    rows,
-                    player_field="player_name",
-                    stat_field="market_type",
+            with_pull_time(
+                _quotes_from_mains(
+                    book,
+                    _main_from_snapshot_rows(
+                        rows,
+                        player_field="player_name",
+                        stat_field="market_type",
+                    ),
+                    names,
                 ),
-                names,
+                rows,
             )
         )
 
@@ -173,14 +180,17 @@ def collect_board_quotes() -> list[BoardQuote]:
         rows = fetch_latest_book_prop("nba", book)
         _remember_names(names, rows)
         quotes.extend(
-            _quotes_from_mains(
-                book,
-                _main_from_snapshot_rows(
-                    rows,
-                    player_field="player_name",
-                    stat_field="market_type",
+            with_pull_time(
+                _quotes_from_mains(
+                    book,
+                    _main_from_snapshot_rows(
+                        rows,
+                        player_field="player_name",
+                        stat_field="market_type",
+                    ),
+                    names,
                 ),
-                names,
+                rows,
             )
         )
 
@@ -253,7 +263,10 @@ async def get_nba_prop_board(
         and prop_still_upcoming(start=row.game_start_at, status=None, now=now)
     ]
     return NbaPropBoardResponse(
-        as_of=board.as_of, warnings=list(board.warnings), rows=rows
+        as_of=board.as_of,
+        odds_as_of=board.odds_as_of,
+        warnings=list(board.warnings),
+        rows=rows,
     )
 
 
@@ -402,6 +415,7 @@ def _board_response(
     rows.sort(key=_row_sort_key)
     return NbaPropBoardResponse(
         as_of=datetime.now(timezone.utc),
+        odds_as_of=selected_book_pull_time(clusters, anchor_book),
         warnings=warnings,
         rows=rows,
     )
@@ -570,7 +584,7 @@ def _prizepicks_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
                 under_american=None,
             )
         )
-    return quotes
+    return with_pull_time(quotes, rows)
 
 
 def _underdog_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
@@ -608,7 +622,7 @@ def _underdog_quotes(rows: list[dict[str, Any]]) -> list[BoardQuote]:
             over_american=over,
             under_american=under,
         )
-    return list(merged.values())
+    return with_pull_time(list(merged.values()), rows)
 
 
 def _parse_line(raw: Any) -> float | None:

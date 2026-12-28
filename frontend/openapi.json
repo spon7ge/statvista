@@ -4685,6 +4685,18 @@
             "title": "As Of",
             "type": "string"
           },
+          "odds_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odds As Of"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/MlbPropBoardRow"
@@ -4702,6 +4714,7 @@
         },
         "required": [
           "as_of",
+          "odds_as_of",
           "warnings",
           "rows"
         ],
@@ -7479,6 +7492,18 @@
             "title": "As Of",
             "type": "string"
           },
+          "odds_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odds As Of"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/NbaPropBoardRow"
@@ -7496,6 +7521,7 @@
         },
         "required": [
           "as_of",
+          "odds_as_of",
           "warnings",
           "rows"
         ],
@@ -18645,6 +18671,18 @@
             "title": "As Of",
             "type": "string"
           },
+          "odds_as_of": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odds As Of"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/WnbaPropBoardRow"
@@ -18662,6 +18700,7 @@
         },
         "required": [
           "as_of",
+          "odds_as_of",
           "warnings",
           "rows"
         ],

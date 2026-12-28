@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { CHROME_STICKY_HEAD, CHROME_TITLE_TOP } from "@/app/layouts/chrome";
+import { PropOddsAsOf } from "@/features/props/PropOddsAsOf";
 import { PropPicksLeagueSwitcher } from "@/features/home/PropPicksLeagueSwitcher";
 
 export type MlbPropAppTab = "prizepicks" | "underdog";
@@ -10,6 +11,7 @@ export function appFromSearch(value: string | null): MlbPropAppTab {
 }
 
 type MlbPropPicksHeaderProps = {
+  oddsAsOf?: string | null;
   /** Filter pills under the league switcher. */
   children?: ReactNode;
 };
@@ -19,7 +21,7 @@ type MlbPropPicksHeaderProps = {
  * Filter pills sit under the switcher. PrizePicks / Underdog tabs stay on
  * game-detail Props, not this page.
  */
-export function MlbPropPicksHeader({ children }: MlbPropPicksHeaderProps) {
+export function MlbPropPicksHeader({ children, oddsAsOf }: MlbPropPicksHeaderProps) {
   return (
     <div
       data-testid="mlb-prop-picks-header"
@@ -27,6 +29,7 @@ export function MlbPropPicksHeader({ children }: MlbPropPicksHeaderProps) {
     >
       <div className="chrome-title-row">
         <h1 className="chrome-title">Props</h1>
+        <PropOddsAsOf asOf={oddsAsOf} />
       </div>
       <PropPicksLeagueSwitcher />
       {children ? (

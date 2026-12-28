@@ -2126,6 +2126,8 @@ export interface components {
              * Format: date-time
              */
             as_of: string;
+            /** Odds As Of */
+            odds_as_of: string | null;
             /** Rows */
             rows: components["schemas"]["MlbPropBoardRow"][];
             /** Warnings */
@@ -2773,6 +2775,8 @@ export interface components {
              * Format: date-time
              */
             as_of: string;
+            /** Odds As Of */
+            odds_as_of: string | null;
             /** Rows */
             rows: components["schemas"]["NbaPropBoardRow"][];
             /** Warnings */
@@ -5163,6 +5167,8 @@ export interface components {
              * Format: date-time
              */
             as_of: string;
+            /** Odds As Of */
+            odds_as_of: string | null;
             /** Rows */
             rows: components["schemas"]["WnbaPropBoardRow"][];
             /** Warnings */
