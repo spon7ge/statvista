@@ -44,7 +44,9 @@ function OddsCell({
   return (
     <div
       className={`flex min-h-[42px] min-w-0 flex-col items-center justify-center px-1 py-1 text-center ${
-        best ? "bg-c4 text-c1" : "text-c3"
+        best
+          ? "rounded-[16px] border border-line bg-c4 text-c1"
+          : "text-c3"
       }`}
     >
       {best ? <span className="sr-only">Best number</span> : null}
@@ -59,7 +61,9 @@ function OddsCell({
         </>
       )}
       {caption ? (
-        <p className={`text-[12px] leading-tight ${best ? "text-c1" : "text-muted"}`}>
+        <p
+          className={`text-[12px] leading-tight ${best ? "text-c1" : "text-muted"}`}
+        >
           {caption}
         </p>
       ) : null}

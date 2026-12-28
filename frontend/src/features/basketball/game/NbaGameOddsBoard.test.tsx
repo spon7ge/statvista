@@ -280,6 +280,34 @@ describe("NbaGameOddsBoard", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("fills only the best line with the original yellow and the outer-board border", () => {
+    const draftkings = makeBoard("draftkings");
+    const fanduel = makeBoard("fanduel");
+    fanduel.rows[0]!.spread = { kind: "spread", line: 4.5, price: -105 };
+
+    render(
+      <NbaGameOddsBoard detail={detail} boards={[draftkings, fanduel]} />,
+    );
+
+    const bestAway = screen.getByTestId("nba-odds-book-fanduel").parentElement
+      ?.children[1];
+    const otherAway = screen.getByTestId("nba-odds-book-draftkings")
+      .parentElement?.children[1];
+
+    expect(bestAway).toHaveTextContent("+4.5");
+    expect(bestAway).toHaveClass(
+      "rounded-[16px]",
+      "border",
+      "border-line",
+      "bg-c4",
+      "text-c1",
+    );
+    expect(otherAway).toHaveTextContent("+4.5");
+    expect(otherAway).not.toHaveClass("rounded-[16px]");
+    expect(otherAway).not.toHaveClass("border");
+    expect(otherAway).not.toHaveClass("bg-c4");
+  });
+
   it("opens on Spread and switches markets from the tablist", async () => {
     const user = userEvent.setup();
     render(
