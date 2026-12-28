@@ -398,7 +398,7 @@ export function NbaKalshiPrediction({ detail }: { detail: GameDetail }) {
               yMax,
             )}
           />
-          {inspecting ? (
+          {inspecting && !liveChart ? (
             <line
               data-testid="nba-prediction-hover-line"
               x1={activeX}

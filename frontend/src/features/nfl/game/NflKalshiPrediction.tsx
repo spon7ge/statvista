@@ -398,7 +398,7 @@ export function NflKalshiPrediction({ detail }: { detail: NflGameDetail }) {
               yMax,
             )}
           />
-          {inspecting ? (
+          {inspecting && !liveChart ? (
             <line
               data-testid="nfl-prediction-hover-line"
               x1={activeX}

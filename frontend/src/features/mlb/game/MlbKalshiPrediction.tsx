@@ -398,7 +398,7 @@ export function MlbKalshiPrediction({ detail }: { detail: MlbGameDetailView }) {
               yMax,
             )}
           />
-          {inspecting ? (
+          {inspecting && !liveChart ? (
             <line
               data-testid="mlb-prediction-hover-line"
               x1={activeX}

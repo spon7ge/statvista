@@ -369,6 +369,31 @@ describe("NbaKalshiPrediction", () => {
     );
     expect(await screen.findByText("Q2 6:12")).toBeInTheDocument();
     expect(screen.queryByText("Now")).not.toBeInTheDocument();
+    const chart = screen.getByRole("img", { name: "Kalshi predictions chart" });
+    chart.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 640,
+        height: 300,
+        right: 640,
+        bottom: 300,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    fireEvent.mouseMove(chart, { clientX: 78, clientY: 80 });
+
+    expect(screen.getByText("Q1 11:40")).toBeInTheDocument();
+    expect(screen.getByText("55%")).toBeInTheDocument();
+    expect(screen.getByText("46%")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("nba-prediction-hover-line"),
+    ).not.toBeInTheDocument();
+
+    fireEvent.mouseLeave(chart);
+    expect(screen.getByText("Q2 6:12")).toBeInTheDocument();
   });
 
   it("does not reuse a scheduled 3-day series after the game goes live", async () => {
