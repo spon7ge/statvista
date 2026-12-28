@@ -283,6 +283,7 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
         ("betrivers", "nfl"),
         ("thescore", "nfl"),
         ("fliff", "nfl"),
+        ("bet365", "nfl"),
         ("prizepicks", "nfl"),
         ("underdog", "nfl"),
     ]
@@ -301,6 +302,7 @@ def test_collect_board_quotes_loads_every_scraped_nfl_book(monkeypatch):
         "betrivers",
         "thescore",
         "fliff",
+        "bet365",
         "prizepicks",
     }
     assert {quote.stat for quote in quotes} == {"passing_yards"}

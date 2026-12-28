@@ -22,7 +22,7 @@ export function FaqContent() {
         <p>
           The odds board covers ProphetX, Novig, Pinnacle, DraftKings, FanDuel,
           Kalshi, Polymarket, Bovada, Hard Rock Bet, Fanatics, BetMGM,
-          BetRivers, theScore Bet, Fliff, PrizePicks, and Underdog.
+          BetRivers, theScore Bet, Fliff, bet365, PrizePicks, and Underdog.
         </p>
       </section>
       <section>

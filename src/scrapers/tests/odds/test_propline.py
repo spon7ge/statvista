@@ -280,3 +280,55 @@ def test_anytime_touchdowns_are_half_lines_however_the_book_lists_them():
         ("kalshi", "AJ Dillon", "touchdowns", "under", 0.5, -1329),
         ("novig", "AJ Dillon", "touchdowns", "over", 0.5, 900),
     }
+
+
+@pytest.mark.parametrize(
+    ("league", "market", "stored"),
+    [
+        ("nba", "player_points", "points"),
+        ("wnba", "player_points", "points"),
+        ("nfl", "player_pass_yds", "passing_yards"),
+        ("mlb", "batter_hits", "hits"),
+    ],
+)
+def test_bet365_is_requested_and_stores_only_props(league, market, stored, monkeypatch):
+    from src.odds.normalize.finalize import finalize_board
+
+    spread = {
+        "key": "spreads",
+        "line_type": "main",
+        "outcomes": [_outcome("New York Knicks", -110, -3.5, side="home")],
+    }
+    event = _event(
+        "e1",
+        NOW + timedelta(hours=3),
+        {"bet365": [_points("Test Player", 20.5, key=market), spread]},
+    )
+    requested = {}
+
+    class Response:
+        status_code = 200
+        headers: dict = {}
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return [event]
+
+    def get(url, **kwargs):
+        requested.update(kwargs["params"])
+        return Response()
+
+    monkeypatch.setattr(propline.requests, "get", get)
+    events = propline.fetch(league, "test-key")
+    assert "bet365" in requested["bookmakers"].split(",")
+
+    quotes = finalize_board(to_boards(league, events, now=NOW)["bet365"].quotes)
+    assert sorted(
+        (q.book, q.kind, q.market_raw, q.subject_name, float(q.line), q.side, q.price_american)
+        for q in quotes
+    ) == [
+        ("bet365", "prop", stored, "Test Player", 20.5, "over", -115),
+        ("bet365", "prop", stored, "Test Player", 20.5, "under", -105),
+    ]

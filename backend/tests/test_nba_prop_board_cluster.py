@@ -25,6 +25,7 @@ def test_nba_book_chip_order_is_the_scraped_books():
         "betrivers",
         "thescore",
         "fliff",
+        "bet365",
         "prizepicks",
         "underdog",
     )

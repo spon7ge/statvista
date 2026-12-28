@@ -238,6 +238,7 @@ def test_collect_board_quotes_loads_every_scraped_nba_book(monkeypatch):
         ("betrivers", "nba"),
         ("thescore", "nba"),
         ("fliff", "nba"),
+        ("bet365", "nba"),
         ("prizepicks", "nba"),
         ("underdog", "nba"),
     ]
@@ -256,6 +257,7 @@ def test_collect_board_quotes_loads_every_scraped_nba_book(monkeypatch):
         "betrivers",
         "thescore",
         "fliff",
+        "bet365",
     }
     assert not hasattr(collect_board_quotes, "warnings")
 

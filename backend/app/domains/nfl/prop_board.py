@@ -143,7 +143,7 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
             )
         )
 
-    for book in ("hardrock", "fanatics", "betmgm", "betrivers", "thescore", "fliff"):
+    for book in ("hardrock", "fanatics", "betmgm", "betrivers", "thescore", "fliff", "bet365"):
         rows = fetch_latest_book_prop("nfl", book)
         _remember_names(names, rows)
         _remember_starts(starts, rows)

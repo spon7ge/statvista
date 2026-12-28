@@ -59,6 +59,7 @@ _BOOKS = {
     "betrivers": "betrivers",
     "thescorebet": "thescore",
     "fliff": "fliff",
+    "bet365": "bet365",
 }
 _PRICING = {
     "prizepicks": "pickem",
@@ -68,7 +69,7 @@ _PRICING = {
     "kalshi": "probability",
     "polymarket": "probability",
 }
-_NO_TEAM_LINES = frozenset({"prizepicks", "underdog"})
+_NO_TEAM_LINES = frozenset({"prizepicks", "underdog", "bet365"})
 _GAME_MARKETS = {"h2h": "moneyline", "spreads": "spread", "totals": "total"}
 
 # Bovada lists touchdown scorers as "AJ Dillon (PHI)".

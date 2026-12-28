@@ -33,6 +33,7 @@ BOOKS = frozenset(
         "betrivers",
         "thescore",
         "fliff",
+        "bet365",
         "caesars",
     }
 )

@@ -31,6 +31,7 @@ export const BOOK_CHIP_ORDER = [
   "betrivers",
   "thescore",
   "fliff",
+  "bet365",
   "prizepicks",
   "underdog",
 ] as const;

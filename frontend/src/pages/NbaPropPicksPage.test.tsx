@@ -149,7 +149,7 @@ describe("NbaPropPicksPage", () => {
     await user.click(
       within(filters).getByRole("button", { name: "Bookmaker (PrizePicks)" }),
     );
-    expect(screen.getAllByRole("option")).toHaveLength(16);
+    expect(screen.getAllByRole("option")).toHaveLength(17);
     for (const book of [
       "ProphetX",
       "Novig",
@@ -165,6 +165,7 @@ describe("NbaPropPicksPage", () => {
       "BetRivers",
       "theScore Bet",
       "Fliff",
+      "bet365",
       "PrizePicks",
       "Underdog",
     ]) {
