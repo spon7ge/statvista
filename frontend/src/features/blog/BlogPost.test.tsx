@@ -40,4 +40,26 @@ describe("BlogPost", () => {
     );
     expect(screen.getByRole("article").className).toMatch(/blog-content/);
   });
+
+  it("renders the markets post with its translation table", () => {
+    const post = getPost("translating-financial-markets-to-sports-betting")!;
+    render(
+      <MemoryRouter>
+        <BlogPost post={post} />
+      </MemoryRouter>,
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: post.title }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(9);
+    expect(screen.getAllByRole("img")).toHaveLength(5);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(2);
+    expect(screen.getAllByRole("rowheader")).toHaveLength(11);
+    expect(
+      screen.getByRole("row", {
+        name: "Fair value True fair odds and lines",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/not betting advice/i)).toBeInTheDocument();
+  });
 });

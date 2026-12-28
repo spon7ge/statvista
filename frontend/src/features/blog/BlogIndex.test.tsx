@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { BlogIndex } from "./BlogIndex";
 
 describe("BlogIndex", () => {
-  it("lists the remaining post as text with no image block", () => {
+  it("lists the posts as text with no image block", () => {
     render(
       <MemoryRouter>
         <BlogIndex />
@@ -48,8 +48,12 @@ describe("BlogIndex", () => {
     expect(card.className).not.toMatch(/border-line/);
 
     const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(1);
+    expect(links).toHaveLength(2);
     expect(links[0]).toHaveAttribute(
+      "href",
+      "/blog/translating-financial-markets-to-sports-betting",
+    );
+    expect(links[1]).toHaveAttribute(
       "href",
       "/blog/how-much-is-a-hot-last-five-worth",
     );

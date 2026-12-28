@@ -3,8 +3,8 @@ import { BLOG_POSTS, getPost } from "./posts";
 
 describe("blog posts catalog", () => {
   it("lists the hot last five post with list fields", () => {
-    expect(BLOG_POSTS).toHaveLength(1);
-    const post = BLOG_POSTS[0];
+    expect(BLOG_POSTS).toHaveLength(2);
+    const post = BLOG_POSTS[1];
     expect(post.slug).toBe("how-much-is-a-hot-last-five-worth");
     expect(post.category).toBe("Prop Research");
     expect(post.title).toBe("How Much Is a Hot Last Five Worth?");
@@ -18,7 +18,9 @@ describe("blog posts catalog", () => {
   });
 
   it("lists the newest post first", () => {
-    expect(BLOG_POSTS[0].slug).toBe("how-much-is-a-hot-last-five-worth");
+    expect(BLOG_POSTS[0].slug).toBe(
+      "translating-financial-markets-to-sports-betting",
+    );
     const dates = BLOG_POSTS.map((post) => post.publishedOn);
     expect(dates).toEqual([...dates].sort().reverse());
   });

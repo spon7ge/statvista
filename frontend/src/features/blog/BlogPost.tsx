@@ -17,6 +17,34 @@ function Block({ block, eager }: { block: BlogBlock; eager: boolean }) {
           className="my-6 block h-auto w-full rounded-[16px]"
         />
       );
+    case "table":
+      return (
+        <table className="my-6 w-full table-fixed border-collapse text-left text-base">
+          <thead>
+            <tr className="border-b border-line">
+              {block.head.map((label) => (
+                <th
+                  key={label}
+                  scope="col"
+                  className="py-2 pr-4 align-bottom font-semibold text-c4"
+                >
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {block.rows.map(([term, meaning]) => (
+              <tr key={term} className="border-b border-line">
+                <th scope="row" className="py-2 pr-4 align-top font-medium">
+                  {term}
+                </th>
+                <td className="py-2 pr-4 align-top">{meaning}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
     case "note":
       return (
         <p className="mt-10 border-t border-line pt-4 text-sm">{block.text}</p>
