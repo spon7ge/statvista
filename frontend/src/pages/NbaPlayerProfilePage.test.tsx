@@ -387,6 +387,54 @@ describe("NbaPlayerProfilePage", () => {
     expect(screen.getByRole("heading", { name: "Location" })).toBeInTheDocument();
   });
 
+  it("keeps the Season column above stats when advanced career averages scroll", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        ...FLAG,
+        seasons: [
+          {
+            ...FLAG.seasons[0],
+            advanced: {
+              gp: 24,
+              min: 32.8,
+              off_rtg: 112.7,
+              def_rtg: 112.4,
+              net_rtg: 0.3,
+              ast_pct: 31.5,
+              ast_to: 2.69,
+              ast_ratio: 27.5,
+              oreb_pct: 1.6,
+              dreb_pct: 17.7,
+              reb_pct: 10.1,
+              to_ratio: 10.2,
+              efg_pct: 58.4,
+              ts_pct: 61.2,
+              usg_pct: 22.9,
+              pace: 99.04,
+              pie: 14.8,
+            },
+          },
+          { ...FLAG.seasons[1], advanced: null },
+        ],
+      }),
+    });
+    renderProfile();
+    await screen.findByRole("heading", { name: "Cooper Flagg" });
+    await user.click(screen.getByRole("tab", { name: "Stats" }));
+    await user.click(screen.getByRole("button", { name: "Advanced" }));
+
+    const seasonHeader = screen.getByRole("columnheader", { name: "Season" });
+    const seasonCells = screen.getAllByRole("cell", { name: /202[56]-2[67]/ });
+    expect(seasonHeader).toHaveClass("sticky", "left-0", "z-10", "bg-c2");
+    expect(screen.getByRole("columnheader", { name: "GP" })).not.toHaveClass("z-10");
+    for (const cell of seasonCells) {
+      expect(cell).toHaveClass("sticky", "left-0", "z-10", "bg-c2");
+    }
+  });
+
   it("shows season split tables on the Splits tab", async () => {
     const user = userEvent.setup();
     fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => FLAG });

@@ -406,7 +406,7 @@ function AdvancedSeasonTable({ seasons }: { seasons: SeasonLine[] }) {
           <tr className="border-b border-line">
             <th
               scope="col"
-              className="sticky left-0 bg-c2 px-[9px] py-[9px] text-[14px] font-medium"
+              className="sticky left-0 z-10 bg-c2 px-[9px] py-[9px] text-[14px] font-medium"
             >
               <span className="opacity-80">Season</span>
             </th>
@@ -428,7 +428,7 @@ function AdvancedSeasonTable({ seasons }: { seasons: SeasonLine[] }) {
               key={`${row.label}-${row.team_abbrev ?? ""}`}
               className="border-b border-line last:border-b-0"
             >
-              <td className="sticky left-0 bg-c2 px-[9px] py-[9px] tabular-nums whitespace-nowrap">
+              <td className="sticky left-0 z-10 bg-c2 px-[9px] py-[9px] tabular-nums whitespace-nowrap">
                 {dash(row.label)}
               </td>
               {ADVANCED_SEASON_COLUMNS.map(([key]) => (
