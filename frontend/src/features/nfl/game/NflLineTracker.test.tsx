@@ -71,7 +71,12 @@ describe("NflLineTracker", () => {
   it("shows live covering status against the closing spread", async () => {
     fetchNflGameLines.mockResolvedValue({ books: [book("draftkings")] });
     renderTracker();
-    expect(await screen.findByText("Closing lines · DraftKings")).toBeInTheDocument();
+    expect(await screen.findByText("PHI covering by 2.5")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Closing lines" })).toBeInTheDocument();
+    expect(screen.getByText("DraftKings")).toBeInTheDocument();
+    expect(screen.getByText("Spread")).toBeInTheDocument();
+    expect(screen.getByText("Total")).toBeInTheDocument();
+    expect(screen.getByText("Money")).toBeInTheDocument();
     expect(screen.getByText("PHI -3.5")).toBeInTheDocument();
     expect(screen.getByText("PHI covering by 2.5")).toBeInTheDocument();
     expect(screen.getByText("PHI ahead by 6")).toBeInTheDocument();

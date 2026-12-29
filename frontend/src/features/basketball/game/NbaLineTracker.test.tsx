@@ -96,11 +96,23 @@ describe("NbaLineTracker", () => {
   it("shows live covering status against the closing spread", async () => {
     fetchNbaGameLines.mockResolvedValue({ books: [book("draftkings")] });
     renderTracker();
-    expect(await screen.findByText("Closing lines · DraftKings")).toBeInTheDocument();
+    expect(await screen.findByText("MIL covering by 2.5")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Closing lines" })).toBeInTheDocument();
+    expect(screen.getByText("DraftKings")).toBeInTheDocument();
+    expect(screen.getByText("Spread")).toBeInTheDocument();
+    expect(screen.getByText("Total")).toBeInTheDocument();
+    expect(screen.getByText("Money")).toBeInTheDocument();
     expect(screen.getByText("MIL -3.5")).toBeInTheDocument();
     expect(screen.getByText("MIL covering by 2.5")).toBeInTheDocument();
     expect(screen.getByText("MIL ahead by 6")).toBeInTheDocument();
     expect(screen.getByText("GSW +136 to win")).toBeInTheDocument();
+  });
+
+  it("shows the Pinnacle wordmark on the closing-lines board", async () => {
+    fetchNbaGameLines.mockResolvedValue({ books: [book("pinnacle")] });
+    renderTracker();
+    expect(await screen.findByRole("img", { name: "Pinnacle Sports" })).toBeInTheDocument();
+    expect(screen.queryByText("Closing lines · Pinnacle")).not.toBeInTheDocument();
   });
 
   it("uses final copy when the game is over", async () => {
