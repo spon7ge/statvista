@@ -29,6 +29,9 @@ from app.domains.mlb.schemas import (
     MlbScoreboardResponse,
     MlbTeamPreviewResponse,
 )
+from app.domains.mlb.player_profile import MlbStatsUnavailable, get_player_profile
+from app.domains.mlb.player_slug import slug_is_valid
+from app.domains.mlb.schemas_player_profile import MlbPlayerProfileResponse
 from app.domains.mlb.scoreboard import get_scoreboard_for_date, get_today_scoreboard
 from app.domains.mlb.team_preview import get_mlb_team_preview
 
@@ -235,6 +238,37 @@ async def mlb_lineups_matchup(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Invalid date") from exc
     return await get_mlb_lineup_matchup(date, away.strip(), home.strip())
+
+
+@router.get(
+    "/mlb/players/{player_slug}/profile",
+    response_model=MlbPlayerProfileResponse,
+)
+async def mlb_player_profile(
+    player_slug: str,
+    response: Response,
+) -> MlbPlayerProfileResponse:
+    if not slug_is_valid(player_slug):
+        raise HTTPException(
+            status_code=404,
+            detail="Player not found",
+            headers=_NO_STORE,
+        )
+    response.headers["Cache-Control"] = "private, max-age=300"
+    try:
+        return await get_player_profile(player_slug)
+    except LookupError as extra:
+        raise HTTPException(
+            status_code=404,
+            detail="Player not found",
+            headers=_NO_STORE,
+        ) from extra
+    except MlbStatsUnavailable as extra:
+        raise HTTPException(
+            status_code=502,
+            detail="Player is temporarily unavailable",
+            headers=_NO_STORE,
+        ) from extra
 
 
 @router.get("/mlb/lineups", response_model=MlbLineupsResponse)

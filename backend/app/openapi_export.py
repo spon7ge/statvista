@@ -35,6 +35,7 @@ REQUIRED_MLB_PATHS = (
     "/api/mlb/props/board",
     "/api/mlb/props/game/{game_pk}",
     "/api/mlb/games/{game_pk}/team-preview",
+    "/api/mlb/players/{player_slug}/profile",
 )
 
 REQUIRED_NBA_PATHS = (

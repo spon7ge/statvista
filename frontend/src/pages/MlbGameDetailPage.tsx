@@ -6,6 +6,7 @@ import { mapMlbGameDetail } from "@/features/mlb/lib/mapMlbGameDetail";
 import { MlbFinalCenter } from "@/features/mlb/game/MlbFinalCenter";
 import { MlbLiveCenter } from "@/features/mlb/game/MlbLiveCenter";
 import { MlbPregameCenter } from "@/features/mlb/game/MlbPregameCenter";
+import { MlbOpenPlayerProvider } from "@/features/mlb/player/openPlayer";
 import {
   MLB_BOARD,
   MLB_BOARDS,
@@ -133,11 +134,13 @@ export function MlbGameDetailPage() {
     );
 
   return (
-    <GamesPageFrame>
-      <div className={PAGE_SHELL}>
-        <BackLink />
-        {body}
-      </div>
-    </GamesPageFrame>
+    <MlbOpenPlayerProvider>
+      <GamesPageFrame>
+        <div className={PAGE_SHELL}>
+          <BackLink />
+          {body}
+        </div>
+      </GamesPageFrame>
+    </MlbOpenPlayerProvider>
   );
 }

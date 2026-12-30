@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { MlbOpenPlayerProvider } from "@/features/mlb/player/openPlayer";
 import { MlbBoxScore } from "./MlbBoxScore";
 import { mlbFinalDetail, mlbLiveDetail } from "../lib/testFixtures";
 
@@ -7,6 +9,31 @@ describe("MlbBoxScore", () => {
   it("renders batter names from the box score", () => {
     render(<MlbBoxScore detail={mlbLiveDetail} />);
     expect(screen.getByText("Betts")).toBeInTheDocument();
+  });
+
+  it("links box-score names to the MLB profile when the provider is present", () => {
+    const detail = {
+      ...mlbLiveDetail,
+      boxScore: mlbLiveDetail.boxScore
+        ? {
+            ...mlbLiveDetail.boxScore,
+            awayBatters: mlbLiveDetail.boxScore.awayBatters.map((row, index) =>
+              index === 0 ? { ...row, name: "Mookie Betts" } : row,
+            ),
+          }
+        : mlbLiveDetail.boxScore,
+    };
+    render(
+      <MemoryRouter>
+        <MlbOpenPlayerProvider>
+          <MlbBoxScore detail={detail} />
+        </MlbOpenPlayerProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Mookie Betts" })).toHaveAttribute(
+      "href",
+      "/mlb/players/mookie-betts",
+    );
   });
 
   it("stacks teams on mobile by default", () => {

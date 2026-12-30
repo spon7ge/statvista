@@ -6,6 +6,7 @@ import { useMlbPropBoard } from "@/features/mlb/hooks/useMlbPropBoard";
 import { MlbPropPicksFilters } from "@/features/mlb/league/MlbPropPicksFilters";
 import { MlbPropPicksHeader } from "@/features/mlb/league/MlbPropPicksHeader";
 import { MlbPropPicksTable } from "@/features/mlb/league/MlbPropPicksTable";
+import { MlbOpenPlayerProvider } from "@/features/mlb/player/openPlayer";
 import { bookDisplayName } from "@/features/mlb/lib/mlbBookLabels";
 import {
   collectMlbBoardGameOptions,
@@ -94,52 +95,54 @@ export function MlbPropPicksPage() {
   const showBoardFilters = !isLoading && !showBoardError;
 
   return (
-    <div className="space-y-0 pb-8">
-      <section
-        className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}
-      >
-        <MlbPropPicksHeader oddsAsOf={data?.rows.length ? data.odds_as_of : null}>
-          {showBoardFilters ? (
-            <MlbPropPicksFilters
-              tone="pill"
-              query={query}
-              onQueryChange={setQuery}
-              onClear={clearFilters}
-              markets={markets}
-              selectedMarkets={selectedMarkets}
-              onMarketsChange={setSelectedMarkets}
-              selectedSides={selectedSides}
-              onSidesChange={(next) =>
-                setSelectedSides(
-                  new Set(
-                    [...next].filter(
-                      (side): side is MlbPropBoardSide =>
-                        side === "over" || side === "under",
+    <MlbOpenPlayerProvider>
+      <div className="space-y-0 pb-8">
+        <section
+          className={`max-w-6xl space-y-6 pb-16 sm:pb-20 ${CHROME_PAGE_X}`}
+        >
+          <MlbPropPicksHeader oddsAsOf={data?.rows.length ? data.odds_as_of : null}>
+            {showBoardFilters ? (
+              <MlbPropPicksFilters
+                tone="pill"
+                query={query}
+                onQueryChange={setQuery}
+                onClear={clearFilters}
+                markets={markets}
+                selectedMarkets={selectedMarkets}
+                onMarketsChange={setSelectedMarkets}
+                selectedSides={selectedSides}
+                onSidesChange={(next) =>
+                  setSelectedSides(
+                    new Set(
+                      [...next].filter(
+                        (side): side is MlbPropBoardSide =>
+                          side === "over" || side === "under",
+                      ),
                     ),
-                  ),
-                )
-              }
-              books={BOOK_OPTIONS}
-              selectedBooks={new Set([book])}
-              onBooksChange={selectBook}
-              games={games}
-              selectedGames={selectedGames}
-              onGamesChange={setSelectedGames}
-              bookCounts={bookCounts}
-              selectedBookCounts={selectedBookCounts}
-              onBookCountsChange={setSelectedBookCounts}
-              hitRate={hitRate}
-              onHitRateChange={setHitRate}
-            />
-          ) : null}
-        </MlbPropPicksHeader>
-        <MlbPropPicksTable
-          rows={filtered}
-          isLoading={isLoading}
-          isError={showBoardError}
-          hitRateWindow={hitRate}
-        />
-      </section>
-    </div>
+                  )
+                }
+                books={BOOK_OPTIONS}
+                selectedBooks={new Set([book])}
+                onBooksChange={selectBook}
+                games={games}
+                selectedGames={selectedGames}
+                onGamesChange={setSelectedGames}
+                bookCounts={bookCounts}
+                selectedBookCounts={selectedBookCounts}
+                onBookCountsChange={setSelectedBookCounts}
+                hitRate={hitRate}
+                onHitRateChange={setHitRate}
+              />
+            ) : null}
+          </MlbPropPicksHeader>
+          <MlbPropPicksTable
+            rows={filtered}
+            isLoading={isLoading}
+            isError={showBoardError}
+            hitRateWindow={hitRate}
+          />
+        </section>
+      </div>
+    </MlbOpenPlayerProvider>
   );
 }

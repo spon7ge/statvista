@@ -143,6 +143,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/mlb/players/{player_slug}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mlb Player Profile */
+        get: operations["mlb_player_profile_api_mlb_players__player_slug__profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/mlb/props/board": {
         parameters: {
             query?: never;
@@ -1366,6 +1383,8 @@ export interface components {
             label: string;
             /** Last Name */
             last_name: string;
+            /** Name */
+            name: string | null;
             /** Player Id */
             player_id: string;
             /** Rank */
@@ -1872,6 +1891,29 @@ export interface components {
             /** Total Distance */
             total_distance: number | null;
         };
+        /** MlbPlayerAdvancedStats */
+        MlbPlayerAdvancedStats: {
+            /** Babip */
+            babip: number | null;
+            /** Bb9 */
+            bb9: number | null;
+            /** Bb Pct */
+            bb_pct: number | null;
+            /** Fip */
+            fip: number | null;
+            /** Hr9 */
+            hr9: number | null;
+            /** Iso */
+            iso: number | null;
+            /** K9 */
+            k9: number | null;
+            /** K Pct */
+            k_pct: number | null;
+            /** Ops */
+            ops: number | null;
+            /** Whip */
+            whip: number | null;
+        };
         /** MlbPlayerCard */
         MlbPlayerCard: {
             /** Hand */
@@ -1915,6 +1957,318 @@ export interface components {
             label: string | null;
             /** Value */
             value: string;
+        };
+        /** MlbPlayerProfileBio */
+        MlbPlayerProfileBio: {
+            /** Age */
+            age: number | null;
+            /** Birth Date */
+            birth_date: string | null;
+            /** Experience Years */
+            experience_years: number | null;
+            /** Height */
+            height: string | null;
+            /** Jersey */
+            jersey: string | null;
+            /** Position */
+            position: string | null;
+            /** Weight */
+            weight: string | null;
+        };
+        /** MlbPlayerProfileGame */
+        MlbPlayerProfileGame: {
+            /** Ab */
+            ab: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Bb */
+            bb: number | null;
+            /** Date */
+            date: string;
+            /** Decision */
+            decision: string | null;
+            /** Er */
+            er: number | null;
+            /** Era */
+            era: number | null;
+            /** H */
+            h: number | null;
+            /** Home Away */
+            home_away: ("away" | "home") | null;
+            /** Hr */
+            hr: number | null;
+            /** Ip */
+            ip: string | null;
+            /** Opp */
+            opp: string | null;
+            /** Opp Score */
+            opp_score: number | null;
+            /** Pitches */
+            pitches: number | null;
+            /** R */
+            r: number | null;
+            /** Rbi */
+            rbi: number | null;
+            /** Sb */
+            sb: number | null;
+            /** So */
+            so: number | null;
+            /** Team Score */
+            team_score: number | null;
+            /** Whip */
+            whip: number | null;
+            /** Wl */
+            wl: string | null;
+        };
+        /** MlbPlayerProfileResponse */
+        MlbPlayerProfileResponse: {
+            bio: components["schemas"]["MlbPlayerProfileBio"] | null;
+            career: components["schemas"]["MlbPlayerStatFields"] | null;
+            /** Games */
+            games: components["schemas"]["MlbPlayerProfileGame"][];
+            /** Headshot Url */
+            headshot_url: string | null;
+            hitting: components["schemas"]["MlbPlayerRoleSample"] | null;
+            l10: components["schemas"]["MlbPlayerStatFields"] | null;
+            /** Name */
+            name: string;
+            pitching: components["schemas"]["MlbPlayerRoleSample"] | null;
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "hitting" | "pitching" | "two-way";
+            season: components["schemas"]["MlbPlayerProfileSeason"] | null;
+            /** Seasons */
+            seasons: components["schemas"]["MlbPlayerProfileSeasonLine"][];
+            /** Slug */
+            slug: string;
+            /** Splits */
+            splits: components["schemas"]["MlbPlayerProfileSplitGroup"][];
+            /** Team Abbrev */
+            team_abbrev: string | null;
+            /** Team Alternate Color */
+            team_alternate_color: string | null;
+            /** Team Color */
+            team_color: string | null;
+            /** Team Name */
+            team_name: string | null;
+        };
+        /** MlbPlayerProfileSeason */
+        MlbPlayerProfileSeason: {
+            /** Ab */
+            ab: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Bb */
+            bb: number | null;
+            /** Bb9 */
+            bb9: number | null;
+            /** Era */
+            era: number | null;
+            /** Gp */
+            gp: number;
+            /** Gs */
+            gs: number | null;
+            /** H */
+            h: number | null;
+            /** Hr */
+            hr: number | null;
+            /** Ip */
+            ip: string | null;
+            /** K9 */
+            k9: number | null;
+            /** L */
+            l: number | null;
+            /** Label */
+            label: string;
+            /** Obp */
+            obp: number | null;
+            /** Ops */
+            ops: number | null;
+            /** R */
+            r: number | null;
+            /** Rbi */
+            rbi: number | null;
+            /** Sb */
+            sb: number | null;
+            /** Slg */
+            slg: number | null;
+            /** So */
+            so: number | null;
+            /** Sv */
+            sv: number | null;
+            /** W */
+            w: number | null;
+            /** Whip */
+            whip: number | null;
+        };
+        /** MlbPlayerProfileSeasonLine */
+        MlbPlayerProfileSeasonLine: {
+            /** Ab */
+            ab: number | null;
+            advanced: components["schemas"]["MlbPlayerAdvancedStats"] | null;
+            /** Avg */
+            avg: number | null;
+            /** Bb */
+            bb: number | null;
+            /** Bb9 */
+            bb9: number | null;
+            /** Era */
+            era: number | null;
+            /** Gp */
+            gp: number;
+            /** Gs */
+            gs: number | null;
+            /** H */
+            h: number | null;
+            /** Hr */
+            hr: number | null;
+            /** Ip */
+            ip: string | null;
+            /** K9 */
+            k9: number | null;
+            /** L */
+            l: number | null;
+            /** Label */
+            label: string;
+            /** Obp */
+            obp: number | null;
+            /** Ops */
+            ops: number | null;
+            /** R */
+            r: number | null;
+            /** Rbi */
+            rbi: number | null;
+            /** Sb */
+            sb: number | null;
+            /** Slg */
+            slg: number | null;
+            /** So */
+            so: number | null;
+            /** Sv */
+            sv: number | null;
+            /** Team Abbrev */
+            team_abbrev: string | null;
+            /** W */
+            w: number | null;
+            /** Whip */
+            whip: number | null;
+        };
+        /** MlbPlayerProfileSplitGroup */
+        MlbPlayerProfileSplitGroup: {
+            /** Rows */
+            rows: components["schemas"]["MlbPlayerProfileSplitLine"][];
+            /** Title */
+            title: string;
+        };
+        /** MlbPlayerProfileSplitLine */
+        MlbPlayerProfileSplitLine: {
+            /** Ab */
+            ab: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Bb */
+            bb: number | null;
+            /** Bb9 */
+            bb9: number | null;
+            /** Era */
+            era: number | null;
+            /** Gp */
+            gp: number;
+            /** Gs */
+            gs: number | null;
+            /** H */
+            h: number | null;
+            /** Hr */
+            hr: number | null;
+            /** Ip */
+            ip: string | null;
+            /** K9 */
+            k9: number | null;
+            /** L */
+            l: number | null;
+            /** Label */
+            label: string;
+            /** Obp */
+            obp: number | null;
+            /** Ops */
+            ops: number | null;
+            /** R */
+            r: number | null;
+            /** Rbi */
+            rbi: number | null;
+            /** Sb */
+            sb: number | null;
+            /** Slg */
+            slg: number | null;
+            /** So */
+            so: number | null;
+            /** Sv */
+            sv: number | null;
+            /** W */
+            w: number | null;
+            /** Whip */
+            whip: number | null;
+        };
+        /** MlbPlayerRoleSample */
+        MlbPlayerRoleSample: {
+            career: components["schemas"]["MlbPlayerStatFields"] | null;
+            /** Games */
+            games: components["schemas"]["MlbPlayerProfileGame"][];
+            l10: components["schemas"]["MlbPlayerStatFields"] | null;
+            season: components["schemas"]["MlbPlayerProfileSeason"] | null;
+            /** Seasons */
+            seasons: components["schemas"]["MlbPlayerProfileSeasonLine"][];
+            /** Splits */
+            splits: components["schemas"]["MlbPlayerProfileSplitGroup"][];
+        };
+        /** MlbPlayerStatFields */
+        MlbPlayerStatFields: {
+            /** Ab */
+            ab: number | null;
+            /** Avg */
+            avg: number | null;
+            /** Bb */
+            bb: number | null;
+            /** Bb9 */
+            bb9: number | null;
+            /** Era */
+            era: number | null;
+            /** Gp */
+            gp: number;
+            /** Gs */
+            gs: number | null;
+            /** H */
+            h: number | null;
+            /** Hr */
+            hr: number | null;
+            /** Ip */
+            ip: string | null;
+            /** K9 */
+            k9: number | null;
+            /** L */
+            l: number | null;
+            /** Obp */
+            obp: number | null;
+            /** Ops */
+            ops: number | null;
+            /** R */
+            r: number | null;
+            /** Rbi */
+            rbi: number | null;
+            /** Sb */
+            sb: number | null;
+            /** Slg */
+            slg: number | null;
+            /** So */
+            so: number | null;
+            /** Sv */
+            sv: number | null;
+            /** W */
+            w: number | null;
+            /** Whip */
+            whip: number | null;
         };
         /** MlbPropBoardBookChip */
         MlbPropBoardBookChip: {
@@ -2260,6 +2614,8 @@ export interface components {
             label: string;
             /** Last Name */
             last_name: string;
+            /** Name */
+            name: string | null;
             /** Player Id */
             player_id: string;
             /** Rank */
@@ -5533,6 +5889,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MlbOddsResponse"];
+                };
+            };
+        };
+    };
+    mlb_player_profile_api_mlb_players__player_slug__profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                player_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MlbPlayerProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

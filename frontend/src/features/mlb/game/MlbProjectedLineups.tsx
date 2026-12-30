@@ -12,6 +12,7 @@ import { MlbGameOddsBoard } from "./MlbGameOddsBoard";
 import { MlbGameInfo } from "./MlbGameInfo";
 import { MlbGameLeaders } from "./MlbGameLeaders";
 import { MlbKalshiPrediction } from "./MlbKalshiPrediction";
+import { MlbPlayerNameText } from "@/features/mlb/player/openPlayer";
 import { MlbSeasonTeamStats } from "./MlbSeasonTeamStats";
 import type { MlbOddsBookBoardView } from "../lib/mlbOddsBoard";
 import {
@@ -175,7 +176,11 @@ function PitcherCard({
         aria-label={formatPitcherTitle(pitcher.hand, pitcher.name)}
         className="text-center font-semibold text-c3"
       >
-        <span>{pitcher.name ?? "TBD"}</span>
+        {pitcher.name ? (
+          <MlbPlayerNameText name={pitcher.name} />
+        ) : (
+          <span>TBD</span>
+        )}
         {handLetter ? (
           <>
             <span className="mx-1 font-normal text-c3">-</span>
@@ -240,7 +245,11 @@ function LineupTable({
                   <td className="py-2 pr-1 text-c3">{batter.order}</td>
                   <td className="py-2 pr-2 text-c3">
                     <span className="block truncate">
-                      {batter.name ?? "TBD"}
+                      {batter.name ? (
+                        <MlbPlayerNameText name={batter.name} />
+                      ) : (
+                        "TBD"
+                      )}
                     </span>
                   </td>
                   <td className="py-2 pr-1 text-c3">

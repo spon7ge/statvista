@@ -681,6 +681,53 @@ describe("AppRouter", () => {
     );
   });
 
+  it("renders MLB player profile shell at /mlb/players/:playerSlug", async () => {
+    fetchMock.mockImplementation(async (input: RequestInfo) => {
+      const url = String(input);
+      if (url.includes("/api/mlb/players/aaron-judge/profile")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            name: "Aaron Judge",
+            slug: "aaron-judge",
+            role: "hitting",
+            team_abbrev: "NYY",
+            team_name: "Yankees",
+            team_color: "#0C2340",
+            team_alternate_color: null,
+            headshot_url: null,
+            bio: null,
+            season: null,
+            career: null,
+            l10: null,
+            seasons: [],
+            splits: [],
+            games: [],
+            hitting: null,
+            pitching: null,
+          }),
+        };
+      }
+      if (url.includes("/props/board")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ as_of: "now", warnings: [], rows: [] }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () => ({ date: "2026-07-29", fetched_at: "", games: [] }),
+      };
+    });
+    renderWithProviders(["/mlb/players/aaron-judge"]);
+    expect(
+      await screen.findByRole("heading", { name: "Aaron Judge" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Overview" })).toBeInTheDocument();
+  });
+
   it("renders MLB game detail shell at /mlb/games/:gamePk", async () => {
     fetchMock.mockImplementation(async (input: RequestInfo) => {
       const url = String(input);

@@ -5,6 +5,7 @@ import type {
   MlbGameDetailView,
   MlbInjury,
 } from "../lib/types";
+import { MlbPlayerNameText } from "@/features/mlb/player/openPlayer";
 
 type MlbInjuryReportProps = {
   detail: MlbGameDetailView;
@@ -14,7 +15,7 @@ function InjuryRow({ injury }: { injury: MlbInjury }) {
   return (
     <li className="text-[18px] text-c3">
       <div className="flex items-baseline gap-1.5">
-        <span>{injury.name}</span>
+        <MlbPlayerNameText name={injury.name} />
         {injury.position ? (
           <span className="text-c3">{injury.position}</span>
         ) : null}

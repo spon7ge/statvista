@@ -6,6 +6,7 @@ import type {
   MlbPitcherRow,
   MlbPitchingTotals,
 } from "../lib/types";
+import { MlbPlayerNameText } from "@/features/mlb/player/openPlayer";
 
 const BATTER_COLS = ["AB", "R", "H", "RBI", "HR", "SB", "BB", "K"] as const;
 const PITCHER_COLS = ["IP", "H", "R", "ER", "BB", "K", "HR", "ERA"] as const;
@@ -172,7 +173,7 @@ function BatterTable({
             className="flex items-baseline justify-between gap-2 border-b border-line py-1.5 text-[18px]"
           >
             <span className="min-w-0 flex-1 whitespace-nowrap text-c3">
-              {batter.name}
+              <MlbPlayerNameText name={batter.name} />
               {batter.position ? (
                 <span className="ml-1 text-c3">{batter.position}</span>
               ) : null}
@@ -226,7 +227,7 @@ function PitcherTable({
             className="flex items-baseline justify-between gap-2 border-b border-line py-1.5 text-[18px]"
           >
             <span className="min-w-0 flex-1 whitespace-nowrap text-c3">
-              {pitcher.name}
+              <MlbPlayerNameText name={pitcher.name} />
               {pitcher.decision ? (
                 <span className="ml-1 text-c3">
                   {formatPitcherDecision(pitcher.decision)}

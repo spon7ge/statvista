@@ -19,6 +19,7 @@ import prophetXIcon from "@/assets/prophetx-odds-icon.svg?raw";
 import theScoreIcon from "@/assets/thescore-icon.svg?raw";
 import underdogIcon from "@/assets/underdog-odds-icon.svg?raw";
 import { bookDisplayName } from "@/features/mlb/lib/mlbBookLabels";
+import { MlbPlayerNameButton } from "@/features/mlb/player/openPlayer";
 import { formatAmericanOdds } from "@/features/mlb/lib/mlbOddsBoard";
 import { mlbTeamLogoUrl } from "./mlbTeamLogos";
 import {
@@ -324,12 +325,11 @@ function CompositeCell({ row }: { row: ApiMlbPropBoardRow }) {
           data-testid="board-row-headline"
           className="flex min-w-0 items-center gap-1.5"
         >
-          <span
-            data-testid="board-row-name"
-            className="min-w-0 truncate font-bold text-c3"
-          >
-            {row.player_name}
-          </span>
+          <MlbPlayerNameButton
+            name={row.player_name}
+            testId="board-row-name"
+            className="min-w-0 truncate font-bold text-c3 no-underline hover:text-c4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-c4"
+          />
         </div>
         <p
           data-testid="board-row-market"

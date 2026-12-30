@@ -4,6 +4,7 @@ import { GameSection } from "@/shared/ui/GameSection";
 import { MLB_BOARD, MLB_BOARD_FLUSH } from "./mlbGameLayout";
 import { gamesMlbTeamColor } from "../league/mlbTeamColors";
 import { mlbSlabInk } from "./mlbGameLayout";
+import { MlbPlayerNameText } from "@/features/mlb/player/openPlayer";
 
 type TeamLeaderCard = {
   key: "hr" | "avg" | "ops" | "era" | "so" | "whip";
@@ -12,6 +13,7 @@ type TeamLeaderCard = {
   value: string;
   playerId: string;
   lastName: string;
+  name?: string | null;
   headshotUrl: string | null;
 };
 
@@ -98,6 +100,7 @@ function mapLeader(
     value: card.value,
     playerId: card.player_id,
     lastName: card.last_name,
+    name: card.name ?? null,
     headshotUrl: card.headshot_url,
   };
 }
@@ -266,12 +269,12 @@ function TeamLeadersSection({
                   className={`text-[14px] ${ink}`}
                 >{`#${card.rank}`}</span>
               ) : null}
-              <span
-                className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+              <MlbPlayerNameText
+                name={card.lastName}
+                fullName={card.name ?? card.lastName}
                 title={card.lastName}
-              >
-                {card.lastName}
-              </span>
+                className={`mt-2 block w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+              />
             </div>
             <TeamLeaderHeadshot card={card} />
           </div>
@@ -325,7 +328,7 @@ function SeasonTable({
                   className="flex items-baseline gap-3 border-b border-line py-1.5 text-[18px]"
                 >
                   <span className="w-28 shrink-0 truncate whitespace-nowrap text-c3">
-                    {row.name}
+                    <MlbPlayerNameText name={row.name} />
                   </span>
                   <div className="flex gap-x-2 ">
                     {valuesFor(index).map((value, colIndex) => (

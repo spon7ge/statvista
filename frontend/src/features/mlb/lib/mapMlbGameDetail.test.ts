@@ -501,6 +501,7 @@ describe("mapMlbGameDetail", () => {
           value: "28",
           playerId: "123",
           lastName: "Slugger",
+          name: null,
           teamAbbrev: "LAD",
           side: "away",
           headshotUrl:

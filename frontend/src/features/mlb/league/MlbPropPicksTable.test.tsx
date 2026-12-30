@@ -1,7 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import type { ApiMlbPropBoardRow } from "@/shared/lib/api";
+import { MlbOpenPlayerProvider } from "@/features/mlb/player/openPlayer";
 import { MlbPropPicksTable } from "./MlbPropPicksTable";
 
 function fixtureRow(
@@ -763,4 +765,17 @@ describe("MlbPropPicksTable", () => {
     expect(within(odds).getByText("-104")).toBeInTheDocument();
   });
 
+  it("links prop names to the MLB profile when the provider is present", () => {
+    render(
+      <MemoryRouter>
+        <MlbOpenPlayerProvider>
+          <MlbPropPicksTable rows={[fixtureRow()]} />
+        </MlbOpenPlayerProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Aaron Judge" })).toHaveAttribute(
+      "href",
+      "/mlb/players/aaron-judge",
+    );
+  });
 });

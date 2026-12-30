@@ -68,6 +68,7 @@ def pick_game_leader_from_board(
             value=row.value,
             player_id=row.player_id,
             last_name=last_name_from_full(row.name),
+            name=row.name,
             team_abbrev=abbrev,
             side=side,
             headshot_url=headshot_by_norm.get(norm_player_name(row.name)),

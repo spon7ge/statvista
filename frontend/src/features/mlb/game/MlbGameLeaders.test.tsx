@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { MlbOpenPlayerProvider } from "@/features/mlb/player/openPlayer";
 import { MlbGameLeaders } from "./MlbGameLeaders";
 import { mlbScheduledDetail } from "../lib/testFixtures";
 import type { MlbGameLeaders as MlbGameLeadersPayload } from "../lib/types";
@@ -13,6 +15,7 @@ const gameLeadersPayload: MlbGameLeadersPayload = {
       value: "42",
       playerId: "p1",
       lastName: "Schwarber",
+      name: "Kyle Schwarber",
       teamAbbrev: "PHI",
       side: "home",
       headshotUrl:
@@ -244,5 +247,21 @@ describe("MlbGameLeaders", () => {
     expect(photo.parentElement).toBe(card);
     expect(photo).toContainElement(headshot);
     expect(headshot).toHaveClass("h-full", "w-full");
+  });
+
+  it("links game leader names to the MLB profile when the provider is present", () => {
+    render(
+      <MemoryRouter>
+        <MlbOpenPlayerProvider>
+          <MlbGameLeaders
+            detail={{ ...mlbScheduledDetail, gameLeaders: gameLeadersPayload }}
+          />
+        </MlbOpenPlayerProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Schwarber" })).toHaveAttribute(
+      "href",
+      "/mlb/players/kyle-schwarber",
+    );
   });
 });

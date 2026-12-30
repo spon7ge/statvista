@@ -3,6 +3,7 @@ import { GameSection } from "@/shared/ui/GameSection";
 import { MLB_BOARD, mlbSlabInk } from "./mlbGameLayout";
 import { mlbTeamLogoUrl } from "../league/mlbTeamLogos";
 import { displayLastName } from "@/shared/lib/playerLastName";
+import { MlbPlayerNameText } from "@/features/mlb/player/openPlayer";
 import type { MlbGameDetailView, MlbGameLeaderCard } from "../lib/types";
 
 function GameLeaderHeadshot({ card }: { card: MlbGameLeaderCard }) {
@@ -74,12 +75,12 @@ export function MlbGameLeaders({ detail }: { detail: MlbGameDetailView }) {
                   {logo ? (
                     <img src={logo} alt="" className="size-4 shrink-0 object-contain" />
                   ) : null}
-                  <span
-                    className={`min-w-0 max-w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+                  <MlbPlayerNameText
+                    name={lastName}
+                    fullName={card.name ?? lastName}
                     title={lastName}
-                  >
-                    {lastName}
-                  </span>
+                    className={`min-w-0 max-w-full truncate text-[14px] font-semibold uppercase ${ink}`}
+                  />
                 </div>
                 <span
                   data-testid={`mlb-game-leader-team-${card.key}`}

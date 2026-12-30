@@ -120,6 +120,7 @@ class MlbGameLeaderCard(BaseModel):
     value: str
     player_id: str
     last_name: str
+    name: str | None = None
     team_abbrev: str
     side: Literal["away", "home"]
     headshot_url: str | None = None

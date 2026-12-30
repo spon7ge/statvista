@@ -19,6 +19,7 @@ class MlbTeamLeaderCard(BaseModel):
     value: str
     player_id: str
     last_name: str
+    name: str | None = None
     headshot_url: str | None = None
 
 

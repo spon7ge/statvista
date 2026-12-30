@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import type { ApiMlbTeamPreviewResponse } from "@/shared/lib/api";
+import { MlbOpenPlayerProvider } from "@/features/mlb/player/openPlayer";
 import { MlbTeamPreview } from "./MlbTeamPreview";
 
 const fixture: ApiMlbTeamPreviewResponse = {
@@ -322,5 +324,29 @@ describe("MlbTeamPreview", () => {
       />,
     );
     expect(screen.getByText("Failed to load team preview")).toBeInTheDocument();
+  });
+
+  it("links team preview roster names to the MLB profile when the provider is present", () => {
+    render(
+      <MemoryRouter>
+        <MlbOpenPlayerProvider>
+          <MlbTeamPreview data={fixture} isPending={false} error={null} />
+        </MlbOpenPlayerProvider>
+      </MemoryRouter>,
+    );
+    const firstBatter = fixture.batting_roster[0];
+    expect(firstBatter).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: firstBatter!.name }),
+    ).toHaveAttribute(
+      "href",
+      `/mlb/players/${firstBatter!.name
+        .normalize("NFKD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .replace(/['’.]/g, "")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")}`,
+    );
   });
 });

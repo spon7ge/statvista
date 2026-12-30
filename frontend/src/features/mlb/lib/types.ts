@@ -242,6 +242,7 @@ export type MlbGameLeaderCard = {
   value: string;
   playerId: string;
   lastName: string;
+  name?: string | null;
   teamAbbrev: string;
   side: "away" | "home";
   headshotUrl: string | null;
