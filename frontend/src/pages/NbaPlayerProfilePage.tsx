@@ -42,7 +42,8 @@ type Averages = NonNullable<Profile["career"]>;
 type SeasonLine = Profile["seasons"][number];
 type SplitGroup = Profile["splits"][number];
 type SplitLine = SplitGroup["rows"][number];
-type ProfileTab = "overview" | "stats" | "splits";
+type ProfileTab = "overview" | "recents" | "stats" | "splits";
+const LAST_FIVE = 5;
 type HeaderStatKey = "ppg" | "rpg" | "apg";
 
 const HEADER_STATS: { key: HeaderStatKey; label: string; spoken: string }[] = [
@@ -342,6 +343,7 @@ function ProfileTabs({
       {(
         [
           ["overview", "Overview"],
+          ["recents", "Recents"],
           ["stats", "Stats"],
           ["splits", "Splits"],
         ] as const
@@ -614,6 +616,189 @@ function splitCell(row: SplitLine, key: (typeof SPLIT_COLUMNS)[number][0]): stri
   return oneDecimal(row[key]);
 }
 
+const LOG_COLUMNS = [
+  ["date", "Date"],
+  ["opp", "Opp"],
+  ["result", "Result"],
+  ["min", "MIN"],
+  ["pts", "PTS"],
+  ["reb", "REB"],
+  ["ast", "AST"],
+  ["stl", "STL"],
+  ["blk", "BLK"],
+  ["tov", "TOV"],
+  ["pf", "PF"],
+  ["fg", "FG"],
+  ["fg3", "3P"],
+  ["ft", "FT"],
+  ["plus_minus", "+/-"],
+] as const;
+
+function logCell(game: Game, key: (typeof LOG_COLUMNS)[number][0]): string {
+  if (key === "date") return formatLogDate(game.date);
+  if (key === "opp") {
+    const side = game.home_away === "home" ? "vs" : "at";
+    return game.opp ? `${side} ${game.opp}` : "—";
+  }
+  if (key === "result") return scoreText(game);
+  if (key === "min") return game.min == null ? "—" : String(Math.round(game.min));
+  if (key === "fg") return madeAtt(game.fgm, game.fga);
+  if (key === "fg3") return madeAtt(game.fg3m, game.fg3a);
+  if (key === "ft") return madeAtt(game.ftm, game.fta);
+  if (key === "plus_minus") return signed(game.plus_minus);
+  return dash(game[key]);
+}
+
+const AVERAGE_COLUMNS = [
+  ["ppg", "PPG"],
+  ["rpg", "RPG"],
+  ["apg", "APG"],
+  ["spg", "SPG"],
+  ["bpg", "BPG"],
+  ["mpg", "MPG"],
+  ["fg_pct", "FG%"],
+  ["fg3_pct", "3P%"],
+  ["ft_pct", "FT%"],
+  ["ts_pct", "TS%"],
+] as const;
+
+function RecentsAverages({
+  season,
+  l10,
+}: {
+  season: Averages | null;
+  l10: Averages | null;
+}) {
+  if (!season && !l10) {
+    return (
+      <section className="overflow-clip rounded-[16px] border border-line bg-c2 px-[13px] py-[9px]">
+        <p className="py-[13px] text-[18px] text-c3">No games this season</p>
+      </section>
+    );
+  }
+  return (
+    <section className="overflow-clip rounded-[16px] border border-line bg-c2">
+      <div
+        className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-c4"
+        role="region"
+        aria-label="Season and L10 averages"
+        tabIndex={0}
+      >
+        <table
+          aria-label="Season and L10 averages"
+          className="w-full min-w-[720px] border-collapse text-center text-[18px] text-c3"
+        >
+          <thead>
+            <tr className="border-b border-line">
+              <th
+                scope="col"
+                className="px-[9px] py-[9px] text-left text-[14px] font-medium opacity-80"
+              >
+                <span className="sr-only">Split</span>
+              </th>
+              {AVERAGE_COLUMNS.map(([key, label]) => (
+                <th
+                  key={key}
+                  scope="col"
+                  className="whitespace-nowrap px-[9px] py-[9px] text-[14px] font-medium opacity-80"
+                >
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              [
+                ["Regular Season", season],
+                ["L10", l10],
+              ] as const
+            ).map(([label, averages]) => (
+              <tr key={label} className="border-b border-line last:border-b-0">
+                <th
+                  scope="row"
+                  className="whitespace-nowrap px-[9px] py-[9px] text-left text-[14px] font-medium"
+                >
+                  {label}
+                </th>
+                {AVERAGE_COLUMNS.map(([key]) => (
+                  <td key={key} className="px-[9px] py-[9px] tabular-nums">
+                    {averages ? oneDecimal(averages[key]) : "—"}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function RecentsTab({
+  profile,
+}: {
+  profile: Profile;
+}) {
+  return (
+    <div className="flex flex-col gap-[13px]">
+      <RecentsAverages season={profile.season} l10={profile.l10} />
+      <section className="overflow-clip rounded-[16px] border border-line bg-c2">
+        <h2 className="px-[13px] py-[9px] font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
+          Game Logs
+        </h2>
+        {profile.games.length === 0 ? (
+          <p className="px-[13px] pb-[13px] text-[18px] text-c3">No games this season</p>
+        ) : (
+          <div
+            className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-c4"
+            role="region"
+            aria-label="Season game logs"
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[860px] border-collapse text-center text-[18px] text-c3">
+              <thead>
+                <tr className="border-b border-line">
+                  {LOG_COLUMNS.map(([key, label]) => (
+                    <th
+                      key={key}
+                      scope="col"
+                      className="whitespace-nowrap px-[9px] py-[9px] text-[14px] font-medium opacity-80"
+                    >
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {profile.games.map((game, index) => (
+                  <tr
+                    key={`${game.date}-${game.opp}-${index}`}
+                    className="border-b border-line last:border-b-0"
+                  >
+                    {LOG_COLUMNS.map(([key]) => (
+                      <td
+                        key={key}
+                        className={`px-[9px] py-[9px] tabular-nums ${
+                          key === "date" || key === "opp" || key === "result"
+                            ? "whitespace-nowrap"
+                            : ""
+                        }`}
+                      >
+                        {logCell(game, key)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function PropOdds({ line }: { line: PlayerPropLine }) {
   if (line.overAmerican == null && line.underAmerican == null) return "—";
   return (
@@ -795,7 +980,9 @@ function ProfileBody({ profile }: { profile: Profile }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
   const tab: ProfileTab =
-    requested === "stats" || requested === "splits" ? requested : "overview";
+    requested === "stats" || requested === "splits" || requested === "recents"
+      ? requested
+      : "overview";
 
   function selectTab(next: ProfileTab) {
     const search = new URLSearchParams(params);
@@ -850,6 +1037,8 @@ function ProfileBody({ profile }: { profile: Profile }) {
         <SeasonStats seasons={profile.seasons ?? []} />
       ) : tab === "splits" ? (
         <SplitTables splits={profile.splits ?? []} />
+      ) : tab === "recents" ? (
+        <RecentsTab profile={profile} />
       ) : (
       <div className="grid grid-cols-1 gap-[13px] @min-[648px]/game:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-[13px]">
@@ -973,11 +1162,11 @@ function ProfileBody({ profile }: { profile: Profile }) {
               </p>
             ) : (
               <ul>
-                {profile.games.map((game, index) => (
+                {profile.games.slice(0, LAST_FIVE).map((game, index, shown) => (
                   <li
                     key={`${game.date}-${game.opp}-${index}`}
                     className={`flex min-h-[74px] items-center gap-2 px-[13px] ${
-                      index < profile.games.length - 1 ? "border-b border-line" : ""
+                      index < shown.length - 1 ? "border-b border-line" : ""
                     }`}
                   >
                     <div className="shrink-0">

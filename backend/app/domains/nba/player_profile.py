@@ -131,12 +131,19 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
 
     regular = [row for row in rows if row.get("SEASON_TYPE") == "Regular Season"]
     season_line = _season(regular)
+    l10_line = _season(regular[:10])
+    l10 = (
+        PlayerProfileAverages(**l10_line.model_dump(exclude={"label"}))
+        if l10_line is not None
+        else None
+    )
     splits = season_splits(regular, season_label("nba"))
+    # Recents needs the full current season. Overview still shows the first five.
     games = [
         _game(row, logs.get("team_base") or [])
         for row in rows
         if row.get("SEASON_TYPE") in _COMPETITIVE
-    ][:5]
+    ]
 
     return PlayerProfileResponse(
         name=name,
@@ -149,6 +156,7 @@ async def get_player_profile(slug: str) -> PlayerProfileResponse:
         bio=bio,
         season=season_line,
         career=career,
+        l10=l10,
         seasons=seasons,
         splits=splits,
         games=games,

@@ -158,6 +158,7 @@ class NflPlayerProfileResponse(BaseModel):
     bio: NflPlayerProfileBio | None = None
     season: NflPlayerProfileSeason | None = None
     career: NflPlayerProfileCareer | None = None
+    l10: NflPlayerProfileSeason | None = None
     seasons: list[NflPlayerProfileSeasonLine] = Field(default_factory=list)
     splits: list[NflPlayerProfileSplitGroup] = Field(default_factory=list)
     games: list[NflPlayerProfileGame] = Field(default_factory=list)

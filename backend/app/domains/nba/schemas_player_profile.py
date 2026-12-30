@@ -144,6 +144,7 @@ class PlayerProfileResponse(BaseModel):
     bio: PlayerProfileBio | None = None
     season: PlayerProfileSeason | None = None
     career: PlayerProfileAverages | None = None
+    l10: PlayerProfileAverages | None = None
     seasons: list[PlayerProfileSeasonLine] = Field(default_factory=list)
     splits: list[PlayerProfileSplitGroup] = Field(default_factory=list)
     games: list[PlayerProfileGame] = Field(default_factory=list)

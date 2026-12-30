@@ -496,6 +496,13 @@ async def test_last_five_includes_playoffs_season_does_not(monkeypatch):
     assert profile.games[0].week == 19
     assert profile.season is not None
     assert profile.season.gp == 16
+    assert len(profile.games) == 17
+    assert [game.week for game in profile.games] == [19, *range(16, 0, -1)]
+    assert profile.l10 is not None
+    assert profile.l10.gp == 10
+    # Weeks 7-16: passing yards 207 through 216.
+    assert profile.l10.pass_yds == 2115
+    assert profile.season.pass_yds == 3336
 
 
 async def test_unknown_slug_404(monkeypatch):
@@ -525,6 +532,7 @@ async def test_missing_cache_still_returns_espn_bio(monkeypatch):
     assert profile.bio is not None
     assert profile.bio.position == "QB"
     assert profile.season is None
+    assert profile.l10 is None
     assert profile.games == []
     assert profile.splits == []
 

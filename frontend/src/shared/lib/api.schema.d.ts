@@ -3626,6 +3626,7 @@ export interface components {
             games: components["schemas"]["NflPlayerProfileGame"][];
             /** Headshot Url */
             headshot_url: string | null;
+            l10: components["schemas"]["NflPlayerProfileSeason"] | null;
             /** Name */
             name: string;
             next_game: components["schemas"]["NflPlayerProfileNextGame"] | null;
@@ -4320,6 +4321,7 @@ export interface components {
             games: components["schemas"]["PlayerProfileGame"][];
             /** Headshot Url */
             headshot_url: string | null;
+            l10: components["schemas"]["PlayerProfileAverages"] | null;
             /** Name */
             name: string;
             season: components["schemas"]["PlayerProfileSeason"] | null;

@@ -192,6 +192,51 @@ async def test_season_averages_ignore_preseason_and_playoffs(monkeypatch):
     assert profile.season.ppg == 38.5
     assert profile.games[0].date == "2026-12-22"
     assert all(game.date != "2026-10-10" for game in profile.games)
+    assert [game.date for game in profile.games] == [
+        "2026-12-22",
+        "2026-12-19",
+        "2026-05-01",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_l10_averages_use_the_last_ten_regular_season_games(monkeypatch, tmp_path):
+    rows = []
+    for index in range(12):
+        day = 22 - index
+        rows.append(
+            _player_row(
+                GAME_DATE=f"2026-12-{day:02d}T00:00:00",
+                GAME_ID=f"g{index}",
+                PTS=10 + index,
+                FGM=4,
+                FGA=10,
+                FG3M=1,
+                FG3A=4,
+                FTM=2,
+                FTA=2,
+            )
+        )
+    rows.append(
+        _player_row(
+            GAME_DATE="2026-05-01T00:00:00",
+            GAME_ID="playoff",
+            SEASON_TYPE="Playoffs",
+            PTS=40,
+        )
+    )
+    _write_logs(tmp_path, rows, [_team_row()])
+    clear_player_index_cache()
+    await _espn_ok(monkeypatch)
+    profile = await get_player_profile("cooper-flagg")
+    assert profile.season is not None
+    assert profile.season.gp == 12
+    assert profile.l10 is not None
+    assert profile.l10.gp == 10
+    # Newest ten regular games are 10 through 19 points: mean 14.5.
+    assert profile.l10.ppg == 14.5
+    assert profile.season.ppg == 15.5
+    assert len(profile.games) == 13
 
 
 @pytest.mark.asyncio
@@ -336,6 +381,7 @@ async def test_rostered_player_with_no_games(monkeypatch, tmp_path):
     monkeypatch.setattr("app.domains.nba.player_profile.get_json", fake_json)
     profile = await get_player_profile("dereck-lively-ii")
     assert profile.season is None
+    assert profile.l10 is None
     assert profile.games == []
     assert profile.splits == []
     assert profile.name == "Dereck Lively II"

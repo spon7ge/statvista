@@ -12190,6 +12190,16 @@
             ],
             "title": "Headshot Url"
           },
+          "l10": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NflPlayerProfileSeason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -12304,6 +12314,7 @@
           "bio",
           "season",
           "career",
+          "l10",
           "seasons",
           "splits",
           "games",
@@ -16114,6 +16125,16 @@
             ],
             "title": "Headshot Url"
           },
+          "l10": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayerProfileAverages"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -16202,6 +16223,7 @@
           "bio",
           "season",
           "career",
+          "l10",
           "seasons",
           "splits",
           "games"

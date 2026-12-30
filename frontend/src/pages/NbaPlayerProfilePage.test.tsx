@@ -36,6 +36,19 @@ const FLAG = {
     ft_pct: 87.8,
     ts_pct: 60.8,
   },
+  l10: {
+    gp: 10,
+    ppg: 28.4,
+    rpg: 7.2,
+    apg: 8.1,
+    spg: 2.0,
+    bpg: 1.1,
+    mpg: 35.4,
+    fg_pct: 50.1,
+    fg3_pct: 32.2,
+    ft_pct: 88.0,
+    ts_pct: 61.4,
+  },
   career: {
     gp: 97,
     ppg: 22.6,
@@ -201,13 +214,13 @@ async function profileHeader() {
   return header as HTMLElement;
 }
 
-function renderProfile(slug = "cooper-flagg") {
+function renderProfile(slug = "cooper-flagg", search = "") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/nba/players/${slug}`]}>
+      <MemoryRouter initialEntries={[`/nba/players/${slug}${search}`]}>
         <Routes>
           <Route
             path="/nba/players/:playerSlug"
@@ -239,6 +252,7 @@ describe("NbaPlayerProfilePage", () => {
       "aria-selected",
       "true",
     );
+    expect(screen.getByRole("tab", { name: "Recents" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Stats" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Splits" })).toBeInTheDocument();
     const header = screen.getByRole("heading", { name: "Cooper Flagg" }).closest("header");
@@ -433,6 +447,95 @@ describe("NbaPlayerProfilePage", () => {
     for (const cell of seasonCells) {
       expect(cell).toHaveClass("sticky", "left-0", "z-10", "bg-c2");
     }
+  });
+
+  it("shows season averages, L10, and every season game on Recents", async () => {
+    const user = userEvent.setup();
+    const games = [
+      FLAG.games[0],
+      {
+        ...FLAG.games[0],
+        date: "2026-12-19",
+        home_away: "home" as const,
+        opp: "CHI",
+        team_score: 140,
+        opp_score: 120,
+        pts: 48,
+      },
+      {
+        ...FLAG.games[0],
+        date: "2026-12-17",
+        opp: "LAL",
+        pts: 22,
+      },
+      {
+        ...FLAG.games[0],
+        date: "2026-12-15",
+        opp: "PHX",
+        pts: 18,
+      },
+      {
+        ...FLAG.games[0],
+        date: "2026-12-13",
+        opp: "SAC",
+        pts: 31,
+      },
+      {
+        ...FLAG.games[0],
+        date: "2026-12-11",
+        opp: "DET",
+        pts: 25,
+      },
+    ];
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ ...FLAG, games }),
+    });
+    renderProfile();
+    expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    const lastFive = screen.getByRole("heading", { name: "Last 5 Games" }).closest("section");
+    expect(lastFive).not.toBeNull();
+    expect(within(lastFive as HTMLElement).getByText("CHI")).toBeInTheDocument();
+    expect(within(lastFive as HTMLElement).queryByText("DET")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Recents" }));
+    expect(screen.getByRole("tab", { name: "Recents" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
+    const headings = screen.getAllByRole("heading").map((node) => node.textContent);
+    expect(headings).toEqual(["Cooper Flagg", "Game Logs"]);
+    const averages = screen.getByRole("table", { name: "Season and L10 averages" });
+    const averageRows = within(averages).getAllByRole("row");
+    expect(averageRows).toHaveLength(3);
+    expect(within(averageRows[1]).getByRole("rowheader")).toHaveTextContent("Regular Season");
+    expect(within(averageRows[1]).getByText("26.7")).toBeInTheDocument();
+    expect(within(averageRows[2]).getByRole("rowheader")).toHaveTextContent("L10");
+    expect(within(averageRows[2]).getByText("28.4")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "L10" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "2026-27 Regular Season" })).not.toBeInTheDocument();
+    const logs = screen.getByRole("heading", { name: "Game Logs" }).closest("section");
+    expect(logs).not.toBeNull();
+    const table = within(logs as HTMLElement).getByRole("table");
+    const rows = within(table).getAllByRole("row");
+    expect(rows).toHaveLength(7);
+    expect(within(rows[1]).getByText("Tue, Dec 22")).toBeInTheDocument();
+    expect(within(rows[6]).getByText("Fri, Dec 11")).toBeInTheDocument();
+    expect(within(table).getByText("MIN")).toBeInTheDocument();
+  });
+
+  it("opens Recents from the query string", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => FLAG });
+    renderProfile("cooper-flagg", "?tab=recents");
+    expect(await screen.findByRole("heading", { name: "Cooper Flagg" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Recents" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    expect(screen.getByRole("rowheader", { name: "L10" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Game Logs" })).toBeInTheDocument();
   });
 
   it("shows season split tables on the Splits tab", async () => {
@@ -690,6 +793,7 @@ describe("NbaPlayerProfilePage", () => {
         bio: null,
         season: null,
         career: null,
+        l10: null,
         games: [],
       }),
     });

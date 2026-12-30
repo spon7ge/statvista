@@ -195,7 +195,9 @@ async def get_player_profile(slug: str) -> NflPlayerProfileResponse:
         )
         for item in season_splits(group, regular, season_label, scores)
     ]
-    games = [_game(group, row, scores) for row in played_rows[:5]]
+    # Recents needs the full current season. Overview still shows the first five.
+    games = [_game(group, row, scores) for row in played_rows]
+    l10 = _season_card(group, regular[:10], "L10")
     seasons = _seasons_tab(group, gsis_id, season_year, stats_payload)
     career = _career(group, stats_payload) if stats_payload is not None else None
 
@@ -220,6 +222,7 @@ async def get_player_profile(slug: str) -> NflPlayerProfileResponse:
         bio=bio,
         season=season,
         career=career,
+        l10=l10,
         seasons=seasons,
         splits=splits,
         games=games,

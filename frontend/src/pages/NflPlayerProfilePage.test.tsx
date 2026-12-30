@@ -81,6 +81,7 @@ const STROUD = {
   },
   season: { label: "2026", gp: 16, ...QB_STATS },
   career: { gp: 50, ...QB_STATS, pass_yds: 11000, cmp: 980 },
+  l10: { label: "L10", gp: 10, ...QB_STATS, pass_yds: 2115 },
   seasons: [
     { label: "2026", team_abbrev: "HOU", gp: 16, ...QB_STATS },
     {
@@ -150,6 +151,7 @@ const COLLINS = {
   },
   season: { label: "2026", gp: 16, ...WR_STATS },
   career: { gp: 70, ...WR_STATS, rec: 320, rec_yds: 4500 },
+  l10: { label: "L10", gp: 10, ...WR_STATS, rec_yds: 920 },
   seasons: [{ label: "2026", team_abbrev: "HOU", gp: 16, ...WR_STATS }],
   splits: [
     {
@@ -241,6 +243,7 @@ describe("NflPlayerProfilePage", () => {
     expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
     expect(screen.getAllByText("YDS").length).toBeGreaterThan(0);
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Recents" })).toBeInTheDocument();
     expect(screen.getAllByText("CMP").length).toBeGreaterThan(0);
     expect(screen.getAllByText("RTG").length).toBeGreaterThan(0);
     expect(screen.getByText("2026 Regular Season")).toBeInTheDocument();
@@ -338,6 +341,56 @@ describe("NflPlayerProfilePage", () => {
     expect(screen.getByRole("columnheader", { name: "CATCH%" })).toBeInTheDocument();
     expect(screen.getByText("72.7")).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "CPOE" })).not.toBeInTheDocument();
+  });
+
+  it("shows season totals, L10, and every season game on Recents", async () => {
+    const user = userEvent.setup();
+    const games = [1, 2, 3, 4, 5, 6].map((week) => ({
+      ...STROUD.games[0],
+      week,
+      date: `2026-09-${String(6 + week).padStart(2, "0")}`,
+      opp: week === 6 ? "MIN" : "PHI",
+      pass_yds: 200 + week,
+    }));
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ ...STROUD, games }),
+    });
+    mountPage("cj-stroud");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    const lastFive = screen.getByRole("heading", { name: "Last 5 Games" }).closest("section");
+    expect(lastFive).not.toBeNull();
+    expect(within(lastFive as HTMLElement).queryByText("MIN")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("tab", { name: "Recents" }));
+    expect(screen.getByRole("tab", { name: "Recents" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByText("Latest Performance")).not.toBeInTheDocument();
+    const headings = screen.getAllByRole("heading").map((node) => node.textContent);
+    expect(headings).toEqual(["C.J. Stroud", "Game Logs"]);
+    const averages = screen.getByRole("table", { name: "Season and L10 averages" });
+    const averageRows = within(averages).getAllByRole("row");
+    expect(averageRows).toHaveLength(3);
+    expect(within(averageRows[1]).getByRole("rowheader")).toHaveTextContent("Regular Season");
+    expect(within(averageRows[1]).getByText("3600")).toBeInTheDocument();
+    expect(within(averageRows[2]).getByRole("rowheader")).toHaveTextContent("L10");
+    expect(within(averageRows[2]).getByText("2115")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "L10" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "2026 Regular Season" })).not.toBeInTheDocument();
+    const logs = screen.getByRole("heading", { name: "Game Logs" }).closest("section");
+    expect(logs).not.toBeNull();
+    const table = within(logs as HTMLElement).getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(7);
+    expect(within(table).getByText("at MIN")).toBeInTheDocument();
+    expect(within(table).getAllByText("YDS").length).toBeGreaterThan(0);
+  });
+
+  it("opens Recents from the query string", async () => {
+    renderPage("cj-stroud", "?tab=recents");
+    expect(await screen.findByRole("heading", { name: "C.J. Stroud" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Recents" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("rowheader", { name: "L10" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Game Logs" })).toBeInTheDocument();
   });
 
   it("opens Splits from the query string", async () => {

@@ -52,7 +52,8 @@ type Profile = ApiNflPlayerProfile;
 type Game = Profile["games"][number];
 type SeasonLine = Profile["seasons"][number];
 type SplitGroup = Profile["splits"][number];
-type ProfileTab = "overview" | "stats" | "splits";
+type ProfileTab = "overview" | "recents" | "stats" | "splits";
+const LAST_FIVE = 5;
 type HeaderSample = NonNullable<Profile["season"]> | NonNullable<Profile["career"]>;
 
 function round1(value: number): number {
@@ -343,6 +344,7 @@ function ProfileTabs({
       {(
         [
           ["overview", "Overview"],
+          ["recents", "Recents"],
           ["stats", "Stats"],
           ["splits", "Splits"],
         ] as const
@@ -711,6 +713,198 @@ function PlayerPropsCard({ profile }: { profile: Profile }) {
   );
 }
 
+function mergeStatCells(primary: NflStatCell[], extra: NflStatCell[]): NflStatCell[] {
+  const seen = new Set(primary.map((cell) => `${cell.key}:${cell.label}`));
+  return [
+    ...primary,
+    ...extra.filter((cell) => {
+      const id = `${cell.key}:${cell.label}`;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    }),
+  ];
+}
+
+function RecentsAverages({
+  season,
+  l10,
+  cells,
+  empty,
+}: {
+  season: Record<string, unknown> | null;
+  l10: Record<string, unknown> | null;
+  cells: NflStatCell[];
+  empty: string;
+}) {
+  if ((!season && !l10) || cells.length === 0) {
+    return (
+      <section className="overflow-clip rounded-[16px] border border-line bg-c2 px-[13px] py-[9px]">
+        <p className="py-[13px] text-[18px] text-c3">{empty}</p>
+      </section>
+    );
+  }
+  return (
+    <section className="overflow-clip rounded-[16px] border border-line bg-c2">
+      <div
+        className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-c4"
+        role="region"
+        aria-label="Season and L10 averages"
+        tabIndex={0}
+      >
+        <table
+          aria-label="Season and L10 averages"
+          className="w-full min-w-[720px] border-collapse text-center text-[18px] text-c3"
+        >
+          <thead>
+            <tr className="border-b border-line">
+              <th
+                scope="col"
+                className="px-[9px] py-[9px] text-left text-[14px] font-medium opacity-80"
+              >
+                <span className="sr-only">Split</span>
+              </th>
+              {cells.map((cell) => (
+                <th
+                  key={`${cell.key}-${cell.label}`}
+                  scope="col"
+                  className="whitespace-nowrap px-[9px] py-[9px] text-[14px] font-medium opacity-80"
+                >
+                  {cell.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              [
+                ["Regular Season", season],
+                ["L10", l10],
+              ] as const
+            ).map(([label, sample]) => (
+              <tr key={label} className="border-b border-line last:border-b-0">
+                <th
+                  scope="row"
+                  className="whitespace-nowrap px-[9px] py-[9px] text-left text-[14px] font-medium"
+                >
+                  {label}
+                </th>
+                {cells.map((cell) => (
+                  <td
+                    key={`${cell.key}-${cell.label}`}
+                    className="px-[9px] py-[9px] tabular-nums"
+                  >
+                    {sample
+                      ? formatNflStat(sampleValue(sample, cell.key), cell.kind)
+                      : "—"}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function RecentsTab({
+  profile,
+  seasonCells,
+  seasonEmpty,
+}: {
+  profile: Profile;
+  seasonCells: NflStatCell[];
+  seasonEmpty: string;
+}) {
+  const l10Cells = hasCountingStats(profile.position_group)
+    ? overviewStatCells(profile.position_group, profile.l10)
+    : profile.l10
+      ? [{ key: "gp", label: "GP", kind: "count" as const }]
+      : [];
+  const averageCells = mergeStatCells(seasonCells, l10Cells);
+  const logCells = tableStatCells(profile.position_group, profile.games);
+  return (
+    <div className="flex flex-col gap-[13px]">
+      <RecentsAverages
+        season={profile.season}
+        l10={profile.l10}
+        cells={averageCells}
+        empty={seasonEmpty}
+      />
+      <section className="overflow-clip rounded-[16px] border border-line bg-c2">
+        <h2 className="px-[13px] py-[9px] font-[family-name:var(--font-ui)] text-[18px] font-semibold leading-[1.2] tracking-normal text-c3">
+          Game Logs
+        </h2>
+        {profile.games.length === 0 ? (
+          <p className="px-[13px] pb-[13px] text-[18px] text-c3">No games this season</p>
+        ) : (
+          <div
+            className="overflow-x-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-c4"
+            role="region"
+            aria-label="Season game logs"
+            tabIndex={0}
+          >
+            <table className="w-full min-w-[720px] border-collapse text-center text-[18px] text-c3">
+              <thead>
+                <tr className="border-b border-line">
+                  {["Date", "Wk", "Opp", "Result"].map((label) => (
+                    <th
+                      key={label}
+                      scope="col"
+                      className="whitespace-nowrap px-[9px] py-[9px] text-[14px] font-medium opacity-80"
+                    >
+                      {label}
+                    </th>
+                  ))}
+                  {logCells.map((cell) => (
+                    <th
+                      key={`${cell.key}-${cell.label}`}
+                      scope="col"
+                      className="whitespace-nowrap px-[9px] py-[9px] text-[14px] font-medium opacity-80"
+                    >
+                      {cell.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {profile.games.map((game, index) => (
+                  <tr
+                    key={`${game.date}-${game.opp}-${index}`}
+                    className="border-b border-line last:border-b-0"
+                  >
+                    <td className="whitespace-nowrap px-[9px] py-[9px] tabular-nums">
+                      {formatLogDate(game.date)}
+                    </td>
+                    <td className="px-[9px] py-[9px] tabular-nums">{dash(game.week)}</td>
+                    <td className="whitespace-nowrap px-[9px] py-[9px]">
+                      {game.opp
+                        ? `${game.home_away === "home" ? "vs" : "at"} ${game.opp}`
+                        : "—"}
+                    </td>
+                    <td className="whitespace-nowrap px-[9px] py-[9px] tabular-nums">
+                      {scoreText(game)}
+                    </td>
+                    {logCells.map((cell) => (
+                      <td
+                        key={`${cell.key}-${cell.label}`}
+                        className="px-[9px] py-[9px] tabular-nums"
+                      >
+                        {formatNflStat(sampleValue(game, cell.key), cell.kind, true)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function ProfileBody({ profile }: { profile: Profile }) {
   const color = profile.team_color
     ? brighterTeamColor(profile.team_color, profile.team_alternate_color)
@@ -746,7 +940,9 @@ function ProfileBody({ profile }: { profile: Profile }) {
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
   const tab: ProfileTab =
-    requested === "stats" || requested === "splits" ? requested : "overview";
+    requested === "stats" || requested === "splits" || requested === "recents"
+      ? requested
+      : "overview";
 
   function selectTab(next: ProfileTab) {
     const search = new URLSearchParams(params);
@@ -800,6 +996,12 @@ function ProfileBody({ profile }: { profile: Profile }) {
         <SeasonStats seasons={profile.seasons ?? []} group={profile.position_group} />
       ) : tab === "splits" ? (
         <SplitTables splits={profile.splits ?? []} group={profile.position_group} />
+      ) : tab === "recents" ? (
+        <RecentsTab
+          profile={profile}
+          seasonCells={seasonCells}
+          seasonEmpty={seasonEmpty}
+        />
       ) : (
       <div className="grid grid-cols-1 gap-[13px] @min-[648px]/game:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-[13px]">
@@ -906,11 +1108,11 @@ function ProfileBody({ profile }: { profile: Profile }) {
               </p>
             ) : (
               <ul>
-                {profile.games.map((game, index) => (
+                {profile.games.slice(0, LAST_FIVE).map((game, index, shown) => (
                   <li
                     key={`${game.date}-${game.opp}-${index}`}
                     className={`flex min-h-[74px] items-center gap-2 px-[13px] ${
-                      index < profile.games.length - 1 ? "border-b border-line" : ""
+                      index < shown.length - 1 ? "border-b border-line" : ""
                     }`}
                   >
                     <div className="shrink-0">
