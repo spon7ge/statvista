@@ -413,6 +413,29 @@ describe("mapGameDetail", () => {
     expect(mapped.home.color).toBe("#1D428A");
   });
 
+  it("maps Hornets to teal even when ESPN sends purple", () => {
+    const nbaDetail: ApiNbaGameDetail = {
+      ...buildApiDetail(),
+      league: "nba",
+      away: {
+        ...buildApiDetail().away,
+        abbrev: "CHA",
+        color: "#1D1160",
+        alternate_color: "#1D1160",
+      },
+      home: {
+        ...buildApiDetail().home,
+        abbrev: "BOS",
+        color: "#007A33",
+      },
+    };
+
+    const mapped = mapGameDetail(nbaDetail);
+
+    expect(mapped.away.color).toBe("#00788C");
+    expect(mapped.home.color).toBe("#007A33");
+  });
+
   it("uses the brighter NBA color when the alternate is lighter", () => {
     const nbaDetail: ApiNbaGameDetail = {
       ...buildApiDetail(),

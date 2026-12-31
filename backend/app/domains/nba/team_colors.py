@@ -6,7 +6,7 @@ NBA_TEAM_COLORS: dict[str, str] = {
     "ATL": "#E03A3E",
     "BKN": "#000000",
     "BOS": "#007A33",
-    "CHA": "#1D1160",
+    "CHA": "#00788C",
     "CHI": "#CE1141",
     "CLE": "#860038",
     "DAL": "#00538C",
