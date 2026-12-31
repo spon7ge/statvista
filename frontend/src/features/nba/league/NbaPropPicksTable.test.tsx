@@ -141,6 +141,14 @@ describe("NbaPropPicksTable", () => {
     expect(screen.getByTestId("board-row-team-logo")).toHaveClass("size-6");
   });
 
+  it("shows a team logo when the board stamps an ESPN abbrev", () => {
+    render(<NbaPropPicksTable rows={[fixtureRow({ team_abbrev: "NO" })]} />);
+    expect(screen.getByTestId("board-row-team-logo")).toHaveAttribute(
+      "src",
+      "https://a.espncdn.com/i/teamlogos/nba/500/no.png",
+    );
+  });
+
   it("does not show a matchup next to the player name", () => {
     render(<NbaPropPicksTable rows={[fixtureRow()]} />);
     expect(screen.getByTestId("board-row-name")).toHaveTextContent(

@@ -13,6 +13,20 @@ from app.domains.nfl.prop_board import (
 from app.domains.nfl.prop_board_form import HitContext, PlayerProfile
 
 
+async def _empty_roster():
+    return {}
+
+
+def _roster_player(name: str, team: str, espn_id: str = "1") -> dict:
+    return {
+        "espn_id": espn_id,
+        "position": "QB",
+        "team_abbrev": team,
+        "headshot_url": f"https://example/{espn_id}.png",
+        "name": name,
+    }
+
+
 @pytest.mark.asyncio
 async def test_anchor_book_keeps_only_identical_player_stat_and_line(monkeypatch):
     quotes = [
@@ -32,6 +46,10 @@ async def test_anchor_book_keeps_only_identical_player_stat_and_line(monkeypatch
     monkeypatch.setattr(
         "app.domains.nfl.prop_board.load_hit_context",
         lambda: HitContext({}, {}, {}, False),
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.get_nfl_player_index",
+        _empty_roster,
     )
 
     board = await get_nfl_prop_board("prizepicks")
@@ -63,6 +81,10 @@ async def test_board_omits_props_once_the_listed_start_has_passed(monkeypatch):
             quotes,
             {"later player": future, "started player": past},
         ),
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.get_nfl_player_index",
+        _empty_roster,
     )
 
     board = await get_nfl_prop_board("prizepicks")
@@ -108,6 +130,10 @@ async def test_board_fills_l5_through_h2h_from_this_season(monkeypatch):
             unavailable=False,
         ),
     )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.get_nfl_player_index",
+        _empty_roster,
+    )
 
     board = await get_nfl_prop_board("prizepicks")
 
@@ -135,6 +161,10 @@ async def test_missing_logs_leave_hit_rates_empty(monkeypatch):
     monkeypatch.setattr(
         "app.domains.nfl.prop_board.load_hit_context",
         lambda: HitContext({}, {}, {}, True),
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.get_nfl_player_index",
+        _empty_roster,
     )
 
     board = await get_nfl_prop_board("prizepicks")
@@ -173,6 +203,10 @@ async def test_board_matches_a_suffixed_book_name_to_the_log(monkeypatch):
             unavailable=False,
         ),
     )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.get_nfl_player_index",
+        _empty_roster,
+    )
 
     board = await get_nfl_prop_board("prizepicks")
 
@@ -182,6 +216,102 @@ async def test_board_matches_a_suffixed_book_name_to_the_log(monkeypatch):
     assert jones.opponent_abbrev == "LAC"
     assert hibner.hit_l5 == 100
     assert match_player_key("Michael Carter II") != match_player_key("Michael Carter")
+
+
+@pytest.mark.asyncio
+async def test_board_stamps_roster_team_when_week_logs_miss(monkeypatch):
+    quotes = [
+        BoardQuote("Drew Allar", "drew allar", "passing_yards", 194.5, "prizepicks", None, None),
+        BoardQuote("D.J. Moore", "d.j. moore", "receiving_yards", 60.5, "prizepicks", None, None),
+        BoardQuote("Cameron Ward", "cameron ward", "passing_yards", 220.5, "prizepicks", None, None),
+        BoardQuote(
+            "Andres Borregales",
+            "andres borregales",
+            "field_goals_made",
+            1.5,
+            "prizepicks",
+            None,
+            None,
+        ),
+        BoardQuote(
+            "NY Giants D/ST",
+            "ny giants d/st",
+            "sacks",
+            2.5,
+            "prizepicks",
+            None,
+            None,
+        ),
+        BoardQuote(
+            "LA Chargers D/ST",
+            "la chargers d/st",
+            "sacks",
+            2.5,
+            "prizepicks",
+            None,
+            None,
+        ),
+    ]
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.collect_board_quotes",
+        lambda: (quotes, {}),
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.load_hit_context",
+        lambda: HitContext({}, {}, {}, False),
+    )
+
+    async def roster():
+        return {
+            "drew allar": _roster_player("Drew Allar", "PIT", "11"),
+            "dj moore": _roster_player("DJ Moore", "CHI", "12"),
+            "cam ward": _roster_player("Cam Ward", "TEN", "13"),
+            "andy borregales": _roster_player("Andy Borregales", "NE", "14"),
+            "charvarius ward": _roster_player("Charvarius Ward", "SF", "15"),
+        }
+
+    monkeypatch.setattr("app.domains.nfl.prop_board.get_nfl_player_index", roster)
+
+    board = await get_nfl_prop_board("prizepicks")
+    by_name = {row.player_name: row for row in board.rows if row.side == "over"}
+
+    assert by_name["Drew Allar"].team_abbrev == "PIT"
+    assert by_name["Drew Allar"].headshot_url == "https://example/11.png"
+    assert by_name["D.J. Moore"].team_abbrev == "CHI"
+    assert by_name["Cameron Ward"].team_abbrev == "TEN"
+    assert by_name["Andres Borregales"].team_abbrev == "NE"
+    assert by_name["NY Giants D/ST"].team_abbrev == "NYG"
+    assert by_name["LA Chargers D/ST"].team_abbrev == "LAC"
+
+
+@pytest.mark.asyncio
+async def test_week_log_team_wins_over_roster_team(monkeypatch):
+    quotes = [
+        BoardQuote("Bo Nix", "bo nix", "passing_yards", 249.5, "prizepicks", None, None),
+    ]
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.collect_board_quotes",
+        lambda: (quotes, {}),
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.load_hit_context",
+        lambda: HitContext(
+            current={},
+            h2h={},
+            profiles={"bo nix": PlayerProfile("DEN", "LAC", "away", "https://example/nix.png")},
+            unavailable=False,
+        ),
+    )
+
+    async def roster():
+        return {"bo nix": _roster_player("Bo Nix", "NYJ", "99")}
+
+    monkeypatch.setattr("app.domains.nfl.prop_board.get_nfl_player_index", roster)
+
+    board = await get_nfl_prop_board("prizepicks")
+    row = next(item for item in board.rows if item.side == "over")
+    assert row.team_abbrev == "DEN"
+    assert row.headshot_url == "https://example/nix.png"
 
 
 def _game(week: int, stat: str, value: int, opponent: str = "LAC") -> dict:

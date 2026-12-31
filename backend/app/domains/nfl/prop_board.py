@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
+import unicodedata
 from datetime import datetime, timezone
 from typing import Any
 
@@ -26,6 +28,7 @@ from app.core.odds_snapshots import (
     fetch_latest_underdog,
 )
 from app.core.prop_pull_time import selected_book_pull_time, with_pull_time
+from app.core.scraper_team_odds import nfl_abbrev
 from app.domains.betting.player_match_keys import lookup_keys, match_player_key
 from app.domains.betting.pregame_props import prop_still_upcoming
 from app.domains.betting.prop_stat_keys import display_stat_label
@@ -62,11 +65,18 @@ from app.domains.nfl.prop_board_form import (
     season_avg,
 )
 from app.domains.nfl.prop_stat_keys import canonical_nfl_stat_key
+from app.providers.espn.nfl_roster import get_nfl_player_index, norm_player_name
 
 logger = logging.getLogger(__name__)
 
 PRIZEPICKS_AMERICAN = -137
 _VALID_SIDES: tuple[str, ...] = ("over", "under")
+_DST_SUFFIX = re.compile(r"\s+d/?st$", re.IGNORECASE)
+_GENERATION_SUFFIX = re.compile(r" (?:jr\.?|sr\.?|ii|iii|iv|v)$")
+_GIVEN_NAME_ALIASES = {
+    "andy": "andres",
+    "andres": "andy",
+}
 
 
 class UnknownBoardBookError(ValueError):
@@ -188,6 +198,11 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
     except Exception as exc:
         logger.warning("nfl board game logs unavailable: %s", exc)
         context = HitContext({}, {}, {}, True)
+    try:
+        roster = await get_nfl_player_index()
+    except Exception as exc:
+        logger.warning("nfl board roster enrichment skipped: %s", exc)
+        roster = {}
     now = datetime.now(timezone.utc)
     rows: list[NbaPropBoardRow] = []
     for cluster in clusters:
@@ -202,6 +217,9 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
         games = _context_value(context.current, cluster.player_key, [])
         history = _context_value(context.h2h, cluster.player_key, [])
         opponent = profile.opponent if profile is not None else None
+        team_abbrev, headshot_url = _row_identity(
+            cluster.player_name, profile, roster
+        )
         for side in ("over", "under"):
             anchor, book_chips = _anchor_and_matches(cluster, side, anchor_book)
             if anchor is None:
@@ -222,8 +240,8 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
                 NbaPropBoardRow(
                     player_key=cluster.player_key,
                     player_name=cluster.player_name,
-                    headshot_url=profile.headshot_url if profile is not None else None,
-                    team_abbrev=profile.team if profile is not None else None,
+                    headshot_url=headshot_url,
+                    team_abbrev=team_abbrev,
                     opponent_abbrev=opponent,
                     home_away=profile.home_away if profile is not None else None,
                     stat=cluster.stat,
@@ -266,6 +284,94 @@ def _context_value(mapping: dict, player_key: str, default: Any = None) -> Any:
         if key in mapping:
             return mapping[key]
     return default
+
+
+def _row_identity(
+    player_name: str,
+    profile: Any,
+    roster: dict[str, Any],
+) -> tuple[str | None, str | None]:
+    team = profile.team if profile is not None else None
+    headshot = profile.headshot_url if profile is not None else None
+    if team and headshot:
+        return team, headshot
+    entry = _roster_entry(roster, player_name)
+    if entry is not None:
+        team = team or (str(entry.get("team_abbrev") or "").strip().upper() or None)
+        headshot = headshot or (str(entry.get("headshot_url") or "").strip() or None)
+    if not team:
+        team = _dst_team(player_name)
+    return team, headshot
+
+
+def _roster_entry(roster: dict[str, Any], player_name: str) -> dict[str, Any] | None:
+    exact = roster.get(norm_player_name(player_name))
+    if isinstance(exact, dict):
+        return exact
+    want = _fold_player_name(player_name)
+    if not want:
+        return None
+    players = _unique_roster_players(roster)
+    folded = [entry for entry in players if _fold_player_name(str(entry.get("name") or "")) == want]
+    if len(folded) == 1:
+        return folded[0]
+    parts = want.split()
+    if len(parts) < 2:
+        return None
+    first, last = parts[0], parts[-1]
+    compatible = [
+        entry
+        for entry in players
+        if _same_player_name(first, last, str(entry.get("name") or ""))
+    ]
+    if len(compatible) == 1:
+        return compatible[0]
+    return None
+
+
+def _unique_roster_players(roster: dict[str, Any]) -> list[dict[str, Any]]:
+    seen: set[str] = set()
+    players: list[dict[str, Any]] = []
+    for entry in roster.values():
+        if not isinstance(entry, dict):
+            continue
+        espn_id = str(entry.get("espn_id") or entry.get("name") or "")
+        if not espn_id or espn_id in seen:
+            continue
+        seen.add(espn_id)
+        players.append(entry)
+    return players
+
+
+def _same_player_name(first: str, last: str, roster_name: str) -> bool:
+    folded = _fold_player_name(roster_name).split()
+    if len(folded) < 2 or folded[-1] != last:
+        return False
+    return _given_names_match(first, folded[0])
+
+
+def _given_names_match(left: str, right: str) -> bool:
+    if left == right:
+        return True
+    if _GIVEN_NAME_ALIASES.get(left) == right:
+        return True
+    return len(left) >= 3 and len(right) >= 3 and (
+        left.startswith(right) or right.startswith(left)
+    )
+
+
+def _fold_player_name(name: str) -> str:
+    text = unicodedata.normalize("NFKD", str(name))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    text = " ".join(text.casefold().replace(".", "").split())
+    return _GENERATION_SUFFIX.sub("", text).strip()
+
+
+def _dst_team(player_name: str) -> str | None:
+    text = str(player_name or "").strip()
+    if not _DST_SUFFIX.search(text):
+        return None
+    return nfl_abbrev(_DST_SUFFIX.sub("", text).strip())
 
 
 def _market_label(side: str, line: float, stat: str) -> str:
