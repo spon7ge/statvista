@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import time
 import unicodedata
 from datetime import datetime, timezone
 from typing import Any
@@ -77,6 +78,16 @@ _GIVEN_NAME_ALIASES = {
     "andy": "andres",
     "andres": "andy",
 }
+
+
+_BOARD_TTL_SECONDS = 30.0
+_board_cache: dict[str, tuple[float, NbaPropBoardResponse]] = {}
+_board_locks: dict[str, asyncio.Lock] = {}
+
+
+def clear_board_cache() -> None:
+    _board_cache.clear()
+    _board_locks.clear()
 
 
 class UnknownBoardBookError(ValueError):
@@ -187,12 +198,37 @@ def collect_board_quotes() -> tuple[list[BoardQuote], dict[str, datetime]]:
 
 async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
     anchor_book = resolve_board_book(book)
+    board = _remembered_board(anchor_book)
+    if board is None:
+        async with _board_locks.setdefault(anchor_book, asyncio.Lock()):
+            board = _remembered_board(anchor_book)
+            if board is None:
+                board = await _build_board(anchor_book)
+                if board.rows and not board.warnings:
+                    _board_cache[anchor_book] = (time.monotonic(), board)
+    # A game can kick off while its board is still cached.
+    now = datetime.now(timezone.utc)
+    return NbaPropBoardResponse(
+        as_of=board.as_of,
+        odds_as_of=board.odds_as_of,
+        warnings=list(board.warnings),
+        rows=[row for row in board.rows if _still_open(row.game_start_at, now)],
+    )
+
+
+def _remembered_board(anchor_book: str) -> NbaPropBoardResponse | None:
+    remembered = _board_cache.get(anchor_book)
+    if remembered is None or time.monotonic() - remembered[0] >= _BOARD_TTL_SECONDS:
+        return None
+    return remembered[1]
+
+
+def _still_open(start: datetime | None, now: datetime) -> bool:
+    return prop_still_upcoming(start=start, status=None, now=now, on_slate=True)
+
+
+async def _build_board(anchor_book: str) -> NbaPropBoardResponse:
     quotes, starts = await asyncio.to_thread(collect_board_quotes)
-    clusters = [
-        cluster
-        for cluster in cluster_quotes(quotes)
-        if any(quote.book == anchor_book for quote in cluster.quotes)
-    ]
     try:
         context = await asyncio.to_thread(load_hit_context)
     except Exception as exc:
@@ -203,15 +239,27 @@ async def get_nfl_prop_board(book: str | None = None) -> NbaPropBoardResponse:
     except Exception as exc:
         logger.warning("nfl board roster enrichment skipped: %s", exc)
         roster = {}
+    return await asyncio.to_thread(
+        _board_response, anchor_book, quotes, starts, context, roster
+    )
+
+
+def _board_response(
+    anchor_book: str,
+    quotes: list[BoardQuote],
+    starts: dict[str, datetime],
+    context: HitContext,
+    roster: dict[str, Any],
+) -> NbaPropBoardResponse:
+    clusters = [
+        cluster
+        for cluster in cluster_quotes(quotes)
+        if any(quote.book == anchor_book for quote in cluster.quotes)
+    ]
     now = datetime.now(timezone.utc)
     rows: list[NbaPropBoardRow] = []
     for cluster in clusters:
-        if not prop_still_upcoming(
-            start=starts.get(cluster.player_key),
-            status=None,
-            now=now,
-            on_slate=True,
-        ):
+        if not _still_open(starts.get(cluster.player_key), now):
             continue
         profile = _context_value(context.profiles, cluster.player_key)
         games = _context_value(context.current, cluster.player_key, [])

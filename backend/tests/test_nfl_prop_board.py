@@ -1,4 +1,5 @@
-from datetime import datetime, timezone
+import asyncio
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -6,11 +7,19 @@ from app.domains.betting.player_match_keys import match_player_key
 from app.domains.nba.prop_board_cluster import BoardQuote
 from app.domains.nfl.prop_board import (
     UnknownBoardBookError,
+    clear_board_cache,
     collect_board_quotes,
     get_nfl_prop_board,
     resolve_board_book,
 )
 from app.domains.nfl.prop_board_form import HitContext, PlayerProfile
+
+
+@pytest.fixture(autouse=True)
+def _clear_boards():
+    clear_board_cache()
+    yield
+    clear_board_cache()
 
 
 async def _empty_roster():
@@ -459,3 +468,92 @@ def test_collect_board_quotes_requests_polymarket_main_lines(monkeypatch):
     collect_board_quotes()
 
     assert seen == {"league": "nfl", "kwargs": {"mains_only": True}}
+
+
+def _mock_board(monkeypatch, *, starts=None, unavailable=False, books=("prizepicks",)):
+    """Stand-in odds, logs and roster. Returns how often the odds were read."""
+    calls = {"n": 0}
+    quotes = [
+        BoardQuote("Bo Nix", "bo nix", "passing_yards", 249.5, book, -110, -110)
+        for book in books
+    ]
+
+    def collect():
+        calls["n"] += 1
+        return quotes, starts or {}
+
+    monkeypatch.setattr("app.domains.nfl.prop_board.collect_board_quotes", collect)
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.load_hit_context",
+        lambda: HitContext({}, {}, {}, unavailable),
+    )
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.get_nfl_player_index", _empty_roster
+    )
+    return calls
+
+
+@pytest.mark.asyncio
+async def test_visitors_share_one_board_build_per_book(monkeypatch):
+    calls = _mock_board(monkeypatch, books=("prizepicks", "draftkings"))
+
+    boards = await asyncio.gather(
+        *(get_nfl_prop_board("prizepicks") for _ in range(5))
+    )
+    again = await get_nfl_prop_board("prizepicks")
+    other = await get_nfl_prop_board("draftkings")
+
+    assert calls["n"] == 2
+    assert all(board == again for board in boards)
+    assert {row.anchor.book for row in again.rows} == {"prizepicks"}
+    assert {row.anchor.book for row in other.rows} == {"draftkings"}
+
+
+@pytest.mark.asyncio
+async def test_board_is_rebuilt_after_thirty_seconds(monkeypatch):
+    calls = _mock_board(monkeypatch)
+    clock = {"now": 1_000.0}
+    monkeypatch.setattr(
+        "app.domains.nfl.prop_board.time.monotonic", lambda: clock["now"]
+    )
+
+    await get_nfl_prop_board("prizepicks")
+    clock["now"] += 29
+    await get_nfl_prop_board("prizepicks")
+    assert calls["n"] == 1
+    clock["now"] += 1
+    await get_nfl_prop_board("prizepicks")
+    assert calls["n"] == 2
+
+
+@pytest.mark.asyncio
+async def test_cached_board_drops_a_game_after_kickoff(monkeypatch):
+    clock = {"now": datetime(2026, 12, 27, 17, 50, tzinfo=timezone.utc)}
+    kickoff = clock["now"] + timedelta(seconds=10)
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock["now"].astimezone(tz)
+
+    monkeypatch.setattr("app.domains.nfl.prop_board.datetime", _Clock)
+    calls = _mock_board(monkeypatch, starts={"bo nix": kickoff})
+
+    before = await get_nfl_prop_board("prizepicks")
+    clock["now"] = kickoff
+    after = await get_nfl_prop_board("prizepicks")
+
+    assert len(before.rows) == 2
+    assert after.rows == []
+    assert calls["n"] == 1
+
+
+@pytest.mark.asyncio
+async def test_board_without_game_logs_is_not_cached(monkeypatch):
+    calls = _mock_board(monkeypatch, unavailable=True)
+
+    first = await get_nfl_prop_board("prizepicks")
+    await get_nfl_prop_board("prizepicks")
+
+    assert first.warnings == ["gamelogs_unavailable"]
+    assert calls["n"] == 2
