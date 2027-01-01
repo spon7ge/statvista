@@ -532,3 +532,54 @@ def test_get_scoreboard_for_date_uses_per_date_cache():
         second = asyncio.run(svc.get_scoreboard_for_date(target))
     assert first.date == second.date == target
     assert calls["n"] == 1
+
+
+def _timed_board(*, espn, stats_delay: float, stats=None):
+    """Fetch one date with a slow stats.wnba.com. Returns games, usable, seconds."""
+    payload = stats or json.loads(
+        (FIXTURES / "stats_wnba_scoreboard.json").read_text()
+    )
+
+    async def slow_stats(date_et: str):
+        await asyncio.sleep(stats_delay)
+        return payload
+
+    async def run():
+        with (
+            patch.object(svc, "fetch_espn_scoreboard", side_effect=espn),
+            patch.object(svc, "fetch_stats_scoreboard", side_effect=slow_stats),
+            patch.object(svc, "STATS_GRACE_SECONDS", 0.1),
+        ):
+            started = time.monotonic()
+            games, usable = await svc._merged_games_for_date("2026-07-29")
+            return games, usable, time.monotonic() - started
+
+    return asyncio.run(run())
+
+
+async def _espn_ok(date_et: str):
+    return json.loads((FIXTURES / "espn_wnba_scoreboard.json").read_text())
+
+
+async def _espn_down(date_et: str):
+    raise RuntimeError("upstream down")
+
+
+def test_slow_stats_source_does_not_hold_back_espn():
+    games, usable, seconds = _timed_board(espn=_espn_ok, stats_delay=5)
+    assert usable
+    assert [game.id for game in games] == ["espn-401749001"]
+    assert seconds < 1
+
+
+def test_stats_source_is_still_merged_within_the_grace():
+    games, _usable, _seconds = _timed_board(espn=_espn_ok, stats_delay=0.01)
+    assert len(games) == 1
+    assert not games[0].id.startswith("espn-")
+    assert games[0].espn_event_id == "401749001"
+
+
+def test_slow_stats_source_is_waited_for_when_espn_fails():
+    games, usable, _seconds = _timed_board(espn=_espn_down, stats_delay=0.3)
+    assert usable
+    assert [game.id for game in games] == ["1022600123"]

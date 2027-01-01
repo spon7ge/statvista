@@ -4,8 +4,9 @@ import asyncio
 import logging
 import re
 import time
+from collections.abc import Awaitable, Callable
 from datetime import date, datetime, timedelta
-from typing import overload
+from typing import Any, overload
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -29,6 +30,8 @@ STATS_URL = "https://stats.wnba.com/stats/scoreboardv3"
 # holding the whole response back.
 ESPN_TIMEOUT_SECONDS = 8.0
 STATS_TIMEOUT_SECONDS = 4.0
+# Once ESPN has answered, stats.wnba.com gets this much longer to add to it.
+STATS_GRACE_SECONDS = 0.5
 
 _cache: dict = {}  # keys: response, expires_at, date
 
@@ -505,50 +508,49 @@ async def get_today_scoreboard() -> WnbaScoreboardResponse:
         return await _refresh_today_scoreboard()
 
 
+async def _source_games(
+    source: str,
+    fetch: Callable[[str], Awaitable[Any]],
+    normalize: Callable[..., list[WnbaGame]],
+    date_et: str,
+) -> list[WnbaGame] | None:
+    """One source's games for a date, or None when it failed or made no sense."""
+    try:
+        payload = await fetch(date_et)
+    except Exception as exc:
+        logger.warning("%s scoreboard fetch failed (%s): %s", source, date_et, exc)
+        return None
+    try:
+        return normalize(payload, date_et=date_et)
+    except Exception as exc:
+        logger.warning("%s scoreboard payload unusable (%s): %s", source, date_et, exc)
+        return None
+
+
 async def _merged_games_for_date(date_et: str) -> tuple[list[WnbaGame], bool]:
-    """Fetch + normalize + merge one ET date. Returns (games, any_source_usable)."""
-    espn_payload, stats_payload = None, None
-    results = await asyncio.gather(
-        fetch_espn_scoreboard(date_et),
-        fetch_stats_scoreboard(date_et),
-        return_exceptions=True,
-    )
-    if isinstance(results[0], Exception):
-        logger.warning("ESPN scoreboard fetch failed (%s): %s", date_et, results[0])
-    else:
-        espn_payload = results[0]
-    if isinstance(results[1], Exception):
-        logger.warning(
-            "stats.wnba scoreboard fetch failed (%s): %s", date_et, results[1]
+    """Fetch + normalize + merge one ET date. Returns (games, any_source_usable).
+
+    ESPN alone is a complete board, so a slow stats.wnba.com cannot hold it back.
+    When ESPN fails, stats.wnba.com gets its full timeout.
+    """
+    stats_task = asyncio.create_task(
+        _source_games(
+            "stats.wnba", fetch_stats_scoreboard, normalize_stats_scoreboard, date_et
         )
-    else:
-        stats_payload = results[1]
+    )
+    try:
+        espn_games = await _source_games(
+            "ESPN", fetch_espn_scoreboard, normalize_espn_scoreboard, date_et
+        )
+        grace = None if espn_games is None else STATS_GRACE_SECONDS
+        done, _ = await asyncio.wait({stats_task}, timeout=grace)
+        stats_games = stats_task.result() if done else None
+    finally:
+        stats_task.cancel()
 
-    espn_games: list[WnbaGame] = []
-    stats_games: list[WnbaGame] = []
-    espn_usable = False
-    stats_usable = False
-
-    if espn_payload is not None:
-        try:
-            espn_games = normalize_espn_scoreboard(espn_payload, date_et=date_et)
-            espn_usable = True
-        except Exception as exc:
-            logger.warning(
-                "ESPN scoreboard payload unusable (%s): %s", date_et, exc
-            )
-    if stats_payload is not None:
-        try:
-            stats_games = normalize_stats_scoreboard(stats_payload, date_et=date_et)
-            stats_usable = True
-        except Exception as exc:
-            logger.warning(
-                "stats.wnba scoreboard payload unusable (%s): %s", date_et, exc
-            )
-
-    if not espn_usable and not stats_usable:
+    if espn_games is None and stats_games is None:
         return [], False
-    return merge_games(espn_games, stats_games), True
+    return merge_games(espn_games or [], stats_games or []), True
 
 
 async def get_scoreboard_for_date(date_et: str) -> WnbaScoreboardResponse:
