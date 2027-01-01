@@ -1545,3 +1545,29 @@ def test_final_kalshi_path_can_exceed_live_timeout(
     final_payload = asyncio.run(get_kalshi_prediction(EVENT_ID))
     assert final_payload.unavailable_reason is None
     assert final_payload.timeline
+
+
+def test_failure_is_remembered_from_when_a_slow_attempt_ended(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = {"now": FIXTURE_NOW, "tries": 0}
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._utc_now", lambda: clock["now"]
+    )
+
+    async def times_out(_detail):
+        clock["tries"] += 1
+        clock["now"] += timedelta(seconds=20)
+        raise TimeoutError("kalshi")
+
+    monkeypatch.setattr(
+        "app.domains.nba.kalshi_prediction._load_kalshi_prediction", times_out
+    )
+    first = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    clock["now"] += timedelta(seconds=14)
+    second = asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert first.unavailable_reason == second.unavailable_reason == "kalshi_error"
+    assert clock["tries"] == 1
+    clock["now"] += timedelta(seconds=2)
+    asyncio.run(get_kalshi_prediction(EVENT_ID))
+    assert clock["tries"] == 2

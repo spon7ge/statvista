@@ -403,6 +403,11 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _failure_expiry() -> float:
+    """Count from when the attempt ended. A timeout can outlast the TTL itself."""
+    return _utc_now().timestamp() + _FAILURE_TTL_SECONDS
+
+
 def clear_kalshi_prediction_cache() -> None:
     _cache.clear()
     _inflight.clear()
@@ -888,7 +893,6 @@ def _cache_generation(status: str) -> str:
 def _keep_cached_success(
     entry: dict[str, Any],
     *,
-    now: datetime,
     status: str | None = None,
 ) -> NbaKalshiPrediction | None:
     cached_success = entry.get("success")
@@ -896,7 +900,7 @@ def _keep_cached_success(
         return None
     if status is not None and not _cache_status_matches(entry.get("status"), status):
         return None
-    entry["retry_after"] = now.timestamp() + _FAILURE_TTL_SECONDS
+    entry["retry_after"] = _failure_expiry()
     return cached_success
 
 
@@ -930,13 +934,13 @@ async def _load_kalshi_prediction(detail: NbaGameDetail) -> NbaKalshiPrediction:
     )
     if matched is None:
         logger.info("kalshi prediction unavailable: no_market espn_event_id=%s", espn_event_id)
-        kept = _keep_cached_success(entry, now=now, status=detail.status)
+        kept = _keep_cached_success(entry, status=detail.status)
         if kept is not None:
             return kept
         payload = _empty_payload(detail, reason="no_market")
         if not _scheduled_cache_is_stale(entry):
             entry["failure"] = payload
-            entry["failure_expires_at"] = now.timestamp() + _FAILURE_TTL_SECONDS
+            entry["failure_expires_at"] = _failure_expiry()
         return payload
 
     event_ticker = str(matched.get("event_ticker") or "")
@@ -946,25 +950,25 @@ async def _load_kalshi_prediction(detail: NbaGameDetail) -> NbaKalshiPrediction:
     home_market = _market_by_ticker(matched, home_ticker)
     if away_market is None or home_market is None:
         logger.info("kalshi prediction unavailable: no_market espn_event_id=%s", espn_event_id)
-        kept = _keep_cached_success(entry, now=now, status=detail.status)
+        kept = _keep_cached_success(entry, status=detail.status)
         if kept is not None:
             return kept
         payload = _empty_payload(detail, reason="no_market")
         if not _scheduled_cache_is_stale(entry):
             entry["failure"] = payload
-            entry["failure_expires_at"] = now.timestamp() + _FAILURE_TTL_SECONDS
+            entry["failure_expires_at"] = _failure_expiry()
         return payload
 
     open_ts = _open_ts([away_market, home_market])
     if open_ts is None:
         logger.info("kalshi prediction unavailable: no_market espn_event_id=%s", espn_event_id)
-        kept = _keep_cached_success(entry, now=now, status=detail.status)
+        kept = _keep_cached_success(entry, status=detail.status)
         if kept is not None:
             return kept
         payload = _empty_payload(detail, reason="no_market")
         if not _scheduled_cache_is_stale(entry):
             entry["failure"] = payload
-            entry["failure_expires_at"] = now.timestamp() + _FAILURE_TTL_SECONDS
+            entry["failure_expires_at"] = _failure_expiry()
         return payload
 
     reuse_before_ts = None
@@ -998,13 +1002,13 @@ async def _load_kalshi_prediction(detail: NbaGameDetail) -> NbaKalshiPrediction:
     )
     if payload is None or refresh_unusable:
         logger.info("kalshi prediction unavailable: no_prices espn_event_id=%s", espn_event_id)
-        kept = _keep_cached_success(entry, now=now, status=detail.status)
+        kept = _keep_cached_success(entry, status=detail.status)
         if kept is not None:
             return kept
         empty = _empty_payload(detail, reason="no_prices")
         if not _scheduled_cache_is_stale(entry):
             entry["failure"] = empty
-            entry["failure_expires_at"] = now.timestamp() + _FAILURE_TTL_SECONDS
+            entry["failure_expires_at"] = _failure_expiry()
             if _candles_reusable(candles):
                 entry["candles"] = candles
             else:
@@ -1029,15 +1033,14 @@ def _unavailable_live_payload(
     detail: NbaGameDetail,
     entry: dict[str, Any],
     *,
-    now: datetime,
     reason: str,
 ) -> NbaKalshiPrediction:
-    kept = _keep_cached_success(entry, now=now, status=detail.status)
+    kept = _keep_cached_success(entry, status=detail.status)
     if kept is not None:
         return kept
     payload = _empty_payload(detail, reason=reason)
     entry["failure"] = payload
-    entry["failure_expires_at"] = now.timestamp() + _FAILURE_TTL_SECONDS
+    entry["failure_expires_at"] = _failure_expiry()
     entry["status"] = detail.status
     return payload
 
@@ -1110,7 +1113,7 @@ async def _load_live_kalshi_prediction(
         matched = await _match_markets_for_status(detail, ("open",))
     if matched is None:
         logger.info("kalshi prediction unavailable: no_market espn_event_id=%s", espn_event_id)
-        return _unavailable_live_payload(detail, entry, now=now, reason="no_market")
+        return _unavailable_live_payload(detail, entry, reason="no_market")
 
     event_ticker = str(matched.get("event_ticker") or "")
     away_ticker = team_market_ticker(event_ticker, detail.away.abbrev)
@@ -1119,7 +1122,7 @@ async def _load_live_kalshi_prediction(
     home_market = _market_by_ticker(matched, home_ticker)
     if away_market is None or home_market is None:
         logger.info("kalshi prediction unavailable: no_market espn_event_id=%s", espn_event_id)
-        return _unavailable_live_payload(detail, entry, now=now, reason="no_market")
+        return _unavailable_live_payload(detail, entry, reason="no_market")
 
     reuse_before_ts = None
     fetch_start = start_ts
@@ -1155,7 +1158,7 @@ async def _load_live_kalshi_prediction(
         last_usable = _last_usable_candle_ts(candles, start_ts=start_ts, end_ts=candle_end)
         if last_usable is None:
             logger.info("kalshi prediction unavailable: no_prices espn_event_id=%s", espn_event_id)
-            empty = _unavailable_live_payload(detail, entry, now=now, reason="no_prices")
+            empty = _unavailable_live_payload(detail, entry, reason="no_prices")
             if _candles_reusable(candles):
                 entry["candles"] = candles
             else:
@@ -1180,7 +1183,7 @@ async def _load_live_kalshi_prediction(
     )
     if payload is None or refresh_unusable:
         logger.info("kalshi prediction unavailable: no_prices espn_event_id=%s", espn_event_id)
-        empty = _unavailable_live_payload(detail, entry, now=now, reason="no_prices")
+        empty = _unavailable_live_payload(detail, entry, reason="no_prices")
         if _candles_reusable(candles):
             entry["candles"] = candles
         else:
@@ -1201,7 +1204,6 @@ async def _load_live_kalshi_prediction(
 
 async def _refresh_kalshi_prediction(detail: NbaGameDetail) -> NbaKalshiPrediction:
     espn_event_id = detail.espn_event_id
-    now = _utc_now()
     entry = _cache_entry(espn_event_id)
     try:
         return await asyncio.wait_for(
@@ -1216,18 +1218,17 @@ async def _refresh_kalshi_prediction(detail: NbaGameDetail) -> NbaKalshiPredicti
         )
         cached_success = entry.get("success")
         if cached_success is not None and _cache_status_matches(entry.get("status"), detail.status):
-            entry["retry_after"] = now.timestamp() + _FAILURE_TTL_SECONDS
+            entry["retry_after"] = _failure_expiry()
             return cached_success
         payload = _empty_payload(detail, reason="kalshi_error")
         if not _scheduled_cache_is_stale(entry):
             entry["failure"] = payload
-            entry["failure_expires_at"] = now.timestamp() + _FAILURE_TTL_SECONDS
+            entry["failure_expires_at"] = _failure_expiry()
         return payload
 
 
 async def _refresh_live_kalshi_prediction(detail: NbaGameDetail) -> NbaKalshiPrediction:
     espn_event_id = detail.espn_event_id
-    now = _utc_now()
     entry = _cache_entry(espn_event_id)
     # ESPN summary uses its own client timeout; a failure must propagate so the
     # route can return 502 instead of a Kalshi unavailable payload.
@@ -1250,12 +1251,12 @@ async def _refresh_live_kalshi_prediction(detail: NbaGameDetail) -> NbaKalshiPre
         )
         cached_success = entry.get("success")
         if cached_success is not None and _cache_status_matches(entry.get("status"), detail.status):
-            entry["retry_after"] = now.timestamp() + _FAILURE_TTL_SECONDS
+            entry["retry_after"] = _failure_expiry()
             return cached_success
         payload = _empty_payload(detail, reason="kalshi_error")
         if _cache_status_matches(entry.get("status"), detail.status):
             entry["failure"] = payload
-            entry["failure_expires_at"] = now.timestamp() + _FAILURE_TTL_SECONDS
+            entry["failure_expires_at"] = _failure_expiry()
             entry["status"] = detail.status
         return payload
 

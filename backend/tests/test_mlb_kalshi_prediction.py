@@ -1280,3 +1280,53 @@ def test_final_candle_fetch_caps_at_thirty_six_hours(
     assert max_end <= cap_ts
     assert max_end > INNING_1_START_TS + 12 * 60 * 60
     assert max_end < int(final_now.timestamp())
+
+
+def test_failure_is_remembered_from_when_a_slow_attempt_ended(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = {"now": FIXTURE_NOW, "tries": 0}
+    monkeypatch.setattr(
+        "app.domains.mlb.kalshi_prediction._utc_now", lambda: clock["now"]
+    )
+
+    async def times_out(_detail):
+        clock["tries"] += 1
+        clock["now"] += timedelta(seconds=20)
+        raise TimeoutError("kalshi")
+
+    monkeypatch.setattr(
+        "app.domains.mlb.kalshi_prediction._load_kalshi_prediction", times_out
+    )
+    first = asyncio.run(get_kalshi_prediction(GAME_PK))
+    clock["now"] += timedelta(seconds=14)
+    second = asyncio.run(get_kalshi_prediction(GAME_PK))
+    assert first.unavailable_reason == second.unavailable_reason == "kalshi_error"
+    assert clock["tries"] == 1
+    clock["now"] += timedelta(seconds=2)
+    asyncio.run(get_kalshi_prediction(GAME_PK))
+    assert clock["tries"] == 2
+
+
+def test_slow_final_failure_is_remembered(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = {"now": LIVE_NOW, "tries": 0}
+    final = scheduled_detail().model_copy(update={"status": "final"})
+    monkeypatch.setattr(
+        "app.domains.mlb.kalshi_prediction._utc_now", lambda: clock["now"]
+    )
+    monkeypatch.setattr(
+        "app.domains.mlb.kalshi_prediction.get_mlb_game_detail",
+        AsyncMock(return_value=final),
+    )
+
+    async def times_out(_detail, **_kwargs):
+        clock["tries"] += 1
+        clock["now"] += timedelta(seconds=30)
+        raise TimeoutError("kalshi")
+
+    monkeypatch.setattr(
+        "app.domains.mlb.kalshi_prediction._load_live_kalshi_prediction", times_out
+    )
+    asyncio.run(get_kalshi_prediction(GAME_PK))
+    asyncio.run(get_kalshi_prediction(GAME_PK))
+    assert clock["tries"] == 1
